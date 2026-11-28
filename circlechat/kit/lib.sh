@@ -28,6 +28,19 @@ own_for_docker() { [ "$OS" = Darwin ] || return 0; sudo "${CHOWN:-/usr/sbin/chow
 #   require_kit <kit folder> [<owner account>] [<owner home folder>]
 require_kit() { bash "$(dirname "${BASH_SOURCE[0]}")/check-kit.sh" "$@" || exit 1; }
 
+# Stop while a model run is live, before any step restarts a service (kit/live-runs.mjs). A service
+# that runs models writes a marker in /opt/recursica-runs, or RECURSICA_RUNS_DIR, for each live run.
+# The check prints each live run and the override, RECURSICA_IGNORE_LIVE_RUNS=1, and exits. A marker
+# whose process no longer runs is ignored. KIT_NODE names the Node for a job whose PATH has none.
+# A root job passes a command that runs the check as the owner, such as rc-sync.sh's as_owner, and
+# the two settings go with the check through sudo.
+#   live_runs_check <what restarts> [<command to run the check as>...]
+live_runs_check() {
+  local what="$1"; shift
+  "$@" env RECURSICA_RUNS_DIR="${RECURSICA_RUNS_DIR:-}" RECURSICA_IGNORE_LIVE_RUNS="${RECURSICA_IGNORE_LIVE_RUNS:-}" \
+    "${KIT_NODE:-node}" "$(dirname "${BASH_SOURCE[0]}")/live-runs.mjs" check "$what" || exit 1
+}
+
 # network-step begin: the hold on network steps
 # A held step can cut remote access or interrupt running work. Steps that can cut remote access
 # change the firewall rules, pf.conf, nftables or Tailscale's settings. Steps that can interrupt

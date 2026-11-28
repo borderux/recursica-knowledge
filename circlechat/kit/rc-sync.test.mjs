@@ -136,7 +136,7 @@ test("site.json: the recursicachat block and each agent's settings are checked, 
 // whether the agent is managed, and the settings agent-set received. The key step's stand-in issues
 // NEW_KEY. Every CLI call is recorded, with what reached its stdin.
 const NEW_KEY = "ccg_" + "ab".repeat(24);
-function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, args = [] } = {}) {
+function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, args = [], liveRun = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-"));
   const log = path.join(dir, "calls.log");
   const bin = path.join(dir, "bin");
@@ -173,7 +173,13 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
   s.agents = { loki: { routes: ["local-large"], cloud: false, recursicachat: { model: "local-large", budget_usd: 5 } } };
   const siteFile = path.join(dir, "site.json");
   fs.writeFileSync(siteFile, JSON.stringify(s));
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), GW_STATE: path.join(dir, "gateway-state") };
+  // The live-run markers' folder: empty, or one live run of this test's own process (kit/live-runs.mjs).
+  const runs = path.join(dir, "runs");
+  if (liveRun) {
+    fs.mkdirSync(runs);
+    fs.writeFileSync(path.join(runs, "example-review.live"), JSON.stringify({ service: "example-review", pid: process.pid, startedAt: "2026-11-28T20:00:00Z", what: "a review of one screen", host: os.hostname() }));
+  }
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), GW_STATE: path.join(dir, "gateway-state"), RECURSICA_RUNS_DIR: runs };
   const r = spawnSync("bash", [path.join(here, "../rc-sync.sh"), ...args], { env, encoding: "utf8" });
   const set = fs.existsSync(path.join(dir, "set.json")) ? fs.readFileSync(path.join(dir, "set.json"), "utf8") : "";
   return { r, calls: fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", set };
@@ -289,4 +295,16 @@ test("rc-sync.sh's skills step waits while the server isn't quiet, and starts no
   // with an empty volume.
   const planLine = script.split("\n").find((l) => l.includes('rc-skills.mjs" plan'));
   assert.doesNotMatch(planLine, /2>&1/);
+});
+
+test("rc-sync.sh changes nothing while a model run is live, and --check still reports", () => {
+  const { r, calls } = wrapper({ liveRun: true });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /^A model run is live, so rc-sync\.sh restarts nothing:$/m);
+  assert.match(r.stderr, /RECURSICA_IGNORE_LIVE_RUNS=1/);
+  assert.doesNotMatch(calls, /^cli (set-provider|manage|agent-set)/m, "no setting changed");
+  assert.doesNotMatch(calls, /^gwkey issue/m, "no key issued");
+  const check = wrapper({ liveRun: true, args: ["--check"] });
+  assert.equal(check.r.status, 0, check.r.stdout + check.r.stderr);
+  assert.doesNotMatch(check.r.stderr, /model run is live/);
 });

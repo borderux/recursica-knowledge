@@ -1236,6 +1236,18 @@ A request unchanged for more than a day counts as abandoned, so a service that c
 
 **The cluster's channel, `SLACK_CHANNEL_ID`, hears about each update that waits**, with the reason, such as one agent message in a turn. The post goes out once, then every 24 hours while the update waits. The update installs at the first quiet hour, and the usual "Installed" post follows. Every other Homebrew update installs as before. The 7-day wait and the rule for CISA's list come first. A waiting image refresh runs again each hour, not each day.
 
+#### A live model run
+
+**`setup-host.sh` restarts nothing while a service's model run is live.** Every mode of the setup restarts the gateway at least, and a restart cuts a long model run short. The check runs before the setup changes anything (`kit/live-runs.mjs`, `live_runs_check` in `kit/lib.sh`). `knowledge-mcp.sh` and `rc-sync.sh` run the same check, because each one can restart a service when run alone. `rc-sync.sh --check` changes nothing, so the check skips it.
+
+- **A program that runs models writes a marker while a run is live.** The marker is `/opt/recursica-runs/<service>.live`, with the service's name from site.json. The marker holds JSON: `service`, `pid`, `startedAt` (an ISO time), `what` (one line) and `host`. The program removes the marker when the run ends.
+- **A marker whose process no longer runs is stale, and is ignored.** A marker from another computer counts as live, because its process can't be checked. A missing folder means no live run.
+- **The check fails closed.** A folder the account can't read stops the setup. So does a `.live` file that isn't a marker, and the setup names the file.
+- **The setup prints each live run and stops.** Each line names the service, what the run does and when the run started. Wait for the run to end, or stop the run, then run the setup again.
+- **To restart anyway, set `RECURSICA_IGNORE_LIVE_RUNS=1`.** The setup lists the live runs and goes on, and the restart cuts each run short.
+- **The update job's `setup-host.sh --upgrade` stops the same way.** The job posts the setup's last lines, the live runs among them, as for any failed setup. The hourly `rc-sync.sh` job stops too, and the next hour's sync runs again.
+- **`RECURSICA_RUNS_DIR` names another folder for the markers,** such as a test's folder.
+
 #### Kit releases
 
 **A new kit release installs only after an approver approves the release in Slack.** The approval takes an approver and a 6-digit authenticator code.

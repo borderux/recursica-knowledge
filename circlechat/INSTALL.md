@@ -112,7 +112,7 @@ Update the forks by hand. For the knowledge repo:
 1. Add Border UX's repo as a remote once: `git remote add upstream https://github.com/borderux/recursica-knowledge`.
 2. Fetch the releases: `git fetch upstream --tags`.
 3. Merge the release into the fork, on a branch, and open a pull request.
-4. After the merge, rerun the setup scripts from "Install", step 3.
+4. After the merge, rerun the setup scripts from "Install", step 3. `setup-host.sh` stops while a model run is live, and names each run. Run the setup again once the run ends. "A live model run" in `circlechat/README.md` describes the check and the override.
 5. On a fork off GitHub, rerun `circlechat/deploy/install-secrets-helper.sh <runner account>`, and `circlechat/tenant/setup-pc.sh` on Linux or WSL. On a fork on GitHub, the hourly update job replaces the root-owned helpers from the fork's verified commits.
 
 **The update job checks each kit commit against the fork's repo on GitHub.** `install-cluster.sh` writes the fork's repo to `/etc/agent-cluster.conf` as root, from `repos.knowledge` in site.json. After a change to `repos.knowledge`, rerun `install-cluster.sh` on each computer. The kit checkout's `origin` must name the same repo. Any other `origin` stops the update job's kit steps, and the cluster's channel gets one alert. See "The kit's repo" in `circlechat/README.md`.

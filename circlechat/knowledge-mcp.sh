@@ -33,6 +33,8 @@ STATE=/var/lib/recursica-knowledge
 UNIT=knowledge-mcp
 
 [ "$(id -u)" != 0 ] || { echo "Run knowledge-mcp.sh as the account that owns the stacks, not as root."; exit 2; }
+# The service restarts when its unit changes, which cuts a live model run short (kit/lib.sh).
+live_runs_check knowledge-mcp.sh
 SETTINGS="$(node "$HERE/kit/knowledge.mjs" settings "$SITE")" || { echo "$SETTINGS"; exit 2; }
 PORT="" SERVER="" EXPORTER=""
 { IFS= read -r PORT || true; IFS= read -r SERVER || true; IFS= read -r EXPORTER || true; } <<<"$SETTINGS"
