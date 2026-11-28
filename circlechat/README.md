@@ -1238,14 +1238,25 @@ A request unchanged for more than a day counts as abandoned, so a service that c
 
 #### A live model run
 
-**`setup-host.sh` restarts nothing while a service's model run is live.** Every mode of the setup restarts the gateway at least, and a restart cuts a long model run short. The check runs before the setup changes anything (`kit/live-runs.mjs`, `live_runs_check` in `kit/lib.sh`). `knowledge-mcp.sh` and `rc-sync.sh` run the same check, because each one can restart a service when run alone. `rc-sync.sh --check` changes nothing, so the check skips it.
+**No kit script restarts a service while a service's model run is live.** A restart cuts a long model run short. Each script below runs the check before the script changes anything (`kit/live-runs.mjs`, `live_runs_check` in `kit/lib.sh`):
+
+| Script                                         | What the script would restart                                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `setup-host.sh`, every mode                    | The model gateway at least. The full setup also restarts Colima, Ollama, the knowledge server, the jobs and the agents.       |
+| `setup-node.sh`                                | Each service whose unit changes: a Kev engine with `KIT_RESTART_KEV=1`, Ollama, RustDesk, the jobs' filter and jobd.          |
+| `cluster/install-cluster.sh`                   | The firewall rules, the decoys, the cluster agent, the update job and the cluster's Slack app.                                |
+| `knowledge-mcp.sh`                             | The knowledge server, when the server's unit changes.                                                                         |
+| `rc-sync.sh`                                   | An agent, when the agent's model, sandbox or key changes. `rc-sync.sh --check` changes nothing, so the check skips `--check`. |
+| The release upgrade (`cluster/root-steps.mjs`) | The gateway, through `setup-host.sh --upgrade`. The check runs before root's first step.                                      |
 
 - **A program that runs models writes a marker while a run is live.** The marker is `/opt/recursica-runs/<service>.live`, with the service's name from site.json. The marker holds JSON: `service`, `pid`, `startedAt` (an ISO time), `what` (one line) and `host`. The program removes the marker when the run ends.
 - **A marker whose process no longer runs is stale, and is ignored.** A marker from another computer counts as live, because its process can't be checked. A missing folder means no live run.
-- **The check fails closed.** A folder the account can't read stops the setup. So does a `.live` file that isn't a marker, and the setup names the file.
-- **The setup prints each live run and stops.** Each line names the service, what the run does and when the run started. Wait for the run to end, or stop the run, then run the setup again.
-- **To restart anyway, set `RECURSICA_IGNORE_LIVE_RUNS=1`.** The setup lists the live runs and goes on, and the restart cuts each run short.
-- **The update job's `setup-host.sh --upgrade` stops the same way.** The job posts the setup's last lines, the live runs among them, as for any failed setup. The hourly `rc-sync.sh` job stops too, and the next hour's sync runs again.
+- **Each computer checks only the computer's own markers.** `setup-node.sh` runs on each computer, by hand or from the computer's own update job. On a helper computer, the check reads the helper's folder, which is usually missing. A run on the control computer that uses a helper's Ollama or Kev engine needs a marker on the helper too. Otherwise, `setup-node.sh` on the helper can restart the service under the run.
+- **The check fails closed.** A folder the account can't read stops the script. So does a `.live` file that isn't a marker, and the script names the file.
+- **The script prints each live run and stops.** Each line names the service, what the run does and when the run started. Wait for the run to end, or stop the run, then run the script again.
+- **To restart anyway, set `RECURSICA_IGNORE_LIVE_RUNS=1`.** The script lists the live runs and goes on, and the restart cuts each run short.
+- **The release upgrade waits, and never marks the release as failed.** With `upgrade.auto`, the hourly update job skips the upgrade while a run is live, and the job's log lists the runs. The next hour's job tries again. A press of "Upgrade now" posts the live runs in the stack's channel, and starts nothing. Press the button again once the run ends. With `RECURSICA_IGNORE_LIVE_RUNS=1`, the root process passes the setting and `RECURSICA_RUNS_DIR` on to the setup.
+- **With `updates.follow` set to "main", each setup the update stops waits for the next commit.** The job posts the setup's last lines, the live runs among them, as for any failed setup. The stopped setup runs again with the next commit on main. To apply the commit sooner, run the setup by hand once the run ends. The hourly `rc-sync.sh` job stops too, and the next hour's sync runs again.
 - **`RECURSICA_RUNS_DIR` names another folder for the markers,** such as a test's folder.
 
 #### Kit releases

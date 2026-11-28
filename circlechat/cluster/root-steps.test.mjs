@@ -84,7 +84,9 @@ function fakeRun(answers = {}) {
   };
   return { run, calls };
 }
-const env = (home) => ({ OWNER: "owner", OWNER_HOME: home, KIT: "/kit", PATH: "/usr/bin:/bin", COMPUTER: "machine-1" });
+// RECURSICA_RUNS_DIR: a missing folder of live-run markers, so a live run on the computer that runs
+// the tests never stops an upgrade here (kit/live-runs.mjs).
+const env = (home) => ({ OWNER: "owner", OWNER_HOME: home, KIT: "/kit", PATH: "/usr/bin:/bin", COMPUTER: "machine-1", RECURSICA_RUNS_DIR: path.join(home, "runs") });
 
 test("after an upgrade, root runs no step of CircleChat 1.x", () => {
   assert.deepEqual(afterUpgrade(), []);
@@ -137,4 +139,40 @@ test("a refused state folder stops the upgrade, and the stack's Slack channel he
   assert.equal(r.ran, false);
   assert.equal(s.seen.cmd, undefined, "the upgrade never started");
   assert.match(posts[0], /The upgrade job stopped before the upgrade: .*gateway-state is a symlink/);
+});
+
+// A service's live model run, which the upgrade's restarts would cut short (kit/live-runs.mjs). The
+// marker names this test's own process, which runs.
+test("a live model run stops the upgrade before root changes anything, and the override goes on", async () => {
+  const liveStack = () => {
+    const b = stack();
+    fs.mkdirSync(path.join(b.home, "runs"));
+    fs.writeFileSync(path.join(b.home, "runs/example-review.live"), JSON.stringify({ service: "example-review", pid: process.pid, startedAt: "2026-11-28T20:00:00Z", what: "a review of one screen", host: os.hostname() }));
+    return b;
+  };
+  for (const ref of ["", "@recursica/knowledge@1.2.3"]) {
+    const b = liveStack();
+    const s = fakeSpawn(b.ccDir, { ranSetup: true });
+    const posts = [];
+    const r = await runUpgrade({ env: env(b.home), ccDir: b.ccDir, ref, approved: [], mac: false, spawnFn: s.spawnFn, run: fakeRun().run, post: async (t) => { posts.push(t); } });
+    assert.equal(r.ran, false);
+    assert.equal(r.live.length, 1);
+    assert.equal(s.seen.cmd, undefined, "the upgrade never started");
+    assert.equal(fs.existsSync(b.gw), false, "root wrote no gateway file");
+    if (!ref) assert.deepEqual(posts, [], "the hourly job tries again next hour, with no post");
+    else {
+      assert.equal(posts.length, 1);
+      assert.match(posts[0], /^:hourglass: The upgrade to 1\.2\.3 didn't start\.$/m);
+      assert.match(posts[0], /^A model run is live, so the upgrade job restarts nothing:$/m);
+      assert.match(posts[0], /^ {2}- example-review: a review of one screen, since 2026-11-28T20:00:00\.000Z /m);
+      assert.match(posts[0], /RECURSICA_IGNORE_LIVE_RUNS=1/);
+    }
+  }
+  const b = liveStack();
+  const s = fakeSpawn(b.ccDir, { ranSetup: true });
+  const r = await runUpgrade({ env: { ...env(b.home), RECURSICA_IGNORE_LIVE_RUNS: "1" }, ccDir: b.ccDir, approved: [], mac: false, spawnFn: s.spawnFn, run: fakeRun().run, post: async () => {} });
+  assert.equal(r.ran, true);
+  assert.equal(s.seen.cmd, "sudo");
+  assert.ok(s.seen.args.includes("RECURSICA_IGNORE_LIVE_RUNS=1"), "the override reaches the setup through sudo");
+  assert.ok(s.seen.args.includes(`RECURSICA_RUNS_DIR=${path.join(b.home, "runs")}`), "the setup checks the same folder");
 });

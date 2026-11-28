@@ -19,6 +19,9 @@ SITE="${SITE:-$(stack_dir "$HOME")/site.json}"
 require_kit "$KIT"
 NODE_BIN="$(command -v node)"
 for t in tcpdump age; do command -v "$t" >/dev/null || { echo "$t is not installed. Linux: sudo apt install $t. macOS: brew install $t."; exit 1; }; done
+# The setup reloads the firewall rules and restarts each cluster service whose unit changes. A live
+# model run stops the setup here, before anything changes (kit/lib.sh live_runs_check).
+live_runs_check install-cluster.sh
 
 # AGENTS: each computer's cluster agent, at the computer's Tailscale address (kit/peers.mjs agentPeers).
 # KIT_REPO: the kit's GitHub repo, from site.json's repos.knowledge (kit-repo.mjs siteKitRepo).

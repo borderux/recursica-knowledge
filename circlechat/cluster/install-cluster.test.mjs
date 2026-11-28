@@ -31,14 +31,17 @@ function sandbox(system, site = example) {
   stub("tailscale", `[ "$1 $2" = "ip -4" ] && echo 100.64.0.1; exit 0`);
   stub("git", `[ "$3" = rev-parse ] && echo ${SHA}; exit 0`);
   stub("uname", `echo ${system}`);
+  // RECURSICA_RUNS_DIR: the folder of live-run markers, missing unless a test writes a marker, so a
+  // live run on the computer that runs the tests never stops the script here (kit/live-runs.mjs).
+  const runs = path.join(dir, "runs");
   const run = (env = {}, node = example.nodes[0].name) => spawnSync("bash", [path.join(kit, "circlechat/cluster/install-cluster.sh"), node], {
-    env: { ...process.env, HOME: home, PATH: `${bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`, SYSTEMD_UNIT_DIR: path.join(dir, "units"), LAUNCHD_DIR: path.join(dir, "daemons"), ...env },
+    env: { ...process.env, HOME: home, PATH: `${bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`, SYSTEMD_UNIT_DIR: path.join(dir, "units"), LAUNCHD_DIR: path.join(dir, "daemons"), RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "", ...env },
     encoding: "utf8", cwd: home,
   });
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "");
   const marker = path.join(home, ".recursica-kit/network-applied/install-cluster.sh");
   const written = (name) => { try { return fs.readFileSync(path.join(dir, `tee-${name}`), "utf8"); } catch { return ""; } };
-  return { run, calls, marker, written, home };
+  return { run, calls, marker, written, home, runs };
 }
 
 // The calls that change the firewall: a rule load, a write to pf.conf or the rule files, the guard's
@@ -75,6 +78,25 @@ test("without KIT_HOLD_NETWORK, install-cluster.sh loads the Linux firewall rule
   assert.match(calls, /^sudo bash \/var\/lib\/agent-cluster\/nft-load\.sh \/etc\/agentguard\.nft\nsudo \S+ \/var\/lib\/agent-cluster\/lists\.mjs load$/m, "the lists load from the root-owned copy, right after the rules");
   assert.match(calls, /^sudo tee \S+\/agentguard-firewall\.service$/m);
   assert.equal(fs.readFileSync(s.marker, "utf8"), `${SHA}\n`);
+});
+
+// A service's live model run, which a restart would cut short (kit/live-runs.mjs). The marker names
+// this test's own process, which runs.
+test("install-cluster.sh restarts nothing while a model run is live, and goes on with the override", () => {
+  for (const system of ["Linux", "Darwin"]) {
+    const s = sandbox(system);
+    fs.mkdirSync(s.runs);
+    fs.writeFileSync(path.join(s.runs, "example-review.live"), JSON.stringify({ service: "example-review", pid: process.pid, startedAt: "2026-11-28T20:00:00Z", what: "a review of one screen", host: os.hostname() }));
+    const r = s.run();
+    assert.equal(r.status, 1, `${system}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /^A model run is live, so install-cluster\.sh restarts nothing:$/m, system);
+    assert.match(r.stderr, /RECURSICA_IGNORE_LIVE_RUNS=1/, system);
+    assert.doesNotMatch(s.calls(), /^(sudo|nft|pfctl|launchctl|systemctl) /m, `${system}: no rule loaded and no service changed`);
+    const go = s.run({ RECURSICA_IGNORE_LIVE_RUNS: "1" });
+    assert.equal(go.status, 0, `${system}: ${go.stdout}${go.stderr}`);
+    assert.match(go.stderr, /^RECURSICA_IGNORE_LIVE_RUNS=1: install-cluster\.sh goes on, though a model run is live:$/m, system);
+    assert.ok(s.calls().split("\n").some((l) => l.startsWith("sudo tee") && l.includes("cluster-agent")), `${system}: the cluster agent installs with the override`);
+  }
 });
 
 test("the guard loads the installed Linux lockdown rules, or the kit's own file on a computer without the copy", () => {
