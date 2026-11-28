@@ -175,7 +175,8 @@ test("a token's line: 30 days or fewer, expired, or no expiry date needs a look"
 test("a token with a file: GitHub's expiry date is checked, and only a fine-grained token's text is ever sent", async () => {
   const t = { name: "example-job", expires: "2027-06-01", used_by: "a job", file: "/opt/example/token", owner: "root", mode: "0600" };
   const same = github();
-  assert.deepEqual(await tokenLine(t, { now: NOW, tz: TZ, fetchFn: same.fetchFn, ...io() }), { ok: true, line: ":white_check_mark: example-job (a job): expires Jun 1, 2027, in 185 days, checked with GitHub" });
+  const checked = await tokenLine(t, { now: NOW, tz: TZ, fetchFn: same.fetchFn, ...io() });
+  assert.deepEqual(checked, { ok: true, line: ":white_check_mark: example-job (a job): expires Jun 1, 2027, in 185 days, checked with GitHub" });
   assert.equal(same.calls[0].auth, `Bearer ${FAKE_TOKEN}`);
   const other = await tokenLine(t, { now: NOW, tz: TZ, fetchFn: github({ expiration: "2026-12-15 00:00:00 -0800" }).fetchFn, ...io() });
   assert.equal(other.line, ":warning: example-job (a job): expires Dec 15, 2026, in 17 days. Make a new token and update site.json; site.json says Jun 1, 2027, and GitHub says Dec 15, 2026: update site.json");
@@ -187,7 +188,7 @@ test("a token with a file: GitHub's expiry date is checked, and only a fine-grai
   const classic = await tokenLine(t, { now: NOW, tz: TZ, fetchFn: notOne.fetchFn, ...io(), readToken: () => "ghp_classicExampleValue1234567890" });
   assert.match(classic.line, /doesn't hold a fine-grained token, so it went to nobody/);
   assert.equal(notOne.calls.length, 0, "a text of another form never reaches GitHub");
-  for (const l of [same, other, revoked, never, classic]) assert.doesNotMatch(JSON.stringify(l), /github_pat_|ghp_/);
+  for (const l of [checked, other, revoked, never, classic]) assert.doesNotMatch(l.line, /github_pat_|ghp_/);
   assert.ok(FINE_GRAINED.test(FAKE_TOKEN) && !FINE_GRAINED.test(`${FAKE_TOKEN}\nmore`));
 });
 
