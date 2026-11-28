@@ -7,49 +7,50 @@
 // barb.json: full Barb's surviving findings (after feisty), as
 //            [{ "skill": "recursica-skill-textarea", "checklistItem": "...", "file": "...", "line": 42 }]
 //
-// The number that matters is "missed": real violations Kev marked clear. Those are the ones a
-// first pass would let through. Tune KEV_PASS down until it is zero on your screens.
+// Prints three scores from 0 to 1, with the counts behind each one beside the score. The score
+// that decides safety is hold: the share of Barb's findings Kev did not clear. Kev is safe to
+// lean on only when hold is 1 on every eval screen. Below 1, lower KEV_PASS (a finding Kev said
+// clear) or KEV_APPLIES (a finding in a skipped skill). The formulas are in src/score.mjs.
 import fs from "node:fs";
+import { HOLD_MIN, scoreKev, UNSURE_CREDIT } from "./src/score.mjs";
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
-const jevPath = arg("--kev") ?? arg("--jev");
+const kevPath = arg("--kev") ?? arg("--jev");
 const barbPath = arg("--barb");
-if (!jevPath || !barbPath) { console.error("usage: eval.mjs --kev kev.json --barb barb.json"); process.exit(2); }
+if (!kevPath || !barbPath) { console.error("usage: eval.mjs --kev kev.json --barb barb.json"); process.exit(2); }
 
-const jev = JSON.parse(fs.readFileSync(jevPath, "utf8"));
+const kev = JSON.parse(fs.readFileSync(kevPath, "utf8"));
 const barb = JSON.parse(fs.readFileSync(barbPath, "utf8"));
-const norm = (s) => s.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+const r = scoreKev(kev, barb);
+const c = r.counts;
+const fmt = (x) => (x == null ? "n/a " : x.toFixed(2));
+const at = (f) => `${f.file}:${f.line}`;
 
-const index = new Map();
-for (const s of jev.skills) for (const it of s.items) index.set(`${s.slug}::${norm(it.item)}`, it);
+console.log("Scores, 0 to 1 (counts beside each score are context, not the score):");
+const row = (name, score, what, counts) => console.log(`  ${name.padEnd(6)} ${fmt(score)}  ${what.padEnd(46)} ${counts}`);
+row("hold", r.scores.hold, "Barb's findings Kev did not clear",
+  `${c.lead + c.unsure} of ${c.scored - c.notCheckable} held; not-checkable left out: ${c.notCheckable}`);
+row("catch", r.scores.catch, `Barb's findings Kev led on (unsure = ${UNSURE_CREDIT})`,
+  `of ${c.scored}: lead ${c.lead}, unsure ${c.unsure}, clear ${c.clear}, skipped ${c.skipped}, not-checkable ${c.notCheckable}`);
+row("quiet", r.scores.quiet, "Kev's leads Barb confirmed", `${c.leadsConfirmed} of ${c.leads} leads`);
+console.log(`Cited range holds Barb's line: ${c.located} of ${c.lead + c.unsure} held findings`);
+console.log(r.safe
+  ? `SAFE: hold ${fmt(r.scores.hold)} meets ${HOLD_MIN}.`
+  : r.scores.hold == null
+    ? "NOT SAFE: no Barb finding on this screen was one Kev could check, so the screen has no hold score."
+    : `NOT SAFE: hold ${fmt(r.scores.hold)} is below ${HOLD_MIN}. Lower KEV_PASS for a clear, KEV_APPLIES for a skipped skill.`);
+if (c.unmatched) console.log(`Unmatched, not scored: ${c.unmatched} of ${c.barb} findings (checklist text differs — check skill versions)`);
 
-const rows = barb.map((f) => ({ f, it: index.get(`${f.skill}::${norm(f.checklistItem)}`) }));
-const unmatched0 = rows.filter((r) => !r.it);
-const unmatched = unmatched0.filter((r) => !new Set((jev.skipped ?? []).map((x) => x.slug)).has(r.f.skill));
-const caught = rows.filter((r) => r.it && (r.it.status === "lead" || r.it.status === "unsure"));
-const missed = rows.filter((r) => r.it && r.it.status === "clear");
-const renderOnly = rows.filter((r) => r.it && r.it.status === "not-checkable");
-const skippedSlugs = new Set((jev.skipped ?? []).map((x) => x.slug));
-const skippedMiss = rows.filter((r) => !r.it && skippedSlugs.has(r.f.skill));
-const located = caught.filter(({ f, it }) => {
-  if (!it.where || f.line == null) return false;
-  const [file, range] = it.where.split(/:(?=\d+-\d+$)/);
-  const [a, b] = range.split("-").map(Number);
-  return f.file.endsWith(file) && f.line >= a && f.line <= b;
-});
-const barbKeys = new Set(barb.map((f) => `${f.skill}::${norm(f.checklistItem)}`));
-let leads = 0, leadsTrue = 0;
-for (const s of jev.skills) for (const it of s.items) if (it.status === "lead") {
-  leads++; if (barbKeys.has(`${s.slug}::${norm(it.item)}`)) leadsTrue++;
+// The evidence: every Barb finding with Kev's verdict and the credit each score gave it, then
+// every lead Barb did not confirm.
+console.log("\nBarb's findings:");
+for (const { f, it, verdict, catch: k, hold } of r.findings) {
+  console.log(`  ${verdict.padEnd(13)} catch ${k} hold ${hold ?? "-"}  ${f.skill} — ${f.checklistItem} @ ${at(f)}` +
+    (it?.p != null ? ` (p=${it.p})` : ""));
 }
-
-const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "n/a");
-console.log(`Full Barb findings:        ${barb.length}`);
-console.log(`Caught (lead or unsure):   ${caught.length} (${pct(caught.length, barb.length - unmatched.length)})`);
-console.log(`  cited range holds line:  ${located.length}`);
-console.log(`MISSED (Kev said clear):   ${missed.length}`);
-console.log(`Set aside as not-checkable:${renderOnly.length}`);
-console.log(`MISSED (skill skipped):    ${skippedMiss.length}`);
-console.log(`Leads that were real:      ${leadsTrue}/${leads} (${pct(leadsTrue, leads)})`);
-if (unmatched.length) console.log(`Unmatched items:           ${unmatched.length} (checklist text differs — check skill versions)`);
-for (const { f, it } of missed) console.log(`  missed: ${f.skill} — ${f.checklistItem} @ ${f.file}:${f.line} (p=${it.p})`);
+for (const { f } of r.unmatched) console.log(`  unmatched     ${f.skill} — ${f.checklistItem} @ ${at(f)}`);
+const unconfirmed = r.leads.filter((l) => !l.confirmed);
+if (unconfirmed.length) {
+  console.log("\nLeads Barb did not confirm:");
+  for (const { skill, it } of unconfirmed) console.log(`  ${skill} — ${it.item} @ ${it.where ?? "screen-wide"} (p=${it.p})`);
+}

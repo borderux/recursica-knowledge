@@ -18,7 +18,7 @@ designer sees a screen.
 
 | Barb                      | kev                                                                                                                                                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Manifest picks the skills | Same script, same output, from the knowledge MCP server. Never judged.                                                                                                                           |
+| Manifest picks the skills | Same script, same output, from the knowledge MCP server. Never judged.                                                                                                                          |
 | One `checker` per skill   | Code splits the screen into line-numbered chunks. Kev-engine answers one yes/no per checklist item per chunk. A second pass asks, over the whole screen, whether something required is missing. |
 | `feisty` refutes findings | Not replaced. Anything likely is reported as a **lead**, not a finding. Full Barb confirms.                                                                                                     |
 | `file:line`               | A line range (the chunk). Full Barb pins the line.                                                                                                                                              |
@@ -88,8 +88,30 @@ Run full Barb and kev on the same screens, save Barb's surviving findings as
 node eval.mjs --kev kev.json --barb barb.json
 ```
 
-**MISSED** is the number that matters: real violations Kev called clear. Lower `KEV_PASS`
-until it's zero on a handful of screens.
+The eval prints three scores from 0 to 1. The counts behind each score sit beside the score as
+context. A finding whose checklist text differs between the two runs is unmatched: the eval lists
+the finding and leaves the finding out of every score.
+
+| Score | What the score measures                         | Credit for each item                                                                                                                    |
+| ----- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| hold  | Share of Barb's findings that Kev did not clear | lead 1, unsure 1, clear 0, skill skipped 0. A not-checkable finding is left out, because Kev's report lists the finding as not checked. |
+| catch | Share of Barb's findings that Kev led on        | lead 1, unsure 0.5, clear 0, skill skipped 0, not-checkable 0                                                                           |
+| quiet | Share of Kev's leads that Barb confirmed        | a confirmed lead 1, a lead Barb did not confirm 0                                                                                       |
+
+**Hold decides whether Kev is safe to lean on.** A hold below 1 means a first pass let a real
+violation through. Kev is safe only when hold is 1 on every screen of a handful, and the eval
+prints SAFE or NOT SAFE for each screen. Below 1, the eval lists each finding Kev let through:
+
+- For a finding Kev said clear, lower `KEV_PASS`.
+- For a finding in a skipped skill, lower `KEV_APPLIES`.
+
+**An unsure item earns half credit in catch.** Kev's report lists an unsure item and does not
+clear the item, but the report does not mark the item as likely. Half is a guess, like
+`KEV_FLAG` and `KEV_PASS`, and `UNSURE_CREDIT` in `src/score.mjs` sets the value.
+
+A score with no item behind the score prints `n/a`, and a screen with no hold score is never
+safe. The eval also lists every Barb finding with Kev's status and credit, and every lead Barb
+did not confirm, so each score traces to named checklist items.
 
 ## Cost
 

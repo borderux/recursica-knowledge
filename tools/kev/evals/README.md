@@ -8,17 +8,24 @@ node bin/kev.mjs --json --root <app> <app>/<screen> > kev.json
 node eval.mjs --kev kev.json --barb evals/<screen>.barb.json
 ```
 
-The number that matters is **MISSED (Kev said clear)**. The second is how many leads were real.
+The score that matters is **hold**: the share of Barb's findings that Kev did not clear. Kev is
+safe to lean on only when hold is 1 on every screen. **Catch** gives an unsure item half credit,
+and **quiet** is the share of Kev's leads that Barb confirmed. `../README.md`, "Before trusting
+it: eval", gives each formula.
 
 ## Results so far
 
 Kev-engine: `jaredpalmer/kev-4b` on a 16 GB RTX 5070 Ti. Screens from the builder's prototype repo.
 
-| Screen                    | Lines | Barb run                | Barb findings | Kev lead | Kev unsure | Missed | Leads real |
-| ------------------------- | ----- | ----------------------- | ------------- | -------- | ---------- | ------ | ---------- |
-| delivery-customer-profile | 214   | single-pass¹            | 2             | 2        | 0          | 0      | 2 / 5      |
-| delivery-customer-profile | 214   | full (checker + feisty) | 4             | 2        | 2          | 0      | 2 / 5      |
-| delivery-manager          | 637   | single-pass¹            | 6             | 0        | 5          | 1      | 0 / 41     |
+Each score runs from 0 to 1. The counts to the right of the scores are context.
+
+| Screen                    | Lines | Barb run                | Hold | Catch | Quiet | Barb findings | Kev lead | Kev unsure | Missed | Leads real |
+| ------------------------- | ----- | ----------------------- | ---- | ----- | ----- | ------------- | -------- | ---------- | ------ | ---------- |
+| delivery-customer-profile | 214   | single-pass¹            | 1.00 | 1.00  | 0.40  | 2             | 2        | 0          | 0      | 2 / 5      |
+| delivery-customer-profile | 214   | full (checker + feisty) | 1.00 | 0.75  | 0.40  | 4             | 2        | 2          | 0      | 2 / 5      |
+| delivery-manager          | 637   | single-pass¹            | 0.83 | 0.42  | 0.00  | 6             | 0        | 5          | 1      | 0 / 41     |
+
+The scores come from the counts in the same table row. No screen had a not-checkable finding.
 
 ¹ Before the Hermes delegation cap was lifted (see `agents/barb/runtime/hermes.md`), so these
 findings were never challenged by feisty. The full-review row is the trustworthy one.
