@@ -27,6 +27,8 @@
 //   - Each morning, the cluster's channel gets a summary of this computer's backups and restore
 //     tests, and of any job that didn't run on time (daily-summary.mjs). On the control computer,
 //     the summary adds the note of each program with health_report in site.json.
+//     The control computer's summary also lists each GitHub App, gateway key and fine-grained
+//     token, and flags each one that needs a person (key-inventory.mjs).
 //   - On the control computer, each program with health_report gets each finished day's usage in
 //     its own state folder: the spend log's lines, the usage samples and the gateway's caps
 //     (usage-export.mjs).
@@ -252,7 +254,10 @@ async function main() {
       .catch((e) => console.error(`usage export: ${e.message}`));
   }
   const { dailySummary } = await import("./daily-summary.mjs");
-  await dailySummary({ env, state, post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text), services: control ? healthServices(site) : [], tz }).catch((e) => console.error(`daily summary: ${e.message}`));
+  // On the control computer, the summary adds the key and app inventory (key-inventory.mjs).
+  const { keyInventory } = await import("./key-inventory.mjs");
+  const inventory = control ? () => keyInventory({ site, ccDir: stackDir(env.OWNER_HOME), tz }) : null;
+  await dailySummary({ env, state, post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text), services: control ? healthServices(site) : [], inventory, tz }).catch((e) => console.error(`daily summary: ${e.message}`));
   // The kit checkout follows main. The step runs last, so the update job loads no module from the new commit.
   if (followsMain(site)) {
     await followStep({ env, site, control, stacks, chat, state, kitRepo }).catch((e) => console.error(`kit follows main: ${e.message}`));

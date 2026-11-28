@@ -17,6 +17,10 @@
 // the note, so the text is untrusted: it is cut to 1,500 characters, and no mention or link in it
 // pings anyone. A note for another day, a note older than 36 hours, or a file that doesn't parse
 // adds nothing.
+//
+// On the control computer, the summary also gets the key and app inventory (key-inventory.mjs): each
+// GitHub App, gateway key and fine-grained token, and each one that needs a person. A computer with no
+// jobs still posts the inventory. An inventory that fails adds one line saying so, and the rest posts.
 import fs from "node:fs";
 import { STATUS_DIR, readStatuses } from "../kit/job-status.mjs";
 import { clusterTz } from "./actions.mjs";
@@ -112,24 +116,35 @@ export function readNote(service, day, now) {
 /** A note's lines in the summary. */
 export const noteText = (n) => `*Note from ${n.name} for ${n.day}:*\n${n.text}`;
 
+/** The inventory's section, or one line saying it failed. Never throws. */
+export async function inventoryText(inventory) {
+  try { return (await inventory()) || null; } catch (e) {
+    return `:warning: *Keys and apps:* the check failed (${cleanNote(e?.message ?? "no detail").slice(0, 200)}). The rest of the summary is complete.`;
+  }
+}
+
 /**
  * Posts the summary when it is due. state is the updater's state: summaryDay, the last day it
  * posted, and summarySince, when it first ran here. Returns "none", "not due", "posted" or "failed".
  *   services: the programs with health_report (usage-export.mjs healthServices), on the control computer
+ *   inventory: on the control computer, a function that gives the key and app inventory's section
+ *              (key-inventory.mjs keyInventory), or null when there's nothing to list
  *   tz: the cluster's time zone
  */
-export async function dailySummary({ env, state, post, now = Date.now(), dir = STATUS_DIR, installed = (label) => fs.existsSync(`/Library/LaunchDaemons/${label}.plist`), log = (line) => console.log(line), services = [], tz = clusterTz(env) }) {
+export async function dailySummary({ env, state, post, now = Date.now(), dir = STATUS_DIR, installed = (label) => fs.existsSync(`/Library/LaunchDaemons/${label}.plist`), log = (line) => console.log(line), services = [], inventory = null, tz = clusterTz(env) }) {
   const jobs = JOBS.filter((j) => installed(j.label));
-  if (!jobs.length && !services.length) return "none";
+  if (!jobs.length && !services.length && !inventory) return "none";
   if (jobs.length) state.summarySince ??= now;
   const { due, day } = summaryDue(state, now, tz);
   if (!due) return "not due";
   const notes = services.map((s) => readNote(s, addDays(day, -1), now)).filter(Boolean).map(noteText);
-  // Without jobs and without a note, nothing posts, and a note written later this day still posts.
-  if (!jobs.length && !notes.length) return "none";
+  const keys = inventory ? await inventoryText(inventory) : null;
+  // Without jobs, a note or an inventory, nothing posts, and a note written later this day still posts.
+  if (!jobs.length && !notes.length && !keys) return "none";
   const text = [
     ...(jobs.length ? [summaryText({ computer: env.COMPUTER || "this computer", jobs, statuses: readStatuses(dir), now, tz, since: state.summarySince })] : []),
     ...notes,
+    ...(keys ? [keys] : []),
   ].join("\n\n");
   const r = await Promise.resolve()
     .then(() => post(text))

@@ -40,6 +40,7 @@ import { DEFAULT_TOKEN_PORT, hasApps, validateApps, validateDataApp } from "../g
 import { rustdeskErrors, rustdeskSpec } from "../rustdesk/rustdesk.mjs";
 import { DEFAULT_STALL_MINUTES, MODEL_USE_SETTING } from "../gateway/rc-tasks.mjs";
 import { knowledgeErrors } from "./knowledge.mjs";
+import { validateKeyInventory } from "./key-inventory-config.mjs";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -815,7 +816,7 @@ export function validate(site, { cluster } = {}) {
   const ports = ["port", "preview_port", "gateway_port", "github_token_port"].map((k) => t[k]).filter((v) => v !== undefined);
   if (new Set(ports).size !== ports.length) errs.push("site.port, site.preview_port, site.gateway_port and site.github_token_port must all differ");
   // Each agent's GitHub App (github/apps.mjs).
-  errs.push(...validateApps(site), ...validateDataApp(site));
+  errs.push(...validateApps(site), ...validateDataApp(site), ...validateKeyInventory(site));
   if (hasApps(site) && [t.port ?? 8080, t.preview_port ?? 5173, t.gateway_port ?? 4000, (t.gateway_port ?? 4000) + 1].includes(tokenPort(site))) errs.push(`site.github_token_port (${tokenPort(site)}) must differ from the stack's other ports and from site.gateway_port + 1`);
   // Alan opens pull requests only on the stack's own knowledge repo. A client stack that still uses
   // the public knowledge repo gives Alan no app, so no client detail reaches a public pull request.
