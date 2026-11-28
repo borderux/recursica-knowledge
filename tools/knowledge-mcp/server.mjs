@@ -70,10 +70,11 @@ const STARTED = new Date()
 export const EXPORT_FILE = '.knowledge-export.json'
 const SHA = /^[0-9a-f]{40}$/
 
-// The agent prompts agent_prompt serves: the design reviewer's and the designer's, and the review's
-// checkers. Every other agent's prompt is refused, because several of them work on client data and
-// their prompts describe that data's fences.
-export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'feisty']
+// The agent prompts agent_prompt serves: the design reviewer's and the designer's, the review's
+// checkers, and Edie's comparer. The comparer reads only two versions of one knowledge file and
+// touches no client data. Every other agent's prompt is refused, because several of them work on
+// client data and their prompts describe that data's fences.
+export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty']
 
 function logf(...parts) {
   process.stderr.write(`[${SERVER_NAME}] ${parts.join(' ')}\n`)
