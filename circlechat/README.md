@@ -1977,7 +1977,8 @@ snapshots and times, the last two restore tests, and each job that failed or did
 daily job is late after 27 hours, a monthly one after 31 days and 3 hours. A missing summary means
 posting broke. Only the jobs installed on the computer are listed, so a computer without them posts
 none. On the control computer, the summary also adds the note of each program with
-`health_report`, and posts a note even without jobs ("A health report's usage export").
+`health_report`, and posts a note even without jobs ("A health report's usage export"). The control
+computer's summary ends with the key and app inventory ("The key and app inventory").
 
 To test each path with one post:
 
@@ -1985,6 +1986,62 @@ To test each path with one post:
 sudo bash -c 'set -a; . /etc/agent-cluster.conf; . /etc/agent-cluster.env; set +a; node "$KIT/circlechat/cluster/post.mjs" info ":test_tube: Test post through the cluster path"'
 CC_DIR=~/recursica-stack node ~/recursica-knowledge/circlechat/kit/slack.mjs ":test_tube: Test post through the stack path"
 ```
+
+### The key and app inventory
+
+**The control computer's morning summary lists every key the cluster holds** (`cluster/key-inventory.mjs`).
+The section starts with a count of the lines that need a look, then has three groups:
+
+- **GitHub Apps.** Each app the kit runs, from `github_apps` and `data.github_app`, and each app in
+  `key_inventory.github_apps`. A line shows the repos and permissions the app's installation has on
+  GitHub, and the key file's owner and mode.
+- **Gateway keys.** Each handle the gateway knows, with its routes, its caps and the day its key was
+  issued. A program's line also shows its key file's owner and mode.
+- **Fine-grained tokens.** Each token in `key_inventory.tokens`, with its expiry date.
+
+**A line needs a look when:**
+
+- a token expires within 30 days, has expired, or has no expiry date;
+- a key file is missing, is a link, or has another owner or mode than it should;
+- an installation reaches a repo site.json doesn't list, misses one it does, reaches every repo of its
+  account, has other permissions than site.json gives it, or is suspended;
+- the gateway holds a key for a handle its config no longer has;
+- GitHub can't be asked.
+
+**The owner and mode each key file should have:**
+
+| Key file | Owner | Mode |
+|---|---|---|
+| A kit app's key, `/var/lib/agent-stacks/github-apps/<stack>/<agent>.pem` | root | 0600 |
+| A program's gateway key file | the program's account | 0400 |
+| A file in `key_inventory` | the entry's `owner` | the entry's `mode` |
+
+**No secret is printed, logged or posted.** The updater reads an app's key only to sign in to GitHub.
+To list an installation's repos, the updater asks for a token with Metadata read and nothing else, and
+revokes the token after the list. The summary shows no key, token or hash.
+
+**GitHub has no API that lists a person's fine-grained tokens, so site.json names each one.** Copy the
+expiry date GitHub shows when the token is made:
+
+```json
+"key_inventory": {
+  "github_apps": [{ "name": "reader", "slug": "acme-reader", "app_id": 1, "installation_id": 2,
+                    "repos": ["acme/notes"], "permissions": { "contents": "read" },
+                    "key": "/opt/example/reader.pem", "owner": "_example", "mode": "0400" }],
+  "tokens": [{ "name": "example-cli", "expires": "2027-01-31", "used_by": "gh on the control computer" }]
+}
+```
+
+- **`expires: null`** marks a token with no expiry date. The summary flags it every day.
+- **`file`, with `owner` and `mode`,** names a file that holds the token alone. The updater then checks
+  the file, and asks GitHub for the token's real expiry date. The updater sends the file's text only
+  when the text has a fine-grained token's form, `github_pat_…`, and only to `api.github.com`. A date
+  that differs from site.json gets a line saying so.
+- **The config check refuses** a key or token file that its group or others can read, and an entry for
+  one of the kit's own apps.
+
+After a new token, change its date in site.json through the stacks repo. After a new app, add it to
+`key_inventory.github_apps`, unless the kit runs it.
 
 ### A session for a program outside the server
 
