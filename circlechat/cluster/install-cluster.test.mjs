@@ -92,7 +92,9 @@ test("install-cluster.sh restarts nothing while a model run is live, and goes on
     assert.match(r.stderr, /^A model run is live, so install-cluster\.sh restarts nothing:$/m, system);
     assert.match(r.stderr, /RECURSICA_IGNORE_LIVE_RUNS=1/, system);
     assert.doesNotMatch(s.calls(), /^(sudo|nft|pfctl|launchctl|systemctl) /m, `${system}: no rule loaded and no service changed`);
-    const go = s.run({ RECURSICA_IGNORE_LIVE_RUNS: "1" });
+    // KIT_HOLD_NETWORK=1 holds the firewall step, as the test above does: on a Linux runner the Darwin
+    // case would read the Mac's /etc/pf.conf, which only a Mac has. This test is about the live run.
+    const go = s.run({ RECURSICA_IGNORE_LIVE_RUNS: "1", KIT_HOLD_NETWORK: "1" });
     assert.equal(go.status, 0, `${system}: ${go.stdout}${go.stderr}`);
     assert.match(go.stderr, /^RECURSICA_IGNORE_LIVE_RUNS=1: install-cluster\.sh goes on, though a model run is live:$/m, system);
     assert.ok(s.calls().split("\n").some((l) => l.startsWith("sudo tee") && l.includes("cluster-agent")), `${system}: the cluster agent installs with the override`);
