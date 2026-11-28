@@ -2,6 +2,9 @@
 // the rest are fixed words, as in scripts/lib/skill-sections.mjs. Kev runs on its own and does not
 // import from scripts/, so the headings are repeated here.
 export const UNCOVERED_HEADING = "Open questions";
+// The last block of a checklist may be a sub-list under this sub-heading. Its items are about how
+// the design was made, such as what the user confirmed, and no screen's code can show them.
+export const CONFIRMED_HEADING = "### Confirmed with the user, not in the code";
 // The inventory is the section headed "Variants".
 export const INVENTORY = Symbol("inventory");
 
@@ -27,16 +30,32 @@ export function section(text, heading) {
   return next === -1 ? text.slice(from) : text.slice(from, next);
 }
 
-// Checklist items are "- [ ] ..." with indented continuation lines.
-export function checklistItems(text) {
+// Checklist items are "- [ ] ..." with indented continuation lines: `{ text, confirmed }`, where
+// `confirmed` marks an item under CONFIRMED_HEADING. scripts/check-skill-structure.mjs keeps that
+// sub-list at the end of the checklist, so every item after the sub-heading is in the sub-list.
+export function checklist(text) {
   const body = section(text, "Pre-flight checklist");
   if (!body) return [];
   const items = [];
+  let confirmed = false;
   for (const line of body.split("\n")) {
-    if (/^- \[ \]\s/.test(line)) items.push(line.replace(/^- \[ \]\s+/, "").trim());
-    else if (items.length && /^\s+\S/.test(line)) items[items.length - 1] += " " + line.trim();
+    if (line.trimEnd() === CONFIRMED_HEADING) confirmed = true;
+    else if (/^- \[ \]\s/.test(line)) items.push({ text: line.replace(/^- \[ \]\s+/, "").trim(), confirmed });
+    else if (items.length && /^\s+\S/.test(line)) items[items.length - 1].text += " " + line.trim();
   }
   return items;
+}
+
+// Every checklist item's text, the confirmed sub-list included.
+export function checklistItems(text) {
+  return checklist(text).map((item) => item.text);
+}
+
+// The indexes into `checklistItems` of the items Kev asks the engine about. Kev sets aside each
+// item under CONFIRMED_HEADING without a question, the way it sets aside an item the "checkable
+// from source" question rejects.
+export function askable(items) {
+  return items.flatMap((item, i) => (item.confirmed ? [] : [i]));
 }
 
 // A compact version of the skill for per-chunk questions.
@@ -54,12 +73,14 @@ export function brief(text, sections, cap) {
 export function loadSkill({ slug, path, text }) {
   const uncovered = section(text, UNCOVERED_HEADING);
   const desc = (text.match(/^description:\s*(.+)$/m) ?? [])[1] ?? slug;
+  const list = checklist(text);
   return {
     slug,
     path,
     text,
     description: desc.trim(),
-    items: checklistItems(text),
+    items: list.map((item) => item.text),
+    askable: askable(list),
     uncovered: uncovered ? uncovered.trim() : null,
   };
 }

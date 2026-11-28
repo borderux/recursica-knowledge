@@ -61,12 +61,16 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
         return { skill, items: [], error: "no pre-flight checklist — a gap in the corpus, not a pass" };
       }
       const questions = (make, idx) => Object.fromEntries(idx.map((i) => [qid(i), make(skill.items[i])]));
-      const allIdx = skill.items.map((_, i) => i);
 
-      // 2. Set aside items code can't decide (browser-only, or about process). Depends only on
-      //    the item text, so it caches across every screen.
-      const checkP = await engine.nouls({ skill: skill.slug }, questions(checkableFromSource, allIdx));
-      const codeIdx = allIdx.filter((i) => checkP[qid(i)] >= config.checkable);
+      // 2. Set aside items code can't decide (browser-only, or about process). Items under the
+      //    checklist's "Confirmed with the user, not in the code" sub-heading are set aside with
+      //    no question. The rest are asked about, by item text only, so the answer caches across
+      //    every screen.
+      const askIdx = skill.askable;
+      const checkP = askIdx.length
+        ? await engine.nouls({ skill: skill.slug }, questions(checkableFromSource, askIdx))
+        : {};
+      const codeIdx = askIdx.filter((i) => checkP[qid(i)] >= config.checkable);
 
       // 3. Does any unit break the item? Keep the worst unit as the citation.
       const mine = unitsFor(skill);

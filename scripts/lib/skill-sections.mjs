@@ -9,6 +9,13 @@ export const LOAD_HEADING = "Related skills";
 export const IF_USED_HEADING = "### Only if used on the same screen";
 export const UNCOVERED_HEADING = "Open questions";
 export const CHECKLIST_HEADING = "Pre-flight checklist";
+/**
+ * The sub-heading of the last block in `## Pre-flight checklist`. The items under the sub-heading
+ * are about how the design was made: what the user confirmed or asked, the object map, where a
+ * decision came from. No screen's code can show them, so a code check such as Kev sets them aside.
+ * The items are still checklist items, and every count of a skill's items counts them.
+ */
+export const CONFIRMED_HEADING = "### Confirmed with the user, not in the code";
 
 /** The nine sections of a component skill, in order. */
 export const COMPONENT_ROLES = [
