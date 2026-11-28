@@ -19,6 +19,7 @@ import {
   cells,
   checkAll,
   checkLoadLinks,
+  checkConfirmedList,
   COMPONENT_ROLES,
 } from "./check-skill-structure.mjs";
 
@@ -198,4 +199,89 @@ test("Related skills: a link, a stray heading, and a design-rules skill under 'o
     "## Related skills\n\n- [`recursica-skill-forms`](../forms/SKILL.md) — why.\n\n### Maybe\n\n### Only if used on the same screen\n\n- `recursica-skill-tables` — rules.\n";
   const messages = checkLoadLinks(bad, comps).map((p) => p.message);
   assert.equal(messages.length, 3, messages.join("\n"));
+});
+
+const CONFIRMED = "### Confirmed with the user, not in the code";
+/** A skill whose checklist ends with `tail`, and an Open questions section before the checklist. */
+const withChecklist = (tail, after = "") =>
+  `## Open questions\n\n- Count limits.\n\n## Pre-flight checklist\n\nCheck every item.\n\n- [ ] Each badge shows a status.\n\n${tail}${after}`;
+const messages = (text) => checkConfirmedList(text).map((p) => p.message);
+
+test("confirmed sub-list: a checklist without the sub-list, and one ending with it, pass", () => {
+  assert.deepEqual(messages(withChecklist("")), []);
+  assert.deepEqual(
+    messages(
+      withChecklist(
+        `${CONFIRMED}\n\n- [ ] The user confirmed the object map.\n- [ ] Each label came from the user,\n  not from a guess.\n`,
+      ),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    messages(
+      withChecklist(
+        `${CONFIRMED}\n\n- [ ] The user confirmed the object map.\n`,
+        "\n## Notes\n\nText.\n",
+      ),
+    ),
+    [],
+  );
+});
+
+test("confirmed sub-list: outside the checklist, it is refused", () => {
+  const text = `## Rules\n\n${CONFIRMED}\n\n- [ ] The user confirmed the object map.\n\n${withChecklist("")}`;
+  const [p, ...rest] = checkConfirmedList(text);
+  assert.equal(rest.length, 0);
+  assert.equal(p.line, 3);
+  assert.match(p.message, /is outside `## Pre-flight checklist`/);
+});
+
+test("confirmed sub-list: with no items, it is refused", () => {
+  assert.match(
+    messages(withChecklist(`${CONFIRMED}\n`)).join("\n"),
+    /has no `- \[ \]` items/,
+  );
+  assert.match(
+    messages(withChecklist(`${CONFIRMED}\n\n- A plain bullet.\n`)).join("\n"),
+    /has no `- \[ \]` items/,
+  );
+});
+
+test("confirmed sub-list: other content after the items in the checklist is refused", () => {
+  for (const after of [
+    "\nCheck these with the user.\n",
+    "\n- [x] A ticked item.\n",
+    "\n```\ncode\n```\n",
+    "\n### More items\n\n- [ ] One more.\n",
+  ]) {
+    const text = withChecklist(
+      `${CONFIRMED}\n\n- [ ] The user confirmed the object map.\n${after}`,
+    );
+    assert.match(
+      messages(text).join("\n"),
+      /other content follows the items/,
+      JSON.stringify(after),
+    );
+  }
+});
+
+test("confirmed sub-list: twice in one checklist is refused", () => {
+  const item = "\n\n- [ ] The user confirmed the object map.\n\n";
+  const text = withChecklist(`${CONFIRMED}${item}${CONFIRMED}${item}`);
+  assert.match(messages(text).join("\n"), /appears more than once/);
+});
+
+test("confirmed sub-list: another sub-heading in the checklist is refused", () => {
+  const text = withChecklist(
+    "### Confirmed with the user\n\n- [ ] The user confirmed the object map.\n",
+  );
+  assert.match(
+    messages(text).join("\n"),
+    /unexpected heading in `## Pre-flight checklist`/,
+  );
+});
+
+test("confirmed sub-list: the heading inside a code block is not a heading", () => {
+  const text = `## Rules\n\n\`\`\`\n${CONFIRMED}\n\`\`\`\n\n${withChecklist("")}`;
+  assert.deepEqual(messages(text), []);
 });

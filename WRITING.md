@@ -26,6 +26,8 @@ Never address the reader. Give an instruction in the imperative, and state a rul
 
 **A checklist item names what a reviewer can see.** Use the words a designer uses, not a vague passive like "that is stated". Items about the open questions take one form: "Open questions were asked about, not decided: …"
 
+**A checklist item about how the design was made goes in the checklist's last sub-list.** Such an item names what the user confirmed or asked, the object map, or where a decision came from. No screen's code can show the item. Put the sub-list at the end of "Pre-flight checklist", under the heading "Confirmed with the user, not in the code". Move each item into the sub-list word for word. A code review, such as Kev, sets the sub-list aside.
+
 **An agent's identity line is the one exception**, such as "You are Betty, the designer agent for Recursica." The identity line is the only sentence in an agent's instructions that may start with "You".
 
 Quoted interface copy keeps the exact interface wording, such as a button label `Save your changes`.
@@ -139,7 +141,7 @@ Write the definition in brackets after the term: "a tab stop (a place the Tab ke
 ### 8. Headings, emphasis, lists and tables
 
 - **A heading is a short noun phrase with no pronoun.** Write "## Related skills", not "## Skills to read with this one". Write "## Rules", not "## Rules for using it".
-- **Component skills use the same headings, in order:** "When to use a button", "When not to use a button", "Variants", "Rules", "Accessibility", "Styling set by tokens", "Related skills", "Open questions", "Pre-flight checklist". Only the first two name the component.
+- **Component skills use the same headings, in order:** "When to use a button", "When not to use a button", "Variants", "Rules", "Accessibility", "Styling set by tokens", "Related skills", "Open questions", "Pre-flight checklist". Only the first two name the component. The checklist may end with the sub-heading "Confirmed with the user, not in the code".
 - **Write headings in sentence case.**
 - **Bold the rule sentence** that opens a paragraph, and nothing else in the paragraph.
 - **Write NEVER, MUST and MUST NOT in capitals** only for hard rules with no exceptions.

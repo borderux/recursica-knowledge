@@ -36,7 +36,8 @@ It never hands full Barb a list of skills to check. Barb's own rules reject a na
 2. Design-rules skills are dropped if no file on the screen builds what they cover
    (`KEV_APPLIES`, lenient). Component skills always stay: an import matched them.
 3. Items code can't decide (browser-only, or about process like "the test was applied") are set
-   aside (`KEV_CHECKABLE`). Cached per item, so it's asked once ever.
+   aside (`KEV_CHECKABLE`). Cached per item, so it's asked once ever. Items under the checklist's
+   `### Confirmed with the user, not in the code` sub-heading are set aside without a question.
 4. Each remaining item is asked per file (whole files up to `KEV_FILE_MAX_LINES`, chunks
    beyond), then once over the whole screen for anything missing.
 

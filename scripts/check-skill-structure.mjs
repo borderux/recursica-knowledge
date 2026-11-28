@@ -17,7 +17,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import {
+  CHECKLIST_HEADING,
   COMPONENT_ROLES,
+  CONFIRMED_HEADING,
   IF_USED_HEADING,
   LOAD_HEADING,
   h2s,
@@ -223,6 +225,76 @@ export function checkLoadLinks(text, components) {
   return problems;
 }
 
+/**
+ * The "confirmed with the user" sub-list: items no screen's code can show, which a code check sets
+ * aside. Kev reads the items after the sub-heading up to the next `## ` heading, so the sub-list
+ * must be the last block of `## Pre-flight checklist`, hold at least one `- [ ]` item, and appear
+ * once. Anywhere else, the heading would set aside items that are not in the checklist, or leave
+ * set-aside items in the checklist. A sub-heading in the checklist with other words is refused too,
+ * because a misspelled sub-heading sets aside nothing.
+ */
+export function checkConfirmedList(text) {
+  const raw = text.split("\n");
+  const lines = withoutCode(raw);
+  const heads = h2s(text);
+  const checklist = heads.find((h) => h.title === CHECKLIST_HEADING);
+  // Indexes into `lines`: the checklist's body runs from the line after its heading to the line
+  // before the next `## ` heading.
+  const from = checklist ? checklist.line : -1;
+  const next = checklist && heads.find((h) => h.line > checklist.line);
+  const to = next ? next.line - 1 : lines.length;
+  const inChecklist = (i) => checklist && i >= from && i < to;
+  const problems = [];
+  const at = [];
+  lines.forEach((l, i) => {
+    const heading = l.trimEnd();
+    if (heading === CONFIRMED_HEADING) {
+      if (inChecklist(i)) at.push(i);
+      else
+        problems.push({
+          line: i + 1,
+          message: `\`${CONFIRMED_HEADING}\` is outside \`## ${CHECKLIST_HEADING}\` — the sub-list belongs only at the end of that section`,
+        });
+    } else if (inChecklist(i) && /^#{3,6} /.test(heading)) {
+      problems.push({
+        line: i + 1,
+        message: `unexpected heading in \`## ${CHECKLIST_HEADING}\` — the only one allowed is \`${CONFIRMED_HEADING}\``,
+      });
+    }
+  });
+  for (const i of at.slice(1))
+    problems.push({
+      line: i + 1,
+      message: `\`${CONFIRMED_HEADING}\` appears more than once — put every such item in one sub-list`,
+    });
+  if (!at.length) return problems;
+  let items = 0;
+  let inItem = false;
+  // Raw lines here, so a block of code after the items counts as other content.
+  for (let i = at[0] + 1; i < to; i++) {
+    const l = raw[i];
+    if (at.includes(i) || !l.trim()) continue;
+    if (/^- \[ \]\s/.test(l)) {
+      items++;
+      inItem = true;
+    } else if (inItem && /^\s+\S/.test(l)) {
+      continue;
+    } else {
+      problems.push({
+        line: i + 1,
+        message: `other content follows the items under \`${CONFIRMED_HEADING}\` — the sub-list must be the last block of \`## ${CHECKLIST_HEADING}\`, holding only \`- [ ]\` items`,
+      });
+      break;
+    }
+  }
+  if (!items)
+    problems.push({
+      line: at[0] + 1,
+      message: `\`${CONFIRMED_HEADING}\` has no \`- [ ]\` items — remove the empty sub-heading`,
+    });
+  return problems;
+}
+
 /** Cells in a table row as GitHub splits them: on every pipe not escaped with a backslash. */
 export function cells(row) {
   const parts = row
@@ -301,6 +373,7 @@ export function checkAll({ skills = SKILLS } = {}) {
         ? [...checkComponentShape(text), ...checkLoadLinks(text, components)]
         : []),
       ...checkReferences(text, file, slugs),
+      ...checkConfirmedList(text),
       ...checkTables(text),
     ];
     for (const p of found)
@@ -322,6 +395,6 @@ if (
     process.exit(1);
   }
   console.log(
-    `✓ ${skills} skills: frontmatter, component sections, references, and tables.`,
+    `✓ ${skills} skills: frontmatter, component sections, references, checklist sub-lists, and tables.`,
   );
 }
