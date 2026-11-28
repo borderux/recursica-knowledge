@@ -330,11 +330,15 @@ test('skill_text returns the whole SKILL.md, frontmatter included', async () => 
 })
 
 test('agent_prompt serves only the allowed agents', async () => {
-  assert.deepEqual(AGENT_PROMPTS, ['barb', 'betty', 'checker', 'feisty'])
-  const ok = await callTool('agent_prompt', { name: 'checker' })
-  assert.equal(ok.structuredContent.path, 'portable/claude-code/agents/checker.md')
-  assert.equal(ok.structuredContent.text, fs.readFileSync(path.join(REPO, 'portable/claude-code/agents/checker.md'), 'utf8'))
-  for (const name of ['claire', '../checker', 'janice']) {
+  assert.deepEqual(AGENT_PROMPTS, ['barb', 'betty', 'checker', 'comparer', 'feisty'])
+  for (const name of ['checker', 'comparer']) {
+    const ok = await callTool('agent_prompt', { name })
+    assert.equal(ok.isError, undefined, name)
+    assert.equal(ok.structuredContent.path, `portable/claude-code/agents/${name}.md`)
+    assert.equal(ok.structuredContent.text, fs.readFileSync(path.join(REPO, `portable/claude-code/agents/${name}.md`), 'utf8'))
+  }
+  // Edie dispatches the comparer, and Edie's own prompt is still refused.
+  for (const name of ['claire', '../checker', 'janice', 'edie', '../comparer']) {
     const no = await callTool('agent_prompt', { name })
     assert.equal(no.isError, true, name)
     assert.match(no.content[0].text, /no prompt served/)
