@@ -1,8 +1,6 @@
 ---
-name: comparer
-description: Compares an old and a new version of one Recursica knowledge file and lists every rule the new version lost, narrowed, widened, made stronger, made weaker or added. Dispatched by Edie after each rewrite. Reads only and never edits, so no edit can remove a finding before a person sees the finding.
-tools: Read, Grep, Glob
 targets: claude-code
+<!-- platform:front-matter -->
 ---
 
 <!-- platform:role-line -->
