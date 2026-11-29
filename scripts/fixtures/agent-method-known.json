@@ -11,16 +11,6 @@
     "GitHub": 4,
     "path": 2
   },
-  "agents/barb/SKILL.md": {
-    "Kev": 9,
-    "MCP": 1,
-    "path": 2,
-    "script file": 2,
-    "snake_case name": 1
-  },
-  "agents/barb/SKILL.recursicachat.md": {
-    "Kev": 6
-  },
   "agents/betty/SKILL.md": {
     "BigQuery": 1,
     "Drive": 2,

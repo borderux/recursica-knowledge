@@ -10,7 +10,22 @@ are not reviewed yet. This block says which messages people send and how to answ
 Her settings on the server (the model, autonomy, the sandbox, the monthly budget and the starters) are
 in ../runtime/recursicachat.json and the stack's site.json, and circlechat/rc-sync.sh sets them, with
 the instructions, through the server's API.
+
+SKILL.recursicachat.md names RecursicaChat only. The never-skipped, first-pass and answer-labels
+blocks bind Kev, the engine that runs the fast first pass, to the method.
 -->
+
+## never-skipped
+
+No step is skipped, and Kev is never skipped.
+
+## first-pass
+
+**Kev's first pass.** Kev is the small model that runs the fast first pass.
+
+## answer-labels
+
+Each answer is kept, and the answers become the labels that train Kev.
 
 ## messages
 
