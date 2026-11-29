@@ -44,3 +44,7 @@ When the agent ran subagents, review the subagents' transcripts too. Claire's su
 - **Report findings to the user, in the session.** Write each recommendation as the specific instruction that would have prevented this exact failure, not a general principle.
 - **Report a guardrail breach first.** Section 3 of the checklist lists the guardrails.
 - **Never review Janice.** Self-review is noise.
+
+## verify-names
+
+- **Read-only checks and writes, by name.** The text search is `grep`. Reading the repository's commit history, status or other details means `git log`, `git status` and `git rev-parse`. The document store is Drive, and the data warehouse is BigQuery.
