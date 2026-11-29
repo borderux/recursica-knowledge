@@ -89,6 +89,8 @@ Quoted interface copy keeps the exact interface wording, such as a button label 
 
 **Standard HTML and ARIA names are allowed in accessibility rules**, such as `button`, `div`, `span`, `href` and `aria-label`. HTML and ARIA are web standards, not a library, and a reviewer can check a rule that names the element.
 
+**Agent instructions describe the agent's method, never the platform the agent runs on.** An agent's `SKILL.md`, a per-target `SKILL.<target>.md` and a subagent's `SKILL.md` say what the agent does and in what order. Put a data store, a document service, an agent platform, a tool name, a data fence, a path, a script or a model in the agent's `platform/*.md` fragments or `runtime/*.json`, or in harness code. Write "Save each finding before writing the write-up", not "Call `write_finding` before writing the Drive document". A per-target body, such as `SKILL.recursicachat.md`, may name the one platform the body is built for. `npm run agents:terms:check` holds agents to this rule, and `AGENT.md` describes the check.
+
 **Skills never state a project's variants or options as fixed facts.** A designer can add, rename or remove variants and options in Theme Forge, so each project can differ. Describe an option by role, such as "the primary style" or "the smaller size", and give the standard UI kit name only as an example. Tell the agent to get the project's list from the knowledge MCP server.
 
 **Never say that a component from another design system does not exist.** Recursica has one name for each component, and another system's name maps to a Recursica component. Write the Recursica component to use: "Build every pill as a chip or a badge", not "Recursica has no pill component". The design router holds the table of other systems' names.
