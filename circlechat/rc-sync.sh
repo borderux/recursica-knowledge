@@ -78,6 +78,12 @@ major="$("$RC_NODE" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo
 [ "$major" -ge 24 ] || { echo "The server's CLI needs Node 24 or newer, and $RC_NODE is Node $major. Set recursicachat.node in site.json to a Node 24."; exit 2; }
 
 . "$HERE/kit/rc-cli.sh"
+# shellcheck source=circlechat/kit/lib.sh
+. "$HERE/kit/lib.sh"
+# The server restarts an agent when the agent's model or sandbox changes, and a new key changes the
+# agent's provider. A live model run stops the sync here, before any change; the next hourly sync
+# tries again. --check changes nothing, so it runs (kit/lib.sh live_runs_check).
+[ -n "$CHECK" ] || live_runs_check rc-sync.sh as_owner
 
 # Not root: sudo asks for the password once, here, before any output.
 [ "$(id -u)" = 0 ] || sudo -v

@@ -55,6 +55,10 @@ require_kit "$HERE/.."
 [ -f "$SITE" ] || { echo "No $SITE. Copy circlechat/site.example.json there and fill it in."; exit 1; }
 command -v docker >/dev/null || { echo "Docker is not installed (Linux: Docker Engine; macOS: Colima or OrbStack)."; exit 1; }
 command -v node >/dev/null   || { echo "Node 20+ is not installed."; exit 1; }
+# Every mode restarts a service: the model gateway at least, and in the full setup Colima, Ollama,
+# the knowledge server, the jobs and the agents. A live model run stops the setup here, before
+# anything changes (kit/lib.sh live_runs_check).
+live_runs_check setup-host.sh
 
 # The control computer's Ollama server from site.json (kit/render.mjs ollamaService): "port", or
 # "env" for the server's settings, one NAME=value on each line.

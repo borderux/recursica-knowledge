@@ -26,7 +26,9 @@ function sandbox(site, { tenant, system, dockerContext = "default", layout = "ne
   const cc = tenant ? path.join(home, "tenants", tenant, layout === "old" ? "circlechat" : "stack") : path.join(home, own);
   fs.mkdirSync(cc, { recursive: true });
   fs.writeFileSync(path.join(cc, "site.json"), JSON.stringify(site));
-  const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, ...(tenant ? { TENANT: tenant } : {}) };
+  // RECURSICA_RUNS_DIR: an empty folder of live-run markers, so a live run on the computer that runs
+  // the tests never stops a setup here.
+  const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, RECURSICA_RUNS_DIR: path.join(home, "runs"), ...(tenant ? { TENANT: tenant } : {}) };
   // The cluster's own site.json, which a client or demo stack's computers are checked against.
   if (tenant) { fs.mkdirSync(path.join(home, own), { recursive: true }); fs.writeFileSync(path.join(home, own, "site.json"), JSON.stringify(example)); }
   const run = (script, ...args) => spawnSync("bash", [path.join(here, script), ...args], { env, encoding: "utf8", cwd: home });
@@ -160,6 +162,27 @@ test("setup-host moves an old ANTHROPIC_API_KEY out of .env, and stops on anothe
   const again = s.run("setup-host.sh", "--secrets-only");
   assert.notEqual(again.status, 0);
   assert.match(again.stdout, /XAI_API_KEY is in .*\.env, which holds no cloud key/);
+});
+
+// A service's live model run, which a restart would cut short (kit/live-runs.mjs). The marker names
+// this test's own process, which runs.
+test("setup-host restarts nothing while a model run is live, names the run and the override, and goes on with the override", () => {
+  const s = sandbox(example);
+  const runs = path.join(s.home, "runs");
+  fs.mkdirSync(runs);
+  fs.writeFileSync(path.join(runs, "example-review.live"), JSON.stringify({ service: "example-review", pid: process.pid, startedAt: "2026-11-28T20:00:00Z", what: "a review of one screen", host: os.hostname() }));
+  for (const mode of ["--secrets-only", "--upgrade"]) {
+    const r = s.run("setup-host.sh", mode);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /^A model run is live, so setup-host\.sh restarts nothing:$/m);
+    assert.match(r.stderr, /^ {2}- example-review: a review of one screen, since 2026-11-28T20:00:00\.000Z \(pid \d+ on /m);
+    assert.match(r.stderr, /RECURSICA_IGNORE_LIVE_RUNS=1/);
+    assert.doesNotMatch(s.calls(), /^docker (rm|run|create|start)/m, `${mode}: no container stopped or started`);
+  }
+  const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "1" }, encoding: "utf8", cwd: s.home });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, /^RECURSICA_IGNORE_LIVE_RUNS=1: setup-host\.sh goes on, though a model run is live:$/m);
+  assert.match(s.calls(), /^docker run -d --name cc-litellm /m, "the gateway restarts with the override");
 });
 
 test("setup-host stops when TENANT and site.tenant disagree", () => {
