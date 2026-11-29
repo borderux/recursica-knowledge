@@ -11,6 +11,11 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const example = JSON.parse(fs.readFileSync(path.join(here, "site.example.json"), "utf8"));
 import { stackSite } from "./kit/stack-site.mjs";
 
+// A missing folder of live-run markers for every script a test runs, so a live run on the computer
+// that runs the tests never stops a setup here (kit/live-runs.mjs). A test with its own folder sets
+// RECURSICA_RUNS_DIR again.
+process.env.RECURSICA_RUNS_DIR = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "setup-runs-")), "none");
+
 // A computer with stand-ins for docker, sudo and the rest.
 //   layout: "new", the stack's folder ~/recursica-stack, or "old", CircleChat 1.x's ~/circlechat
 //   networks: the Docker networks that exist, such as CircleChat 1.x's circlechat_models
@@ -183,6 +188,26 @@ test("setup-host restarts nothing while a model run is live, names the run and t
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stderr, /^RECURSICA_IGNORE_LIVE_RUNS=1: setup-host\.sh goes on, though a model run is live:$/m);
   assert.match(s.calls(), /^docker run -d --name cc-litellm /m, "the gateway restarts with the override");
+});
+
+test("setup-node restarts nothing while a model run is live, and goes on with the override", () => {
+  const s = sandbox(example, { system: "Linux" });
+  fs.writeFileSync(path.join(s.home, ".recursica-node.env"), "JOBD_TOKEN=t\n");
+  const runs = path.join(s.home, "runs");
+  fs.mkdirSync(runs);
+  fs.writeFileSync(path.join(runs, "example-review.live"), JSON.stringify({ service: "example-review", pid: process.pid, startedAt: "2026-11-28T20:00:00Z", what: "a review of one screen", host: os.hostname() }));
+  const run = (extra = {}) => spawnSync("bash", [path.join(here, "setup-node.sh"), "machine-1"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, SYSTEMD_UNIT_DIR: s.units, RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "", ...extra }, encoding: "utf8", cwd: s.home });
+  const r = run();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /^A model run is live, so setup-node\.sh restarts nothing:$/m);
+  assert.match(r.stderr, /^ {2}- example-review: a review of one screen, since 2026-11-28T20:00:00\.000Z \(pid \d+ on /m);
+  assert.match(r.stderr, /RECURSICA_IGNORE_LIVE_RUNS=1/);
+  assert.doesNotMatch(s.calls(), /^(docker|sudo) /m, "no container or service changed");
+  assert.deepEqual(fs.readdirSync(s.units), [], "no unit written");
+  const go = run({ RECURSICA_IGNORE_LIVE_RUNS: "1" });
+  assert.equal(go.status, 0, go.stdout + go.stderr);
+  assert.match(go.stderr, /^RECURSICA_IGNORE_LIVE_RUNS=1: setup-node\.sh goes on, though a model run is live:$/m);
+  assert.ok(fs.existsSync(path.join(s.units, "jobd.service")), "jobd installs with the override");
 });
 
 test("setup-host stops when TENANT and site.tenant disagree", () => {

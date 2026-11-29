@@ -58,6 +58,11 @@ case "$want_os/$OS" in
   windows/*) echo "$NODE is a Windows node: run its services as Windows startup tasks or services; see circlechat/README.md."; exit 0 ;;
   *) echo "$NODE is listed as $want_os, but this machine is $OS."; exit 1 ;;
 esac
+# The setup restarts each service whose unit changes: a Kev engine with KIT_RESTART_KEV=1, Ollama,
+# RustDesk, the jobs' filter and jobd. A live model run stops the setup here, before anything
+# changes (kit/lib.sh live_runs_check). The check reads this computer's markers only. A run on
+# another computer that uses this computer's Ollama or Kev engine needs a marker here too.
+live_runs_check setup-node.sh
 
 # A Kev engine: the service named kev-engine, or kev-engine-<name>.
 is_kev() { case "$1" in kev-engine|kev-engine-*) return 0 ;; esac; return 1; }

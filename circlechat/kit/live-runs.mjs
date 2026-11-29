@@ -109,18 +109,25 @@ export function liveRunsMessage(runs, what, { ignore = false } = {}) {
   ].join("\n");
 }
 
+// The check, with the folder and the override from env. ok: no live run, or the override. message:
+// the lines to print, or "" when no run is live. A script in Node, such as cluster/root-steps.mjs,
+// calls the check here instead of the command below.
+//   what: the script that would restart a service
+export function checkLiveRuns(what, env = process.env, opts = {}) {
+  const ignore = env.RECURSICA_IGNORE_LIVE_RUNS === "1";
+  let runs;
+  try {
+    runs = liveRuns(env.RECURSICA_RUNS_DIR || RUNS_DIR, opts);
+  } catch (e) {
+    return { ok: ignore, runs: [], message: `${what}: ${e.message}.${ignore ? " RECURSICA_IGNORE_LIVE_RUNS=1: going on." : " Fix the folder's access, or run the command again with RECURSICA_IGNORE_LIVE_RUNS=1."}` };
+  }
+  return { ok: !runs.length || ignore, runs, message: liveRunsMessage(runs, what, { ignore }) };
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [cmd, what = "this script"] = process.argv.slice(2);
   if (cmd !== "check") { console.error("usage: live-runs.mjs check <what restarts>"); process.exit(2); }
-  const ignore = process.env.RECURSICA_IGNORE_LIVE_RUNS === "1";
-  let runs;
-  try {
-    runs = liveRuns(process.env.RECURSICA_RUNS_DIR || RUNS_DIR);
-  } catch (e) {
-    console.error(`${what}: ${e.message}.${ignore ? " RECURSICA_IGNORE_LIVE_RUNS=1: going on." : " Fix the folder's access, or run the command again with RECURSICA_IGNORE_LIVE_RUNS=1."}`);
-    process.exit(ignore ? 0 : 1);
-  }
-  const msg = liveRunsMessage(runs, what, { ignore });
-  if (msg) console.error(msg);
-  process.exit(runs.length && !ignore ? 1 : 0);
+  const r = checkLiveRuns(what);
+  if (r.message) console.error(r.message);
+  process.exit(r.ok ? 0 : 1);
 }

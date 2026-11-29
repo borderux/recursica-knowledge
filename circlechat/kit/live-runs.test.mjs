@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { liveRuns, liveRunsMessage, parseMarker } from "./live-runs.mjs";
+import { checkLiveRuns, liveRuns, liveRunsMessage, parseMarker } from "./live-runs.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const host = os.hostname();
@@ -113,4 +113,19 @@ test("each kit script that restarts a service checks for a live run before its f
   before("setup-host.sh", "\nlive_runs_check setup-host.sh\n", "\nnode \"$HERE/kit/render.mjs\"");
   before("knowledge-mcp.sh", "\nlive_runs_check knowledge-mcp.sh\n", "\ninstall_unit ");
   before("rc-sync.sh", "live_runs_check rc-sync.sh as_owner\n", "\nwhile IFS=");
+  before("setup-node.sh", "\nlive_runs_check setup-node.sh\n", "install_unit \"$name\"");
+  before("setup-node.sh", "\nlive_runs_check setup-node.sh\n", "kit/setup-ollama.sh\" \"$SPEC\"");
+  before("cluster/install-cluster.sh", "\nlive_runs_check install-cluster.sh\n", "\nsudo mkdir -p /var/lib/agent-cluster");
+});
+
+test("checkLiveRuns reads the folder and the override from the settings it gets, for a script in Node", () => {
+  const live = folder({ "example-review.live": marker("example-review") });
+  assert.deepEqual(checkLiveRuns("the upgrade job", { RECURSICA_RUNS_DIR: folder() }), { ok: true, runs: [], message: "" });
+  const stopped = checkLiveRuns("the upgrade job", { RECURSICA_RUNS_DIR: live });
+  assert.equal(stopped.ok, false);
+  assert.equal(stopped.runs.length, 1);
+  assert.match(stopped.message, /^A model run is live, so the upgrade job restarts nothing:$/m);
+  const ignored = checkLiveRuns("the upgrade job", { RECURSICA_RUNS_DIR: live, RECURSICA_IGNORE_LIVE_RUNS: "1" });
+  assert.equal(ignored.ok, true);
+  assert.match(ignored.message, /^RECURSICA_IGNORE_LIVE_RUNS=1: the upgrade job goes on, though a model run is live:$/m);
 });
