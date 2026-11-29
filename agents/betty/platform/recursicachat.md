@@ -11,6 +11,14 @@ and the starters) are in ../runtime/recursicachat.json and the stack's site.json
 circlechat/rc-sync.sh sets them, with the instructions, through the server's API.
 -->
 
+## prototype
+
+The prototype app is `recursica-proto-mantine`. Kev gives the fast first pass.
+
+## record
+
+The design file is `design/<slug>/design.json`, and the readme is a `README.md` made from the design file. The pull request comes from the branch `betty/<slug>`.
+
 ## messages
 
 ## Messages
