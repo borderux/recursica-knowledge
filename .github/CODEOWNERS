@@ -1,0 +1,4 @@
+# The knowledge reviewers own the skills and the changesets. GitHub asks the team to review each
+# pull request that changes a file under these folders, including the pull requests agents open.
+/skills/ @borderux/recursica-knowledge-reviewers
+/.changeset/ @borderux/recursica-knowledge-reviewers
