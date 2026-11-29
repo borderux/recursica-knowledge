@@ -31,8 +31,9 @@
  * marker with the platform's fragment, so the marker's name never reaches an agent.
  *
  * scripts/fixtures/agent-method-known.json lists today's hits, per file and term, with a count.
- * The list is printed on every run. A count above the known count fails, and so does a count
- * below it: a known entry fails once it is fixed, so the list only shrinks. Names hits are never
+ * The list is printed on every run. Each known count is a ceiling: a count above it fails, and a
+ * count below it passes with a note that the entry can come down. So several cleanup pull requests
+ * can land in any order without each editing the list, and one later change lowers it. Names hits are never
  * known. A client or a person in a public file is a leak to fix now, not a backlog.
  *
  * Usage:
@@ -150,7 +151,10 @@ export function countHits(hitsByFile) {
   return out;
 }
 
-/** Compare today's counts with the known list. Returns the failures as lines of text. */
+/**
+ * Compare today's counts with the known list, each known count a ceiling. Returns the failures as
+ * lines of text: a count above its known count, or a hit with no entry.
+ */
 export function compareWithKnown(hitsByFile, known, knownName) {
   const counts = countHits(hitsByFile);
   const failures = [];
@@ -166,17 +170,27 @@ export function compareWithKnown(hitsByFile, known, knownName) {
         `${rel}  ${kind}: ${term} on ${n} line(s), ${k} known — line ${lines.join(", ")}`,
       );
     }
+  return failures;
+}
+
+/**
+ * The known entries above today's count: never a failure, since each count is a ceiling. Returned
+ * as notes, printed on every run, so the list can be lowered in its own change.
+ */
+export function knownBelowCeiling(hitsByFile, known, knownName) {
+  const counts = countHits(hitsByFile);
+  const notes = [];
   for (const [rel, terms] of Object.entries(known))
     for (const [term, k] of Object.entries(terms)) {
       const n = counts[rel]?.[term] ?? 0;
       if (n >= k) continue;
-      failures.push(
+      notes.push(
         n === 0
-          ? `${rel}  ${term} is fixed — remove the entry from ${knownName}`
-          : `${rel}  ${term} is on ${n} line(s) now, ${k} known — lower the count in ${knownName}`,
+          ? `  · ${rel}  ${term} is fixed: its entry in ${knownName} can be removed`
+          : `  · ${rel}  ${term} is on ${n} line(s) now, ${k} known: its count in ${knownName} can come down`,
       );
     }
-  return failures;
+  return notes;
 }
 
 /** One line per file with known entries, printed on every run. */
@@ -314,6 +328,13 @@ if (invokedDirectly) {
       `  · known hits waiting on a cleanup, per file (${knownName}):`,
     );
     for (const line of summary) console.log(line);
+  }
+  const below = knownBelowCeiling(hitsByFile, known, knownName);
+  if (below.length) {
+    console.log(
+      `  · known entries above today's count (each is a ceiling, so these pass):`,
+    );
+    for (const line of below) console.log(line);
   }
 
   const failures = [

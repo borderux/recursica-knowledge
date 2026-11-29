@@ -400,9 +400,10 @@ rule 4 states the rule. `npm run agents:terms:check` reads every method file in 
   subagent's tool allowlist and has to name the platform's tools. A `<!-- platform:NAME -->`
   marker line is exempt too. `platform/` and `runtime/` are never checked.
 - **Known hits:** `scripts/fixtures/agent-method-known.json` holds today's hits, per file and
-  term, with a count. Every run prints the list. A count above the known count fails. A count
-  below the known count also fails until the entry is lowered or removed, so the list only
-  shrinks. A cleanup pull request for one agent removes that agent's entries. A client or a
+  term, with a count. Every run prints the list. Each known count is a ceiling: a count above it
+  fails, and a count below it passes with a note that the entry can come down. So cleanup pull
+  requests for several agents can land in any order without editing the list, and one later
+  change lowers or removes the entries the notes name. A client or a
   person is never a known hit: a name in a public file is fixed at once.
   `node scripts/check-agent-method-terms.mjs --list` prints every hit with its line, and
   `--write-known` rewrites the list from today's hits for a person to review.
