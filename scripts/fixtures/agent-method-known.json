@@ -1,20 +1,15 @@
 {
-  "agents/betty/SKILL.md": {
-    "BigQuery": 1,
-    "Drive": 2,
-    "GitHub": 2,
-    "MCP": 4,
-    "Snippy": 6,
-    "fence": 3,
+  "agents/alan/SKILL.md": {
+    "Kev": 1,
+    "Snippy": 5,
+    "npm": 3,
     "path": 4,
-    "script file": 3,
-    "snake_case name": 1,
-    "{{TOKEN}}": 4
+    "script file": 2,
+    "{{TOKEN}}": 2
   },
-  "agents/betty/SKILL.recursicachat.md": {
-    "Kev": 3,
-    "path": 2,
-    "script file": 1
+  "agents/alan/SKILL.recursicachat.md": {
+    "GitHub": 4,
+    "path": 2
   },
   "agents/edie/SKILL.md": {
     "git": 1,
