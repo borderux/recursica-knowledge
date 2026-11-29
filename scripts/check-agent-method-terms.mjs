@@ -22,6 +22,12 @@
  * A per-target body, such as SKILL.recursicachat.md, is built for that one target only, so it may
  * name its own platform (an entry's `ownTarget`) and no other technology.
  *
+ * One kind of built file is read too: a harness prompt, `portable/harness/agents/<name>.md`. The
+ * knowledge MCP server serves it to a model with no tools, whose harness gives it the material in
+ * the message. Its platform fragment, platform/harness.md, is the one fragment that must name no
+ * technology either, and checking the built file checks the method and the fragment together. A
+ * harness prompt has no known hits: a hit there fails at once.
+ *
  * In the front matter only `description` is read. `name`, `tools`, `targets`, `license` and
  * `metadata` are exempt: a subagent's `tools:` line is the subagent's tool allowlist, which must
  * name the platform's tools, and `name` carries the deploy token the allowlist is keyed by. The
@@ -57,10 +63,20 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const METHOD_FILE =
   /^agents\/[^/]+\/(?:SKILL(?:\.([a-z][a-z-]*))?\.md|subagents\/[^/]+\/SKILL\.md)$/;
 
+/** A built harness prompt, `portable/harness/agents/<name>.md`, checked like a method file. */
+export const HARNESS_DIR = "portable/harness/agents";
+const HARNESS_FILE = /^portable\/harness\/agents\/[^/]+\.md$/;
+
+/** Whether a checked file is a built harness prompt, which may have no known hits. */
+export const isHarnessPrompt = (rel) => HARNESS_FILE.test(rel);
+
 export function methodFiles(root) {
   const agentsDir = path.join(root, "agents");
   if (!fs.existsSync(agentsDir)) return [];
   const out = [];
+  const harness = path.join(root, HARNESS_DIR);
+  if (fs.existsSync(harness))
+    for (const f of fs.readdirSync(harness)) out.push(`${HARNESS_DIR}/${f}`);
   for (const agent of fs.readdirSync(agentsDir, { withFileTypes: true })) {
     if (!agent.isDirectory()) continue;
     const base = path.join(agentsDir, agent.name);
@@ -72,7 +88,9 @@ export function methodFiles(root) {
   }
   return out
     .filter(
-      (rel) => METHOD_FILE.test(rel) && fs.existsSync(path.join(root, rel)),
+      (rel) =>
+        (METHOD_FILE.test(rel) || HARNESS_FILE.test(rel)) &&
+        fs.existsSync(path.join(root, rel)),
     )
     .sort();
 }
@@ -346,6 +364,10 @@ if (invokedDirectly) {
       failures.push(
         `${rel}  is not a method file — remove the entry from ${knownName}`,
       );
+    else if (isHarnessPrompt(rel))
+      failures.push(
+        `${rel}  is a harness prompt, which has no known hits — fix platform/harness.md or the method, and remove the entry from ${knownName}`,
+      );
 
   if (failures.length) {
     for (const f of failures) console.log(f);
@@ -358,6 +380,6 @@ if (invokedDirectly) {
     process.exit(1);
   }
   console.log(
-    `✓ ${files.length} agent method files name no client, person or listed technology beyond the known list.`,
+    `✓ ${files.length} agent method files and harness prompts name no client, person or listed technology beyond the known list.`,
   );
 }

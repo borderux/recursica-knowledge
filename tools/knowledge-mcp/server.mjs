@@ -70,11 +70,26 @@ const STARTED = new Date()
 export const EXPORT_FILE = '.knowledge-export.json'
 const SHA = /^[0-9a-f]{40}$/
 
-// The agent prompts agent_prompt serves: the design reviewer's and the designer's, the review's
-// checkers, and Edie's comparer. The comparer reads only two versions of one knowledge file and
-// touches no client data. Every other agent's prompt is refused, because several of them work on
-// client data and their prompts describe that data's fences.
+// The agent prompts agent_prompt serves, per target. The claude-code target serves the design
+// reviewer's and the designer's, the review's checkers, and Edie's comparer. The comparer reads only
+// two versions of one knowledge file and touches no client data. Every other agent's claude-code
+// prompt is refused, because several of them work on client data and their prompts describe that
+// data's fences: Claire's and her subagents' claude-code prompts name the stores, tools and tokens
+// of the client's data.
+//
+// The harness target serves Claire's and four of her subagents' harness prompts,
+// portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
+// with no tools, given the material in the message, replying in the format the message states.
+// Those prompts name no store, tool, path, token or client (agents:terms:check reads them), so
+// serving them publishes nothing the public repo does not already hold. Claire's harness runs each
+// pass with the agent's own words, as Barb's harness does with Checker's and Feisty's. Scribe is
+// not served: the harness has no ingest pass.
 export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty']
+export const HARNESS_PROMPTS = ['analyst', 'claire', 'lexicon', 'persona', 'tagger']
+export const PROMPT_TARGETS = {
+  'claude-code': { names: AGENT_PROMPTS, dir: path.posix.join('portable', 'claude-code', 'agents') },
+  harness: { names: HARNESS_PROMPTS, dir: path.posix.join('portable', 'harness', 'agents') },
+}
 
 function logf(...parts) {
   process.stderr.write(`[${SERVER_NAME}] ${parts.join(' ')}\n`)
@@ -605,17 +620,25 @@ const TOOLS = [
   {
     name: 'agent_prompt',
     description:
-      `One agent's built prompt for Claude Code, portable/claude-code/agents/<name>.md, front ` +
-      `matter included. Only these agents: ${AGENT_PROMPTS.join(', ')}.`,
+      `One agent's built prompt, front matter included. target "claude-code" (the default) serves ` +
+      `portable/claude-code/agents/<name>.md, for these agents only: ${AGENT_PROMPTS.join(', ')}. ` +
+      `target "harness" serves portable/harness/agents/<name>.md, the prompt for a model with no ` +
+      `tools that a harness gives the material in the message, for these agents only: ` +
+      `${HARNESS_PROMPTS.join(', ')}.`,
     inputSchema: {
       type: 'object',
-      properties: { name: { type: 'string', enum: AGENT_PROMPTS, description: 'The agent, e.g. checker.' } },
+      properties: {
+        name: { type: 'string', enum: [...new Set([...AGENT_PROMPTS, ...HARNESS_PROMPTS])].sort(), description: 'The agent, e.g. checker. Each target serves only its own list.' },
+        target: { type: 'string', enum: Object.keys(PROMPT_TARGETS), default: 'claude-code', description: 'Which build of the prompt: claude-code (the default) or harness.' },
+      },
       required: ['name'],
       additionalProperties: false,
     },
-    handler({ name }, snap = snapshot()) {
-      if (!AGENT_PROMPTS.includes(name)) throw new Error(`no prompt served for ${JSON.stringify(name)}. This server serves only: ${AGENT_PROMPTS.join(', ')}`)
-      const rel = path.posix.join('portable', 'claude-code', 'agents', `${name}.md`)
+    handler({ name, target = 'claude-code' }, snap = snapshot()) {
+      const spec = Object.hasOwn(PROMPT_TARGETS, target) ? PROMPT_TARGETS[target] : null
+      if (!spec) throw new Error(`no prompt target ${JSON.stringify(target)}. The targets are: ${Object.keys(PROMPT_TARGETS).join(', ')}`)
+      if (!spec.names.includes(name)) throw new Error(`no prompt served for ${JSON.stringify(name)}${target === 'claude-code' ? '' : ` with target ${target}`}. This server serves only: ${spec.names.join(', ')}`)
+      const rel = path.posix.join(spec.dir, `${name}.md`)
       const file = path.join(snap.root, rel)
       if (!fs.existsSync(file)) throw new Error(`${rel} is not in commit ${snap.commit ?? 'unknown'}`)
       return { name, path: rel, text: fs.readFileSync(file, 'utf8') }

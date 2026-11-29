@@ -1,5 +1,6 @@
 ---
 <!-- platform:front-matter -->
+targets: nest claude-code harness
 ---
 
 <!-- platform:role-line -->

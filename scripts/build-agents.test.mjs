@@ -805,3 +805,31 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
   assert.ok(runtime.routes.every((r) => ROLES.includes(r)), "every route is a role");
   assert.ok(runtime.starters.includes("@alan signals"), "the signals starter");
 });
+
+/**
+ * A harness gives these prompts to a model with no tools: code puts the material in the message,
+ * states the reply's format, checks the reply and writes the files. The knowledge MCP server
+ * serves exactly these five (agent_prompt, target "harness"), so the folder holds nothing else.
+ * Each prompt is the method with the harness fragment, and no session fragment reaches it.
+ */
+test("the harness prompts are Claire's and four of her subagents', with name and description only and no tool", () => {
+  const dir = path.join(repoRoot, "portable", "harness", "agents");
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "claire.md", "lexicon.md", "persona.md", "tagger.md"]);
+  for (const f of fs.readdirSync(dir)) {
+    const file = path.join(dir, f);
+    const text = fs.readFileSync(file, "utf8");
+    assert.deepEqual(Object.keys(frontmatter(file)), ["name", "description"], f);
+    assert.equal(frontmatter(file).name, f.replace(/\.md$/, ""), f);
+    assert.doesNotMatch(text, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, `${f}: no token and no marker`);
+    assert.doesNotMatch(text, /mcp__|execute_sql|survey-lines|tagger-batch|write_finding|write_persona_set|Drive|BigQuery|\bSQL\b/, `${f}: nothing of the session fragments`);
+    assert.match(text, /reply/i, `${f}: says the model replies in the message's format`);
+  }
+  const claire = fs.readFileSync(path.join(dir, "claire.md"), "utf8");
+  assert.match(claire, /^Orchestrate only\./m, "Claire's body is SKILL.md's, not SKILL.recursicachat.md's");
+  assert.notEqual(
+    frontmatter(path.join(dir, "claire.md")).description,
+    frontmatter(path.join(agentsDir, "claire", "SKILL.md")).description,
+    "the description comes from platform/harness.md, not SKILL.md's tool-holding description",
+  );
+  assert.ok(!fs.existsSync(path.join(dir, "scribe.md")), "Scribe has no harness pass");
+});

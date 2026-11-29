@@ -39,6 +39,14 @@
  *                   The grok agents ship inside the Grok marketplace plugin that
  *                   .grok-plugin/plugin.json declares, with this repo as the plugin.
  *
+ *   harness       → portable/harness/agents/<name>.md
+ *                   The prompt a harness gives a model that has no tools: code puts the material
+ *                   in the message, states the reply's format, checks the reply and writes the
+ *                   files. The knowledge MCP server serves these files (agent_prompt with
+ *                   target "harness"). Opt-in, like grok: only an agent whose `targets:` names it.
+ *                   The front matter is the `front-matter` block of platform/harness.md, name and
+ *                   description only, because a model with no tools has no allowlist to carry.
+ *
  * Subagents live at agents/<name>/subagents/<sub>/ and build to two places:
  *
  *   nest          → nest/mcp/templates/agents/<sub>.md.tmpl
@@ -48,6 +56,7 @@
  *
  *   claude-code   → portable/claude-code/agents/<sub>.md
  *   grok          → portable/grok/agents/<sub>.md
+ *   harness       → portable/harness/agents/<sub>.md
  *
  * A `pinned` target — the Buzz prompt, the nest template — is asserted byte-identical to what
  * is already committed unless --accept is passed. A refactor that changes what is already
@@ -82,7 +91,7 @@ if (argv.includes("--help") || argv.includes("-h")) {
   --accept    allow the Buzz prompt to change (it is asserted identical by default)
   --help
 
-Targets: buzz, claude-code, opencode, grok, circlechat and recursicachat (both optional per agent). See the header of this file for where each lands.`);
+Targets: buzz, claude-code, opencode, grok, harness, circlechat and recursicachat (the last two optional per agent; grok and harness opt-in). See the header of this file for where each lands.`);
   process.exit(0);
 }
 
@@ -112,6 +121,10 @@ const TARGETS = {
   // RecursicaChat 2.0 sets no token either: the sync sends the file as it is, and refuses a file
   // that still holds a token (circlechat/kit/rc-sync.mjs).
   recursicachat: { fragments: "recursicachat.md", out: (n) => `portable/recursicachat/agents/${n}/INSTRUCTIONS.md`, frontmatter: false, optional: true },
+  // A harness gives the prompt to a model with no tools, so the front matter has no `tools:` or
+  // `model:`. `optIn` like grok: the knowledge MCP server serves these files, so an agent joins
+  // only by naming the target on purpose.
+  harness: { fragments: "harness.md", out: (n) => `portable/harness/agents/${n}.md`, frontmatter: "harness", optIn: true },
 };
 
 /**
@@ -131,6 +144,9 @@ const SUBAGENT_TARGETS = {
   // `optIn` for the same reason as the grok agent target. Claire's subagents declare no
   // `targets:` line, and a client's subagent must never reach a public plugin by default.
   grok: { fragments: "session.md", out: (n) => `portable/grok/agents/${n}.md`, optIn: true },
+  // The same harness target as the agent's: a model with no tools, and its front matter, name and
+  // description only, from the `front-matter` block of platform/harness.md.
+  harness: { fragments: "harness.md", out: (n) => `portable/harness/agents/${n}.md`, optIn: true, harness: true },
 };
 
 let changed = 0;
@@ -185,7 +201,16 @@ function loadFragments(file) {
  * Derived from the runtime file rather than declared a second time in the front matter: a
  * hand-kept copy of a tool list is a second source of truth, and it goes stale silently.
  */
-function renderFrontmatter(kind, meta, runtime) {
+function renderFrontmatter(kind, meta, runtime, frags = {}) {
+  /**
+   * harness: the `front-matter` block of platform/harness.md, the same place a subagent keeps its
+   * front matter. The description says what the agent does for a model that has no tools, which
+   * SKILL.md's description, written for the agent's other targets, does not. A missing block is an
+   * error in buildArtifact, never a fallback to SKILL.md's description.
+   */
+  if (kind === "harness") {
+    return `---\n${frags["front-matter"]}\n---\n\n`;
+  }
   if (kind === "claude-code") {
     const lines = [`name: ${meta.name}`, `description: ${meta.description}`];
     if (runtime) lines.push("model: inherit");
@@ -257,15 +282,39 @@ function buildArtifact({ source, base, target, spec, outName, label }) {
   const markers = [...source.body.matchAll(/<!-- platform:([a-z0-9-]+) -->/g)].map((m) => m[1]);
   for (const marker of markers) {
     if (!(marker in frags)) { bad(`${target}: platform/${spec.fragments} has no "## ${marker}" block`); return; }
+    // A harness note leaves most blocks empty. A marker alone on its line then takes the line with it,
+    // so no blank line is left inside a list.
+    if ((spec.frontmatter === "harness" || spec.harness) && frags[marker] === "")
+      out = out.replace(new RegExp(`^[ \\t]*<!-- platform:${marker} -->[ \\t]*\\n`, "gm"), "");
     out = out.split(`<!-- platform:${marker} -->`).join(frags[marker]);
   }
   for (const [k, v] of Object.entries(spec.values ?? {})) out = out.split(`{{${k}}}`).join(v);
+  // A harness fragment leaves most markers empty, because code takes those steps. The blank lines
+  // and the spaces an empty marker leaves behind are dropped, so the served text reads cleanly.
+  if (spec.frontmatter === "harness" || spec.harness) out = out.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").replace(/([.!?]) {2,}(?=[A-Z])/g, "$1 ");
+  if (spec.frontmatter === "harness" && !frags["front-matter"]) {
+    bad(`${target}: platform/${spec.fragments} has no "## front-matter" block (name and description)`);
+    return;
+  }
   if (spec.frontmatter) {
     // Only claude-code and grok read a runtime file here, and only for the keys their front matter
     // has. `$`-prefixed keys in those files are commentary for a human and are ignored.
     const runtimeFile = path.join(base, "runtime", `${spec.runtime ?? target}.json`);
     const runtime = fs.existsSync(runtimeFile) ? JSON.parse(fs.readFileSync(runtimeFile, "utf8")) : null;
-    out = renderFrontmatter(spec.frontmatter, source.meta, runtime) + out;
+    out = renderFrontmatter(spec.frontmatter, source.meta, runtime, frags) + out;
+  }
+
+  /**
+   * A harness prompt's front matter holds `name` and `description` and nothing else. A model with
+   * no tools has no allowlist, and a `tools:` line there would read as if it had one.
+   */
+  if (spec.frontmatter === "harness" || spec.harness) {
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(out)?.[1];
+    const keys = (front ?? "").split("\n").map((l) => /^([a-z_]+):/.exec(l)?.[1]).filter(Boolean);
+    if (!front || keys.join(",") !== "name,description") {
+      bad(`${target}: the front matter must hold name and description only, got ${keys.join(", ") || "none"}`);
+      return;
+    }
   }
 
   const rel = spec.out(outName);

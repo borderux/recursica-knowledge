@@ -383,7 +383,8 @@ npm run agents:build         # write
 **An agent's method file names no client, no person and no technology.** [WRITING.md](WRITING.md)
 rule 4 states the rule. `npm run agents:terms:check` reads every method file in full:
 `agents/<name>/SKILL.md`, `agents/<name>/SKILL.<target>.md` and
-`agents/<name>/subagents/<sub>/SKILL.md`. CI runs the check in the "Tests and agent build" job.
+`agents/<name>/subagents/<sub>/SKILL.md`. It also reads every built harness prompt,
+`portable/harness/agents/<name>.md`, whole. CI runs the check in the "Tests and agent build" job.
 
 - **Technologies** come from `scripts/fixtures/agent-method-terms.json`. Each entry has a kind
   and a reason. A hit prints the file, the line and the term. A per-target body may name its
@@ -398,7 +399,9 @@ rule 4 states the rule. `npm run agents:terms:check` reads every method file in 
 - **Front matter:** only `description` is checked for technologies. `name`, `tools`,
   `targets`, `license` and `metadata` are exempt, because a subagent's `tools:` line is the
   subagent's tool allowlist and has to name the platform's tools. A `<!-- platform:NAME -->`
-  marker line is exempt too. `platform/` and `runtime/` are never checked.
+  marker line is exempt too. `platform/` and `runtime/` are never checked. A harness prompt is
+  the one exception: the check reads the built file, so its `platform/harness.md` fragment names
+  no technology either, and a harness prompt never has a known hit.
 - **Known hits:** `scripts/fixtures/agent-method-known.json` holds today's hits, per file and
   term, with a count. Every run prints the list. Each known count is a ceiling: a count above it
   fails, and a count below it passes with a note that the entry can come down. So cleanup pull
@@ -505,6 +508,14 @@ because everything in `portable/grok/agents/` ships in the public Grok marketpla
 `.grok-plugin/plugin.json` declares. Today that is Betty, Barb, Checker and Feisty. Grok gives an
 agent its whole toolset when a `tools:` line names a tool Grok does not recognize, so
 `scripts/build-agents.test.mjs` checks every name against the names Grok resolves.
+
+**The `harness` target is opt-in too.** It builds `portable/harness/agents/<name>.md` from the
+method and `platform/harness.md`: the prompt for a model with no tools, which a harness gives the
+material in the message. Code states the reply's format, checks the reply and writes the files.
+The front matter is the fragment's `front-matter` block, `name` and `description` only. Today that
+is Claire, Analyst, Lexicon, Percy and Tagger. The knowledge MCP server serves those five with
+`agent_prompt` and `target: "harness"`. It does not serve Claire's claude-code prompts, which name
+the client data's stores and tools.
 
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
 a subagent's front matter _is_ the artifact, so a build instruction has no business in the file a
