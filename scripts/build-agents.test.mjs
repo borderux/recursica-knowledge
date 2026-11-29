@@ -769,3 +769,39 @@ test("Betty's RecursicaChat instructions come from SKILL.recursicachat.md: the b
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
   assert.ok(runtime.starters.includes("@betty brief [design slug]"), "the brief starter");
 });
+
+/**
+ * On RecursicaChat 2.0 code runs each of Alan's runs: it gathers the signals from Barb's reviews, a
+ * model names each case's kind and drafts a change to one checklist item, and his GitHub App opens a
+ * pull request for the reviewers. A chat reply of his has one tool, propose_plan, for a plan. His
+ * SKILL.md works in a proposals checkout with a shell and files issues, and holds tokens rc-sync
+ * refuses, so his instructions there come from SKILL.recursicachat.md. The repo is public, so his
+ * pull requests carry counts and knowledge commits only.
+ */
+test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his messages, a run's parts, never a merge", () => {
+  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "alan", "INSTRUCTIONS.md"), "utf8");
+  const own = fs.readFileSync(path.join(agentsDir, "alan", "SKILL.recursicachat.md"), "utf8");
+  assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
+  assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
+  assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
+  const built = raw.replace(/\s+/g, " ");
+  for (const m of ["signals", "status", "stop"]) assert.ok(built.includes(`\`@alan ${m}\``), `the ${m} message`);
+  const order = ["**Gather.**", "**Classify.**", "**Draft.**", "**Publish.**", "**Report.**"].map((s) => built.indexOf(s));
+  assert.ok(order.every((i, k) => i > -1 && (k === 0 || i > order[k - 1])), "a run's parts, in order");
+  assert.ok(built.includes("\"### Confirmed with the user, not in the code\""), "a move goes into the checklist's last sub-list");
+  assert.ok(built.includes("**A draft changes one checklist item and nothing else.**"), "a v1 draft changes one item");
+  assert.ok(built.includes("Edie's comparer"), "the comparer checks each draft");
+  assert.ok(built.includes("`alan/<skill>-<case id>`") && built.includes("`recursica-alan-auditor`"), "his branches and his app");
+  assert.ok(built.includes("A person reviews each proposal on GitHub and decides. Alan never merges."), "never merges");
+  assert.ok(built.includes("**A pull request carries counts and knowledge commits only.**"), "public pull requests carry counts only");
+  assert.ok(built.includes("Alan never files an issue on RecursicaChat."), "adapter issues are drafts for a person");
+  assert.ok(built.includes("**Alan's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
+  assert.doesNotMatch(built, /proposals checkout|read-snippy-report|ALAN_GITHUB_TOKEN|\/workspace|task_comment|update_task|check-text-for-names/, "nothing of his other targets");
+  const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "alan", "SYSTEM_PROMPT.md"), "utf8");
+  assert.doesNotMatch(buzz, /`@alan signals`/, "his Buzz prompt is still SKILL.md's");
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentsDir, "alan", "runtime", "recursicachat.json"), "utf8"));
+  assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
+  assert.deepEqual(runtime.routes, ["judge", "reasoning"], "his runs ask for routes by role");
+  assert.ok(runtime.routes.every((r) => ROLES.includes(r)), "every route is a role");
+  assert.ok(runtime.starters.includes("@alan signals"), "the signals starter");
+});
