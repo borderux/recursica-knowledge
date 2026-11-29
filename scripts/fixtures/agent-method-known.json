@@ -1,0 +1,113 @@
+{
+  "agents/alan/SKILL.md": {
+    "Kev": 1,
+    "Snippy": 5,
+    "npm": 3,
+    "path": 4,
+    "script file": 2,
+    "{{TOKEN}}": 2
+  },
+  "agents/alan/SKILL.recursicachat.md": {
+    "GitHub": 4,
+    "path": 2
+  },
+  "agents/barb/SKILL.md": {
+    "Kev": 9,
+    "MCP": 1,
+    "path": 2,
+    "script file": 2,
+    "snake_case name": 1
+  },
+  "agents/barb/SKILL.recursicachat.md": {
+    "Kev": 6
+  },
+  "agents/claire/SKILL.md": {
+    "Bash": 2,
+    "BigQuery": 6,
+    "Drive": 9,
+    "Google": 1,
+    "Google Drive": 1,
+    "fence": 4,
+    "path": 2,
+    "snake_case name": 21,
+    "web address": 1,
+    "{{TOKEN}}": 1
+  },
+  "agents/claire/SKILL.recursicachat.md": {
+    "path": 22,
+    "script file": 18,
+    "snake_case name": 2
+  },
+  "agents/claire/subagents/analyst/SKILL.md": {
+    "@TOKEN@": 5,
+    "BigQuery": 1,
+    "Drive": 3,
+    "SQL": 1,
+    "home path": 4,
+    "script file": 5,
+    "snake_case name": 38
+  },
+  "agents/claire/subagents/lexicon/SKILL.md": {
+    "@TOKEN@": 4,
+    "snake_case name": 10
+  },
+  "agents/claire/subagents/persona/SKILL.md": {
+    "@TOKEN@": 5,
+    "Drive": 6,
+    "Google Drive": 3,
+    "SQL": 1,
+    "fence": 1,
+    "home path": 1,
+    "path": 2,
+    "script file": 1,
+    "snake_case name": 85
+  },
+  "agents/claire/subagents/scribe/SKILL.md": {
+    "@TOKEN@": 8,
+    "BigQuery": 2,
+    "Drive": 3,
+    "SQL": 2,
+    "fence": 2,
+    "home path": 2,
+    "script file": 2,
+    "snake_case name": 35
+  },
+  "agents/claire/subagents/tagger/SKILL.md": {
+    "@TOKEN@": 5,
+    "BigQuery": 2,
+    "Google Drive": 1,
+    "SQL": 1,
+    "home path": 3,
+    "script file": 4,
+    "snake_case name": 17
+  },
+  "agents/edie/SKILL.md": {
+    "git": 1,
+    "npm": 5,
+    "path": 4
+  },
+  "agents/janice/SKILL.md": {
+    "BigQuery": 1,
+    "Drive": 1,
+    "git": 1
+  },
+  "agents/loki/SKILL.md": {
+    "fence": 1
+  },
+  "agents/porter/SKILL.md": {
+    "GitHub": 1,
+    "npm": 1,
+    "path": 7,
+    "web address": 1
+  },
+  "agents/porter/subagents/porter-adapter/SKILL.md": {
+    "GitHub": 1,
+    "git": 2,
+    "path": 1
+  },
+  "agents/stu/SKILL.md": {
+    "BigQuery": 1,
+    "fence": 1,
+    "snake_case name": 1
+  }
+}
