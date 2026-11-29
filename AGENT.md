@@ -23,7 +23,7 @@ Welcome! This repository holds the central skills and component documentation fo
 | `docs/` otherwise, including `docs/open-questions.md`         | Contribution guides and maintainer records                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `template/`, `scripts/`, `spec/`, `scratch/`, `n8n/`, `dist/` | Packaging, tooling, and workflow configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `buzz-agents/`                                                | Versioned definitions of the Buzz agents themselves — system prompts, settings, avatars, and, for an agent that runs one, its application source under `agents/<name>/app/`. Kept so they can be branched and rebuilt in a new Buzz community. Configuration and tooling, not design guidance. See [buzz-agents/README.md](buzz-agents/README.md), [buzz-agents/INSTALL.md](buzz-agents/INSTALL.md) to set them up on a machine, or [buzz-agents/ONBOARD_AN_OPERATOR.md](buzz-agents/ONBOARD_AN_OPERATOR.md) for the owner's side of handing them to a teammate. |
-| `circlechat/` | The kit for the agents' cluster: the model gateway, the job runners, Kev, the RecursicaChat 2.0 server's scripts, the cluster's services and the update job. Operational tooling, not design guidance. The folder keeps the name of CircleChat 1.x, which the kit no longer runs. See [circlechat/README.md](circlechat/README.md). |
+| `circlechat/`                                                 | The kit for the agents' cluster: the model gateway, the job runners, Kev, the RecursicaChat 2.0 server's scripts, the cluster's services and the update job. Operational tooling, not design guidance. The folder keeps the name of CircleChat 1.x, which the kit no longer runs. See [circlechat/README.md](circlechat/README.md).                                                                                                                                                                                                                              |
 | `nest/`                                                       | The other half of those agents: the scripts, fenced MCP servers, and runtime guides that get installed into `~/.buzz` by `scripts/bootstrap-nest.mjs`. Operational tooling, not design guidance. Contents are described by `nest/nest-manifest.json`.                                                                                                                                                                                                                                                                                                            |
 
 **Do not read a `DOCS.md` to answer a build question, and do not cite one.** Skill packages in `dist/` deliberately contain the `SKILL.md` and nothing else.
@@ -453,10 +453,14 @@ Claire's does.
 **Subagents live at `agents/<name>/subagents/<sub>/`** and build to two places: the template
 the deploy renders per client (`nest/mcp/templates/agents/<sub>.md.tmpl`, pinned byte-identical
 like the Buzz prompt) and `portable/claude-code/agents/<sub>.md`. Unlike an agent, a subagent's
-front matter **is** part of the artifact — `name`, `description` and `tools` are what make the
-file a subagent — so it stays in `SKILL.md` and markers work inside it. `tools:` is the
-separation between subagents, not the prose around it; widening one is a real change, not
-tidying.
+front matter **is** part of the artifact. The `name`, `description` and `tools` lines make the file
+a subagent, and markers work inside the front matter. A subagent's front matter may hold one
+`<!-- platform:front-matter -->` marker. Each platform's `name`, `description` and `tools` lines
+then live in the `front-matter` block of that platform's fragment, and the method file names no
+platform. Claire's subagents work this way. A `targets:` line stays in `SKILL.md`, because the
+build reads `targets:` before filling any marker. `tools:` is the separation between subagents,
+not the prose around the list. Widening a `tools:` line is a real change, not tidying, in
+whichever file holds the line.
 
 Both templating syntaxes are now checked. `@SLUG@`-style deploy tokens must be declared under
 `deployTokens` in `buzz-agents/placeholders.json`, the same way `{{TOKEN}}`s are declared under
