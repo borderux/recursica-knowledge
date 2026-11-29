@@ -113,22 +113,42 @@ test("a hit beyond the known count fails", () => {
   assert.match(r.out, /BigQuery on 2 line\(s\), 1 known/);
 });
 
-test("a fixed known entry fails until the entry is removed", () => {
+test("a known count is a ceiling: a fixed entry passes, with a note that it can be removed", () => {
   const r = run(
     { "agents/acme-agent/SKILL.md": `${FRONT}Read the study's rows.\n` },
     { known: { "agents/acme-agent/SKILL.md": { BigQuery: 1 } } },
   );
-  assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /BigQuery is fixed — remove the entry/);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /BigQuery is fixed: its entry in \S+ can be removed/);
 });
 
-test("a partly fixed known entry fails until the count is lowered", () => {
-  const r = run(
+test("a known count is a ceiling: fewer hits pass with a note, more hits fail", () => {
+  const fewer = run(
     { "agents/acme-agent/SKILL.md": `${FRONT}Read BigQuery.\n` },
     { known: { "agents/acme-agent/SKILL.md": { BigQuery: 2 } } },
   );
+  assert.equal(fewer.status, 0, fewer.out);
+  assert.match(
+    fewer.out,
+    /BigQuery is on 1 line\(s\) now, 2 known: its count in \S+ can come down/,
+  );
+  const more = run(
+    {
+      "agents/acme-agent/SKILL.md": `${FRONT}Read BigQuery.\nWrite BigQuery.\nQuery BigQuery.\n`,
+    },
+    { known: { "agents/acme-agent/SKILL.md": { BigQuery: 2 } } },
+  );
+  assert.equal(more.status, 1, more.out);
+  assert.match(more.out, /BigQuery on 3 line\(s\), 2 known/);
+});
+
+test("a ceiling for one term never covers another term in the same file", () => {
+  const r = run(
+    { "agents/acme-agent/SKILL.md": `${FRONT}Save it to Google Drive.\n` },
+    { known: { "agents/acme-agent/SKILL.md": { BigQuery: 3 } } },
+  );
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /on 1 line\(s\) now, 2 known — lower the count/);
+  assert.match(r.out, /Google Drive on 1 line\(s\), 0 known/);
 });
 
 test("a target body may name its own target and no other", () => {
