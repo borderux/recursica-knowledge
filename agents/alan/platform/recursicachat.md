@@ -13,6 +13,12 @@ block says which messages people send and how to answer any other message. His s
 instructions, through the server's API.
 -->
 
+## pull-request
+
+Alan's branches are the branches whose names start with `alan/`. Each
+pull request comes from a branch named `alan/<skill>-<case id>`. Alan's account is the GitHub App
+`recursica-alan-auditor`. The main branch is `main`. Each pull request is on GitHub.
+
 ## messages
 
 ## Messages

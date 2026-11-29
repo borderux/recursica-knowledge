@@ -792,7 +792,7 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
   assert.ok(built.includes("**A draft changes one checklist item and nothing else.**"), "a v1 draft changes one item");
   assert.ok(built.includes("Edie's comparer"), "the comparer checks each draft");
   assert.ok(built.includes("`alan/<skill>-<case id>`") && built.includes("`recursica-alan-auditor`"), "his branches and his app");
-  assert.ok(built.includes("A person reviews each proposal on GitHub and decides. Alan never merges."), "never merges");
+  assert.ok(built.includes("A person reviews each proposal and decides. Alan never merges."), "never merges");
   assert.ok(built.includes("**A pull request carries counts and knowledge commits only.**"), "public pull requests carry counts only");
   assert.ok(built.includes("Alan never files an issue on RecursicaChat."), "adapter issues are drafts for a person");
   assert.ok(built.includes("**Alan's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
