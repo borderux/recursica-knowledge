@@ -19,7 +19,7 @@
 // adds nothing.
 //
 // On the control computer, the summary also gets the key and app inventory (key-inventory.mjs): each
-// GitHub App, gateway key and fine-grained token, and each one that needs a person. A computer with no
+// GitHub App, deploy key, gateway key and fine-grained token, and each one that needs a person. A computer with no
 // jobs still posts the inventory. An inventory that fails adds one line saying so, and the rest posts.
 import fs from "node:fs";
 import { STATUS_DIR, readStatuses } from "../kit/job-status.mjs";

@@ -136,7 +136,12 @@ A model that sets neither keeps the server's settings, as before. The first requ
 **A model that can't think says `"thinking": false`.** Ollama refuses a request to think for a model that can't, with `"<model>" does not support thinking`. That covers OpenAI's `reasoning_effort` and `reasoning`, Ollama's `think`, and Anthropic's `thinking`, on Ollama's OpenAI-compatible chat API and on `/api/chat` alike. So the gateway drops those settings from a request for a route with such a model, at the top of the request and inside its `extra_body` (`gateway/router.mjs`, `REASONING_SETTINGS`), and the spend log lists them in `dropped`. A route whose models think, and a request that goes to a cloud model, keep them. Set it on a model of any server; `ollama show <model>` lists `thinking` under Capabilities for a model that thinks:
 
 ```json
-{ "id": "coder-local", "model": "qwen3-coder:30b", "memory_gb": 72, "thinking": false }
+{
+  "id": "coder-local",
+  "model": "qwen3-coder:30b",
+  "memory_gb": 72,
+  "thinking": false
+}
 ```
 
 **`parallel` stays a server setting.** Ollama sets the requests each model answers at once for the whole server. A model with its own `context_length` holds that context for each of the server's `parallel` requests. Count both in the model's `memory_gb`.
@@ -912,9 +917,15 @@ The log holds no prompt and no answer.
 **A program that writes a health note on the cluster gets each day's usage in its own folder.** The program's account can't read the spend log or the cluster agent's files, because the stack's folder and `/var/lib/agent-cluster` are closed to it. Set `"health_report": true` on the program's entry in `recursicachat.services`, with `account` and `state`:
 
 ```json
-{ "name": "example-reporter", "account": "_example", "file": "/opt/example/run/example-reporter.gateway-key",
-  "job": "io.example.reporter", "state": "/opt/example/home/state", "health_report": true,
-  "gateway": { "routes": ["judge"], "max_parallel": 2, "daily_requests": 500 } }
+{
+  "name": "example-reporter",
+  "account": "_example",
+  "file": "/opt/example/run/example-reporter.gateway-key",
+  "job": "io.example.reporter",
+  "state": "/opt/example/home/state",
+  "health_report": true,
+  "gateway": { "routes": ["judge"], "max_parallel": 2, "daily_requests": 500 }
+}
 ```
 
 The config check refuses a `health_report` that is not `true` or `false`, and `true` without `state` or `account`.
@@ -922,7 +933,24 @@ The config check refuses a `health_report` that is not `true` or `false`, and `t
 **Every 5 minutes, the cluster agent on the control computer takes a usage sample** (`cluster/usage.mjs`). Each sample is one JSON line in `/var/lib/agent-cluster/usage/samples-<day>.jsonl`, the day in the cluster's time zone:
 
 ```json
-{"time":"2026-11-22T12:00:00.000Z","vms":[{"profile":"default","status":"Running","memory_gb":64,"used_gb":23.4}],"models":[{"name":"large-model:1b","size_gb":66.1,"expires_at":"2026-11-22T12:05:00.000Z"}]}
+{
+  "time": "2026-11-22T12:00:00.000Z",
+  "vms": [
+    {
+      "profile": "default",
+      "status": "Running",
+      "memory_gb": 64,
+      "used_gb": 23.4
+    }
+  ],
+  "models": [
+    {
+      "name": "large-model:1b",
+      "size_gb": 66.1,
+      "expires_at": "2026-11-22T12:05:00.000Z"
+    }
+  ]
+}
 ```
 
 - `vms`: each Docker VM in the cluster's own Colima folder, `~/.colima`, never a client stack's. `memory_gb` is the VM's size from `colima list`, and `used_gb` is MemTotal less MemAvailable from the VM's `/proc/meminfo`. A stopped VM, or an `ssh` that fails, has `used_gb` null. `vms` is null when `colima list` fails, and on a computer that isn't a Mac.
@@ -1503,21 +1531,21 @@ Nothing from a refused folder or file is pushed. Every other folder and file sti
 
 **Kev labels, version 1.** One JSON object per line, UTF-8, with these fields:
 
-| Field                             | What it holds                                                                                                                                           |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `v`                               | `1`.                                                                                                                                                    |
-| `run`                             | `"review"` or `"eval"`. Only `"review"` lines reach the repo or training.                                                                               |
-| `id`                              | `<review id>/<n>`: the review and the label's number in it. A later line with the same `id` replaces the earlier one, such as a person's decision.      |
-| `at`                              | The time, such as `2026-11-27T12:00:00Z`.                                                                                                               |
-| `agent`                           | The harness that ran the review: `"barb"` or `"betty"`.                                                                                                 |
-| `review`                          | The review's id.                                                                                                                                        |
-| `repo`, `commit`, `file`, `lines` | The repo as `owner/name`, the commit's full sha, the file, and `[from, to]`, or `null` when no lines are named.                                         |
-| `skill`, `item`                   | The skill and its checklist item, word for word.                                                                                                        |
-| `kev`                             | `{ "said": "lead" \| "unsure" \| "clear" \| "none", "score": <number or null> }`: what Kev's first pass said; `"none"` when Kev set the item aside.     |
+| Field                             | What it holds                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`                               | `1`.                                                                                                                                                                                                                                                                                                                                                                            |
+| `run`                             | `"review"` or `"eval"`. Only `"review"` lines reach the repo or training.                                                                                                                                                                                                                                                                                                       |
+| `id`                              | `<review id>/<n>`: the review and the label's number in it. A later line with the same `id` replaces the earlier one, such as a person's decision.                                                                                                                                                                                                                              |
+| `at`                              | The time, such as `2026-11-27T12:00:00Z`.                                                                                                                                                                                                                                                                                                                                       |
+| `agent`                           | The harness that ran the review: `"barb"` or `"betty"`.                                                                                                                                                                                                                                                                                                                         |
+| `review`                          | The review's id.                                                                                                                                                                                                                                                                                                                                                                |
+| `repo`, `commit`, `file`, `lines` | The repo as `owner/name`, the commit's full sha, the file, and `[from, to]`, or `null` when no lines are named.                                                                                                                                                                                                                                                                 |
+| `skill`, `item`                   | The skill and its checklist item, word for word.                                                                                                                                                                                                                                                                                                                                |
+| `kev`                             | `{ "said": "lead" \| "unsure" \| "clear" \| "none", "score": <number or null> }`: what Kev's first pass said; `"none"` when Kev set the item aside.                                                                                                                                                                                                                             |
 | `outcome`                         | `"confirmed"`, `"refuted"`, `"unsettled"` or `"not-raised"`, from the checkers and Feisty. A miss is `"confirmed"` with `kev.said` other than `"lead"`. `"refuted"` needs a quote code found. `"unsettled"` is a finding Feisty could neither refute with such a quote nor confirm, or whose reply couldn't be read: neither a true nor a false finding until a person decides. |
-| `evidence`                        | The checker's evidence, or `null`.                                                                                                                      |
-| `feisty`                          | `{ "reason": ..., "correction": ... }`: Feisty's reason, or `null` when no reply could be read. An unsettled finding's reason says why it is unsettled.         |
-| `person`                          | `null`, or `{ "verdict": "right" \| "wrong", "by": ..., "at": ..., "note": ... }`. A person's verdict outranks Feisty's.                                |
+| `evidence`                        | The checker's evidence, or `null`.                                                                                                                                                                                                                                                                                                                                              |
+| `feisty`                          | `{ "reason": ..., "correction": ... }`: Feisty's reason, or `null` when no reply could be read. An unsettled finding's reason says why it is unsettled.                                                                                                                                                                                                                         |
+| `person`                          | `null`, or `{ "verdict": "right" \| "wrong", "by": ..., "at": ..., "note": ... }`. A person's verdict outranks Feisty's.                                                                                                                                                                                                                                                        |
 
 A label holds no prompt text, no model reply beyond the evidence and Feisty's reason, no secret and no token.
 
@@ -1623,7 +1651,7 @@ root:
    cluster's channel hears once.
 3. The owner's git writes `git archive` of the commit, and the export account unpacks it into a new
    folder of the export account's own. Then, as the export account, `npm ci --omit=dev
-   --ignore-scripts` installs Kev's packages in `tools/kev`, so no package's install script runs.
+--ignore-scripts` installs Kev's packages in `tools/kev`, so no package's install script runs.
 4. Root takes the folder: root owns every file, every account can read a file, and no account can
    change one. A link that leads out of the export stops the step. The folder becomes
    `/opt/recursica-knowledge/<commit>`, with `.knowledge-export.json`, which names the commit.
@@ -2013,11 +2041,14 @@ CC_DIR=~/recursica-stack node ~/recursica-knowledge/circlechat/kit/slack.mjs ":t
 ### The key and app inventory
 
 **The control computer's morning summary lists every key the cluster holds** (`cluster/key-inventory.mjs`).
-The section starts with a count of the lines that need a look, then has three groups:
+The section starts with a count of the lines that need a look, then has up to four groups:
 
 - **GitHub Apps.** Each app the kit runs, from `github_apps` and `data.github_app`, and each app in
   `key_inventory.github_apps`. A line shows the repos and permissions the app's installation has on
   GitHub, and the key file's owner and mode.
+- **Deploy keys.** Each read-only deploy key in `key_inventory.deploy_keys`. A line shows the key's
+  repo, its SHA256 fingerprint, and the key file's owner and mode. The group is left out when
+  site.json lists no deploy key.
 - **Gateway keys.** Each handle the gateway knows, with its routes, its caps and the day its key was
   issued. A program's line also shows its key file's owner and mode.
 - **Fine-grained tokens.** Each token in `key_inventory.tokens`, with its expiry date.
@@ -2026,6 +2057,9 @@ The section starts with a count of the lines that need a look, then has three gr
 
 - a token expires within 30 days, has expired, or has no expiry date;
 - a key file is missing, is a link, or has another owner or mode than it should;
+- a deploy key's `.pub` file is missing, or holds another key than the private key file;
+- a deploy key is not on its repo on GitHub, or is write-enabled there;
+- a repo in `deploy_keys` has another deploy key that site.json doesn't list, or a write-enabled one;
 - an installation reaches a repo site.json doesn't list, misses one it does, reaches every repo of its
   account, has other permissions than site.json gives it, or is suspended;
 - the gateway holds a key for a handle its config no longer has;
@@ -2033,15 +2067,17 @@ The section starts with a count of the lines that need a look, then has three gr
 
 **The owner and mode each key file should have:**
 
-| Key file | Owner | Mode |
-|---|---|---|
-| A kit app's key, `/var/lib/agent-stacks/github-apps/<stack>/<agent>.pem` | root | 0600 |
-| A program's gateway key file | the program's account | 0400 |
-| A file in `key_inventory` | the entry's `owner` | the entry's `mode` |
+| Key file                                                                 | Owner                 | Mode               |
+| ------------------------------------------------------------------------ | --------------------- | ------------------ |
+| A kit app's key, `/var/lib/agent-stacks/github-apps/<stack>/<agent>.pem` | root                  | 0600               |
+| A program's gateway key file                                             | the program's account | 0400               |
+| A file in `key_inventory`                                                | the entry's `owner`   | the entry's `mode` |
 
 **No secret is printed, logged or posted.** The updater reads an app's key only to sign in to GitHub.
 To list an installation's repos, the updater asks for a token with Metadata read and nothing else, and
-revokes the token after the list. The summary shows no key, token or hash.
+revokes the token after the list. The updater never reads a deploy key's private key file:
+`ssh-keygen -y` gives the key's public key, and the summary shows only the fingerprint. The summary
+shows no key, token or hash.
 
 **GitHub has no API that lists a person's fine-grained tokens, so site.json names each one.** Copy the
 expiry date GitHub shows when the token is made:
@@ -2051,6 +2087,8 @@ expiry date GitHub shows when the token is made:
   "github_apps": [{ "name": "reader", "slug": "acme-reader", "app_id": 1, "installation_id": 2,
                     "repos": ["acme/notes"], "permissions": { "contents": "read" },
                     "key": "/opt/example/reader.pem", "owner": "_example", "mode": "0400" }],
+  "deploy_keys": [{ "name": "harness-deploy", "repo": "acme/example-harness",
+                    "key": "/opt/example-build/.ssh/harness-deploy", "owner": "_example-build", "mode": "0600" }],
   "tokens": [{ "name": "example-cli", "expires": "2027-01-31", "used_by": "gh on the control computer" }]
 }
 ```
@@ -2060,8 +2098,25 @@ expiry date GitHub shows when the token is made:
   the file, and asks GitHub for the token's real expiry date. The updater sends the file's text only
   when the text has a fine-grained token's form, `github_pat_…`, and only to `api.github.com`. A date
   that differs from site.json gets a line saying so.
+- **`deploy_keys`** names each read-only deploy key: its repo, its private key file, and the file's
+  owner and mode. The public key sits beside the private key, in a file with the same name and `.pub`.
 - **The config check refuses** a key or token file that its group or others can read, and an entry for
   one of the kit's own apps.
+
+**A deploy key's line needs an app that can list the repo's deploy keys.** GitHub lists a repo's
+deploy keys only to a token with Administration read on the repo. The updater picks the first app in
+`github_apps` or `key_inventory.github_apps` with two settings:
+
+- the repo is in the app's `repos`;
+- the app's `permissions` has `"administration": "read"`.
+
+The updater asks that app for a token with Administration read on the one repo, and nothing else.
+The updater revokes the token after the list. Without such an app, the line says GitHub can't be
+checked, and names the repo. Every permission an app has covers every repo in the app's installation.
+So give Administration read only to an app whose other permissions may reach the repo too.
+
+**GitHub puts one deploy key on one repo only.** GitHub refuses a key that is on another repo already.
+So a key found read-only on its repo can read that repo and no other.
 
 After a new token, change its date in site.json through the stacks repo. After a new app, add it to
 `key_inventory.github_apps`, unless the kit runs it.

@@ -27,8 +27,8 @@
 //   - Each morning, the cluster's channel gets a summary of this computer's backups and restore
 //     tests, and of any job that didn't run on time (daily-summary.mjs). On the control computer,
 //     the summary adds the note of each program with health_report in site.json.
-//     The control computer's summary also lists each GitHub App, gateway key and fine-grained
-//     token, and flags each one that needs a person (key-inventory.mjs).
+//     The control computer's summary also lists each GitHub App, deploy key, gateway key and
+//     fine-grained token, and flags each one that needs a person (key-inventory.mjs).
 //   - On the control computer, each program with health_report gets each finished day's usage in
 //     its own state folder: the spend log's lines, the usage samples and the gateway's caps
 //     (usage-export.mjs).

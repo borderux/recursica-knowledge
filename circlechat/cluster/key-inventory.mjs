@@ -6,6 +6,8 @@
 //                  data.github_app for the Kev notes push), and each app of a program outside the
 //                  kit, from key_inventory.github_apps. For each app: the repos and permissions its
 //                  installation has on GitHub, and its key file.
+//   Deploy keys    each read-only deploy key in key_inventory.deploy_keys: its key file, the .pub
+//                  beside the key, and on GitHub that the key is read-only on its repo.
 //   Gateway keys   each handle in the gateway's config (render.mjs gatewayConfig): its routes and
 //                  caps, the day its key was issued, and a program's key file.
 //   Tokens         each fine-grained token in key_inventory.tokens, with its expiry date.
@@ -13,6 +15,8 @@
 // A line needs a look when:
 //   - a token expires within 30 days, has expired, or has no expiry date;
 //   - a key file is missing, isn't a plain file, or has another owner or mode than it should;
+//   - a deploy key's .pub is missing or doesn't match the key, the key isn't on its repo or is
+//     write-enabled there, or the repo has a deploy key site.json doesn't list;
 //   - an installation reaches other repos or has other permissions than site.json says, reaches
 //     every repo of its account, or is suspended;
 //   - the gateway holds a key for a handle that the gateway's config no longer has;
@@ -21,6 +25,8 @@
 // No secret is printed, logged or posted. An app's key is read only to sign in to GitHub. The token
 // that lists an installation's repos has only Metadata read, and is revoked once the list is read.
 // A token file is read only when its text has a fine-grained token's form, and goes only to GitHub.
+// A deploy key's private key is never read here: ssh-keygen gives its public key, and the line shows
+// only the SHA256 fingerprint.
 //
 // GitHub has no API that lists a person's fine-grained tokens. So key_inventory.tokens names each one,
 // with the expiry date GitHub showed when the token was made. For a token whose file the entry names,
@@ -30,8 +36,11 @@
 //     "github_apps": [{ "name": "reader", "slug": "acme-reader", "app_id": 1, "installation_id": 2,
 //                       "repos": ["acme/notes"], "permissions": { "contents": "read" },
 //                       "key": "/opt/example/reader.pem", "owner": "_example", "mode": "0400" }],
+//     "deploy_keys": [{ "name": "harness-deploy", "repo": "acme/example-harness",
+//                       "key": "/opt/example-build/.ssh/harness-deploy", "owner": "_example-build", "mode": "0600" }],
 //     "tokens": [{ "name": "example-cli", "expires": "2027-01-31", "used_by": "gh on the control computer" }]
 //   }
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -98,7 +107,7 @@ const headers = (auth) => ({ authorization: `Bearer ${auth}`, accept: "applicati
 async function call(fetchFn, url, init, what) {
   let r;
   try { r = await fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) }); } catch (e) { throw new Error(`no answer from GitHub for ${what}${e?.name === "TimeoutError" ? " in 15 s" : ""}`); }
-  if (!r.ok) throw new Error(`GitHub answered ${r.status} for ${what}`);
+  if (!r.ok) throw Object.assign(new Error(`GitHub answered ${r.status} for ${what}`), { status: r.status });
   return r;
 }
 
@@ -168,7 +177,7 @@ export function inventoryApps(site) {
 }
 
 /** One app's line: { ok, line }. */
-export async function appLine(app, { fetchFn = fetch, api = API, now = Date.now(), lstat, uidOf, readKey = (f) => readSmall(f, 16 * 1024) } = {}) {
+export async function appLine(app, { fetchFn = fetch, api = API, now = Date.now(), lstat, uidOf, readKey = readKeyFile } = {}) {
   const head = `${app.slug} (app ${app.app_id}, installation ${app.installation_id})`;
   const file = fileCheck(app.key, app.want, { lstat, uidOf });
   const problems = file.ok ? [] : [`key ${file.text}`];
@@ -186,6 +195,154 @@ export async function appLine(app, { fetchFn = fetch, api = API, now = Date.now(
   } else if (file.ok) problems.unshift("the key file can't be read");
   if (problems.length) return { ok: false, line: `:warning: ${head}: ${problems.join("; ")}` };
   return { ok: true, line: `:white_check_mark: ${head}: ${facts}; key ${file.text}` };
+}
+
+const readKeyFile = (f) => readSmall(f, 16 * 1024);
+
+/**
+ * An SSH public key's SHA256 fingerprint, as ssh-keygen -l -E sha256 prints it, from a public key's
+ * line ("ssh-ed25519 AAAA… comment"), or null when the text isn't one.
+ */
+export function sshFingerprint(text) {
+  const m = String(text ?? "").trim().match(/^([a-z0-9@.-]+)\s+([A-Za-z0-9+/]+={0,2})(?:\s|$)/);
+  if (!m) return null;
+  const blob = Buffer.from(m[2], "base64");
+  if (blob.length < 4) return null;
+  const n = blob.readUInt32BE(0);
+  if (n < 1 || 4 + n > blob.length || blob.toString("latin1", 4, 4 + n) !== m[1]) return null;
+  return `SHA256:${crypto.createHash("sha256").update(blob).digest("base64").replace(/=+$/, "")}`;
+}
+
+const SSH_KEYGEN = "/usr/bin/ssh-keygen";
+
+/**
+ * A private key's public key line, from ssh-keygen -y. This program never reads the private key:
+ * ssh-keygen does, and prints only the public key. A key with a passphrase fails, with no prompt.
+ */
+export function sshPublicKey(file) {
+  const r = spawnSync(fs.existsSync(SSH_KEYGEN) ? SSH_KEYGEN : "ssh-keygen", ["-y", "-P", "", "-f", file], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000, maxBuffer: 64 * 1024 });
+  if (r.status !== 0) throw new Error("ssh-keygen can't read the key");
+  return r.stdout;
+}
+
+/**
+ * A deploy key's local check: the key file's owner and mode, and the .pub beside the key, which must
+ * hold the key's public key. { problems, fingerprint, file }; the fingerprint is the key's own, or the
+ * .pub's when ssh-keygen can't read the key, or null.
+ */
+export function deployKeyLocal(d, { lstat = fs.lstatSync, uidOf, readPub = readKeyFile, derivePublic = sshPublicKey } = {}) {
+  const file = fileCheck(d.key, { owner: d.owner, mode: parseInt(d.mode, 8) }, { lstat, uidOf });
+  const problems = file.ok ? [] : [`key ${file.text}`];
+  const pub = `${d.key}.pub`;
+  let pubPrint = null;
+  let st = null;
+  try { st = lstat(pub); } catch (e) { problems.push(`${pub}: ${e.code === "ENOENT" ? "missing" : `can't be read (${e.code ?? e.message})`}`); }
+  if (st && (st.isSymbolicLink() || !st.isFile())) problems.push(`${pub}: not a plain file`);
+  else if (st) {
+    try { pubPrint = sshFingerprint(readPub(pub)); } catch { /* said below */ }
+    if (!pubPrint) problems.push(`${pub} holds no public key`);
+  }
+  // ssh-keygen reads the key only when the key is a plain file, never through a link.
+  let plain = false;
+  try { const k = lstat(d.key); plain = k.isFile() && !k.isSymbolicLink(); } catch { /* the file check says why */ }
+  let keyPrint = null;
+  if (plain) {
+    try { keyPrint = sshFingerprint(derivePublic(d.key)); } catch { /* said below */ }
+    if (!keyPrint) problems.push("ssh-keygen can't read the key, so the .pub isn't compared");
+    else if (pubPrint && pubPrint !== keyPrint) problems.push(`${pub} doesn't match the key: the .pub is ${pubPrint}, the key ${keyPrint}`);
+  }
+  return { problems, fingerprint: keyPrint ?? pubPrint, file };
+}
+
+/** The app that can list a repo's deploy keys: one whose site.json entry reaches the repo with Administration read. */
+export const deployKeyReader = (apps, repo) => apps.find((a) => (a.repos ?? []).some((r) => r.toLowerCase() === repo.toLowerCase()) && ["read", "write"].includes(a.permissions?.administration));
+
+/**
+ * A repo's deploy keys on GitHub: [{ title, read_only, fingerprint }]. The token can read the one
+ * repo's Administration and nothing else, and is revoked once the list is read.
+ */
+export async function repoDeployKeys(app, repo, pem, { fetchFn = fetch, api = API, now = Date.now() } = {}) {
+  const jwt = appJwt(app.app_id, pem, now);
+  const t = await (await call(fetchFn, `${api}/app/installations/${app.installation_id}/access_tokens`, {
+    method: "POST",
+    headers: { ...headers(jwt), "content-type": "application/json" },
+    body: JSON.stringify({ repositories: [repo.split("/")[1]], permissions: { administration: "read" } }),
+  }, "a token to list deploy keys")).json();
+  const keys = [];
+  try {
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const j = await (await call(fetchFn, `${api}/repos/${repo}/keys?per_page=100&page=${page}`, { headers: headers(t.token) }, `${repo}'s deploy keys`)).json();
+      if (!Array.isArray(j)) throw new Error(`GitHub's list of ${repo}'s deploy keys has an unknown form`);
+      keys.push(...j.map((k) => ({ title: String(k?.title ?? ""), read_only: k?.read_only === true, fingerprint: sshFingerprint(k?.key) })));
+      if (j.length < 100) break;
+    }
+  } finally {
+    await fetchFn(`${api}/installation/token`, { method: "DELETE", headers: headers(t.token), signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {});
+  }
+  return keys;
+}
+
+/** A repo's deploy keys, { keys }, or why GitHub can't be asked, { cant }. */
+async function repoCheck(repo, apps, { fetchFn, api, now, readKey }) {
+  const app = deployKeyReader(apps, repo);
+  if (!app) return { cant: `the kit's apps have no Administration read on ${repo}` };
+  let pem = null;
+  try { pem = readKey(app.key); } catch { /* said below */ }
+  if (!pem) return { cant: `the key file of ${app.slug} can't be read` };
+  try { return { keys: await repoDeployKeys(app, repo, pem, { fetchFn, api, now }) }; } catch (e) {
+    if ([403, 404, 422].includes(e.status)) return { cant: `${e.message}. ${app.slug} needs Administration read on ${repo}` };
+    return { cant: e.message };
+  }
+}
+
+// A deploy key's title, written by a person on GitHub, as plain text for the summary.
+const titleText = (t) => t.replace(/[^\w .()-]/g, "").trim().slice(0, 60);
+
+/**
+ * The deploy keys' lines: one per key in key_inventory.deploy_keys, then one per deploy key on those
+ * repos that is write-enabled or that site.json doesn't list.
+ *
+ * GitHub lets one deploy key sit on one repository only: adding a key that is on another repo fails.
+ * So finding the key on its repo, read-only, shows the key reads exactly that repo and nothing else.
+ */
+export async function deployKeyLines(site, { fetchFn = fetch, api = API, now = Date.now(), lstat, uidOf, readKey = readKeyFile, readPub, derivePublic } = {}) {
+  const entries = site.key_inventory?.deploy_keys ?? [];
+  if (!entries.length) return [];
+  const local = entries.map((d) => ({ d, ...deployKeyLocal(d, { lstat, uidOf, readPub, derivePublic }) }));
+  const apps = inventoryApps(site);
+  const repos = new Map();
+  for (const d of entries) if (!repos.has(d.repo.toLowerCase())) repos.set(d.repo.toLowerCase(), d.repo);
+  const listed = new Map(await Promise.all([...repos].map(async ([k, repo]) => [k, await repoCheck(repo, apps, { fetchFn, api, now, readKey })])));
+  const out = [];
+  for (const { d, problems, fingerprint, file } of local) {
+    const got = listed.get(d.repo.toLowerCase());
+    if (got.cant) problems.push(`can't check on GitHub: ${got.cant}`);
+    else if (fingerprint) {
+      const k = got.keys.find((x) => x.fingerprint === fingerprint);
+      if (!k) problems.push(`not among ${d.repo}'s deploy keys on GitHub`);
+      else if (!k.read_only) problems.push("write-enabled on GitHub. Delete the deploy key on GitHub and add the key again with write access off");
+    }
+    if (problems.length) out.push({ ok: false, line: `:warning: ${d.name} (${d.repo}): ${problems.join("; ")}${fingerprint ? `; ${fingerprint}` : ""}` });
+    else out.push({ ok: true, line: `:white_check_mark: ${d.name}: read-only on ${d.repo}; ${fingerprint}; key ${file.text}` });
+  }
+  for (const [k, repo] of repos) {
+    const got = listed.get(k);
+    if (!got.keys) continue;
+    const mine = local.filter((x) => x.d.repo.toLowerCase() === k);
+    const known = new Set(mine.map((x) => x.fingerprint).filter(Boolean));
+    // When an entry's fingerprint is unknown, any key could be that entry's, so only a write-enabled one is named.
+    const allKnown = mine.every((x) => x.fingerprint);
+    for (const g of got.keys) {
+      if (g.fingerprint && known.has(g.fingerprint)) continue;
+      const what = [];
+      if (allKnown) what.push("site.json doesn't list it");
+      if (!g.read_only) what.push("write-enabled");
+      if (!what.length) continue;
+      const title = titleText(g.title);
+      out.push({ ok: false, line: `:warning: ${repo}: deploy key ${title ? `"${title}", ` : ""}${g.fingerprint ?? "of an unknown type"}: ${what.join("; ")}` });
+    }
+  }
+  return out;
 }
 
 /** The day an agent key was issued, as "Nov 3, 2026", from agent-keys.json's ISO time. */
@@ -301,14 +458,15 @@ export function readIssued(ccDir) {
  * The inventory's section of the morning summary, or null when there's nothing to list.
  *   site: the cluster's site.json; ccDir: the stack's folder; tz: the cluster's time zone
  */
-export async function keyInventory({ site, ccDir, tz = "UTC", now = Date.now(), fetchFn = fetch, api = API, lstat, uidOf, readKey, readToken, issued = readIssued(ccDir) }) {
+export async function keyInventory({ site, ccDir, tz = "UTC", now = Date.now(), fetchFn = fetch, api = API, lstat, uidOf, readKey, readToken, readPub, derivePublic, issued = readIssued(ccDir) }) {
   const apps = await Promise.all(inventoryApps(site).map((a) => appLine(a, { fetchFn, api, now, lstat, uidOf, readKey })));
+  const deploy = await deployKeyLines(site, { fetchFn, api, now, lstat, uidOf, readKey, readPub, derivePublic });
   const keys = gatewayLines(site, issued, { tz, lstat, uidOf });
   const tokens = await Promise.all((site.key_inventory?.tokens ?? []).map((t) => tokenLine(t, { now, tz, fetchFn, api, lstat, uidOf, readToken })));
-  const all = [...apps, ...keys, ...tokens];
+  const all = [...apps, ...deploy, ...keys, ...tokens];
   if (!all.length) return null;
   const bad = all.filter((l) => !l.ok).length;
   const head = bad ? `:key: *Keys and apps:* ${bad} of ${all.length} need a look.` : `:key: *Keys and apps:* nothing needs a look.`;
   const group = (title, lines) => (lines.length ? [`*${title}*`, ...lines.map((l) => l.line)] : []);
-  return [head, ...group("GitHub Apps", apps), ...group("Gateway keys", keys), ...group("Fine-grained tokens", tokens)].join("\n");
+  return [head, ...group("GitHub Apps", apps), ...group("Deploy keys", deploy), ...group("Gateway keys", keys), ...group("Fine-grained tokens", tokens)].join("\n");
 }
