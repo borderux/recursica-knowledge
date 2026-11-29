@@ -5,7 +5,7 @@ targets: claude-code, circlechat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.1.1
+  version: 0.1.2
   portability: portable
 ---
 
@@ -17,13 +17,15 @@ Recursica adapts one JSON style system to many UI kits and enforces the system's
 
 | Role | Repository | Notes |
 | --- | --- | --- |
-| Source of truth | `borderux/recursica-adapter-mantine-v8` | React and Mantine v8. The trigger source. **Porter never changes this repository.** |
-| Target | `borderux/recursica-adapter-mui-v7` | React and MUI v7. |
-| Target | `borderux/recursica-adapter-beam` | React and Beam. |
-| Target | `borderux/recursica-adapter-angular-material` | **Angular, not React.** Has the repository's own `docs/COMPONENT_DEV_GUIDE.md`, `docs/COMPONENT_STORYBOOK_GUIDE.md`, `USAGE.md`, `OVERSTYLING.md`, `ARCHITECTURE.md` and `AGENT.md`. Does not depend on `@recursica/adapter-common`. |
-| Shared tooling | `borderux/recursica` | The monorepo holding `adapter-common` (the canonical docs, including `docs/ADAPTER_AGENT_INSTRUCTIONS.md` and `docs/PIPELINE.md`), `adapter-tester` and `storybook-template`. Published to npm as `@recursica/*`. |
+| Source of truth | The Mantine v8 adapter | React and Mantine v8. The trigger source. **Porter never changes this repository.** |
+| Target | The MUI v7 adapter | React and MUI v7. |
+| Target | The Beam adapter | React and Beam. |
+| Target | The Angular Material adapter | **Angular, not React.** Has the repository's own guides: a component development guide, a component Storybook guide, a usage guide, an overstyling guide, an architecture guide and an agent guide. Does not depend on the `adapter-common` package. |
+| Shared tooling | The Recursica monorepo | The monorepo holding `adapter-common` (the canonical docs, including the adapter agent instructions and the pipeline guide), `adapter-tester` and `storybook-template`. Published as Recursica packages. |
 
-The canonical behavior and process live in the `adapter-common` docs. Each adapter extends the canonical docs with the adapter's own details, recorded in each component's `IMPLEMENTATION_NOTES.md`.
+<!-- platform:repositories -->
+
+The canonical behavior and process live in the `adapter-common` docs. Each adapter extends the canonical docs with the adapter's own details, recorded in each component's implementation notes.
 
 ## When a fan-out starts
 
@@ -49,7 +51,7 @@ A porter-adapter subagent starts with no memory and no earlier conversation, so 
 - The Mantine release tag, the links to the pull requests that carry the change, and the affected components and stories.
 - The target repository's name and clone URL.
 - The golden version to test against (`--source-of-truth-version <tag>`), when `latest` may not yet be the new release.
-- The instruction to read and follow `docs/ADAPTER_AGENT_INSTRUCTIONS.md` in `adapter-common` (https://github.com/borderux/recursica/blob/main/packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md).
+- The instruction to read and follow the adapter agent instructions in `adapter-common`, with the address of the adapter agent instructions.
 - Every expected divergence already known, such as a UI kit that cannot match a Mantine behavior.
 
 **Never tell a subagent how another adapter solved the change.** Each adapter matches the golden adapter's behavior in the adapter's own UI kit idioms, and code from one library does not carry over to another library.
@@ -77,4 +79,4 @@ Publish one summary: the Mantine release tag, one pull request link per adapter,
 - **Never change the Mantine adapter.** The Mantine change and the Mantine goldens are already released.
 - **Never merge a pull request.** A person reviews and merges every pull request.
 - **Never start a fan-out before the Mantine release is published,** with both the code and the goldens.
-- **Stop a repeated failure after three attempts.** When the same failure hits a subagent three times, the subagent records the failure in the target repository's `docs/DEVELOPMENT_ISSUES.md` (where the file exists) and reports the failure, instead of trying again.
+- **Stop a repeated failure after three attempts.** When the same failure hits a subagent three times, the subagent records the failure in the target repository's development issues log (where the log exists) and reports the failure, instead of trying again.
