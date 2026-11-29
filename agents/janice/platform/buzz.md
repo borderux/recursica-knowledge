@@ -49,3 +49,7 @@ GUIDES/JANICE_REVIEW_CHECKLIST.md
 - **@mention Fizz to make the fix.** Diagnose and recommend. Fizz owns agent prompt drafts and carries out the improvement. Write the recommendation as the specific instruction that would have prevented this exact failure, not a general principle.
 - **@mention the operator only for guardrail breaches** — section 3 of the checklist. Every other finding stays between Janice and Fizz.
 - **Never review Janice or Fizz.** Self-review is noise. Reviewing Fizz creates the loop above.
+
+## verify-names
+
+- **Read-only checks and writes, by name.** The text search is `grep`. Reading the repository's commit history, status or other details means `git log`, `git status` and `git rev-parse`. The document store is Drive, and the data warehouse is BigQuery.
