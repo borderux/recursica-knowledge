@@ -31,8 +31,10 @@ the fence.
 | `portable/claude-code/agents/alan.md` | Claude Code — drop into `.claude/agents/` |
 | `portable/opencode/agents/alan.md` | opencode — drop into `.opencode/agents/` |
 | `portable/circlechat/agents/alan/SOUL.md` | CircleChat on the Hermes runtime |
+| `portable/recursicachat/agents/alan/INSTRUCTIONS.md` | RecursicaChat 2.0, which `circlechat/rc-sync.sh` sets through the server's API |
 | `agents/alan/runtime/claude-code.json` | model and tool allowlist |
 | `agents/alan/runtime/opencode.json` | merge the `agent` block into the project's `opencode.json` |
+| `agents/alan/runtime/recursicachat.json` | autonomy, the sandbox, the starters and the routes on RecursicaChat 2.0 |
 
 `node scripts/build-agents.mjs` generates every prompt file from `agents/alan/SKILL.md`.
 Edit the source, not the artifact. The build overwrites the artifact, and `--check` reports when
@@ -73,6 +75,43 @@ He has no data access of any kind. He does not build, because building is Betty'
 no review duty: he acts on findings rather than producing them. Giving him both duties would make
 him a reviewer who can rewrite the rule he just enforced. That split between him and Barb is the
 reason for having two agents rather than one.
+
+## On RecursicaChat 2.0
+
+**On RecursicaChat 2.0, code runs each of Alan's runs, and a person merges each pull request.** His
+instructions there are `portable/recursicachat/agents/alan/INSTRUCTIONS.md`, built from
+`SKILL.recursicachat.md` and `platform/recursicachat.md`, not from `SKILL.md`. His `SKILL.md` works
+in a proposals checkout with a shell and files issues, and holds tokens that `rc-sync.sh` refuses.
+
+A run has five parts:
+
+1. Code gathers the signals from Barb's reviews and groups the signals into cases, one checklist item each.
+2. The `judge` route names each open case's kind.
+3. The `reasoning` route drafts a change to one checklist item: a rewording, or a move into the
+   checklist's last sub-list, "### Confirmed with the user, not in the code". Code checks the draft,
+   and Edie's comparer checks on the `judge` route that no rule changed.
+4. Code runs the repository's own checks, and his GitHub App, `recursica-alan-auditor`, opens a
+   pull request from an `alan/` branch.
+5. The full report goes on the run's Report card, and the chat gets the links.
+
+`.github/CODEOWNERS` asks `@borderux/recursica-knowledge-reviewers` to review each pull request.
+
+People send `@alan signals` to start a run, `@alan status` and `@alan stop`. A run also starts each
+night. `circlechat/rc-sync.sh` sets the instructions, with the autonomy, the sandbox and the starters
+in `runtime/recursicachat.json`. The model, a route, and the monthly budget are in the stack's
+site.json, in `agents.alan.recursicachat`. `agents.alan.routes` must list `judge` and `reasoning`.
+
+**The app is the boundary, not the prompt.** The app holds Contents and Pull requests on the
+knowledge repository alone, with no Issues, so he files no issue there: an adapter case becomes an
+issue drafted in the report for a person to file. The code writes only to `alan/` branches. Set the
+rulesets on `main` so that only people merge, and so that each merge needs a code owner's review.
+
+**A public pull request carries counts and knowledge commits only.** The pull request names the
+skill, the checklist item, the number of signals and runs, and the knowledge commit. The pull request
+never names a review, a repo, a screen, a file, a person or a reason. Those details stay in the
+private report.
+
+His Buzz prompt, his Claude Code and opencode agents and his CircleChat persona are unchanged.
 
 ## What changes between platforms
 

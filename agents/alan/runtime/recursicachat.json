@@ -1,0 +1,15 @@
+{
+  "$comment": "Alan's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. circlechat/rc-sync.sh sets them through the server's API, with the instructions in portable/recursicachat/agents/alan/INSTRUCTIONS.md, built from SKILL.recursicachat.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.alan.recursicachat in the stack's site.json, where the model is a route.",
+  "routes": ["judge", "reasoning"],
+  "$routesComment": "The routes Alan's runs ask for, by role: judge to name each case's kind and to compare each draft with the old skill, and reasoning to draft each change. agents.alan.routes in the stack's site.json lists both, and agents.alan.recursicachat.model is the judge route. rc-sync.sh does not read this key. An agent never names a model.",
+  "autonomy": "ask",
+  "$autonomyComment": "ask: Alan asks before each action that is not a read. A chat reply of his has one tool, propose_plan, for posting a plan, and code runs each of his runs outside the chat, so a question before any other action means a turn went outside his work.",
+  "sandbox": "docker",
+  "$sandboxComment": "docker: each turn runs in a container, never on the server itself. Alan needs no command in it.",
+  "starters": [
+    "@alan signals",
+    "@alan status",
+    "What can you do?"
+  ],
+  "$startersComment": "The suggestions an empty chat with Alan shows. The first two are his own messages, with the mention, so they read the same in a direct message and in a channel. @alan stop is left out, so nobody stops a run by accident."
+}
