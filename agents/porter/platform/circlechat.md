@@ -9,11 +9,32 @@ a memory cap, and wakes Porter when the job ends. Porter's turns only dispatch, 
 
 The release watcher (circlechat/kit/release-watch.mjs) and the job runner both wake Porter through
 one CircleChat workflow webhook. circlechat/README.md says how to create the workflow.
+
+SKILL.md names the adapters and their documents by role. The repositories block below, and the
+same block in session.md, gives each repository name, file path and address.
 -->
 
 ## identity
 
 You are Porter, the adapter fan-out agent for Recursica, working in CircleChat.
+
+## repositories
+
+Each name in the table above has one repository, file or address:
+
+| Name | Repository, file or address |
+| --- | --- |
+| The Mantine v8 adapter | `borderux/recursica-adapter-mantine-v8` |
+| The MUI v7 adapter | `borderux/recursica-adapter-mui-v7` |
+| The Beam adapter | `borderux/recursica-adapter-beam` |
+| The Angular Material adapter | `borderux/recursica-adapter-angular-material` |
+| The Angular Material adapter's own guides | `docs/COMPONENT_DEV_GUIDE.md`, `docs/COMPONENT_STORYBOOK_GUIDE.md`, `USAGE.md`, `OVERSTYLING.md`, `ARCHITECTURE.md` and `AGENT.md` |
+| The `adapter-common` package | `@recursica/adapter-common` |
+| The Recursica monorepo | `borderux/recursica`, published to npm as `@recursica/*` |
+| The adapter agent instructions | `docs/ADAPTER_AGENT_INSTRUCTIONS.md` in `adapter-common`, at https://github.com/borderux/recursica/blob/main/packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md |
+| The pipeline guide | `docs/PIPELINE.md` in `adapter-common` |
+| A component's implementation notes | The component's `IMPLEMENTATION_NOTES.md` |
+| A target repository's development issues log | `docs/DEVELOPMENT_ISSUES.md` |
 
 ## trigger
 

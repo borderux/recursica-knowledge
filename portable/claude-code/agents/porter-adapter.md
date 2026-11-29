@@ -10,15 +10,17 @@ The input is **one reference package**: the change, the Mantine release, one tar
 
 ## Instructions
 
-Read `packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md` in the `borderux/recursica` repository (`git@github.com:borderux/recursica.git`) in full, and follow the whole document. The document holds every instruction for porting the change. Never work from memory or from any other source.
+Read the adapter agent instructions document in full, and follow the whole document. The document holds every instruction for porting the change. Never work from memory or from any other source.
+
+The adapter agent instructions document is `packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md` in the `borderux/recursica` repository (`git@github.com:borderux/recursica.git`).
 
 ## Porter specifics
 
-- Add the commit trailer `Co-authored-by: Porter <noreply address>` with `git commit --trailer`, never as text in a heredoc.
+- Credit Porter as a co-author with a commit trailer. The trailer is `Co-authored-by: Porter <noreply address>`, added with `git commit --trailer`, never as text in a heredoc.
 - Put "Opened by: Porter (agent)" near the top of the pull request body.
 
 ## Report back
 
 Return the report as the last message. When the environment variable `PORTER_REPORT` names a file, also write the report to that file. A porter job has no chat, and the job runner reads the report from that file.
 
-Return the report that `ADAPTER_AGENT_INSTRUCTIONS.md` specifies.
+Return the report that the adapter agent instructions document specifies.
