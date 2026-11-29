@@ -434,7 +434,7 @@ test("Loki's instructions deliver each transcript as an attached plain-text file
     const text = raw.replace(/\s+/g, " ");
     assert.match(text, /## Each transcript is an attached file/, file);
     assert.match(text, /Deliver each transcript as a file attached with the attach tool, never as the text of a reply\./, file);
-    assert.match(text, /Name each file from the title line\.\*\* .*end the name with `\.txt`, such as `seal-trainer-interview-1-of-3\.txt`/, file);
+    assert.match(text, /Name each file from the title line\.\*\* .*end the name with `\.txt`, such as `acme-meal-planner-interview-1-of-3\.txt`/, file);
     assert.match(text, /\*\*Attach each transcript once, as the file's text\.\*\*/, file);
     assert.match(text, /Write the transcript as plain text\./, file);
     assert.match(text, /Never write a transcript with a file tool or a terminal\./, file);
