@@ -380,6 +380,33 @@ npm run agents:build:check   # report drift, write nothing; exits 1 if there is 
 npm run agents:build         # write
 ```
 
+**An agent's method file names no client, no person and no technology.** [WRITING.md](WRITING.md)
+rule 4 states the rule. `npm run agents:terms:check` reads every method file in full:
+`agents/<name>/SKILL.md`, `agents/<name>/SKILL.<target>.md` and
+`agents/<name>/subagents/<sub>/SKILL.md`. CI runs the check in the "Tests and agent build" job.
+
+- **Technologies** come from `scripts/fixtures/agent-method-terms.json`. Each entry has a kind
+  and a reason. A hit prints the file, the line and the term. A per-target body may name its
+  own target's platform, such as RecursicaChat in `SKILL.recursicachat.md`, and nothing else
+  on the list.
+- **Clients and people** come from the names checker's private rules, never from a file here,
+  because a list of clients would publish the clients. The check runs
+  `buzz-agents/scripts/check-text-for-names.mjs` over each file. The structural, email and
+  phone rules run everywhere. Client names run where `local-redactions.json` or the
+  `LOCAL_REDACTIONS_JSON` secret exists, and the log says when they did not. A hit prints the
+  file, the line and the rule's label, never the text.
+- **Front matter:** only `description` is checked for technologies. `name`, `tools`,
+  `targets`, `license` and `metadata` are exempt, because a subagent's `tools:` line is the
+  subagent's tool allowlist and has to name the platform's tools. A `<!-- platform:NAME -->`
+  marker line is exempt too. `platform/` and `runtime/` are never checked.
+- **Known hits:** `scripts/fixtures/agent-method-known.json` holds today's hits, per file and
+  term, with a count. Every run prints the list. A count above the known count fails. A count
+  below the known count also fails until the entry is lowered or removed, so the list only
+  shrinks. A cleanup pull request for one agent removes that agent's entries. A client or a
+  person is never a known hit: a name in a public file is fixed at once.
+  `node scripts/check-agent-method-terms.mjs --list` prints every hit with its line, and
+  `--write-known` rewrites the list from today's hits for a person to review.
+
 **A pull request that changes any file in `agents/<name>/` raises `metadata.version` in the
 agent's own `SKILL.md`.** Raise the patch number for wording only, the minor number for a new
 behavior, tool, question or file the agent reads, and the major number for a behavior removed or
