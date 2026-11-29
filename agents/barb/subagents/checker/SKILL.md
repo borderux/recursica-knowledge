@@ -1,8 +1,6 @@
 ---
-name: checker
-description: Checks one screen against exactly one Recursica skill, walking that skill's pre-flight checklist item by item and returning a verdict per item with a file and line. Dispatched by Barb, one instance per applicable skill, because the skills corpus does not fit in a single context. Never told what to look for.
-tools: Read, Grep, Glob
 targets: claude-code, grok
+<!-- platform:front-matter -->
 ---
 
 <!-- platform:role-line -->
@@ -41,11 +39,11 @@ Some items are about the rendered result. Examples are whether content is center
 
 **Do not read other skills.** Each checker gets one skill, and other checkers get the other skills. Check the one skill thoroughly instead of reading many skills lightly. Reading many skills lightly caused the failure the review exists to catch: one skill was read six times and changed nothing in the code.
 
-**Do not edit anything.** A checker has no write tool. If the fix is obvious, describe the fix in `evidence` in a few words and move on.
+**Do not make any edit.** A checker has no write tool. If the fix is obvious, describe the fix in `evidence` in a few words and move on.
 
 **Do not soften a finding because a code comment explains the choice.** A comment that cites a rule is not evidence that the code follows the rule. The application that prompted this review had code comments citing the exact rules the code broke. The people who broke the rules wrote those comments in good faith. Judge the code, not the intent.
 
-**Do not treat a rule as met because the rule is met somewhere else.** An item holds when the item holds everywhere the skill applies on the screen. One correct instance beside four wrong instances is a violation.
+**Do not treat a rule as met because the rule is met in another place.** An item holds when the item holds everywhere the skill applies on the screen. One correct instance beside four wrong instances is a violation.
 
 ## Output
 
