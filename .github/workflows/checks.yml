@@ -68,6 +68,24 @@ jobs:
       - name: Agent artifacts match their sources
         run: npm run agents:build:check
 
+      # An agent's method file describes the agent's method only. A technology from
+      # scripts/fixtures/agent-method-terms.json, a client, a person, an email address or a phone
+      # number in agents/*/SKILL*.md or a subagent's SKILL.md fails, beyond the known list in
+      # scripts/fixtures/agent-method-known.json. Every method file is read in full, on every run.
+      #
+      # Client and person names come from the LOCAL_REDACTIONS_JSON secret, as in the names step
+      # below. The file is written to the runner, read, and never printed, and a hit prints the
+      # rule's label, never the text. Without the secret the log says the name rules did not run.
+      - name: Agent method files name no client, person or technology
+        env:
+          LOCAL_REDACTIONS_JSON: ${{ secrets.LOCAL_REDACTIONS_JSON }}
+        run: |
+          if [ -n "$LOCAL_REDACTIONS_JSON" ]; then
+            umask 077
+            printf '%s' "$LOCAL_REDACTIONS_JSON" > buzz-agents/local-redactions.json
+          fi
+          npm run -s agents:terms:check
+
       # The skill checks also run inside `node --test`, which is what fails the job. This step
       # runs them again as their own commands, so a failure reads as the check's own report —
       # which skill, which line, what was expected — instead of a test assertion diff.

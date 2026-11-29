@@ -1,0 +1,252 @@
+{
+  "$comment": "Technologies an agent's or subagent's method file never names. scripts/check-agent-method-terms.mjs reads this list. Each entry is matched as a whole word unless it gives a pattern. Matching is case-sensitive unless ignoreCase is true. ownTarget names the one target whose own body, SKILL.<target>.md, may name the term. Clients and people are never listed here: this repository is public, so the names checker's private rules cover them.",
+  "terms": [
+    {
+      "term": "BigQuery",
+      "kind": "data store",
+      "ignoreCase": true,
+      "reason": "Name the data the agent reads, not the warehouse that holds the data."
+    },
+    {
+      "term": "SQL",
+      "kind": "data store",
+      "reason": "A query language is how a platform reaches the data."
+    },
+    {
+      "term": "Postgres",
+      "kind": "data store",
+      "pattern": "\\b(?:Postgres|PostgreSQL|MySQL|SQLite|Supabase|Firestore|Snowflake)\\b",
+      "ignoreCase": true,
+      "reason": "A database product is a platform choice."
+    },
+    {
+      "term": "Google Drive",
+      "kind": "document store",
+      "pattern": "\\bGoogle (?:Drive|Docs?|Sheets?|Slides)\\b",
+      "ignoreCase": true,
+      "reason": "Name the document, not the service that stores the document."
+    },
+    {
+      "term": "Drive",
+      "kind": "document store",
+      "pattern": "(?<!Google )\\bDrive\\b(?! (?:the|a|an|each|every)\\b)",
+      "reason": "Capitalized and not followed by a determiner, Drive names the document service rather than the verb."
+    },
+    {
+      "term": "Google",
+      "kind": "document store",
+      "pattern": "\\bGoogle\\b(?! (?:Drive|Docs?|Sheets?|Slides)\\b)",
+      "reason": "A vendor name is a platform choice."
+    },
+    {
+      "term": "Dropbox",
+      "kind": "document store",
+      "pattern": "\\b(?:Dropbox|OneDrive|SharePoint|Notion|Confluence)\\b",
+      "reason": "A document service is a platform choice."
+    },
+    {
+      "term": "n8n",
+      "kind": "workflow tool",
+      "ignoreCase": true,
+      "reason": "A workflow tool runs the agent. The method holds wherever the agent runs."
+    },
+    {
+      "term": "Zapier",
+      "kind": "workflow tool",
+      "ignoreCase": true,
+      "reason": "A workflow tool runs the agent. The method holds wherever the agent runs."
+    },
+    {
+      "term": "Claude Code",
+      "kind": "agent platform",
+      "ownTarget": "claude-code",
+      "reason": "The platform belongs in platform/session.md."
+    },
+    {
+      "term": "Buzz",
+      "kind": "agent platform",
+      "ownTarget": "buzz",
+      "reason": "The platform belongs in platform/buzz.md."
+    },
+    {
+      "term": "RecursicaChat",
+      "kind": "agent platform",
+      "ownTarget": "recursicachat",
+      "reason": "The platform belongs in platform/recursicachat.md or SKILL.recursicachat.md."
+    },
+    {
+      "term": "CircleChat",
+      "kind": "agent platform",
+      "ownTarget": "circlechat",
+      "reason": "The platform belongs in platform/circlechat.md."
+    },
+    {
+      "term": "opencode",
+      "kind": "agent platform",
+      "ignoreCase": true,
+      "ownTarget": "opencode",
+      "reason": "The platform belongs in platform/session.md."
+    },
+    {
+      "term": "Grok",
+      "kind": "agent platform",
+      "ownTarget": "grok",
+      "reason": "The platform belongs in platform/grok.md."
+    },
+    {
+      "term": "Slack",
+      "kind": "agent platform",
+      "pattern": "\\b(?:Slack|Discord|Cowork|Hermes)\\b",
+      "reason": "A chat platform is where the agent runs, not how the agent works."
+    },
+    {
+      "term": "Claude",
+      "kind": "model or vendor",
+      "pattern": "\\bClaude\\b(?! Code\\b)",
+      "reason": "An agent never names a model. A route maps to a model outside the prompt."
+    },
+    {
+      "term": "Anthropic",
+      "kind": "model or vendor",
+      "pattern": "\\b(?:Anthropic|OpenAI|ChatGPT|Gemini|DeepSeek|Mistral|Llama)\\b",
+      "reason": "An agent never names a model vendor."
+    },
+    {
+      "term": "GPT",
+      "kind": "model or vendor",
+      "pattern": "\\b(?:GPT|gpt)-?\\d|\\bgpt-oss\\b",
+      "reason": "An agent never names a model."
+    },
+    {
+      "term": "Opus",
+      "kind": "model or vendor",
+      "pattern": "\\b(?:Opus|Sonnet|Haiku|Qwen|qwen\\d?)\\b",
+      "reason": "An agent never names a model."
+    },
+    {
+      "term": "Ollama",
+      "kind": "model or vendor",
+      "pattern": "\\b(?:Ollama|LiteLLM|oMLX|vLLM)\\b",
+      "ignoreCase": true,
+      "reason": "A model server is a platform choice."
+    },
+    {
+      "term": "MCP",
+      "kind": "tool name",
+      "reason": "How a tool is served is a platform detail. Name what the agent looks up."
+    },
+    {
+      "term": "mcp__",
+      "kind": "tool name",
+      "pattern": "\\bmcp__",
+      "reason": "A tool's full name belongs in the tools line or in runtime/*.json."
+    },
+    {
+      "term": "Bash",
+      "kind": "tool name",
+      "pattern": "\\b(?:Bash|Grep|Glob|WebFetch|WebSearch|TodoWrite|NotebookEdit|MultiEdit)\\b",
+      "reason": "A platform's tool name belongs in the tools line or in runtime/*.json."
+    },
+    {
+      "term": "`Write`",
+      "kind": "tool name",
+      "pattern": "`(?:Read|Write|Edit|Task|Agent)`",
+      "reason": "A platform's tool name belongs in the tools line or in runtime/*.json."
+    },
+    {
+      "term": "Kev",
+      "kind": "tool name",
+      "reason": "Kev is a separate review engine. Name the step, and let the platform name the engine."
+    },
+    {
+      "term": "Snippy",
+      "kind": "tool name",
+      "reason": "Snippy is the tool that captures feedback. Name the report, not the tool."
+    },
+    {
+      "term": "snake_case name",
+      "kind": "code identifier",
+      "pattern": "\\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\\b",
+      "reason": "A tool, table or column name is implementation. Describe the data in words.",
+      "except": ["follow_up", "recruit"],
+      "$exceptComment": "Tag ids that are part of the research method: the analyst notes lines tagged with them. They name a tag, not a table, a column or a tool."
+    },
+    {
+      "term": "fence",
+      "kind": "fence",
+      "pattern": "\\bfenc(?:e|es|ed|ing)\\b",
+      "ignoreCase": true,
+      "reason": "A data fence is enforced outside the prompt, and the platform fragment says so."
+    },
+    {
+      "term": "sandbox",
+      "kind": "fence",
+      "pattern": "\\b(?:sandbox(?:ed|es)?|allowlists?|egress)\\b",
+      "ignoreCase": true,
+      "reason": "A sandbox or an allowlist is enforced outside the prompt."
+    },
+    {
+      "term": "@TOKEN@",
+      "kind": "placeholder plumbing",
+      "pattern": "@[A-Z][A-Z0-9_]*@",
+      "reason": "A deploy token fills in per client. Keep it in the tools line or a platform fragment."
+    },
+    {
+      "term": "{{TOKEN}}",
+      "kind": "placeholder plumbing",
+      "pattern": "\\{\\{[A-Z0-9_]+\\}\\}",
+      "reason": "An install token fills in per installation. Keep it in a platform fragment."
+    },
+    {
+      "term": "script file",
+      "kind": "path or script",
+      "pattern": "[\\w.-]+\\.(?:mjs|cjs|js|ts|sh|py|json|ya?ml|toml)\\b",
+      "reason": "A script or a config file is how one platform runs a step."
+    },
+    {
+      "term": "path",
+      "kind": "path or script",
+      "pattern": "`[^`\\s]*[\\w.*@<>-]/[^`\\s]*`",
+      "reason": "A path is where one checkout keeps a file. Name the file's role."
+    },
+    {
+      "term": "home path",
+      "kind": "path or script",
+      "pattern": "(?:~/|\\$HOME\\b|(?<![\\w.])/(?:opt|workspace|Users|home|tmp|var|etc)/)",
+      "reason": "A machine path belongs in a platform fragment or runtime/*.json."
+    },
+    {
+      "term": "web address",
+      "kind": "path or script",
+      "pattern": "\\bhttps?://",
+      "reason": "A web address points at one service."
+    },
+    {
+      "term": "npm",
+      "kind": "path or script",
+      "pattern": "\\b(?:npm|npx|pnpm|yarn)\\b",
+      "reason": "A package command is how one checkout runs a step."
+    },
+    {
+      "term": "GitHub",
+      "kind": "code host",
+      "pattern": "\\b(?:GitHub|GitLab|Bitbucket)\\b",
+      "ignoreCase": true,
+      "reason": "The code host is a platform choice. Name the review, not the host."
+    },
+    {
+      "term": "git",
+      "kind": "code host",
+      "pattern": "\\bgit\\b|\\bgh (?:pr|api|issue|repo|run|auth)\\b",
+      "ignoreCase": true,
+      "reason": "A version-control command is how one platform saves work."
+    },
+    {
+      "term": "Docker",
+      "kind": "infrastructure",
+      "pattern": "\\b(?:Docker|Colima|Kubernetes|Tailscale|launchd|systemd)\\b",
+      "ignoreCase": true,
+      "reason": "Infrastructure runs the agent. The method holds wherever the agent runs."
+    }
+  ]
+}
