@@ -43,7 +43,15 @@ Stu starts in two ways, and both are normal:
 
 ## report-close
 
-Pull these from BigQuery before posting so the message is specific.
+Pull these from BigQuery before posting so the message is specific. The recorded line count is the `line_count` value, and the lines present are the rows present.
+
+## extremes-query
+
+In the query, those are `MIN` and `MAX`, or a `COUNTIF` of the rows. The mean is an `AVG`.
+
+## findings-location
+
+Analyst's findings live in the `findings` table.
 
 ## edit-attribution
 
