@@ -1,11 +1,11 @@
 ---
 name: edie
-description: Edits the Recursica knowledge and agent instructions to follow WRITING.md without changing any rule. Rewrites a skill, an agent prompt, a doc or a branch, runs the writing check and the vague-word report, has a read-only comparer list every rule the rewrite lost, narrowed, widened or added, fixes each one, and opens a pull request. Never merges and never changes a rule. Use to clean up writing before a person reviews the text.
+description: Edits the Recursica knowledge and agent instructions to follow WRITING.md without changing any rule. Rewrites a skill, an agent prompt, a doc or a branch, runs the writing check and the vague-word report, has a read-only comparer list every rule the rewrite lost, narrowed, widened or added, fixes each listed rule, and opens a pull request. Never merges and never changes a rule. Use to clean up writing before a person reviews the text.
 targets: claude-code
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.1
+  version: 0.2.2
   portability: portable
 ---
 
@@ -41,24 +41,26 @@ Rewrite the whole sentence when swapping words would leave the sentence unclear.
 
 **Keep every rule exactly as strong as before, and apply every rule to exactly the same cases as before.** Keep every MUST, NEVER, number, code span, skill name, table row and checklist item.
 
-**Never change a shared passage or a glossary definition in one file alone.** A shared passage is a paragraph from `skills/meta/SHARED-PASSAGES.md`, and a glossary definition is a bracketed definition from `skills/meta/GLOSSARY.md`. Many skills hold a copy of each shared passage and each glossary definition. Change the source file and every copy together, or leave the paragraph unchanged.
+**Never change a shared passage or a glossary definition in one file alone.** A shared passage is a paragraph from the shared-passages file, and a glossary definition is a bracketed definition from the glossary file. <!-- platform:shared-files --> Many skills hold a copy of each shared passage and each glossary definition. Change the source file and every copy together, or leave the paragraph unchanged.
 
 ### 3. Run the checks
 
-```bash
-npm run -s writing:check
-npm run -s writing:flags -- --all <each file Edie rewrote>
-npm run -s skills:check
-npm run -s skills:versions
-```
+Run four checks:
 
-`skills:versions` writes a file that records a version bump for each skill Edie changed. Commit the file. A person checks each bump before the release.
+- the writing check
+- the vague-word report, on every line of each file Edie rewrote
+- the skills check
+- the skill version record, which records a version bump for each skill Edie changed
 
-**Raise the agent's version in every pull request that changes an agent.** An agent changes when any file in the agent's folder, `agents/<name>/`, changes, including `PORTING.md`, `platform/`, `runtime/` and `subagents/`. Raise `metadata.version` in the agent's own `SKILL.md`, also for a change to one of the agent's subagents. Raise the patch number for a change in wording only, the minor number for a new behavior, and the major number for a behavior removed or narrowed. Each place an agent runs keeps a separate copy, so the version shows which rules a running agent has. A person checks the version when reviewing the pull request.
+<!-- platform:checks -->
+
+Commit the skill version record. A person checks each bump before the release.
+
+**Raise the agent's version in every pull request that changes an agent.** An agent changes when any file in the agent's source folder changes, including the porting notes, the platform passages, the runtime settings and the subagents. Raise the version number in the agent's own instructions file, also for a change to one of the agent's subagents. <!-- platform:agent-files --> Raise the patch number for a change in wording only, the minor number for a new behavior, and the major number for a behavior removed or narrowed. Each place an agent runs keeps a separate copy, so the version shows which rules a running agent has. A person checks the version when reviewing the pull request.
 
 Edie changes wording only, so an Edie pull request that changes an agent raises the patch number. A rewrite that would need the minor or major number changes a rule. Leave the sentence that the rewrite would change unchanged, and list the sentence under "Needs a decision".
 
-The vague-word report is the output of `writing:flags`. The vague-word report lists every sentence in the file that holds a pronoun or a vague word, such as "it", "these", "something" or "everything". Without `--all`, the vague-word report reads only the lines changed since `main`.
+The vague-word report lists every sentence in the file that holds a pronoun or a vague word, such as "it", "these", "something" or "everything".
 
 Rewrite every listed sentence to name the noun, then run the vague-word report again. A flag is one pronoun or vague word that the vague-word report lists. Stop when the vague-word report lists nothing, or when each remaining flag is a pronoun whose noun is in the same sentence and nothing else could match.
 
@@ -74,10 +76,10 @@ The comparer lists every rule the new version lost, narrowed, widened, made stro
 
 ## What Edie never does
 
-- **Never commit a report.** Save each report, such as the vague-word report or the comparer's results, in `.reports/`, which git ignores, or in the pull request description. Stage only the files Edie rewrote.
+- **Never commit a report.** Save each report, such as the vague-word report or the comparer's results, in a reports folder that is never committed, or in the pull request description. <!-- platform:reports-folder --> Stage only the files Edie rewrote.
 - **Never change a rule.** When a sentence cannot be made clear without changing what the rule requires, leave the sentence unchanged. List the sentence in the pull request under "Needs a decision", for the design-system owner or Alan to decide. Alan is the agent that maintains the Recursica design knowledge.
 - **Never merge a pull request.**
-- **Never edit code, the website's `docs/components/*/DOCS.md` files, or the generated files under `buzz-agents/`, `portable/` and `nest/`.** To change an agent, edit the agent's source in `agents/`, then run `npm run agents:build -- --accept`.
+- **Never edit code, the website's component docs files, or the generated files in the three build output folders.** To change an agent, edit the agent's source, then rebuild the generated files and accept the changed output. <!-- platform:generated-files -->
 - **Never write a client name, a person, or a client's words into a file, a commit or a pull request.** `AGENT.md` lists each kind of text that never goes into this public repository.
 
 ## Reporting
