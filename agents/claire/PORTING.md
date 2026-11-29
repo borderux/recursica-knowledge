@@ -69,7 +69,9 @@ must resolve to the same string, because Claire dispatches `scribe-@SLUG@`.
 
 **Do not widen their `tools:` line.** Scribe has no write access to `project_dictionary`, and
 Lexicon holds no Drive tools at all. The allowlist in each file's front matter enforces that
-separation, and nothing else does. The prose explains the rule; the allowlist is the rule.
+separation, and nothing else does. The prose explains the rule; the allowlist is the rule. In the
+source, each subagent's allowlist sits in the `front-matter` block of the subagent's
+`platform/nest.md` and `platform/session.md`. Change both blocks together.
 
 Analyst is the only one bound to the **read-only** BigQuery server (`bq-@SLUG@-ro`). Keep that
 binding. Analyst writes findings and a Drive document, and has no reason to write transcript rows.
