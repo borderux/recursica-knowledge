@@ -44,6 +44,7 @@
     "check:changes": "node scripts/check-changes-for-names.mjs",
     "agents:build": "node scripts/build-agents.mjs",
     "agents:build:check": "node scripts/build-agents.mjs --check",
+    "agents:terms:check": "node scripts/check-agent-method-terms.mjs",
     "agents:install": "node scripts/install-agents.mjs",
     "agents:install:check": "node scripts/install-agents.mjs --check",
     "mcp:install": "node scripts/install-mcp.mjs",
