@@ -4,6 +4,8 @@
 //   GOOGLE_CLIENT_ID  site.json recursicachat.google_client_id   run.sh
 //   GOOGLE_DOMAIN     site.json recursicachat.google_domain      run.sh
 //   PUBLIC_URL        site.json recursicachat.public_url         run.sh
+//   AGENT_DMS         site.json recursicachat.agent_direct_messages: run.sh
+//                     on (true, or left out) or off (false)
 //   OWNER_HOME        the owner's home folder                     backup.sh, restore-test.sh, stack-*.sh
 //   KIT               the kit's circlechat folder                 backup.sh, restore-test.sh, stack-*.sh
 //   CC_DIR            the stack's folder                          backup.sh, restore-test.sh, stack-*.sh
@@ -61,6 +63,7 @@ const SHAPES = {
   KIT: [PATH, "the kit's folder must be an absolute path"],
   CC_DIR: [PATH, "the stack's folder must be an absolute path"],
   WS: [PATH, "the agents' workspace must be an absolute path"],
+  AGENT_DMS: [/^(on|off)$/, "recursicachat.agent_direct_messages must be true or false"],
   BUILD_NODE: [PATH, "recursicachat.node must be the owner's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy builds the server with it"],
 };
 
@@ -91,6 +94,8 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     GOOGLE_CLIENT_ID: rc.google_client_id,
     GOOGLE_DOMAIN: rc.google_domain,
     PUBLIC_URL: typeof rc.public_url === "string" ? rc.public_url.replace(/\/+$/, "") : rc.public_url,
+    // direct messages to agents: off only for false; anything but a boolean fails the shape
+    AGENT_DMS: rc.agent_direct_messages === undefined || rc.agent_direct_messages === true ? "on" : rc.agent_direct_messages === false ? "off" : "",
     OWNER_HOME: ownerHome,
     KIT: kit,
     CC_DIR: ccDir,
