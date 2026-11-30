@@ -123,6 +123,8 @@ test("site.json: the recursicachat block and each agent's settings are checked, 
   assert.match(bad((s) => (s.site.tenant = "acme")), /cluster's own stack only/);
   assert.match(bad((s) => (s.recursicachat.url = "chat.example.com")), /recursicachat\.url/);
   assert.match(bad((s) => (s.recursicachat.vault_key_file = "master.key")), /vault_key_file must be an absolute path/);
+  assert.match(bad((s) => (s.recursicachat.agent_direct_messages = "off")), /agent_direct_messages must be true or false/);
+  assert.deepEqual(recursicachatErrors(site({ recursicachat: { agent_direct_messages: false } })), [], "false turns them off");
   assert.match(bad((s) => (s.recursicachat.node = "/opt/recursicachat/node/bin/node")), /outside the server's folder/);
   assert.match(bad((s) => (s.agents.standin.recursicachat.model = "cluster:local-large")), /must be one of standin's routes/);
   assert.match(bad((s) => delete s.site.gateway_local_port), /needs site\.gateway_local_port/);

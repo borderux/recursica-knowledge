@@ -16,6 +16,9 @@ GOOGLE_CLIENT_ID=@GOOGLE_CLIENT_ID@
 GOOGLE_SECRET_FILE=/etc/recursicachat/google-client-secret
 GOOGLE_DOMAIN=@GOOGLE_DOMAIN@
 PUBLIC_URL=@PUBLIC_URL@
+# Direct messages to agents, on or off (site.json recursicachat.agent_direct_messages). Off, people
+# talk to an agent in a channel with it, and the server refuses a new direct message.
+AGENT_DMS=@AGENT_DMS@
 IMAGE_ID_FILE=/opt/recursicachat/hermes.image-id
 HERMES_IMAGE=circlechat/engine-hermes:latest
 # The PDF text reader for people's uploads (build-pdftext.sh), checked like the Hermes image
@@ -50,6 +53,7 @@ cd /
 [ ! -e "$DATA/master.key" ] || fail "$DATA/master.key exists; the key must not be next to the database"
 [ -r "$KEY_FILE" ] || fail "can't read $KEY_FILE"
 [ "$(stat -f %Lp "$KEY_FILE")" = 400 ] || fail "$KEY_FILE must be mode 400"
+[[ "$AGENT_DMS" =~ ^(on|off)$ ]] || fail "AGENT_DMS must be on or off"
 [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || fail "GOOGLE_CLIENT_ID isn't a Google client ID"
 [ -f "$GOOGLE_SECRET_FILE" ] && [ ! -L "$GOOGLE_SECRET_FILE" ] && [ -r "$GOOGLE_SECRET_FILE" ] || fail "can't read $GOOGLE_SECRET_FILE"
 [ "$(stat -f %Su:%Sg:%Lp "$GOOGLE_SECRET_FILE")" = root:_recursicachat:440 ] || fail "$GOOGLE_SECRET_FILE must be root:_recursicachat, mode 440"
@@ -109,6 +113,9 @@ export CIRCLECHAT_SANDBOXES=docker
 # The only address people open the app at (site.json recursicachat.public_url). A browser request
 # that changes something must come from it (CIRCLECHAT_PUBLIC_URL).
 export CIRCLECHAT_PUBLIC_URL="$PUBLIC_URL"
+# Off: no new direct message to an agent, and the old ones read-only (CIRCLECHAT_AGENT_DIRECT_MESSAGES).
+# A server too old to know the setting ignores it.
+export CIRCLECHAT_AGENT_DIRECT_MESSAGES="$AGENT_DMS"
 # A connected app's tool with no rule is blocked; an admin allows each tool on purpose.
 export CIRCLECHAT_TOOL_DEFAULT=block
 # Nobody signs in with a password (off): everyone here signs in with Google. Google sign-in

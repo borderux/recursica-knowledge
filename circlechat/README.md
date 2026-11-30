@@ -1797,15 +1797,16 @@ sync sets five settings, the agent's starters and a model key for each agent wit
 
 The `recursicachat` block in site.json:
 
-| Setting            | Default                   | What the setting sets                                                |
-| ------------------ | ------------------------- | -------------------------------------------------------------------- |
-| `app`              | `/opt/recursicachat/app`  | The server's app folder                                              |
-| `data`             | `/opt/recursicachat/data` | The server's data folder, `CIRCLECHAT_DATA`                          |
-| `vault_key_file`   | none                      | The server's vault key, when the key sits outside the data folder    |
-| `node`             | the owner's `node`        | A Node 24 or newer for the server's CLI, outside the server's folder |
-| `public_url`       | none                      | The https address people open the app at, `CIRCLECHAT_PUBLIC_URL`    |
-| `google_client_id` | none                      | The Google client ID for sign-in. The secret stays in its own file   |
-| `google_domain`    | none                      | The domain whose accounts sign in with Google                        |
+| Setting                 | Default                   | What the setting sets                                                                                                             |
+| ----------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `app`                   | `/opt/recursicachat/app`  | The server's app folder                                                                                                           |
+| `data`                  | `/opt/recursicachat/data` | The server's data folder, `CIRCLECHAT_DATA`                                                                                       |
+| `vault_key_file`        | none                      | The server's vault key, when the key sits outside the data folder                                                                 |
+| `node`                  | the owner's `node`        | A Node 24 or newer for the server's CLI, outside the server's folder                                                              |
+| `public_url`            | none                      | The https address people open the app at, `CIRCLECHAT_PUBLIC_URL`                                                                 |
+| `google_client_id`      | none                      | The Google client ID for sign-in. The secret stays in its own file                                                                |
+| `google_domain`         | none                      | The domain whose accounts sign in with Google                                                                                     |
+| `agent_direct_messages` | `true`                    | `false` turns direct messages to agents off, `CIRCLECHAT_AGENT_DIRECT_MESSAGES=off`: people talk to an agent in a channel with it |
 
 **The vault key reaches the CLI only through root.** The CLI opens the server's database, which
 needs the vault key. With `vault_key_file`, root reads the file and hands the key to the CLI in

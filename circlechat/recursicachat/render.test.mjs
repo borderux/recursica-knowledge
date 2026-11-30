@@ -29,6 +29,8 @@ test("every template renders with no token left", () => {
   assert.match(files["run.sh"], /^PUBLIC_URL=https:\/\/chat\.example\.ts\.net$/m, "the trailing slash is dropped");
   assert.match(files["run.sh"], /^export CIRCLECHAT_GOOGLE_CLIENT_ID="\$GOOGLE_CLIENT_ID" CIRCLECHAT_GOOGLE_CLIENT_SECRET_FILE="\$GOOGLE_SECRET_FILE"$/m);
   assert.match(files["run.sh"], /^export CIRCLECHAT_PUBLIC_URL="\$PUBLIC_URL"$/m);
+  assert.match(files["run.sh"], /^AGENT_DMS=on$/m, "direct messages to agents stay on when the setting is left out");
+  assert.match(files["run.sh"], /^export CIRCLECHAT_AGENT_DIRECT_MESSAGES="\$AGENT_DMS"$/m);
   for (const name of ["backup.sh", "restore-test.sh", "stack-backup.sh", "stack-restore-test.sh"]) {
     assert.match(files[name], /^OWNER_HOME=\/Users\/owner$/m, name);
     assert.match(files[name], /^KIT=\/Users\/owner\/kit\/circlechat$/m, name);
@@ -38,6 +40,13 @@ test("every template renders with no token left", () => {
   assert.match(files["rc-deploy.sh"], /^BUILD_NODE=\/opt\/node\/v24\.0\.0\/bin\/node$/m, "rc-deploy builds with the owner's Node");
   assert.match(files["rc-clear.sh"], /^PROGRAMS=""$/m, "no service has a job: rc-clear stops and starts the server alone");
   assert.equal(files["rc-clear.mjs"], readFileSync(join(here, "rc-clear.mjs"), "utf8"), "copied as it is");
+});
+
+test("recursicachat.agent_direct_messages: false turns direct messages to agents off in run.sh, true keeps them on", () => {
+  const off = render({ recursicachat: { ...SITE.recursicachat, agent_direct_messages: false } }, DIRS);
+  assert.match(off["run.sh"], /^AGENT_DMS=off$/m);
+  const on = render({ recursicachat: { ...SITE.recursicachat, agent_direct_messages: true } }, DIRS);
+  assert.match(on["run.sh"], /^AGENT_DMS=on$/m);
 });
 
 // The contract between the kit and the server: the task-settings file's exact shape.
@@ -164,6 +173,8 @@ test("a missing or badly shaped value is refused", () => {
     [{ ...SITE.recursicachat, public_url: "https://chat.example.ts.net/$(id)" }, "public_url"],
     [{ ...SITE.recursicachat, node: undefined }, "recursicachat.node"],
     [{ ...SITE.recursicachat, node: "node; id" }, "recursicachat.node"],
+    [{ ...SITE.recursicachat, agent_direct_messages: "off" }, "agent_direct_messages"],
+    [{ ...SITE.recursicachat, agent_direct_messages: 0 }, "agent_direct_messages"],
   ];
   for (const [rc, key] of bad) {
     const { errs } = values({ recursicachat: rc }, DIRS);

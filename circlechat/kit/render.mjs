@@ -782,6 +782,7 @@ export function recursicachatErrors(site = {}) {
   for (const k of ["app", "data", "vault_key_file", "node"]) {
     if (rc[k] !== undefined && (typeof rc[k] !== "string" || !/^\/\S+$/.test(rc[k]))) errs.push(`recursicachat.${k} must be an absolute path`);
   }
+  if (rc.agent_direct_messages !== undefined && typeof rc.agent_direct_messages !== "boolean") errs.push("recursicachat.agent_direct_messages must be true or false: false turns direct messages to agents off");
   const serverDir = String(rc.app ?? RC_DEFAULTS.app).replace(/\/[^/]*\/?$/, "");
   if (typeof rc.node === "string" && serverDir && (rc.node + "/").startsWith(serverDir + "/")) errs.push(`recursicachat.node must be a Node outside the server's folder (${serverDir}), such as the owner's Node 24`);
   if (synced.length && site.site?.gateway_local_port === undefined) errs.push("recursicachat needs site.gateway_local_port: the server reaches each agent's gateway handle there");
