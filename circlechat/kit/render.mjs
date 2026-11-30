@@ -847,6 +847,9 @@ export function validate(site, { cluster } = {}) {
   if (site.git?.host !== undefined && !["github", "other"].includes(site.git.host)) errs.push('git.host must be "github" or "other"');
   if (site.repos?.access !== undefined && !["service-account", "github-app", "admin-token"].includes(site.repos.access)) errs.push('repos.access must be "service-account", "github-app" or "admin-token"');
   if (site.site?.proxy !== undefined && !["tailscale", "other"].includes(site.site.proxy)) errs.push('site.proxy must be "tailscale" or "other"');
+  // site.app_preview "retired": a stack that has moved off CircleChat 1.x's always-on dev server
+  // (betty-proto) and its tailscale serve rule. The setup starts neither (setup-host.sh).
+  if (t.app_preview !== undefined && t.app_preview !== "retired") errs.push('site.app_preview must be "retired", or left out');
   if (site.upgrade?.auto !== undefined && typeof site.upgrade.auto !== "boolean") errs.push("upgrade.auto must be true or false");
   if (site.updates?.follow !== undefined && !["releases", "main"].includes(site.updates.follow)) errs.push('updates.follow must be "releases" or "main"');
   if (site.updates?.follow !== undefined && t.tenant !== undefined) errs.push("updates.follow is for the cluster's own site.json only. One kit checkout serves every stack on a computer");
@@ -1118,6 +1121,8 @@ export function render(site) {
     // not moved to the kit's own network yet (setup-host.sh, circlechat/migrate-off-1x.sh).
     `COMPOSE_PROJECT_NAME=${tenant ? `cc-${tenant}` : "circlechat"}`,
     `PREVIEW_PORT=${st.preview_port ?? 5173}`,
+    // "retired": the setup starts no app preview container and runs no tailscale serve rule for it.
+    `APP_PREVIEW=${st.app_preview === "retired" ? "retired" : "on"}`,
     `GATEWAY_PORT=${st.gateway_port ?? 4000}`,
     `GATEWAY_LOCAL_PORT=${st.gateway_local_port ?? ""}`,
     // The knowledge MCP server's port on 127.0.0.1, with a knowledge block (kit/knowledge.mjs).

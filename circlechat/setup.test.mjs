@@ -590,6 +590,53 @@ test("with site.proxy other, the full setup leaves tailscale serve alone and nam
   assert.match(r.stdout, /Point an HTTPS reverse proxy on this computer at http:\/\/127\.0\.0\.1:5173 for the app preview\./);
 });
 
+// The setup's tailscale calls never name a Tailscale Service: a Service another program runs on the
+// computer stays as it is.
+const SERVICE_CALL = /^(sudo (-n )?)?tailscale serve (.*--service|advertise|drain|clear|reset)/m;
+
+test("with site.app_preview retired, the full setup starts no betty-proto and runs no serve rule for it, and touches no Service", () => {
+  const site = structuredClone(example);
+  site.site.app_preview = "retired";
+  const s = sandbox(site, { system: "Linux" });
+  const noPreview = siteServe(); delete noPreview.Web[`${host}:5173`];
+  const r = fullSetup(s, noPreview);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const calls = s.calls();
+  assert.doesNotMatch(calls, /^docker (run|rm|create|start)\b.*betty-proto/m, "the setup neither starts nor removes the container");
+  assert.doesNotMatch(calls, /^(sudo (-n )?)?tailscale serve --bg --https=5173/m);
+  assert.doesNotMatch(calls, /^(sudo (-n )?)?tailscale serve .*\boff\b/m, "the setup removes no rule");
+  assert.doesNotMatch(calls, SERVICE_CALL);
+  assert.match(r.stdout, /The app preview is retired on this stack \(site\.app_preview\): no container, and no tailscale serve rule for port 5173\./);
+  assert.doesNotMatch(r.stdout, /is still there|still passes HTTPS port/);
+  // The app's checkout stays: agents work in it.
+  assert.ok(fs.existsSync(path.join(s.home, "recursica-workspace", example.repos.app_dir, ".git")));
+});
+
+test("with site.app_preview retired, the full setup names the container and the rule left from before, and removes neither", () => {
+  const site = structuredClone(example);
+  site.site.app_preview = "retired";
+  const s = sandbox(site, { system: "Linux" });
+  // docker ps -a lists the old container.
+  const docker = path.join(s.home, "bin", "docker");
+  const lines = fs.readFileSync(docker, "utf8").split("\n");
+  lines.splice(2, 0, `[ "$1 $2" = "ps -a" ] && { echo betty-proto; exit 0; }`);
+  fs.writeFileSync(docker, lines.join("\n"));
+  const r = fullSetup(s, siteServe());
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /The container betty-proto is still there\. Remove it: docker rm -f betty-proto/);
+  assert.match(r.stdout, /tailscale serve still passes HTTPS port 5173\. Turn it off: tailscale serve --https=5173 off/);
+  const calls = s.calls();
+  assert.doesNotMatch(calls, /^docker (run|rm)\b.*betty-proto/m);
+  assert.doesNotMatch(calls, /^(sudo (-n )?)?tailscale serve .*\boff\b/m);
+  assert.doesNotMatch(calls, SERVICE_CALL);
+});
+
+test("the full setup with the app preview on names no Tailscale Service either", () => {
+  const s = sandbox(example, { system: "Linux" });
+  assert.equal(fullSetup(s).status, 0);
+  assert.doesNotMatch(s.calls(), SERVICE_CALL);
+});
+
 test("with the secrets helper, --secrets-only takes only the Docker steps, and the owner needs no sudo", () => {
   for (const system of ["Linux", "Darwin"]) {
     const s = sandbox(example, { system });

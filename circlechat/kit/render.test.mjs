@@ -392,6 +392,18 @@ test("no tenant keeps the single-stack names", () => {
   assert.match(r.tenantEnv, /^GATEWAY_PORT=4000$/m);
 });
 
+test("site.app_preview \"retired\" turns the app preview off; any other value is refused", () => {
+  assert.match(render(example).tenantEnv, /^APP_PREVIEW=on$/m);
+  const s = clone();
+  s.site.app_preview = "retired";
+  assert.deepEqual(validate(s), []);
+  assert.match(render(s).tenantEnv, /^APP_PREVIEW=retired$/m);
+  for (const bad of [false, "off", true]) {
+    s.site.app_preview = bad;
+    assert.ok(validate(s).includes('site.app_preview must be "retired", or left out'), String(bad));
+  }
+});
+
 test("a tenant gets its own names and ports", () => {
   const s = clone();
   Object.assign(s.site, { tenant: "acme", kind: "client", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100 });
