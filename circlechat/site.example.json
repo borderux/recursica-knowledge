@@ -52,9 +52,11 @@
     "folder where a review harness writes its Kev labels, the service account's own, mode 0750. Only the",
     "cluster's own stack with data.repo sets it; see circlechat/README.md, \"Kev's review data\".",
     "key_inventory: the GitHub Apps of programs outside the kit, each with its repos, key file, owner and",
-    "mode, and the fine-grained tokens, each with its expiry date and what uses it. The morning summary",
-    "lists them with the kit's own apps and the gateway's keys, and flags a token within 30 days of its",
-    "expiry or a key file with the wrong owner or mode. See circlechat/README.md, \"The key and app inventory\".",
+    "mode; the read-only deploy keys, each with its repo, key file, owner and mode; and the fine-grained",
+    "tokens, each with its expiry date and what uses it. The morning summary lists them with the kit's own",
+    "apps and the gateway's keys, and flags a token within 30 days of its expiry, a key file with the wrong",
+    "owner or mode, or a deploy key that isn't read-only on its repo. See circlechat/README.md, \"The key",
+    "and app inventory\".",
     "site.cloud_models.stall_minutes: how long a RecursicaChat task set to \"Local, then cloud if significantly",
     "delayed\" waits for a first answer from the cluster before the gateway moves it to the cloud, 15 by default.",
     "See circlechat/README.md, \"Model use on RecursicaChat 2.0\".",
@@ -223,9 +225,7 @@
       "machine-1/ollama/small-local",
       "machine-2/ollama/large-local"
     ],
-    "coder": [
-      "machine-1/ollama/small-local"
-    ]
+    "coder": ["machine-1/ollama/small-local"]
   },
   "model_keys": {
     "default": {

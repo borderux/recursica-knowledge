@@ -1,5 +1,5 @@
-// The config check for site.json's key_inventory block: the GitHub Apps of programs outside the kit
-// and the fine-grained tokens, which the morning summary's key and app inventory lists
+// The config check for site.json's key_inventory block: the GitHub Apps of programs outside the kit,
+// the read-only deploy keys and the fine-grained tokens, which the morning summary's key and app inventory lists
 // (cluster/key-inventory.mjs). This file imports nothing from render.mjs, which calls the check.
 import path from "node:path";
 
@@ -18,9 +18,9 @@ const isDay = (s) => typeof s === "string" && DAY_TEXT.test(s) && Number.isFinit
 export function validateKeyInventory(site) {
   const inv = site.key_inventory;
   if (inv === undefined) return [];
-  if (!inv || typeof inv !== "object" || Array.isArray(inv)) return ["key_inventory must hold github_apps, tokens or both"];
+  if (!inv || typeof inv !== "object" || Array.isArray(inv)) return ["key_inventory must hold github_apps, deploy_keys, tokens or a mix of them"];
   const errs = [];
-  for (const k of Object.keys(inv)) if (!["github_apps", "tokens"].includes(k)) errs.push(`key_inventory.${k}: key_inventory takes only github_apps and tokens`);
+  for (const k of Object.keys(inv)) if (!["github_apps", "deploy_keys", "tokens"].includes(k)) errs.push(`key_inventory.${k}: key_inventory takes only github_apps, deploy_keys and tokens`);
   const fileErrs = (x, at, what) => {
     if (typeof x.owner !== "string" || !ACCOUNT.test(x.owner)) errs.push(`${at}.owner must be the account that owns ${what}, such as "root"`);
     if (typeof x.mode !== "string" || !MODE.test(x.mode)) errs.push(`${at}.mode must be ${what}'s mode as a string, such as "0400"`);
@@ -48,6 +48,25 @@ export function validateKeyInventory(site) {
       }
       if (typeof a.key !== "string" || !path.isAbsolute(a.key) || !a.key.endsWith(".pem")) errs.push(`${at}.key must be the full path of the app's .pem key file`);
       fileErrs(a, at, "the key file");
+    });
+  }
+  const deployKeys = inv.deploy_keys ?? [];
+  if (!Array.isArray(deployKeys)) errs.push("key_inventory.deploy_keys must be a list of deploy keys");
+  else {
+    const seen = new Set();
+    const files = new Set();
+    deployKeys.forEach((d, i) => {
+      const at = `key_inventory.deploy_keys[${i}]`;
+      if (!d || typeof d !== "object" || Array.isArray(d)) { errs.push(`${at} must be an object`); return; }
+      for (const k of Object.keys(d)) if (!["name", "repo", "key", "owner", "mode"].includes(k)) errs.push(`${at}.${k}: a deploy key takes only name, repo, key, owner and mode`);
+      if (!NAME.test(d.name ?? "")) errs.push(`${at}.name must be a short name, such as "harness-deploy"`);
+      else if (seen.has(d.name)) errs.push(`${at}.name: "${d.name}" is listed twice`);
+      seen.add(d.name);
+      if (typeof d.repo !== "string" || !REPO.test(d.repo)) errs.push(`${at}.repo must be the one repo that holds the deploy key, as owner/name`);
+      if (typeof d.key !== "string" || !path.isAbsolute(d.key) || d.key.endsWith(".pub")) errs.push(`${at}.key must be the full path of the private key file, with its .pub beside it`);
+      else if (files.has(d.key)) errs.push(`${at}.key: ${d.key} is listed twice`);
+      else files.add(d.key);
+      fileErrs(d, at, "the key file");
     });
   }
   const tokens = inv.tokens ?? [];

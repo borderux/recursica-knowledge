@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { FINE_GRAINED, appLine, fileCheck, gatewayLines, installationProblems, inventoryApps, keyInventory, liveExpiry, readIssued, tokenLine, validateKeyInventory } from "./key-inventory.mjs";
+import { FINE_GRAINED, appLine, deployKeyLines, deployKeyReader, fileCheck, gatewayLines, installationProblems, inventoryApps, keyInventory, liveExpiry, readIssued, sshFingerprint, tokenLine, validateKeyInventory } from "./key-inventory.mjs";
 import { dailySummary } from "./daily-summary.mjs";
 
 const TZ = "America/New_York";
@@ -61,13 +61,13 @@ const lstatFrom = (files) => (f) => {
   if (!x) throw Object.assign(new Error("no such file"), { code: "ENOENT" });
   return { ...x, isSymbolicLink: () => Boolean(x.link), isFile: () => !x.link && !x.dir };
 };
-const uidOf = (n) => ({ root: 0, _example: 400, _evals: 300 })[n] ?? null;
+const uidOf = (n) => ({ root: 0, _example: 400, _evals: 300, "_example-build": 600 })[n] ?? null;
 const io = (files = FILES) => ({ lstat: lstatFrom(files), uidOf, readKey: () => PEM, readToken: () => FAKE_TOKEN });
 
 test("the config check: a full block passes, and each wrong setting gets its own message", () => {
   assert.deepEqual(validateKeyInventory(site()), []);
   assert.deepEqual(validateKeyInventory({}), []);
-  assert.match(validateKeyInventory({ key_inventory: [] })[0], /must hold github_apps, tokens or both/);
+  assert.match(validateKeyInventory({ key_inventory: [] })[0], /must hold github_apps, deploy_keys, tokens or a mix of them/);
   const errs = validateKeyInventory({
     github_apps: { porter: { slug: "acme-porter" } },
     key_inventory: {
@@ -221,4 +221,158 @@ test("the morning summary posts the inventory, even with no jobs, and a failed i
   assert.equal(posted[1], ":warning: *Keys and apps:* the check failed (boom ‹@U1›). The rest of the summary is complete.");
   assert.equal(await dailySummary({ ...base, state: {}, post, inventory: async () => null }), "none", "nothing to list and no jobs: no post");
   assert.equal(await dailySummary({ ...base, state: {}, post }), "none");
+});
+
+// Deploy keys, from invented ed25519 keys. A public key's line is built here the way ssh-keygen writes it.
+const sshPart = (b) => { const n = Buffer.alloc(4); n.writeUInt32BE(b.length); return Buffer.concat([n, b]); };
+function sshKey(comment = "example") {
+  const { publicKey } = crypto.generateKeyPairSync("ed25519");
+  const blob = Buffer.concat([sshPart(Buffer.from("ssh-ed25519")), sshPart(Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url"))]);
+  return { line: `ssh-ed25519 ${blob.toString("base64")} ${comment}`, bare: `ssh-ed25519 ${blob.toString("base64")}`, print: `SHA256:${crypto.createHash("sha256").update(blob).digest("base64").replace(/=+$/, "")}` };
+}
+const KEY_A = sshKey("build@example");
+const KEY_B = sshKey("other@example");
+const DEPLOY = "/opt/example-build/.ssh/harness-deploy";
+const READER = { name: "keys-reader", slug: "acme-keys-reader", app_id: 7, installation_id: 9, repos: ["acme/example-harness"], permissions: { administration: "read" }, key: "/opt/example/keys-reader.pem", owner: "_example", mode: "0400" };
+const deploySite = ({ apps = [READER], keys = [{ name: "harness-deploy", repo: "acme/example-harness", key: DEPLOY, owner: "_example-build", mode: "0600" }] } = {}) => ({
+  site: { stack_name: "acme", timezone: TZ },
+  key_inventory: { github_apps: apps, deploy_keys: keys },
+});
+const DEPLOY_FILES = {
+  [DEPLOY]: { uid: 600, mode: 0o100600 },
+  [`${DEPLOY}.pub`]: { uid: 600, mode: 0o100644 },
+  "/opt/example/keys-reader.pem": { uid: 400, mode: 0o100400 },
+};
+// The local facts: each file's stat, each .pub's text, and the public key ssh-keygen gives for each private key.
+const deployIo = ({ files = DEPLOY_FILES, pubs = { [`${DEPLOY}.pub`]: KEY_A.line }, privs = { [DEPLOY]: KEY_A.line } } = {}) => ({
+  lstat: lstatFrom(files),
+  uidOf,
+  readKey: () => PEM,
+  readPub: (f) => { if (!(f in pubs)) throw new Error("ENOENT"); return pubs[f]; },
+  derivePublic: (f) => { if (!(f in privs)) throw new Error("ssh-keygen can't read the key"); return privs[f]; },
+});
+// GitHub, invented: installation 9 lists acme/example-harness's deploy keys, or answers with a status.
+function deployGithub({ keys = [{ id: 1, title: "harness deploy", key: KEY_A.bare, read_only: true }], status = 200 } = {}) {
+  const calls = [];
+  const fetchFn = async (url, init = {}) => {
+    const p = url.replace("https://api.github.com", "");
+    calls.push({ method: init.method ?? "GET", path: p, auth: init.headers?.authorization, body: init.body });
+    if (p === "/app/installations/9/access_tokens") return json({ token: "ghs_example_nine" });
+    if (p.startsWith("/repos/acme/example-harness/keys")) return status === 200 ? json(keys) : json({ message: "no" }, status);
+    if (p === "/installation/token") return new Response(null, { status: 204 });
+    return json({}, 404);
+  };
+  return { fetchFn, calls };
+}
+const deployLines = (opts = {}) => deployKeyLines(opts.site ?? deploySite(), { fetchFn: (opts.gh ?? deployGithub()).fetchFn, now: NOW, ...deployIo(opts.io) });
+
+test("an SSH fingerprint: the SHA256 of the key's blob, as ssh-keygen prints it; other text gives null", () => {
+  assert.equal(sshFingerprint(KEY_A.line), KEY_A.print);
+  assert.equal(sshFingerprint(KEY_A.bare), KEY_A.print, "GitHub's key text has no comment");
+  assert.equal(sshFingerprint("not a key"), null);
+  assert.equal(sshFingerprint(`ssh-rsa ${KEY_A.bare.split(" ")[1]}`), null, "the blob's own type must match the line's");
+  assert.equal(sshFingerprint(undefined), null);
+});
+
+test("the config check: deploy keys pass, and each wrong setting gets its own message", () => {
+  assert.deepEqual(validateKeyInventory(deploySite()), []);
+  const errs = validateKeyInventory({
+    key_inventory: {
+      deploy_keys: [
+        { name: "Bad Name", repo: "example-harness", key: "relative/key", owner: "root", mode: "0644", extra: 1 },
+        { name: "d", repo: "acme/example-harness", key: `${DEPLOY}.pub`, owner: "root", mode: "0600" },
+        { name: "d", repo: "acme/example-harness", key: DEPLOY, owner: "root", mode: "0600" },
+        { name: "e", repo: "acme/example-harness", key: DEPLOY, owner: "", mode: 600 },
+        "not an object",
+      ],
+    },
+  }).join("\n");
+  for (const m of [/deploy_keys\[0\]\.extra: a deploy key takes only/, /deploy_keys\[0\]\.name must be a short name/, /deploy_keys\[0\]\.repo must be the one repo/, /deploy_keys\[0\]\.key must be the full path of the private key file/, /deploy_keys\[0\]\.mode: the key file must be readable by its owner only/, /deploy_keys\[1\]\.key must be the full path/, /deploy_keys\[2\]\.name: "d" is listed twice/, /deploy_keys\[3\]\.key: .* is listed twice/, /deploy_keys\[3\]\.owner must be/, /deploy_keys\[3\]\.mode must be the key file's mode as a string/, /deploy_keys\[4\] must be an object/]) assert.match(errs, m);
+  assert.match(validateKeyInventory({ key_inventory: { deploy_keys: {} } }).join("\n"), /deploy_keys must be a list of deploy keys/);
+});
+
+test("the app that lists deploy keys: one that reaches the repo with Administration read", () => {
+  assert.equal(deployKeyReader(inventoryApps(deploySite()), "acme/Example-Harness").slug, "acme-keys-reader");
+  assert.equal(deployKeyReader(inventoryApps(deploySite({ apps: [{ ...READER, permissions: { contents: "read" } }] })), "acme/example-harness"), undefined);
+  assert.equal(deployKeyReader(inventoryApps(deploySite({ apps: [{ ...READER, repos: ["acme/other"] }] })), "acme/example-harness"), undefined);
+});
+
+test("a good deploy key: read-only on its repo, with its fingerprint; the token reads only Administration and is revoked", async () => {
+  const gh = deployGithub();
+  const lines = await deployLines({ gh });
+  assert.deepEqual(lines, [{ ok: true, line: `:white_check_mark: harness-deploy: read-only on acme/example-harness; ${KEY_A.print}; key ${DEPLOY}, _example-build 0600` }]);
+  const mint = gh.calls.find((c) => c.path === "/app/installations/9/access_tokens");
+  assert.deepEqual(JSON.parse(mint.body), { repositories: ["example-harness"], permissions: { administration: "read" } });
+  assert.ok(gh.calls.some((c) => c.method === "GET" && c.path === "/repos/acme/example-harness/keys?per_page=100&page=1" && c.auth === "Bearer ghs_example_nine"));
+  assert.ok(gh.calls.some((c) => c.method === "DELETE" && c.path === "/installation/token" && c.auth === "Bearer ghs_example_nine"), "the token is revoked");
+  assert.doesNotMatch(lines[0].line, /ghs_|BEGIN|ssh-ed25519/);
+});
+
+test("a deploy key's file with another mode or owner needs a look", async () => {
+  const wide = await deployLines({ io: { files: { ...DEPLOY_FILES, [DEPLOY]: { uid: 600, mode: 0o100644 } } } });
+  assert.deepEqual(wide, [{ ok: false, line: `:warning: harness-deploy (acme/example-harness): key ${DEPLOY}: mode 0644, not 0600; ${KEY_A.print}` }]);
+  const other = await deployLines({ io: { files: { ...DEPLOY_FILES, [DEPLOY]: { uid: 501, mode: 0o100600 } } } });
+  assert.equal(other[0].line, `:warning: harness-deploy (acme/example-harness): key ${DEPLOY}: owner uid 501, not _example-build; ${KEY_A.print}`);
+});
+
+test("a .pub that doesn't match the key, or no .pub, needs a look", async () => {
+  const mismatch = await deployLines({ io: { pubs: { [`${DEPLOY}.pub`]: KEY_B.line } } });
+  assert.equal(mismatch[0].ok, false);
+  assert.equal(mismatch[0].line, `:warning: harness-deploy (acme/example-harness): ${DEPLOY}.pub doesn't match the key: the .pub is ${KEY_B.print}, the key ${KEY_A.print}; ${KEY_A.print}`);
+  const { [`${DEPLOY}.pub`]: _, ...noPub } = DEPLOY_FILES;
+  const missing = await deployLines({ io: { files: noPub, pubs: {} } });
+  assert.equal(missing[0].line, `:warning: harness-deploy (acme/example-harness): ${DEPLOY}.pub: missing; ${KEY_A.print}`, "the key's own fingerprint still finds the key on GitHub");
+  const noKey = await deployLines({ io: { files: { ...DEPLOY_FILES, [DEPLOY]: undefined }, privs: {} } });
+  assert.match(noKey[0].line, new RegExp(`^:warning: harness-deploy \\(acme/example-harness\\): key ${DEPLOY}: missing; .*${KEY_A.print.replace(/[+/]/g, "\\$&")}$`));
+  assert.doesNotMatch(noKey[0].line, /ssh-keygen/, "ssh-keygen never runs on a missing key");
+});
+
+test("a deploy key that isn't on GitHub, or is write-enabled there, needs a look", async () => {
+  const gone = await deployLines({ gh: deployGithub({ keys: [] }) });
+  assert.equal(gone[0].line, `:warning: harness-deploy (acme/example-harness): not among acme/example-harness's deploy keys on GitHub; ${KEY_A.print}`);
+  const writes = await deployLines({ gh: deployGithub({ keys: [{ id: 1, title: "harness deploy", key: KEY_A.bare, read_only: false }] }) });
+  assert.deepEqual(writes, [{ ok: false, line: `:warning: harness-deploy (acme/example-harness): write-enabled on GitHub. Delete the deploy key on GitHub and add the key again with write access off; ${KEY_A.print}` }]);
+});
+
+test("another deploy key on the repo: one site.json doesn't list, or a write-enabled one, gets its own line", async () => {
+  const lines = await deployLines({ gh: deployGithub({ keys: [
+    { id: 1, title: "harness deploy", key: KEY_A.bare, read_only: true },
+    { id: 2, title: "old <@U1> laptop", key: KEY_B.bare, read_only: false },
+  ] }) });
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0].ok, true);
+  assert.deepEqual(lines[1], { ok: false, line: `:warning: acme/example-harness: deploy key "old U1 laptop", ${KEY_B.print}: site.json doesn't list it; write-enabled` });
+  const unknownPrint = await deployLines({ io: { files: { ...DEPLOY_FILES, [DEPLOY]: undefined, [`${DEPLOY}.pub`]: undefined }, pubs: {}, privs: {} }, gh: deployGithub({ keys: [{ id: 1, title: "t", key: KEY_B.bare, read_only: true }] }) });
+  assert.equal(unknownPrint.length, 1, "with the entry's fingerprint unknown, a read-only key could be the entry's, so it gets no line");
+});
+
+test("GitHub can't be asked: no app with Administration read, a 403 or 404, or no answer, gives the can't-check line", async () => {
+  const noApp = deployGithub();
+  const none = await deployLines({ site: deploySite({ apps: [] }), gh: noApp });
+  assert.equal(none[0].line, `:warning: harness-deploy (acme/example-harness): can't check on GitHub: the kit's apps have no Administration read on acme/example-harness; ${KEY_A.print}`);
+  assert.equal(noApp.calls.length, 0, "GitHub isn't asked without an app that can list the keys");
+  for (const status of [403, 404]) {
+    const gh = deployGithub({ status });
+    const [l] = await deployLines({ gh });
+    assert.equal(l.line, `:warning: harness-deploy (acme/example-harness): can't check on GitHub: GitHub answered ${status} for acme/example-harness's deploy keys. acme-keys-reader needs Administration read on acme/example-harness; ${KEY_A.print}`);
+    assert.ok(gh.calls.some((c) => c.method === "DELETE" && c.path === "/installation/token"), "the token is revoked after a refusal too");
+  }
+  const [down] = await deployLines({ gh: { fetchFn: async () => { throw new TypeError("fetch failed"); } } });
+  assert.match(down.line, /can't check on GitHub: no answer from GitHub for a token to list deploy keys/);
+});
+
+test("the section: deploy keys get their own group after the apps; without deploy_keys the section is unchanged", async () => {
+  const gh = deployGithub();
+  const text = await keyInventory({ site: deploySite(), ccDir: "/nowhere", tz: TZ, now: NOW, fetchFn: async (url, init) => (url.includes("/app/installations/9") && !url.endsWith("/access_tokens") ? json({ permissions: { administration: "read", metadata: "read" }, repository_selection: "selected", suspended_at: null }) : url.includes("/installation/repositories") ? json({ total_count: 1, repositories: [{ full_name: "acme/example-harness" }] }) : gh.fetchFn(url, init)), ...deployIo(), issued: {} });
+  const lines = text.split("\n");
+  assert.equal(lines[0], ":key: *Keys and apps:* nothing needs a look.");
+  assert.deepEqual(lines.filter((l) => l.startsWith("*")), ["*GitHub Apps*", "*Deploy keys*"]);
+  assert.equal(lines[lines.indexOf("*Deploy keys*") + 1], `:white_check_mark: harness-deploy: read-only on acme/example-harness; ${KEY_A.print}; key ${DEPLOY}, _example-build 0600`);
+  assert.doesNotMatch(text, /ghs_|BEGIN|ssh-ed25519/);
+  const plain = github();
+  const without = await keyInventory({ site: site(), ccDir: "/nowhere", tz: TZ, now: NOW, fetchFn: plain.fetchFn, ...io(), issued: { "svc-evals": { issued: "2026-11-23T10:00:00Z" } } });
+  assert.doesNotMatch(without, /Deploy keys/);
+  assert.equal(without.split("\n")[0], ":key: *Keys and apps:* 1 of 6 need a look.");
+  assert.ok(!plain.calls.some((c) => c.path.includes("/keys")), "no deploy keys, no listing");
+  assert.deepEqual(await deployKeyLines(site(), { fetchFn: plain.fetchFn, now: NOW, ...io() }), []);
 });
