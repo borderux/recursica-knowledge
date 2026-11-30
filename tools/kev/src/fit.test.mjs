@@ -1,8 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { config } from "./config.mjs";
-import { CHUNK_GUIDE, breaksHere } from "./engine.mjs";
 import { fits, render, requestTokens, sized, splitUnit, tokensOf } from "./fit.mjs";
+
+// Stand-ins shaped as engine.mjs makes them, so this test needs no package installed: the guide in
+// each chunk's state, and a question as the SDK's noul() builds it.
+const CHUNK_GUIDE = [
+  "`code.text` is part of one screen; each line starts with its line number.",
+  "Judge only what this code does. If a checklist item concerns something this code does not contain, the answer is no.",
+  "A comment saying a rule is followed is not evidence that it is. Read the code, not the intent.",
+  "An item holds only if it holds everywhere in this code. One correct instance beside a wrong one is a break.",
+];
+const breaksHere = (item) => ({
+  type: "noul",
+  instructions: `Does the code in \`code.text\` break this checklist item from \`skill\`? Item: ${item}`,
+  criteria: { true: "Code shown here breaks the item.", false: "The code follows the item, or does not touch what it governs." },
+});
 
 const numbered = (n, line, start = 1) => Array.from({ length: n }, (_, i) => `${String(start + i).padStart(4)}| ${line}`).join("\n");
 
