@@ -7,6 +7,7 @@ import {
   APPLIES_GUIDE, appliesHere, breaksHere, CHUNK_GUIDE, checkableFromSource,
   createEngine, missingOnScreen, SCREEN_GUIDE,
 } from "./engine.mjs";
+import { fits, requestTokens, sized } from "./fit.mjs";
 import { knowledgeClient } from "./knowledge.mjs";
 import { loadKnowledge } from "./manifest.mjs";
 import { pool } from "./pool.mjs";
@@ -34,12 +35,12 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
   const always = (process.env.KEV_ALWAYS ?? "screen-starting-state,responsive-layout,working-memory,design-system-conventions,screen-priority,names-and-terms,typography-semantics").split(",").map((x) => `recursica-skill-${x.trim()}`);
   const gated = skills.filter((s) => !m.componentsFor[s.slug]?.length && !always.includes(s.slug));
   const applies = Object.fromEntries(skills.map((s) => [s.slug, 1]));
+  const notes = [];
   if (gated.length) {
     const qs = Object.fromEntries(gated.map((s, i) => [`skill_${i}`, appliesHere(s)]));
+    const appliesState = (u) => ({ how_to_judge: APPLIES_GUIDE, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } });
     const answers = await pool(
-      uiUnits.map((u) => () =>
-        engine.nouls({ how_to_judge: APPLIES_GUIDE, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } }, qs),
-      ),
+      sized(uiUnits, appliesState, qs).map((u) => () => engine.nouls(appliesState(u), qs)),
       inFlight(),
     );
     gated.forEach((s, i) => { applies[s.slug] = Math.max(0, ...answers.map((a) => a[`skill_${i}`])); });
@@ -72,23 +73,25 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
         : {};
       const codeIdx = askIdx.filter((i) => checkP[qid(i)] >= config.checkable);
 
-      // 3. Does any unit break the item? Keep the worst unit as the citation.
-      const mine = unitsFor(skill);
+      // 3. Does any unit break the item? Keep the worst unit as the citation. Each unit is cut
+      //    until its request, with this skill's brief, fits the engine (src/fit.mjs).
       const skillBrief = brief(skill.text, config.skillSections, config.skillChars);
       const breakQs = questions(breaksHere, codeIdx);
+      const chunkState = (u) => ({ how_to_judge: CHUNK_GUIDE, skill: skillBrief, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } });
+      const mine = codeIdx.length ? sized(unitsFor(skill), chunkState, breakQs) : unitsFor(skill);
       const unitAnswers = codeIdx.length
-        ? await pool(
-            mine.map((u) => () =>
-              engine.nouls({ how_to_judge: CHUNK_GUIDE, skill: skillBrief, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } }, breakQs),
-            ),
-            inFlight(),
-          )
+        ? await pool(mine.map((u) => () => engine.nouls(chunkState(u), breakQs)), inFlight())
         : [];
 
-      // 4. Is something required missing from the screen as a whole?
-      const missingP = screenState && codeIdx.length
-        ? await engine.nouls({ how_to_judge: SCREEN_GUIDE, skill: skillBrief, screen: screenState }, questions(missingOnScreen, codeIdx))
-        : null;
+      // 4. Is something required missing from the screen as a whole? Only when the whole screen,
+      //    with this skill's brief, fits one request; otherwise the pass is skipped, and the
+      //    report says so.
+      const missingState = screenState && { how_to_judge: SCREEN_GUIDE, skill: skillBrief, screen: screenState };
+      const missingQs = questions(missingOnScreen, codeIdx);
+      const missingFits = missingState && codeIdx.length ? fits(missingState, missingQs) : false;
+      if (missingState && codeIdx.length && !missingFits)
+        notes.push(`${skill.slug}: the screen-wide pass was skipped: the whole screen with the skill's brief is about ${requestTokens(missingState, missingQs)} tokens, over Kev-engine's ${config.engineMaxTokens}`);
+      const missingP = missingFits ? await engine.nouls(missingState, missingQs) : null;
 
       const items = skill.items.map((text, i) => {
         if (!codeIdx.includes(i)) {
@@ -128,6 +131,8 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
     files: screen.map((f) => f.rel),
     uncovered: m.uncovered,
     screenFits,
+    // what Kev left out to keep every request within the engine's row, such as a screen-wide pass
+    notes,
     thresholds: { flag: config.flag, pass: config.pass, applies: config.applies, checkable: config.checkable },
     skipped: skipped.map((slug) => ({ slug, p: Number(applies[slug].toFixed(3)) })),
     skills: perSkill.map(({ skill, items, error }) => ({ slug: skill.slug, error: error ?? null, items })),

@@ -2224,13 +2224,18 @@ an agent's answer, instead of running an agent turn:
 - With a gateway block, the entry's name is at most 36 characters.
 - `kev` (optional): the computers whose Kev-engine the program's key may reach, best first, such as
   `"kev": ["machine-2"]`. Each one is a node with `kev.port`, whose engine listens beyond the
-  computer's loopback address: the gateway runs in Docker, so it can't reach an engine on
-  `127.0.0.1`. The program sends Kev-engine's own requests to
+  computer's loopback address: the gateway runs in Docker, so it can't reach an engine on another
+  computer's `127.0.0.1`. The one exception is a Mac control computer: its engine may listen on
+  `127.0.0.1`, and the gateway reaches it at `http://host.docker.internal:<kev.port>`, as LiteLLM
+  reaches the Mac's Ollama. Kev's other callers on the Mac keep the engine's own address. The program sends Kev-engine's own requests to
   `http://127.0.0.1:<site.gateway_local_port>/v1/systemone` with its gateway key. The gateway sends
   each one to the first engine, with the engines' own key, `KEV_ENGINE_KEY`, in place of the
   program's key, and passes it to the next engine when one can't be reached or answers 429 or 5xx.
   So the program never holds the engines' key, and the program's two caps count these requests too.
-  The spend log names the route `kev` and the engine, never a question or an answer. Kev itself
+  The spend log names the route `kev` and the engine, never a question or an answer. When no engine
+  answers, its line is a 502 that names each engine's failure, as the answer to the program does. A
+  program that hangs up first, such as a Kev run that stopped on another request's error, gets a 499
+  line instead, so a cancel never reads as an engine down. Kev itself
   (`tools/kev`) works this way with `KEV_ENGINE_URLS` set to that address and `KEV_ENGINE_KEY` set to
   the program's gateway key.
 

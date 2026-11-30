@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { agentPeers, warnings, clusterStackName, followsMain, githubEnvironment, keySecret, ollamaService, placeStack, render, stackName, validate } from "./render.mjs";
+import { agentPeers, clusterStackName, followsMain, gatewayKevUrl, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, render, stackName, validate, warnings } from "./render.mjs";
 import { repoOf } from "./kev-data.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
@@ -248,6 +248,23 @@ test("a service's gateway.kev names computers that run a Kev-engine the gateway 
   bad(["machine-1"], /Kev-engine listens on 127\.0\.0\.1 only, which the gateway, in Docker, can't reach/, (s) => {
     s.nodes[0].services = s.nodes[0].services.map((x) => (x.name === "kev-engine" ? { ...x, command: x.command.replace("0.0.0.0", "127.0.0.1") } : x));
   });
+});
+
+test("on a Mac control computer, a Kev-engine on loopback is the gateway's at host.docker.internal, as the Mac's Ollama is; Kev's own callers keep its address", () => {
+  const s = withJudge();
+  s.nodes[0].os = "macos";
+  s.nodes[0].services = s.nodes[0].services.map((x) => (x.name === "kev-engine" ? { ...x, command: x.command.replace("0.0.0.0", "127.0.0.1") } : x));
+  s.recursicachat.services[0].gateway.kev = ["machine-2", "machine-1"];
+  assert.deepEqual(validate(s), []);
+  const r = render(s);
+  assert.deepEqual(r.gateway.agents["svc-example-service"].kev, ["http://machine-2.example.ts.net:8009", "http://host.docker.internal:8009"], "Colima passes host.docker.internal to the Mac's 127.0.0.1");
+  assert.equal(gatewayKevUrl(s.nodes[0]), "http://host.docker.internal:8009");
+  assert.equal(kevEngineUrl(s.nodes[0]), "http://127.0.0.1:8009", "a program on the Mac itself still reaches the engine on its loopback");
+  // a Mac that isn't the control computer is another computer: its loopback stays out of the gateway's reach
+  const other = withJudge();
+  other.nodes[1].services = [...(other.nodes[1].services ?? []), { name: "kev-engine", command: "uv run python -m kev.serve --port 8009 --host 127.0.0.1" }];
+  other.recursicachat.services[0].gateway.kev = ["machine-2"];
+  assert.match(validate(other).join("\n"), /node machine-2's Kev-engine listens on 127\.0\.0\.1 only/);
 });
 
 test("a stack with no model_keys block keeps working: its cloud route model becomes the default key", () => {
