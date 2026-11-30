@@ -17,7 +17,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { family, declarationsFor, readSkill, served, TOOLS, callTool, toolList, AGENT_PROMPTS, EXPORT_FILE } from './server.mjs'
+import { family, declarationsFor, readSkill, served, TOOLS, callTool, toolList, AGENT_PROMPTS, HARNESS_PROMPTS, EXPORT_FILE } from './server.mjs'
+import { loadTerms, termHits, namesHits } from '../../scripts/check-agent-method-terms.mjs'
 
 const SERVER = fileURLToPath(new URL('./server.mjs', import.meta.url))
 
@@ -342,6 +343,62 @@ test('agent_prompt serves only the allowed agents', async () => {
     const no = await callTool('agent_prompt', { name })
     assert.equal(no.isError, true, name)
     assert.match(no.content[0].text, /no prompt served/)
+  }
+})
+
+test('agent_prompt with no target is the claude-code target, exactly as before', async () => {
+  for (const name of AGENT_PROMPTS) {
+    const bare = await callTool('agent_prompt', { name })
+    const named = await callTool('agent_prompt', { name, target: 'claude-code' })
+    assert.equal(bare.isError, undefined, name)
+    assert.deepEqual(bare, named, name)
+    assert.equal(bare.structuredContent.path, `portable/claude-code/agents/${name}.md`)
+  }
+  // Claire's claude-code prompt names the stores and tools of the client's data, so it stays refused.
+  for (const name of HARNESS_PROMPTS) {
+    const no = await callTool('agent_prompt', { name })
+    assert.equal(no.isError, true, name)
+    assert.equal(no.content[0].text.split('\n')[0], `ERROR: no prompt served for ${JSON.stringify(name)}. This server serves only: ${AGENT_PROMPTS.join(', ')}`)
+  }
+})
+
+test('agent_prompt with target harness serves Claire and four of her subagents, and nothing else', async () => {
+  assert.deepEqual(HARNESS_PROMPTS, ['analyst', 'claire', 'lexicon', 'persona', 'tagger'])
+  for (const name of HARNESS_PROMPTS) {
+    const ok = await callTool('agent_prompt', { name, target: 'harness' })
+    assert.equal(ok.isError, undefined, name)
+    assert.equal(ok.structuredContent.name, name)
+    assert.equal(ok.structuredContent.path, `portable/harness/agents/${name}.md`)
+    assert.equal(ok.structuredContent.text, fs.readFileSync(path.join(REPO, `portable/harness/agents/${name}.md`), 'utf8'))
+    // Front matter like every served prompt, name and description only: a model with no tools.
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(ok.structuredContent.text)?.[1]
+    assert.deepEqual(front?.split('\n').map((l) => l.split(':')[0]), ['name', 'description'], name)
+    assert.match(front, new RegExp(`^name: ${name}$`, 'm'))
+  }
+  // Scribe has no harness pass, Barb has no harness build, and the claude-code list is not the harness's.
+  for (const name of ['scribe', 'barb', 'checker', 'nobody', '../claire', 'claire.md']) {
+    const no = await callTool('agent_prompt', { name, target: 'harness' })
+    assert.equal(no.isError, true, name)
+    assert.match(no.content[0].text, /no prompt served for .* with target harness\. This server serves only: analyst, claire, lexicon, persona, tagger/)
+  }
+  const unknownTarget = await callTool('agent_prompt', { name: 'claire', target: 'opencode' })
+  assert.equal(unknownTarget.isError, true)
+  assert.match(unknownTarget.content[0].text, /no prompt target "opencode"/)
+  const schema = TOOLS.find((t) => t.name === 'agent_prompt').inputSchema
+  assert.deepEqual(schema.properties.target.enum, ['claude-code', 'harness'])
+  assert.equal(schema.properties.target.default, 'claude-code')
+  assert.deepEqual(schema.required, ['name'])
+})
+
+test('every served harness prompt names no listed technology, client or person', async () => {
+  // The same term list and names checker agents:terms:check runs, and no known hits allowed.
+  const terms = loadTerms(path.join(REPO, 'scripts/fixtures/agent-method-terms.json'))
+  const checker = path.join(REPO, 'buzz-agents/scripts/check-text-for-names.mjs')
+  for (const name of HARNESS_PROMPTS) {
+    const { text, path: rel } = (await callTool('agent_prompt', { name, target: 'harness' })).structuredContent
+    assert.deepEqual(termHits(rel, text, terms).map((h) => `${h.line}: ${h.term}`), [], rel)
+    assert.deepEqual(namesHits(checker, text).map((h) => `${h.line}: ${h.label}`), [], rel)
+    assert.doesNotMatch(text, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, `${rel}: no token and no marker`)
   }
 })
 

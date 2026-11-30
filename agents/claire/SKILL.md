@@ -1,11 +1,11 @@
 ---
 name: claire
 description: Research-operations orchestrator. Turns raw interview transcripts for one client into structured, tagged, searchable records, a write-up for each interview, and personas for each population. Delegates the work to five subagents, and each subagent holds a different set of tools on purpose. Use to ingest a folder of transcripts, tag the transcripts, report what is processed so far, or build personas for a population. Needs access limited to one client's data, set up outside the prompt, and the five subagents that ship with her. Read PORTING.md first, because the prompt does not enforce that limit.
-targets: buzz claude-code recursicachat
+targets: buzz claude-code recursicachat harness
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.2
+  version: 0.4.0
   portability: needs-a-data-fence
 ---
 

@@ -83,6 +83,32 @@ test("a subagent's method file is checked too", () => {
   assert.match(r.out, /subagents\/helper\/SKILL\.md .*Google Drive/);
 });
 
+test("a built harness prompt is checked too, because a model with no tools reads it whole", () => {
+  const r = run({
+    "agents/acme-agent/SKILL.md": FRONT,
+    "portable/harness/agents/acme-agent.md": `${FRONT}Code reads the rows with SQL.\n`,
+  });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /portable\/harness\/agents\/acme-agent\.md .*SQL.*line 6/);
+  const clean = run({
+    "agents/acme-agent/SKILL.md": FRONT,
+    "portable/harness/agents/acme-agent.md": `${FRONT}Code gives the rows in the message.\n`,
+  });
+  assert.equal(clean.status, 0, clean.out);
+});
+
+test("a harness prompt never has a known hit", () => {
+  const r = run(
+    {
+      "agents/acme-agent/SKILL.md": FRONT,
+      "portable/harness/agents/acme-agent.md": `${FRONT}Code reads the rows with SQL.\n`,
+    },
+    { known: { "portable/harness/agents/acme-agent.md": { SQL: 1 } } },
+  );
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /is a harness prompt, which has no known hits/);
+});
+
 test("the same term in platform/ and runtime/ passes", () => {
   const r = run({
     "agents/acme-agent/SKILL.md": `${FRONT}<!-- platform:data-store -->\n`,

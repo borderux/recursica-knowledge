@@ -54,6 +54,7 @@ The research repos server and its install are in the harness repository, beside 
 | `portable/claude-code/agents/claire.md` | **Ships.** The orchestrator prompt, generated. |
 | `portable/claude-code/agents/{scribe,lexicon,tagger,analyst}.md` | **Ships.** The four subagents, generated. |
 | `agents/claire/runtime/claude-code.json` | **Ships.** Model, tool allowlist, subagent names. |
+| `portable/harness/agents/{claire,lexicon,tagger,analyst,persona}.md` | **Ships.** The prompts for a harness, generated from `platform/harness.md`. A harness gives a model with no tools the material in the message, and code checks the reply and writes the files. The knowledge MCP server serves these five with `agent_prompt` and the target `harness`. |
 | The two fenced MCP servers | **Does not ship.** Build these; see below. |
 | opencode | **Not a target.** See below. |
 
