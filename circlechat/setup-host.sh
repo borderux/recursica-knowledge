@@ -474,7 +474,9 @@ site_serve_check() {
 # HTTPS rule for site.preview_port, each named with the command a person runs. Read-only.
 #   retired_leftovers   prints one line for each that is still there
 retired_leftovers() {
-  docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "betty-proto$SUFFIX" \
+  local names
+  names="$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)"
+  grep -qx "betty-proto$SUFFIX" <<<"$names" \
     && echo "  The container betty-proto$SUFFIX is still there. Remove it: docker rm -f betty-proto$SUFFIX"
   command -v tailscale >/dev/null && tailscale serve status --json 2>/dev/null | node -e '
     const s = JSON.parse(require("fs").readFileSync(0, "utf8") || "{}");
