@@ -41,6 +41,24 @@ It never hands full Barb a list of skills to check. Barb's own rules reject a na
 4. Each remaining item is asked per file (whole files up to `KEV_FILE_MAX_LINES`, chunks
    beyond), then once over the whole screen for anything missing.
 
+## Each request fits the engine
+
+**Kev sizes every request to Kev-engine's row before it sends it** ([src/fit.mjs](src/fit.mjs)). The engine
+packs a request as one row of `KEV_ENGINE_MAX_TOKENS` (8192) tokens: the state, then each question. It cuts
+a longer state without a word, so the model would judge code it never saw. It refuses a question that no
+longer fits beside the state with a 422 (`branch too long`), which fails the whole pass.
+
+- **A unit whose request is over the row is cut in two at its middle line**, again until each part fits.
+  Each part keeps its own line numbers, so a lead still cites the right lines.
+- **The whole-screen pass runs only when the whole screen, with the skill's brief, fits one request.**
+  Otherwise it is skipped, and the report's `notes` say so for each skill.
+- **A single line too long for one request is an error that names the file and line**, never a request
+  the engine would cut or refuse.
+- **Kev has no tokenizer, so it counts characters**: `KEV_CHARS_PER_TOKEN` (2.4), below the lowest rate
+  measured with the engine's own tokenizer on line-numbered TSX, TypeScript and skill text (2.52; 3.42
+  overall). A size is never short. The engine's `KEV_DATE_FACTS` preprocessing, off by default, would add
+  text Kev doesn't count.
+
 ## Statuses
 
 - **lead**: p ≥ `KEV_FLAG` (0.5). Likely violation.
@@ -119,7 +137,7 @@ Dry run on a sample screen (45 skills, 8 files, ~1,400 lines): about 1,000 engin
 ~4M input tokens cold. A round after a small edit reuses the cache (`.kev-cache.json`) and
 drops to ~90 requests. Most of that repeat cost is the whole-screen "missing" pass, which reruns
 whenever any file changes. Knobs: `KEV_BATCH`, `KEV_SKILL_CHARS`, `KEV_CHUNK_LINES`,
-`KEV_SCREEN_MAX_LINES`, `KEV_CONCURRENCY`. See `src/config.mjs`.
+`KEV_SCREEN_MAX_LINES`, `KEV_CONCURRENCY`, `KEV_ENGINE_MAX_TOKENS`, `KEV_CHARS_PER_TOKEN`. See `src/config.mjs`.
 
 ## Requests at once
 
@@ -130,7 +148,7 @@ the answer's `retry-after` says, then asks again, up to 6 times.
 
 ## Known gaps
 
-- Kev-engine's request limits (questions per call, state size) weren't documented where I could read
-  them. `KEV_BATCH=25` and a 1,500-line screen cap are guesses.
+- Kev-engine's limit on questions per call isn't documented: `KEV_BATCH=25` is a guess. Its row limit is
+  known and kept (see "Each request fits the engine").
 - Taking the max over many chunks inflates false leads. The eval shows how much.
 - Render-only rules stay unchecked, same as Barb without a running page.

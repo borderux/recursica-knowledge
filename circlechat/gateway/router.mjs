@@ -532,10 +532,17 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     const gone = new AbortController();
     res.on("close", () => { if (!res.writableEnded) gone.abort(); });
     const tried = [];
+    // The caller hung up before an engine answered, such as a Kev run that stopped on another
+    // request's error: logged as the caller's cancel, never as an engine that failed.
+    const hungUp = () => log({ task: null, agent: who.agent, route: "kev", key: null, model: null, status: 499, reason: "the caller hung up before a Kev-engine answered" });
     for (const engine of engines) {
-      if (gone.signal.aborted) return;
+      if (gone.signal.aborted) return hungUp();
       let up;
-      try { up = await kevUpstream(engine, raw, key, gone.signal); } catch (e) { tried.push(`${engine}: ${e.code ?? e.message}`); continue; }
+      try { up = await kevUpstream(engine, raw, key, gone.signal); } catch (e) {
+        if (gone.signal.aborted) return hungUp();
+        tried.push(`${engine}: ${e.code ?? e.message}`);
+        continue;
+      }
       if (up.statusCode >= 500 || up.statusCode === 429) { up.resume(); tried.push(`${engine}: ${up.statusCode}`); continue; }
       const skip = new Set(["connection", "transfer-encoding", "keep-alive", "content-length"]);
       res.writeHead(up.statusCode, Object.fromEntries(Object.entries(up.headers).filter(([k]) => !skip.has(k))));
@@ -544,7 +551,8 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
       up.on("error", () => res.destroy());
       return;
     }
-    log({ task: null, agent: who.agent, route: "kev", key: null, model: null, status: 502, reason: "no Kev-engine answered" });
+    // each engine's own failure, in the log as in the answer: the log is where a person looks later
+    log({ task: null, agent: who.agent, route: "kev", key: null, model: null, status: 502, reason: `no Kev-engine answered: ${tried.join("; ")}` });
     if (!res.headersSent) fail(res, 502, "kev_unavailable", `No Kev-engine answered: ${tried.join("; ")}.`);
   }
 

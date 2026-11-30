@@ -28,8 +28,15 @@ export const config = {
   flag: num("KEV_FLAG", 0.5),
   pass: num("KEV_PASS", 0.15),
 
-  // A file up to this many lines is judged whole; longer files are chunked.
-  // Kev caps state at ~8k tokens; ~250 numbered lines plus the skill brief fits.
+  // Kev-engine's row: a request's state plus its longest question, in the engine's tokens
+  // (SERVE_MAX_BRANCH in kev/model.py). The engine cuts a longer state without a word, and refuses
+  // a question that no longer fits beside it (422). Every request is sized to it (src/fit.mjs).
+  engineMaxTokens: num("KEV_ENGINE_MAX_TOKENS", 8192),
+  // Characters per engine token, set below the lowest rate measured with the engine's tokenizer on
+  // line-numbered TSX, TypeScript and skill text (2.52; 3.42 overall), so a size is never short.
+  charsPerToken: num("KEV_CHARS_PER_TOKEN", 2.4),
+  // A file up to this many lines is judged whole; longer files are chunked. A unit whose request
+  // is still over engineMaxTokens is cut further (src/fit.mjs).
   fileMaxLines: num("KEV_FILE_MAX_LINES", 250),
   // A design-rules skill is dropped when no unit scores at least this on "does this screen do
   // what the skill covers". Lenient on purpose: dropping a skill that applied is a miss.
@@ -40,7 +47,8 @@ export const config = {
 
   chunkLines: num("KEV_CHUNK_LINES", 60),
   chunkOverlap: num("KEV_CHUNK_OVERLAP", 10),
-  // Largest screen (all files, in lines) that fits one state for the "is something missing" pass.
+  // Largest screen (all files, in lines) sent whole for the "is something missing" pass. The pass
+  // also runs only when its request fits engineMaxTokens; a larger screen skips it, and says so.
   screenMaxLines: num("KEV_SCREEN_MAX_LINES", 1500),
   // Questions per engine request. Unknown server limit, so keep it modest and adjustable.
   batch: num("KEV_BATCH", 25),

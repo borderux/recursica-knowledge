@@ -224,13 +224,20 @@ export function kevHost(n) {
 }
 const LOOPBACK = (h) => /^(127\.|localhost$|::1$|\[::1\]$)/.test(String(h));
 export const kevEngineUrl = (n) => { const h = kevHost(n); return `http://${String(h).includes(":") && !String(h).startsWith("[") ? `[${h}]` : h}:${n.kev.port}`; };
+// The address the gateway, in Docker, reaches a computer's Kev-engine at. On a Mac control computer,
+// an engine that listens on the Mac's loopback only is reached at host.docker.internal, as LiteLLM
+// reaches the Mac's Ollama and the router the RecursicaChat server's listener: Colima passes
+// host.docker.internal to the Mac's 127.0.0.1. Anywhere else the engine's own address, as Kev's
+// other callers use it (kevEngineUrl).
+const loopbackOnMacControl = (n) => n?.control === true && n?.os === "macos" && LOOPBACK(kevHost(n));
+export const gatewayKevUrl = (n) => (loopbackOnMacControl(n) ? `http://host.docker.internal:${n.kev.port}` : kevEngineUrl(n));
 // A service's Kev computers (gateway.kev), as gateway.json's list of engine URLs in the block's order:
 // the router sends the service's Kev-engine requests to them, best first (gateway/router.mjs).
 function svcKev(s, site) {
   const names = s.gateway?.kev;
   if (!Array.isArray(names) || !names.length) return {};
   const byName = new Map((site.nodes ?? []).map((n) => [n.name, n]));
-  return { kev: names.map((name) => kevEngineUrl(byName.get(name))) };
+  return { kev: names.map((name) => gatewayKevUrl(byName.get(name))) };
 }
 
 // A task's "Model use" setting on the RecursicaChat 2.0 server. The kit declares the setting to the
@@ -642,7 +649,8 @@ export function svcGatewayErrors(s, at, site = {}) {
   const errs = [];
   for (const k of Object.keys(g)) if (!["routes", "max_parallel", "daily_requests", "kev"].includes(k)) errs.push(`${at}.gateway.${k} is not a setting: routes, max_parallel, daily_requests and kev`);
   // gateway.kev: the computers whose Kev-engine the service's key may reach, best first. The gateway
-  // runs in Docker, so an engine it reaches listens beyond the computer's loopback address.
+  // runs in Docker, so an engine it reaches listens beyond the computer's loopback address, except
+  // on a Mac control computer, where host.docker.internal reaches the Mac's loopback (gatewayKevUrl).
   if (g.kev !== undefined) {
     const byName = new Map((site.nodes ?? []).map((n) => [n?.name, n]));
     if (!Array.isArray(g.kev) || !g.kev.length) errs.push(`${at}.gateway.kev must list at least one computer that runs Kev-engine, such as ["${(site.nodes ?? []).find((n) => n?.kev)?.name ?? "m1"}"]`);
@@ -652,7 +660,7 @@ export function svcGatewayErrors(s, at, site = {}) {
         const n = byName.get(name);
         if (!n) errs.push(`${at}.gateway.kev: ${JSON.stringify(name)} is not one of site.json's nodes`);
         else if (!Number.isInteger(n.kev?.port)) errs.push(`${at}.gateway.kev: node ${name} runs no Kev-engine (nodes[].kev.port)`);
-        else if (LOOPBACK(kevHost(n))) errs.push(`${at}.gateway.kev: node ${name}'s Kev-engine listens on ${kevHost(n)} only, which the gateway, in Docker, can't reach. Set the engine's --host to the computer's Tailscale address`);
+        else if (LOOPBACK(kevHost(n)) && !loopbackOnMacControl(n)) errs.push(`${at}.gateway.kev: node ${name}'s Kev-engine listens on ${kevHost(n)} only, which the gateway, in Docker, can't reach. Set the engine's --host to the computer's Tailscale address`);
       }
     }
   }

@@ -96,7 +96,9 @@ test("with no engine answering, the program gets 502 naming each engine's failur
     const e = (await r.json()).error;
     assert.equal(e.type, "kev_unavailable");
     assert.match(e.message, /: 500/);
-    assert.equal((await g.log())[0].status, 502);
+    const [line] = await g.log();
+    assert.equal(line.status, 502);
+    assert.equal(line.reason, `no Kev-engine answered: ${base(s)}: 500`, "the log names each engine's failure, as the answer does");
   } finally { g.close(); stop(s); }
 });
 
@@ -150,5 +152,23 @@ test("a bad key gets 401 and reaches no engine", async () => {
   try {
     assert.equal((await g.ask("not-a-key")).status, 401);
     assert.equal(a.seen.length, 0);
+  } finally { g.close(); stop(s); }
+});
+
+test("a caller that hangs up before the engine answers is logged as a cancel (499), never as no engine answering", async () => {
+  // an engine that takes its time, as one does while Kev stops on another request's error
+  const slow = { seen: 0 };
+  const s = await listen(async (req, res) => { slow.seen++; for await (const _ of req); await pause(300); res.writeHead(200).end("{}"); });
+  const g = await gateway({ engines: [base(s)] });
+  try {
+    const ac = new AbortController();
+    const r = fetch(`${base(g.server)}${KEV_PATH}`, { method: "POST", headers: { authorization: `Bearer ${g.keys.svc}`, "content-type": "application/json" }, body: JSON.stringify({ state: "a screen", questions: { q1: { type: "noul" } } }), signal: ac.signal }).catch(() => "hung up");
+    await pause(60);
+    ac.abort();
+    assert.equal(await r, "hung up");
+    await pause(50);
+    const lines = await g.log();
+    assert.equal(slow.seen, 1);
+    assert.deepEqual(lines.map((l) => [l.status, l.reason]), [[499, "the caller hung up before a Kev-engine answered"]]);
   } finally { g.close(); stop(s); }
 });
