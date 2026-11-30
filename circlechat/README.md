@@ -592,6 +592,8 @@ tailscale serve --bg --https=<site.preview_port> http://127.0.0.1:<site.preview_
 - **Without Tailscale on the computer,** the setup prints the command to run after Tailscale is installed.
 - **With `site.proxy` set to `other`,** the setup leaves `tailscale serve` alone. Point an HTTPS reverse proxy on the computer at the preview's port.
 - **The setup never removes a rule.** `tailscale serve reset` would clear every rule, the gateway's too. CircleChat 1.x's rule stays until a person removes the rule, as in `tailscale serve --https=443 off`.
+- **The setup never names a Tailscale Service.** Every rule it runs is the computer's own: no `--service`, `advertise`, `drain` or `clear`. A Service another program runs on the computer stays as it is.
+- **With `site.app_preview` set to `retired`,** the stack has moved off the always-on dev server. The setup starts no `betty-proto` container and runs no rule for `site.preview_port`. It removes neither one left from before: it names each, with the command to remove it, `docker rm -f betty-proto` and `tailscale serve --https=<site.preview_port> off`. The app's checkout in the workspace stays. Any other value stops the config check.
 - **Offboarding a client** turns off the client's rules.
 
 ## Secrets in GitHub

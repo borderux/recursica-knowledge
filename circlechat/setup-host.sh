@@ -343,17 +343,21 @@ clone_once "$APP_REPO_URL" "$WS/$APP_REPO"
 
 # A port another stack already uses stops the setup here, before anything restarts.
 port_owner() { docker ps --format '{{.Names}} {{.Ports}}' | grep -E "(:|\\])$1->" | awk '{print $1}' | grep -vE "^(betty-proto$SUFFIX|cc-gateway$SUFFIX)\$" || true; }
-for p in "$PREVIEW_PORT" "$GATEWAY_PORT" $([ "$GATEWAY_SERVE" = true ] && echo "$JOBS_LOCAL_PORT") ${GATEWAY_LOCAL_PORT:-}; do
+for p in $([ "${APP_PREVIEW:-on}" = retired ] || echo "$PREVIEW_PORT") "$GATEWAY_PORT" $([ "$GATEWAY_SERVE" = true ] && echo "$JOBS_LOCAL_PORT") ${GATEWAY_LOCAL_PORT:-}; do
   o="$(port_owner "$p")"
   [ -z "$o" ] || { echo "Port $p is already used by $o. Give this stack other ports in site.json (site.preview_port, site.gateway_port, site.gateway_local_port)."; exit 1; }
 done
 
-# Always-on dev server for the application (hot-reloads on each change)
-docker rm -f "betty-proto$SUFFIX" >/dev/null 2>&1 || true
-docker run -d --name "betty-proto$SUFFIX" --restart unless-stopped -p "127.0.0.1:$PREVIEW_PORT:5173" \
-  -v "$WS/$APP_REPO":/app -w /app \
-  -e __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS="$TS_HOST" \
-  "$(pin_image node:22)" sh -c "npm install && npx vite --host 0.0.0.0"
+# Always-on dev server for the application (hot-reloads on each change). A stack with
+# site.app_preview "retired" has moved off it: the setup neither starts nor removes the container,
+# and a person removes one left from before (the address step at the end names the command).
+if [ "${APP_PREVIEW:-on}" != retired ]; then
+  docker rm -f "betty-proto$SUFFIX" >/dev/null 2>&1 || true
+  docker run -d --name "betty-proto$SUFFIX" --restart unless-stopped -p "127.0.0.1:$PREVIEW_PORT:5173" \
+    -v "$WS/$APP_REPO":/app -w /app \
+    -e __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS="$TS_HOST" \
+    "$(pin_image node:22)" sh -c "npm install && npx vite --host 0.0.0.0"
+fi
 
 start_gateway
 refresh_job_filter
@@ -450,7 +454,9 @@ fi
 # site.preview_port. The setup never turns on Funnel, and stops when Funnel serves the port,
 # because Funnel opens the port to the internet. The setup never removes a rule: tailscale serve
 # reset would clear every rule, the gateway's too. CircleChat 1.x's old rule stays until a person
-# removes it, as in tailscale serve --https=443 off.
+# removes it, as in tailscale serve --https=443 off. Every rule here is the computer's own: the
+# setup never names a Tailscale Service (no --service, advertise, drain or clear), so a Service
+# another program runs on this computer stays as it is.
 #   site_serve_check <https port>:<local port> ...   prints each rule that is missing or public
 site_serve_check() {
   tailscale serve status --json 2>/dev/null | node -e '
@@ -464,8 +470,28 @@ site_serve_check() {
     }
   ' "$@"
 }
+# The app preview's leftovers on a stack with site.app_preview "retired": the container and the
+# HTTPS rule for site.preview_port, each named with the command a person runs. Read-only.
+#   retired_leftovers   prints one line for each that is still there
+retired_leftovers() {
+  local names
+  names="$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)"
+  grep -qx "betty-proto$SUFFIX" <<<"$names" \
+    && echo "  The container betty-proto$SUFFIX is still there. Remove it: docker rm -f betty-proto$SUFFIX"
+  command -v tailscale >/dev/null && tailscale serve status --json 2>/dev/null | node -e '
+    const s = JSON.parse(require("fs").readFileSync(0, "utf8") || "{}");
+    if (Object.keys(s.Web ?? {}).some((k) => k.endsWith(`:${process.argv[1]}`)) || s.TCP?.[process.argv[1]])
+      console.log(`  tailscale serve still passes HTTPS port ${process.argv[1]}. Turn it off: tailscale serve --https=${process.argv[1]} off`);
+  ' "$PREVIEW_PORT"
+  return 0
+}
 # network-step begin: tailscale serve for the app preview
-if [ "$PROXY" = other ]; then
+if [ "${APP_PREVIEW:-on}" = retired ]; then
+  left="$(retired_leftovers)"
+  ADDRESS="The app preview is retired on this stack (site.app_preview): no container, and no tailscale serve rule for port $PREVIEW_PORT."
+  [ -z "$left" ] || ADDRESS="$ADDRESS
+$left"
+elif [ "$PROXY" = other ]; then
   ADDRESS="Point an HTTPS reverse proxy on this computer at http://127.0.0.1:$PREVIEW_PORT for the app preview."
 elif network_held "tailscale serve for the app preview"; then
   ADDRESS="tailscale serve for the app preview waits for a person: run setup-host.sh by hand."
