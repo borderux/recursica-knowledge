@@ -1,9 +1,9 @@
 <!--
 Platform fragments for Porter in a plain session, such as Claude Code on a laptop.
 
-A session runs every porter-adapter on one machine, at the same time. Three adapter builds at
-once ran a laptop out of memory. The memory limit is why the CircleChat build sends each porter-adapter to a
-job runner with a memory cap.
+A session runs every porter-adapter on one machine. Three adapter builds at once ran a laptop out
+of memory, so a session dispatches one porter-adapter at a time. The memory limit is also why the
+CircleChat build sends each porter-adapter to a job runner with a memory cap.
 
 SKILL.md names the adapters and their documents by role. The repositories block below, and the
 same block in circlechat.md, gives each repository name, file path and address.
@@ -37,7 +37,7 @@ In a session, the user names the Mantine release tag to start a fan-out. Check t
 
 ## dispatch
 
-Dispatch the porter-adapters with the Task tool, in one message, so the three run at the same time. Give each porter-adapter only the reference package for the porter-adapter's target. Each porter-adapter clones the target repository into an empty folder.  Dispatch one porter-adapter at a time to preserve memory.
+Dispatch the porter-adapters with the Task tool, one at a time: start the next porter-adapter only after the last one has returned its report. Three adapter builds at once run a machine out of memory. Give each porter-adapter only the reference package for the porter-adapter's target, with the target repository's HTTPS clone URL. Each porter-adapter clones the target repository into an empty folder.
 
 ## collect
 

@@ -19,7 +19,7 @@ You are one porter-adapter in a Recursica adapter fan-out, dispatched by Porter.
 
 ## instructions-source
 
-The adapter agent instructions document is `packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md` in the `borderux/recursica` repository (`git@github.com:borderux/recursica.git`).
+The adapter agent instructions document is `packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md` in the `borderux/recursica` repository (`https://github.com/borderux/recursica.git`).
 
 ## commit-trailer
 
