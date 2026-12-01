@@ -77,15 +77,17 @@ const SHA = /^[0-9a-f]{40}$/
 // data's fences: Claire's and her subagents' claude-code prompts name the stores, tools and tokens
 // of the client's data.
 //
-// The harness target serves Claire's and four of her subagents' harness prompts,
-// portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
+// The harness target serves the harness prompts of Claire and four of her subagents, and of
+// Porter's porter-adapter, portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
 // with no tools, given the material in the message, replying in the format the message states.
 // Those prompts name no store, tool, path, token or client (agents:terms:check reads them), so
 // serving them publishes nothing the public repo does not already hold. Claire's harness runs each
 // pass with the agent's own words, as Barb's harness does with Checker's and Feisty's. Scribe is
-// not served: the harness has no ingest pass.
+// not served: the harness has no ingest pass. Porter's harness runs each port with porter-adapter's
+// words: code gives the reference package and the porting documents in the message, applies the
+// reply's edits, runs the checks and commits. Porter is not served: code dispatches.
 export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty']
-export const HARNESS_PROMPTS = ['analyst', 'claire', 'lexicon', 'persona', 'tagger']
+export const HARNESS_PROMPTS = ['analyst', 'claire', 'lexicon', 'persona', 'porter-adapter', 'tagger']
 export const PROMPT_TARGETS = {
   'claude-code': { names: AGENT_PROMPTS, dir: path.posix.join('portable', 'claude-code', 'agents') },
   harness: { names: HARNESS_PROMPTS, dir: path.posix.join('portable', 'harness', 'agents') },

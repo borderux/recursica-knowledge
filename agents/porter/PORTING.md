@@ -9,12 +9,13 @@ and Angular Material adapters, and opens one pull request per adapter for a pers
 | | |
 |---|---|
 | Subagent dispatch | `porter-adapter` registered, and a platform where one agent starts another. |
-| Room | Each port runs Storybook, a browser, adapter-tester and a build. Three at once ran a 32 GB laptop out of memory. Give each port about 12 GB, or run the ports one at a time. On CircleChat each port is a capped job on a job runner; see `runtime/hermes.md`. |
+| Room | Each port runs Storybook, a browser, adapter-tester and a build. Three at once ran a 32 GB laptop out of memory, so a session runs the ports one at a time. Give each port about 12 GB. On CircleChat each port is a capped job on a job runner; see `runtime/hermes.md`. |
 | Time | A port, with the full adapter-tester suites, can run for hours. A platform turn limit below that needs the job runner. |
 | Tooling in the port's environment | Node 20+, git, the GitHub CLI or the GitHub API, and the browser adapter-tester uses. `circlechat/jobd/porter-job/Dockerfile` has Node, git, the GitHub CLI and the browsers. |
 | A GitHub token | Contents and Pull requests on the three target adapters only. No access to the Mantine adapter, and no merge rights. The token, not the prompt, is what stops a merge. |
 | Rulesets | `main` on each target adapter needs a pull request and an approval, with an empty bypass list. A token acts as the person who made the token. |
 | A trigger | A person naming a release tag, or the release watcher (`circlechat/kit/release-watch.mjs`). |
+| A harness, if one runs the ports | `portable/harness/agents/porter-adapter.md`, which the knowledge MCP server serves with `agent_prompt` and the target `harness`. Code gives the reference package and each document's text in the message, applies the reply's edits, runs the checks, commits and writes the report. Porter's own prompt has no harness build: code dispatches. |
 
 ## Differences from the manual process
 
