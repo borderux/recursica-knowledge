@@ -41,6 +41,9 @@ CREATE TABLE task_setting_changes (id TEXT PRIMARY KEY, task_id TEXT, key TEXT, 
 CREATE TABLE task_cloud_switches (task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE, n INTEGER, reason TEXT, at INTEGER, PRIMARY KEY (task_id, n));
 CREATE TABLE task_status_by (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, status TEXT NOT NULL, by_type TEXT NOT NULL, by_id TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE task_comments (id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, author_type TEXT NOT NULL CHECK (author_type IN ('user','agent')), author_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, deleted_at INTEGER, deleted_by TEXT NOT NULL DEFAULT '');
+CREATE TABLE plan_groups (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+CREATE TABLE plan_group_plans (plan_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, chat_id TEXT NOT NULL, added_at INTEGER NOT NULL);
+CREATE TABLE plan_group_namings (group_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, message_id TEXT NOT NULL, chat_id TEXT NOT NULL, suggested TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, answered_at INTEGER);
 CREATE TABLE files (id TEXT PRIMARY KEY, chat_id TEXT NOT NULL REFERENCES chats(id), message_id TEXT REFERENCES messages(id));
 CREATE TABLE file_texts (file_id TEXT PRIMARY KEY, text TEXT NOT NULL DEFAULT '');
 CREATE TABLE deliveries (id TEXT PRIMARY KEY, chat_id TEXT NOT NULL);
@@ -73,6 +76,9 @@ INSERT INTO task_setting_changes VALUES ('tc_1', 't_1', 'speed', 'slow', 'fast',
 INSERT INTO task_cloud_switches VALUES ('t_1', 1, 'stalled', 2);
 INSERT INTO task_status_by VALUES ('t_1', 'cancelled', 'user', 'u_1', 3);
 INSERT INTO task_comments VALUES ('tcm_1', 't_1', 'user', 'u_1', 'Use the blue palette.', 4, NULL, ''), ('tcm_2', 't_1', 'agent', 'a_1', '', 5, 6, 'u_1');
+INSERT INTO plan_groups VALUES ('pg_1', 'design:example-app', 'Example app', 'sv_1', 1);
+INSERT INTO plan_group_plans VALUES ('p_1', 'pg_1', 'c_1', 2);
+INSERT INTO plan_group_namings VALUES ('pg_1', 'u_1', 'msg_1', 'c_1', 'Example app', 'hello', 'pending', 3, NULL);
 INSERT INTO files VALUES ('f_one', 'c_1', 'msg_1'), ('f_two', 'c_1', NULL);
 INSERT INTO file_texts VALUES ('f_one', 'the text of an upload');
 INSERT INTO deliveries VALUES ('d_1', 'c_1');
@@ -739,14 +745,10 @@ test("plan groups, their plans and their namings are work: cleared before the ta
     assert.ok(!KEPT.includes(t), `${t} is not kept`);
   }
   assert.deepEqual(unlistedTables(["tasks", ...tables]), []);
+  // the fixture holds a group, a plan in it and a pending naming
   const db = makeDb(path.join(tmp(), "t.db"));
-  db.exec(`CREATE TABLE plan_groups (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
-CREATE TABLE plan_group_plans (plan_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, chat_id TEXT NOT NULL, added_at INTEGER NOT NULL);
-CREATE TABLE plan_group_namings (group_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, message_id TEXT NOT NULL, chat_id TEXT NOT NULL, suggested TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, answered_at INTEGER);
-INSERT INTO plan_groups VALUES ('pg_1', 'design:example-app', 'Example app', 'svc_1', 1);
-INSERT INTO plan_group_plans VALUES ('plan_1', 'pg_1', 'c_1', 2);
-INSERT INTO plan_group_namings VALUES ('pg_1', 'u_1', 'm_1', 'c_1', 'Example app', 'Make the example app', 'pending', 3, NULL);`);
   assert.deepEqual(refusals(db), []);
+  for (const t of tables) assert.equal(count(db, t), 1, `${t} has its row`);
   clear(db);
   for (const t of tables) assert.equal(count(db, t), 0, `${t} is empty`);
   assert.equal(count(db, "users"), 2, "the people stay");
