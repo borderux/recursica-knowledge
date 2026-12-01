@@ -57,7 +57,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const SERVER_NAME = 'recursica-knowledge'
-const SERVER_VERSION = '0.2.0'
+const SERVER_VERSION = '0.3.0'
 const DEFAULT_PROTOCOL = '2024-11-05'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -314,6 +314,43 @@ function allSlugs(snap = snapshot()) {
   return out
 }
 
+// ---------------------------------------------------------------- one component's skill
+
+const COMPONENT_PREFIX = 'recursica-skill-'
+/** A name or a slug as the component manifest compares them: lower case, letters and digits only. */
+const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * The component manifest: the skill for one adapter component's own code, computed, never judged.
+ *
+ * A review of an adapter's component file has no screen imports to compute from: the file imports
+ * the UI kit it wraps, not a Recursica adapter, so `skills_for_screen` would name no component skill
+ * and only the design rules that apply to every screen. Those rules are about composing a screen,
+ * not about a component's implementation. So this takes the component's name, as the adapter names
+ * it (`TextField`, or an Angular folder's `text-field`), and returns the one skill in the
+ * `components` group whose slug, without `recursica-skill-`, is that name with case and every
+ * character but letters and digits set aside. It never adds a design-rules skill.
+ *
+ * **Exact, never near.** No such skill, or more than one, is an explicit no skill: `skills` empty,
+ * `match` "none" or "ambiguous", and `why`. `Radio` is not `radio-button`, and `Text` is neither
+ * `textarea` nor `text-field`: the screen manifest's partial match (`skillFor`) is a routing aid for
+ * imports, and a guessed skill here would check a component against another component's rules.
+ */
+export function componentSkill(name, snap = snapshot()) {
+  if (typeof name !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]{0,80}$/.test(name)) throw new Error('name must be the component\'s name as the adapter names it, such as TextField or text-field')
+  const want = squash(name)
+  const hits = allSlugs(snap)
+    .filter((s) => s.category === 'components' && s.slug.startsWith(COMPONENT_PREFIX) && squash(s.slug.slice(COMPONENT_PREFIX.length)) === want)
+    .map((s) => s.slug)
+    .sort()
+  if (hits.length === 1) {
+    return { component: name, match: 'exact', skills: [{ slug: hits[0], path: path.relative(snap.root, locate(hits[0], snap)) }], candidates: [], why: null }
+  }
+  const kebab = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/_/g, '-').toLowerCase()
+  if (!hits.length) return { component: name, match: 'none', skills: [], candidates: [], why: `no skill for ${name}: no component skill ${COMPONENT_PREFIX}${kebab}` }
+  return { component: name, match: 'ambiguous', skills: [], candidates: hits, why: `no skill for ${name}: more than one component skill could be it (${hits.join(', ')})` }
+}
+
 // ---------------------------------------------------------------- adapter APIs
 
 /**
@@ -520,6 +557,29 @@ const TOOLS = [
         )
       }
       return m.manifest(files)
+    },
+  },
+  {
+    name: 'skills_for_component',
+    description:
+      "The skill for one Recursica adapter component's own code, computed, never judged: for a " +
+      "review of the adapter's implementation, not of a screen. Takes the component's `name` as the " +
+      'adapter names it (TextField, or an Angular folder\'s text-field) and returns the one ' +
+      'component skill whose slug, without recursica-skill-, is that name with case and every ' +
+      'character but letters and digits set aside. It returns that skill alone and no design-rules ' +
+      'skill. No such skill, or more than one, is an explicit no skill: `skills` empty, `match` ' +
+      '"none" or "ambiguous", and `why`. It never returns a near name. For a screen, use ' +
+      'skills_for_screen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: "The component's name as the adapter names it, such as TextField or text-field." },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    handler({ name }, snap = snapshot()) {
+      return componentSkill(name, snap)
     },
   },
   {

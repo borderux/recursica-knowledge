@@ -7,7 +7,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { knowledgeClient, KnowledgeError } from "./knowledge.mjs";
-import { loadKnowledge, screenSources } from "./manifest.mjs";
+import { loadComponentKnowledge, loadKnowledge, screenSources } from "./manifest.mjs";
 import { toMarkdown } from "./report.mjs";
 
 const KEY = `ckm_${"7".repeat(48)}`;
@@ -34,6 +34,12 @@ async function fakeServer({ commits = () => A, skills = ["recursica-skill-table"
           imports: [{ name: "Table", kind: "component", skills: ["recursica-skill-table"] }],
           skills: skills.map((slug) => ({ slug, path: `skills/x/${slug}/SKILL.md` })),
           uncovered: { unmappedImports: [], ambiguousImports: [], missingSkills: [], unsentFiles: [] } };
+      } else if (params.name === "skills_for_component") {
+        // the component manifest: the one component skill whose slug is the name, or an explicit no skill
+        const slug = `recursica-skill-${params.arguments.name.toLowerCase()}`;
+        out = skills.includes(slug)
+          ? { component: params.arguments.name, match: "exact", skills: [{ slug, path: `skills/components/${slug}/SKILL.md` }], candidates: [], why: null }
+          : { component: params.arguments.name, match: "none", skills: [], candidates: [], why: `no skill for ${params.arguments.name}: no component skill ${slug}` };
       } else if (params.name === "skill_text" && skills.includes(params.arguments.slug)) {
         out = { slug: params.arguments.slug, group: "components", path: `skills/x/${params.arguments.slug}/SKILL.md`, text: `---\nname: ${params.arguments.slug}\n---\n\n## Pre-flight checklist\n\n- [ ] One item.\n` };
       } else {
@@ -118,4 +124,33 @@ test("a refused key, a missing setting and a tool error each stop the run with t
 test("the report names the knowledge commit", () => {
   const md = toMarkdown({ entries: ["Screen.tsx"], files: ["Screen.tsx"], skills: [], usage: { requests: 0, cacheHits: 0, input_tokens: 0 }, seconds: 1, model: "mock", screenFits: true, commit: A });
   assert.match(md, new RegExp(`_knowledge commit ${A}_$`));
+});
+
+test("component mode asks the component manifest for the one skill, never the screen manifest, on one commit", async () => {
+  const s = scratch(), srv = await fakeServer();
+  try {
+    const k = await loadComponentKnowledge(knowledgeClient({ url: srv.url, keyFile: s.keyFile }), "Table");
+    assert.equal(k.commit, A);
+    assert.equal(k.component.skill.slug, "recursica-skill-table");
+    assert.match(k.component.skill.text, /Pre-flight checklist/);
+    assert.deepEqual(srv.calls.map((c) => c.name), ["skills_for_component", "skill_text"], "no skills_for_screen, so no design-rules skill");
+    assert.deepEqual(srv.calls[0].arguments, { name: "Table" });
+  } finally { srv.close(); s.done(); }
+});
+
+test("component mode fails on a component with no skill, with the server's reason, and never guesses", async () => {
+  const s = scratch(), srv = await fakeServer();
+  try {
+    await assert.rejects(
+      loadComponentKnowledge(knowledgeClient({ url: srv.url, keyFile: s.keyFile }), "Tab"),
+      (e) => e instanceof KnowledgeError && /^no skill for Tab: no component skill recursica-skill-tab\. Kev's component mode checks a component only against its own skill, and never guesses one\.$/.test(e.message),
+    );
+    assert.deepEqual(srv.calls.map((c) => c.name), ["skills_for_component"], "no skill text read for a guess");
+  } finally { srv.close(); s.done(); }
+});
+
+test("component mode's report says the component, its skill and the scope", () => {
+  const md = toMarkdown({ mode: "component", component: { name: "Table", skill: "recursica-skill-table", match: "exact" }, scope: { asked: 3, outOfScope: 2 }, entries: ["Table.tsx"], files: ["Table.tsx"], skills: [], usage: { requests: 0, cacheHits: 0, input_tokens: 0 }, seconds: 1, model: "mock", screenFits: true, commit: A });
+  assert.match(md, /Component mode: the Table component against its own skill, `recursica-skill-table`, on 3 checklist item\(s\) in the caller's scope\. 2 item\(s\) out of scope were not asked about\./);
+  assert.match(md, /Nothing flagged\. Ready for Barb's checker\./);
 });

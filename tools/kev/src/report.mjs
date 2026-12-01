@@ -16,6 +16,10 @@ export function toMarkdown(r, { ignoredHint = false } = {}) {
 
   const out = [];
   out.push(`**Kev first pass** — ${r.entries.join(", ")}${r.mock ? " _(MOCK — not real judgments)_" : ""}`);
+  if (r.mode === "component") {
+    out.push("");
+    out.push(`Component mode: the ${r.component.name} component against its own skill, \`${r.component.skill}\`, on ${r.scope.asked} checklist item(s) in the caller's scope. ${r.scope.outOfScope} item(s) out of scope were not asked about.`);
+  }
   out.push("");
 
   if (leads.length) {
@@ -66,7 +70,9 @@ export function toMarkdown(r, { ignoredHint = false } = {}) {
   const next = leads.length || unsure.length
     ? "Fix the leads, then run me again."
     : "Nothing flagged. Ready for full Barb.";
-  out.push(`${next} This is a first pass: full Barb still has to go quiet twice before the designer sees it.`);
+  out.push(r.mode === "component"
+    ? `${leads.length || unsure.length ? "Fix the leads, then run me again." : "Nothing flagged. Ready for Barb's checker."} This is a first pass: Barb's checker and Feisty still review the component.`
+    : `${next} This is a first pass: full Barb still has to go quiet twice before the designer sees it.`);
   out.push("");
   out.push(`_${r.skills.length} skills · ${r.files.length} files · ${r.usage.requests} engine calls` +
     ` (${r.usage.cacheHits} cached) · ~${Math.round(r.usage.input_tokens / 1000)}k input tokens · ${r.seconds}s · ${r.model}_`);

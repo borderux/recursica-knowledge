@@ -48,7 +48,7 @@ export async function openPull({ repo, branch, token, fetch = globalThis.fetch }
   const body = JSON.stringify({
     title: `Kev review data, ${branch.slice(NOTES_BRANCH_PREFIX.length)}`,
     head: branch, base: "main",
-    body: "Kev labels from the design reviews (kev-labels.jsonl) and Barb's Kev disagreement notes, pushed by the kev-data-push job. Read each new label and note before you merge: Kev's training reads only what is on main, and only the labels whose run is \"review\".",
+    body: "Kev labels from the design reviews (kev-labels.jsonl) and Barb's Kev disagreement notes, pushed by the kev-data-push job. Read each new label and note before you merge: Kev's training reads only what is on main, and only the labels whose run is \"review\". A label's scope says what its review reviewed: \"screen\", or \"component\" for one adapter component's own code. A label without a scope is a screen's. Keep the two apart when training: Kev's screen data is screens'.",
   });
   const r = await fetch(`${API}/repos/${repo}/pulls`, { method: "POST", headers: h, body });
   if (!r.ok) throw new Error(`GitHub answered ${r.status} to the pull request for ${branch}`);

@@ -71,3 +71,26 @@ export async function loadKnowledge(knowledge, screenFiles, { concurrency = 4 } 
     console.error(`kev: the knowledge server moved from ${m.commit.slice(0, 7)} during the run; reading every skill again on the new commit`);
   }
 }
+
+/**
+ * Component mode's manifest: the knowledge server's component manifest (skills_for_component),
+ * which maps an adapter component's name to its own skill exactly, and that skill's text, from one
+ * knowledge commit, with the same one retry on a switched commit. Never a design-rules skill. A name
+ * with no such skill, or with more than one, fails the run with the server's own reason: Kev never
+ * checks a component against a guessed skill, and a run that checked nothing is never a clean one.
+ *   returns { component: { name, match, skill: { slug, path, text } }, commit }
+ */
+export async function loadComponentKnowledge(knowledge, name) {
+  for (let attempt = 1; ; attempt++) {
+    const m = await knowledge.call("skills_for_component", { name });
+    if (m.match !== "exact" || !Array.isArray(m.skills) || m.skills.length !== 1) {
+      throw new KnowledgeError(`${m.why ?? `no skill for ${name}`}. Kev's component mode checks a component only against its own skill, and never guesses one.`);
+    }
+    const t = await knowledge.call("skill_text", { slug: m.skills[0].slug });
+    if (t.commit === m.commit) {
+      return { component: { name, match: m.match, skill: { slug: t.slug, path: t.path, text: t.text } }, commit: m.commit };
+    }
+    if (attempt === 2) throw new KnowledgeError(`the knowledge server moved to a new commit twice during one run (${[m.commit, t.commit].map((c) => c.slice(0, 7)).join(", ")}). Run Kev again.`);
+    console.error(`kev: the knowledge server moved from ${m.commit.slice(0, 7)} during the run; reading the component's skill again on the new commit`);
+  }
+}

@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { family, declarationsFor, readSkill, served, TOOLS, callTool, toolList, AGENT_PROMPTS, HARNESS_PROMPTS, EXPORT_FILE } from './server.mjs'
+import { family, declarationsFor, readSkill, served, TOOLS, callTool, toolList, componentSkill, AGENT_PROMPTS, HARNESS_PROMPTS, EXPORT_FILE } from './server.mjs'
 import { loadTerms, termHits, namesHits } from '../../scripts/check-agent-method-terms.mjs'
 
 const SERVER = fileURLToPath(new URL('./server.mjs', import.meta.url))
@@ -87,7 +87,7 @@ test('the handshake advertises every tool', async () => {
   assert.equal(init.result.serverInfo.name, 'recursica-knowledge')
   assert.match(init.result.instructions, /router/)
   const names = list.result.tools.map((t) => t.name).sort()
-  assert.deepEqual(names, ['agent_prompt', 'component_api', 'knowledge_info', 'list_skills', 'router', 'skill_family', 'skill_image', 'skill_section', 'skill_text', 'skills_for_screen'])
+  assert.deepEqual(names, ['agent_prompt', 'component_api', 'knowledge_info', 'list_skills', 'router', 'skill_family', 'skill_image', 'skill_section', 'skill_text', 'skills_for_component', 'skills_for_screen'])
 })
 
 test('router returns the design router itself', async () => {
@@ -133,6 +133,36 @@ export default function Screen() { return null }
   assert.ok(slugs.includes('recursica-skill-table'), 'the table skill did not resolve')
   assert.ok(slugs.includes('recursica-skill-tables'), 'the tables design rules did not come with it')
   fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('skills_for_component maps a component name to its own skill exactly, and adds no design-rules skill', async () => {
+  // A component's own file imports the UI kit it wraps, not an adapter, so skills_for_screen would
+  // name only the design rules for every screen. The component manifest names the component's skill.
+  for (const [name, slug] of [['Panel', 'recursica-skill-panel'], ['TextField', 'recursica-skill-text-field'], ['text-field', 'recursica-skill-text-field'], ['TEXTFIELD', 'recursica-skill-text-field'], ['TextArea', 'recursica-skill-textarea']]) {
+    const r = componentSkill(name)
+    assert.equal(r.match, 'exact', name)
+    assert.deepEqual(r.skills, [{ slug, path: `skills/components/${slug}/SKILL.md` }], name)
+    assert.equal(r.why, null)
+  }
+  const r = await callTool('skills_for_component', { name: 'Panel' })
+  assert.equal(r.isError, undefined)
+  assert.deepEqual(r.structuredContent.skills.map((s) => s.slug), ['recursica-skill-panel'], 'one skill, and no design-rules skill')
+  assert.match(r.structuredContent.commit, /^[0-9a-f]{40}$/)
+})
+
+test('skills_for_component never guesses: a near name or no name is an explicit no skill', async () => {
+  // Radio is not radio-button, and Text is neither textarea nor text-field: the screen manifest's
+  // partial match would pick one, and a guessed skill checks a component against another's rules.
+  assert.deepEqual(componentSkill('Radio'), { component: 'Radio', match: 'none', skills: [], candidates: [], why: 'no skill for Radio: no component skill recursica-skill-radio' })
+  assert.deepEqual(componentSkill('Text').skills, [])
+  assert.equal(componentSkill('HoverCard').match, 'none')
+  // a design-rules skill is never a component's: only the components group counts
+  assert.equal(componentSkill('Dashboards').match, 'none')
+  for (const bad of ['', '../panel', 'Panel Card', 42]) {
+    const r = await callTool('skills_for_component', { name: bad })
+    assert.equal(r.isError, true, String(bad))
+    assert.match(r.content[0].text, /name must be the component's name/)
+  }
 })
 
 test('component_api says so when no adapter is installed instead of answering emptily', async () => {
@@ -317,6 +347,23 @@ test('the service refuses a tree that names no commit', async () => {
   const r = await callTool('router', {}, { mode: 'http', knowledgeRoot: dir })
   assert.equal(r.isError, true)
   assert.match(r.content[0].text, /names no commit/)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('skills_for_component answers on the service, from one commit, and two matching skills are ambiguous', async () => {
+  const ex = exportsDir()
+  const r = await callTool('skills_for_component', { name: 'Panel' }, { mode: 'http', knowledgeRoot: ex.current })
+  assert.equal(r.structuredContent.commit, SHA_A)
+  assert.deepEqual(r.structuredContent.skills.map((s) => s.slug), ['recursica-skill-panel'])
+  fs.rmSync(ex.dir, { recursive: true, force: true })
+  // a tree with two component skills that differ only by a dash
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'knowledge-mcp-component-'))
+  for (const slug of ['recursica-skill-wid-get', 'recursica-skill-widget']) {
+    fs.mkdirSync(path.join(dir, 'skills', 'components', slug), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'skills', 'components', slug, 'SKILL.md'), `---\nname: ${slug}\n---\n`)
+  }
+  const amb = componentSkill('Widget', { root: dir, skills: path.join(dir, 'skills') })
+  assert.deepEqual(amb, { component: 'Widget', match: 'ambiguous', skills: [], candidates: ['recursica-skill-wid-get', 'recursica-skill-widget'], why: 'no skill for Widget: more than one component skill could be it (recursica-skill-wid-get, recursica-skill-widget)' })
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
