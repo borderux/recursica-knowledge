@@ -362,8 +362,8 @@ test('agent_prompt with no target is the claude-code target, exactly as before',
   }
 })
 
-test('agent_prompt with target harness serves Claire and four of her subagents, and nothing else', async () => {
-  assert.deepEqual(HARNESS_PROMPTS, ['analyst', 'claire', 'lexicon', 'persona', 'tagger'])
+test('agent_prompt with target harness serves Claire, four of her subagents and porter-adapter, and nothing else', async () => {
+  assert.deepEqual(HARNESS_PROMPTS, ['analyst', 'claire', 'lexicon', 'persona', 'porter-adapter', 'tagger'])
   for (const name of HARNESS_PROMPTS) {
     const ok = await callTool('agent_prompt', { name, target: 'harness' })
     assert.equal(ok.isError, undefined, name)
@@ -375,11 +375,11 @@ test('agent_prompt with target harness serves Claire and four of her subagents, 
     assert.deepEqual(front?.split('\n').map((l) => l.split(':')[0]), ['name', 'description'], name)
     assert.match(front, new RegExp(`^name: ${name}$`, 'm'))
   }
-  // Scribe has no harness pass, Barb has no harness build, and the claude-code list is not the harness's.
-  for (const name of ['scribe', 'barb', 'checker', 'nobody', '../claire', 'claire.md']) {
+  // Scribe and Porter have no harness pass, Barb has no harness build, and the claude-code list is not the harness's.
+  for (const name of ['scribe', 'porter', 'barb', 'checker', 'nobody', '../claire', 'claire.md']) {
     const no = await callTool('agent_prompt', { name, target: 'harness' })
     assert.equal(no.isError, true, name)
-    assert.match(no.content[0].text, /no prompt served for .* with target harness\. This server serves only: analyst, claire, lexicon, persona, tagger/)
+    assert.match(no.content[0].text, /no prompt served for .* with target harness\. This server serves only: analyst, claire, lexicon, persona, porter-adapter, tagger/)
   }
   const unknownTarget = await callTool('agent_prompt', { name: 'claire', target: 'opencode' })
   assert.equal(unknownTarget.isError, true)

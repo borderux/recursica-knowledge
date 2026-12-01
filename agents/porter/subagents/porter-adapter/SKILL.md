@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: claude-code
+targets: claude-code harness
 ---
 
 <!-- platform:role-line -->
