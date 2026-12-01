@@ -60,6 +60,7 @@ export const KEPT = [
   "user_looks",
   "user_handles",
   "user_photos",
+  "user_verified_domains", // the domain Google verified at a person's sign-in, never the address: goes with the person
   "agents",
   "managed_agents",
   "agent_starters", // the suggestions an empty chat with an agent shows: settings, set by rc-sync

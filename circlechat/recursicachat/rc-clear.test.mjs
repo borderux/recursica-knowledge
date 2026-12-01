@@ -727,6 +727,22 @@ test("a task's comments are work: cleared before the task, and their authors sta
   db.close();
 });
 
+// The server keeps the domain Google verified at each person's sign-in in a table of its own, one row
+// per person. The row belongs to the person, not to the work, so a clear keeps it.
+test("a person's verified domain is kept, like the person", () => {
+  assert.ok(KEPT.includes("user_verified_domains"), "user_verified_domains is kept");
+  assert.ok(!WORK.some(([t]) => t === "user_verified_domains"), "user_verified_domains is not work");
+  assert.deepEqual(unlistedTables(["users", "user_verified_domains"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  db.exec("CREATE TABLE user_verified_domains (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, domain TEXT, verified_at INTEGER NOT NULL);");
+  db.exec("INSERT INTO user_verified_domains SELECT id, 'example.com', 1 FROM users LIMIT 1;");
+  assert.deepEqual(refusals(db), []);
+  clear(db);
+  assert.equal(count(db, "user_verified_domains"), 1, "the verified domain stays");
+  assert.equal(count(db, "users"), 2, "the person stays");
+  db.close();
+});
+
 test("schemaTables: each table the server's code creates, without a migration's passing name", () => {
   const code = [
     "CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY);",
