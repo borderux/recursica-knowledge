@@ -1,6 +1,6 @@
 // Ollama on a Linux helper computer: the pinned release, and what setup-ollama.sh needs from
 // site.json. A helper is a node without "control". On a Mac control computer, the kit runs Ollama as
-// a LaunchDaemon instead (kit/lib.sh mac_services).
+// a LaunchDaemon instead (kit/ollama-mac.sh), from its own pinned release below.
 //
 // The release is pinned by version and by the SHA-256 of each archive. setup-ollama.sh refuses an
 // archive with any other hash. To move to a newer release, change the version and both hashes here,
@@ -12,6 +12,17 @@ export const OLLAMA_RELEASE = {
     amd64: { url: "https://github.com/ollama/ollama/releases/download/v0.40.15/ollama-linux-amd64.tar.zst", sha256: "628c018404a4206493efd38e46251c154ede5141b8b8dc85c659b3b027c47379" },
     arm64: { url: "https://github.com/ollama/ollama/releases/download/v0.40.15/ollama-linux-arm64.tar.zst", sha256: "7f699ead5cdb4ae1ed89b888b148a238af188708800871e1889ab9dcee95f247" },
   },
+};
+
+// Ollama on a Mac control computer: the pinned release that kit/ollama-mac.sh installs into
+// /opt/recursica-ollama/<version>, owned by root, and runs as its own hidden account. Homebrew's
+// Ollama belongs to the account that installed Homebrew, so that account could change the server
+// every prompt passes through. To move to a newer release, change the version, the address and the
+// hash here, from the release's sha256sum.txt.
+export const OLLAMA_MAC_RELEASE = {
+  version: "0.40.16",
+  url: "https://github.com/ollama/ollama/releases/download/v0.40.16/ollama-darwin.tgz",
+  sha256: "a743717494315da7cd352982b805f6b992d4b4452ca117fd5fbf86c4ee46fca0",
 };
 
 // An Ollama server's own settings in site.json, and the variable Ollama reads each one from. The
