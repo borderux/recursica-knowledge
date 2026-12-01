@@ -146,6 +146,26 @@ A model that sets neither keeps the server's settings, as before. The first requ
 
 **`parallel` stays a server setting.** Ollama sets the requests each model answers at once for the whole server. A model with its own `context_length` holds that context for each of the server's `parallel` requests. Count both in the model's `memory_gb`.
 
+**A model's `slots` split the model's slots between agents.** The gateway holds each agent to its share. Set `slots` on a model of any server, with each agent's share:
+
+```json
+{
+  "id": "large-local",
+  "model": "your-large-model",
+  "memory_gb": 84,
+  "slots": { "barb": 3, "betty": 1 }
+}
+```
+
+- A share counts the requests the agent has in flight on the model at once. Each request counts on its route's first cluster model.
+- A request whose agent already has its share in flight waits at the gateway, oldest first. The request goes when one of the agent's requests on the model ends. A request never fails for being over its share.
+- An agent that `slots` leaves out goes at once, as before. A model without `slots` holds no request.
+- A name in `slots` is an agent in `agents`, or a program in `recursicachat.services` with a `gateway` block. An agent's share covers the agent's own gateway handle, the agent's `rc-<agent>` handle on RecursicaChat 2.0, and the `svc-<name>` handle of each program that drives that one agent alone. A program named in `slots` uses its own share instead, on every model. A program that drives several agents uses no agent's share.
+- The wait for a share is part of the spend log's `gateway_wait_ms`, and `slots` on the log line names the share ("The spend log"). The wait counts inside a task's wait for the cluster. A caller that hangs up leaves the queue.
+- The config check refuses a share that is not a whole number above 0, and a name that is neither an agent nor a program with a `gateway` block. When the server sets `parallel`, the shares together must not pass `parallel`. An mlx-lm server has one slot.
+
+The gateway reads `slots` from `gateway.json` when the gateway starts. A change to `slots` takes effect when `setup-host.sh` next recreates the gateway. A recreated gateway drops the requests in flight, so recreate the gateway between model runs.
+
 **Every listed model counts in the memory check, so agents can use several models at once.** The config check refuses a `site.json` whose models need more than a computer's `model_memory_gb`. The message names each model and the memory the model needs. A model that unloads when idle still counts. Each time the model loads, the model needs its memory beside the models that stay loaded. Without that room, Ollama unloads another idle model to make room, even a model set to stay loaded.
 
 **By default, Ollama keeps up to 3 models loaded for each GPU, so 3 on a Mac.** A server without `max_loaded_models` lets the large model and two models that load on demand run together. With `max_loaded_models` at 1, each model that loads on demand unloads the large model.
@@ -909,6 +929,7 @@ Keep `site.gateway_port + 1` free on a Mac. The config check refuses `site.port`
   - `upstream_ms`: from that send to the answer's end, the model server's wait and work together.
   - `server_wait_ms`, for a cluster model: the request's estimated wait for a free slot at the model server, part of `upstream_ms`. `ahead` is the place in that queue, when the request waited.
   - `tries`: the tries the gateway sent, the cloud's included.
+  - `slots`, for an agent with a share of the model's slots ("Model servers"): `{ "agent": "<name>", "cap": <share>, "wait_ms": <ms>, "ahead": <n> }`. `wait_ms` is the wait for one of the agent's slots, part of `gateway_wait_ms`. `ahead` is the request's place in the agent's queue, when the request waited.
 
 The log holds no prompt and no answer.
 

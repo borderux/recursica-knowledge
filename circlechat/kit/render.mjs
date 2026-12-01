@@ -265,6 +265,58 @@ export function rcTaskSource(site = {}) {
   };
 }
 
+// Each agent's share of a cluster model's slots: "slots" on the model in site.json, such as
+// { "barb": 3, "betty": 1 }. A name in slots is an agent in site.json's agents, or a program in
+// recursicachat.services with a gateway block. The gateway (gateway/router.mjs) holds a request whose
+// agent already has its share in flight on the model until one of the agent's requests on the model
+// ends. slotsAgents maps each gateway handle to the name whose share the handle's requests use: an
+// agent's own handle and rc-<agent> use the agent's share, and svc-<name> uses the program's own share
+// when a model's slots name the program, or else the share of the one agent the program drives. A
+// program that drives several agents uses no agent's share. A handle whose name no model's slots
+// name gets none, so a site.json without slots renders the gateway.json it rendered before.
+export function slotNames(site) {
+  const out = new Set();
+  for (const { m } of clusterModels(site).values()) if (isPlainObject(m.slots)) for (const k of Object.keys(m.slots)) out.add(k);
+  return out;
+}
+export function slotsAgents(site) {
+  const named = slotNames(site);
+  const out = {};
+  if (!named.size) return out;
+  for (const h of Object.keys(site.agents ?? {})) if (named.has(h)) { out[h] = h; out[rcHandle(h)] = h; }
+  for (const s of gatewayServices(site)) {
+    const one = Array.isArray(s.agents) && s.agents.length === 1 ? s.agents[0] : null;
+    const name = named.has(s.name) ? s.name : one !== null && named.has(one) ? one : null;
+    if (name !== null) out[svcHandle(s.name)] = name;
+  }
+  return out;
+}
+const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+// The config check's problems with each model's slots: each share a whole number above 0, each name
+// an agent or a program with a gateway block, and the shares together no more than the server's
+// parallel slots, when the server sets parallel. An mlx-lm server has one slot.
+function slotsErrors(site) {
+  const errs = [];
+  const agents = new Set(Object.keys(isPlainObject(site.agents) ? site.agents : {}));
+  const programs = new Set(gatewayServices(site).map((s) => s.name));
+  for (const [b, { n, server, m }] of clusterModels(site)) {
+    if (m.slots === undefined) continue;
+    const where = `${(n.servers ?? []).includes(server) ? `node ${n.name}, server ${server.id}` : `node ${n.name}`}, model ${m.id}`;
+    if (!isPlainObject(m.slots) || !Object.keys(m.slots).length) { errs.push(`${where}: slots must name at least one agent and its share of the model's slots, such as { "barb": 3, "betty": 1 }`); continue; }
+    let sum = 0;
+    for (const [name, v] of Object.entries(m.slots)) {
+      if (!agents.has(name) && !programs.has(name)) errs.push(`${where}: slots.${name} names neither an agent in agents nor a program with a gateway block in recursicachat.services`);
+      if (!Number.isInteger(v) || v < 1) errs.push(`${where}: slots.${name} must be a whole number above 0: the requests ${name} may have in flight on ${b} at once`);
+      else sum += v;
+    }
+    const parallel = server.parallel ?? (server.kind === "mlx-lm" ? 1 : null);
+    const why = server.parallel !== undefined ? "the server's parallel" : "an mlx-lm server answers one request at a time";
+    if (Number.isInteger(parallel) && sum > parallel) errs.push(`${where}: slots add up to ${sum}, more than the model has: ${parallel} (${why}). The shares split the model's slots`);
+  }
+  return errs;
+}
+
 export function gatewayConfig(site) {
   const keys = modelKeys(site);
   const cluster = gatewayModels(site);
@@ -277,6 +329,8 @@ export function gatewayConfig(site) {
     ...rcAgents(site).map((h) => [rcHandle(h), entry(h)]),
     ...gatewayServices(site).map((s) => [svcHandle(s.name), { routes: s.gateway.routes, cloud: false, key: null, service: true, max_parallel: s.gateway.max_parallel, daily_requests: s.gateway.daily_requests, ...svcKev(s, site) }]),
   ].sort(([a], [b]) => a.localeCompare(b)));
+  // The name whose share of a model's slots each handle's requests use (slotsAgents).
+  for (const [h, name] of Object.entries(slotsAgents(site))) if (agents[h]) agents[h].slots_agent = name;
   const services = gatewayServices(site).length > 0;
   const rcTasks = rcTaskSource(site);
   return {
@@ -298,8 +352,9 @@ export function gatewayConfig(site) {
     // The server and the model behind each name LiteLLM reports, for the spend log.
     models: Object.fromEntries([
       // and the server's parallel setting, the slots a model has: an mlx-lm server answers one at a time
-      // and a model that can't think, so the gateway drops a request to think on its routes
-      ...[...cluster].map(([b, { n, server, m }]) => [b, { server: `${n.name}/${server.id}`, kind: server.kind, model: m.model, parallel: server.parallel ?? (server.kind === "mlx-lm" ? 1 : null), ...(m.thinking === false ? { thinking: false } : {}) }]),
+      // and a model that can't think, so the gateway drops a request to think on its routes,
+      // and each agent's share of the model's slots, which the gateway enforces (slotsAgents)
+      ...[...cluster].map(([b, { n, server, m }]) => [b, { server: `${n.name}/${server.id}`, kind: server.kind, model: m.model, parallel: server.parallel ?? (server.kind === "mlx-lm" ? 1 : null), ...(m.thinking === false ? { thinking: false } : {}), ...(isPlainObject(m.slots) ? { slots: { ...m.slots } } : {}) }]),
       ...Object.values(keys).map((k) => [`${k.provider}/${k.model}`, { server: k.provider, kind: "cloud", model: k.model }]),
     ]),
     // The other computers, whose port jobs use the gateway over Tailscale.
@@ -837,6 +892,8 @@ export function validate(site, { cluster } = {}) {
   }
   errs.push(...gatewayLocalPortErrors(site));
   errs.push(...recursicachatErrors(site));
+  // Each agent's share of a model's slots (slotsAgents).
+  errs.push(...slotsErrors(site));
   // The knowledge MCP server on the control computer (kit/knowledge.mjs).
   errs.push(...knowledgeErrors(site));
   if (t.docker_context !== undefined && !/^[A-Za-z0-9._-]+$/.test(t.docker_context)) errs.push("site.docker_context must be a Docker context name");
