@@ -7,7 +7,7 @@ import {
   APPLIES_GUIDE, appliesHere, breaksHere, CHUNK_GUIDE, checkableFromSource,
   createEngine, missingOnScreen, SCREEN_GUIDE,
 } from "./engine.mjs";
-import { fits, requestTokens, sized } from "./fit.mjs";
+import { askFitting, fits, requestTokens, sized, TooLong } from "./fit.mjs";
 import { knowledgeClient } from "./knowledge.mjs";
 import { loadKnowledge } from "./manifest.mjs";
 import { pool } from "./pool.mjs";
@@ -39,10 +39,11 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
   if (gated.length) {
     const qs = Object.fromEntries(gated.map((s, i) => [`skill_${i}`, appliesHere(s)]));
     const appliesState = (u) => ({ how_to_judge: APPLIES_GUIDE, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } });
-    const answers = await pool(
-      sized(uiUnits, appliesState, qs).map((u) => () => engine.nouls(appliesState(u), qs)),
-      inFlight(),
-    );
+    const asked = await askFitting(sized(uiUnits, appliesState, qs), (u) => engine.nouls(appliesState(u), qs), {
+      run: (fns) => pool(fns, inFlight()),
+      note: (n) => notes.push(`which skills apply: ${n}`),
+    });
+    const answers = asked.map((x) => x.answer);
     gated.forEach((s, i) => { applies[s.slug] = Math.max(0, ...answers.map((a) => a[`skill_${i}`])); });
   }
   const active = skills.filter((s) => applies[s.slug] >= config.applies);
@@ -112,10 +113,15 @@ export async function checkSkill(skill, { engine, units: mineAll, screenState, n
   const skillBrief = brief(skill.text, config.skillSections, config.skillChars);
   const breakQs = questions(breaksHere, codeIdx);
   const chunkState = (u) => ({ how_to_judge: CHUNK_GUIDE, skill: skillBrief, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } });
-  const mine = codeIdx.length ? sized(mineAll, chunkState, breakQs) : mineAll;
-  const unitAnswers = codeIdx.length
-    ? await pool(mine.map((u) => () => engine.nouls(chunkState(u), breakQs)), inFlight())
+  // A unit the engine still refuses as too long is cut in two and asked again (fit.mjs askFitting).
+  const asked = codeIdx.length
+    ? await askFitting(sized(mineAll, chunkState, breakQs), (u) => engine.nouls(chunkState(u), breakQs), {
+      run: (fns) => pool(fns, inFlight()),
+      note: (n) => notes.push(`${skill.slug}: ${n}`),
+    })
     : [];
+  const mine = asked.map((x) => x.unit);
+  const unitAnswers = asked.map((x) => x.answer);
 
   // 4. Is something required missing from the screen as a whole? Only when the whole screen,
   //    with this skill's brief, fits one request; otherwise the pass is skipped, and the
@@ -125,7 +131,15 @@ export async function checkSkill(skill, { engine, units: mineAll, screenState, n
   const missingFits = missingState && codeIdx.length ? fits(missingState, missingQs) : false;
   if (missingState && codeIdx.length && !missingFits)
     notes.push(`${skill.slug}: the screen-wide pass was skipped: the whole screen with the skill's brief is about ${requestTokens(missingState, missingQs)} tokens, over Kev-engine's ${config.engineMaxTokens}`);
-  const missingP = missingFits ? await engine.nouls(missingState, missingQs) : null;
+  // The engine's own count decides at the last: a screen it refuses as too long skips the pass, as
+  // one over the estimate does, and the report says so.
+  let missingP = null;
+  if (missingFits) {
+    try { missingP = await engine.nouls(missingState, missingQs); } catch (e) {
+      if (!(e instanceof TooLong)) throw e;
+      notes.push(`${skill.slug}: the screen-wide pass was skipped: Kev-engine refused the whole screen with the skill's brief as too long (${e.message})`);
+    }
+  }
 
   const items = skill.items.map((text, i) => {
     if (!inScope(i)) {
