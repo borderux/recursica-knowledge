@@ -22,6 +22,15 @@ JSON
 KEY="sk-ant-ci-placeholder-$(openssl rand -hex 8)"
 echo "ANTHROPIC_API_KEY=$KEY" > "$CC/.env"
 
+# Root's services run a Node only root can change (kit/lib.sh root_node). The runner's Node sits in
+# the tool cache, which the runner's account owns, so a copy goes to /opt/node.
+NODE_VERSION="$(node -p process.version)"
+sudo install -d -o root -m 755 "/opt/node/$NODE_VERSION/bin"
+sudo install -o root -m 755 "$(command -v node)" "/opt/node/$NODE_VERSION/bin/node"
+# A pull request's commit isn't on main, so GitHub can't verify it. Root's first copy of the kit
+# skips GitHub's check, as only a setup a person runs with sudo may (cluster/kit-export.mjs).
+export KIT_EXPORT_UNVERIFIED=1
+
 bash "$KIT/circlechat/setup-host.sh"
 # The job runner on the control computer, with the port jobs' filter. JOBD_TOKEN comes from the
 # control computer's .env, as on a real stack.

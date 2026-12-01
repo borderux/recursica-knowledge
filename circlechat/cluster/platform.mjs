@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { stopColimaVms } from "./colima.mjs";
+import { rootTool } from "./kit-export.mjs";
 import { stackDir, tenantStacks } from "../kit/stack-paths.mjs";
 
 const exec = promisify(execFile);
@@ -229,13 +230,19 @@ export function makePlatform(env = process.env) {
       return { enforced, lockdown, blocked: sets.flatMap((r) => (r.code === 0 ? listedAddresses(r.stdout) : [])) };
     },
     // Encrypt the evidence folder to the evidence public key (age, open source), and upload the
-    // encrypted file. This computer holds no key that can decrypt the file.
+    // encrypted file. This computer holds no key that can decrypt the file. Root runs age only from
+    // a file only root can change (kit-export.mjs rootTool): Homebrew's copy belongs to the account
+    // that installed Homebrew. Without such a copy, the evidence stays in the folder only root opens.
+    // rclone runs as the owner, with the owner's own settings, and reads only the encrypted file, on
+    // stdin: an rclone remote can name a command to run, so root never runs rclone.
     async encryptAndUpload(dir) {
       if (!env.EVIDENCE_RECIPIENT) return false;
+      const age = rootTool("age");
+      if (!age) { console.error("evidence: no age that only root can change in root's PATH, so the evidence stays in " + dir); return false; }
       const out = `${dir}.tgz.age`;
-      await exec("bash", ["-c", `tar czf - -C "$1" . | age -r "$2" -o "$3"`, "_", dir, env.EVIDENCE_RECIPIENT, out]);
+      await exec("bash", ["-c", `tar czf - -C "$1" . | "$4" -r "$2" -o "$3"`, "_", dir, env.EVIDENCE_RECIPIENT, out, age]);
       if (!env.BACKUP_REMOTE) return false;
-      await exec("rclone", ["--config", `${home}/.config/rclone/rclone.conf`, "copy", out, `${env.BACKUP_REMOTE}/evidence/`]);
+      await exec("bash", ["-c", `sudo -u "$1" -H rclone rcat "$2" < "$3"`, "_", env.OWNER, `${env.BACKUP_REMOTE}/evidence/${path.basename(out)}`, out]);
       return true;
     },
     async shutDown() {

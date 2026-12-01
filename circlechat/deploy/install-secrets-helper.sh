@@ -25,7 +25,12 @@ fi
 bash "$HERE/../kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
 [ "$RUNNER" != "$OWNER" ] || { echo "Give the runner its own account, separate from $OWNER."; exit 1; }
 id "$RUNNER" >/dev/null 2>&1 || { echo "No account named $RUNNER. Create the runner's account first."; exit 1; }
-[ -n "${NODE_BIN:-}" ] || NODE_BIN="$(command -v node)" || { echo "Node is not installed."; exit 1; }
+# Root runs NODE_BIN in the helper: a Node only root can change (kit/lib.sh root_node), never
+# Homebrew's, which belongs to the account that installed Homebrew. A rerun replaces an earlier one
+# that fails the rule.
+# shellcheck source=circlechat/kit/lib.sh
+. "$HERE/../kit/lib.sh"
+if [ -z "${NODE_BIN:-}" ] || ! root_only_path "$NODE_BIN"; then NODE_BIN="$(root_node)" || exit 1; fi
 
 sudo install -m 755 -o root "$HERE/apply-secrets.sh" /usr/local/bin/agent-stacks-apply
 printf 'OWNER=%q\nOWNER_HOME=%q\nRUNNER=%q\nKIT=%q\nNODE_BIN=%q\n' "$OWNER" "$OWNER_HOME" "$RUNNER" "$KIT" "$NODE_BIN" \

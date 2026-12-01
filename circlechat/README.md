@@ -327,7 +327,19 @@ computer. So the kit keeps three rules:
 
 ### The kit checkout
 
-**Clone this repo to `~/recursica-knowledge`, and run each kit command from that checkout.** Root runs the kit's scripts. The app's checkout sits in the agents' workspace, `~/recursica-workspace`. An agent could change a checkout inside the workspace, and root would then run the change.
+**Clone this repo to `~/recursica-knowledge`, and run each kit command from that checkout.** The app's checkout sits in the agents' workspace, `~/recursica-workspace`. An agent could change a checkout inside the workspace, so the kit's checkout sits outside it.
+
+**Root's services never run the checkout.** The owner's account can change the checkout, git's objects in it, and Homebrew's files, such as Homebrew's `node` and `git`. Code root runs from any of them would run with root's powers. So root's services run from root's own copy of the kit:
+
+- **The copy:** `/opt/recursica-kit/<commit>`, with `/opt/recursica-kit/current` linked to the commit in use. Root owns every file, and no other account can change one (`cluster/kit-export.mjs`).
+- **The commit:** the checkout's commit, once the checkout's origin names the kit's repo and GitHub shows the commit as verified on main. Root checks every file, folder and commit against git's ids, so a changed git, a changed object or a replace ref stops the copy. A link or a submodule in the commit stops the copy too.
+- **Each hour:** the update job copies the checkout's new commit after the follow step and before the restarts. The cluster's channel gets one line for each new copy, and one alert for a commit that stops the copy. The last 3 copies stay.
+- **Root's Node:** a Node 22 or newer that only root can change: the file and every folder above it belong to root, and neither the group nor other accounts can write to one (`root_node` in `kit/lib.sh`). The newest `/opt/node/v*/bin/node` comes first, then `/usr/local/bin/node` and `/usr/bin/node`. Homebrew's Node fails the rule. Set `KIT_ROOT_NODE` to name another.
+- **Root's PATH:** the folders only root can change come first. A folder another account can change, such as `/opt/homebrew/bin`, comes last. Root reaches a command there only as the owner, such as `docker` for the owner's Colima VM, and never runs one as root.
+- **The services:** the cluster agent, the update job, the cluster's Slack app, the GitHub token service, `rc-sync` and `rc-session` start through `cluster/kit-run.sh`, which resolves `current` once, so each service runs one commit from start to end. The secrets helper and the knowledge MCP server run root's Node too.
+- **The lockdown evidence:** the guard encrypts the evidence with `age`, as root, only from a copy only root can change, such as `/usr/local/bin/age`. Without one, the evidence stays on the computer in a folder only root opens. `rclone` uploads the encrypted file as the owner.
+
+`install-cluster.sh` and `setup-host.sh` make the first copy, from the checkout, as root. They stop when the checkout's commit isn't verified on main, and each root service keeps the unit it had. A kit repo off GitHub can't be verified, so `install-cluster.sh` stops for one.
 
 Each script below checks the kit checkout first, with `circlechat/kit/check-kit.sh`:
 
@@ -1478,7 +1490,7 @@ The job never runs `rc-deploy`. A new RecursicaChat 2.0 server still waits for `
 
 #### Kit services after an update
 
-**Each hour, the update job restarts each kit service whose own code changed since the service started** (`cluster/restarts.mjs`). A running service keeps the code the service started with. Without a restart, the service runs old code after a fast-forward. A service's own code is the service's entry file and each file the entry imports, followed through every import. The job compares each file's change time with the service's start time. git writes each changed file anew, at the fast-forward.
+**Each hour, the update job restarts each kit service whose own code changed since the service started** (`cluster/restarts.mjs`). A running service keeps the code the service started with. Without a restart, the service runs old code after a fast-forward. A service's own code is the service's entry file and each file the entry imports, followed through every import. The job compares each file's change time in root's copy of the kit with the service's start time. The copy writes each changed file anew, and an unchanged file keeps its earlier change time. On a computer whose `install-cluster.sh` hasn't run since root's copy began, the job reads the checkout instead.
 
 | Service                  | The service's own code                                                                     | Restarts                    |
 | ------------------------ | ------------------------------------------------------------------------------------------ | --------------------------- |

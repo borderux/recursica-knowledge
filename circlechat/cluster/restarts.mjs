@@ -1,11 +1,14 @@
 // Kit services that run old code. With updates.follow "main", the update job fast-forwards the kit
-// checkout, and a running service keeps the code the service started with. Each hour, after the
+// checkout and writes root's own copy of the new commit (kit-export.mjs), and a running service keeps
+// the code the service started with. The step reads the code from root's copy, KIT_RUN in
+// /etc/agent-cluster.conf, or from the checkout on a computer whose install-cluster.sh hasn't set it. Each hour, after the
 // follow step, the update job restarts each kit service whose own code files changed since the
 // service started (KIT_SERVICES):
 //
 //   - A service's own code files: the service's entry file and each file the entry imports by a
-//     relative path, followed through every import. git writes a changed file anew, so the file's
-//     change time is the time of the fast-forward that changed the file.
+//     relative path, followed through every import. A changed file's change time is the time the
+//     export wrote it, or the time of the fast-forward in the checkout: the export gives each
+//     unchanged file the change time it had before.
 //   - The model gateway runs a copy of the router's files (setup-host.sh). The gateway restarts
 //     when the copy differs from the kit's files, after the update job copies the kit's files again.
 //   - The cluster agent, the cluster's Slack app, jobd and the GitHub token service restart at once.
@@ -128,10 +131,12 @@ export async function restartStep({ computer, services, deps, quiet, post, state
 
 // The real effects, for updater.mjs, which runs as root. Docker runs as the owner, with the stack's
 // Docker context, as setup-host.sh runs Docker.
-//   env: COMPUTER, OWNER, OWNER_HOME, KIT, PATH; stacks: [{ ccDir, tenant }] this computer controls
+//   env: COMPUTER, OWNER, OWNER_HOME, KIT, KIT_RUN, PATH; stacks: [{ ccDir, tenant }] this computer controls
 //   spawn, fsx: for the tests
 export function realRestartDeps({ env, stacks = [], platform = process.platform, spawn = spawnSync, fsx = fs }) {
-  const kit = env.KIT, mac = platform === "darwin";
+  // The code root's services run: root's own copy of the kit, or the checkout before install-cluster.sh sets KIT_RUN.
+  const exported = Boolean(env.KIT_RUN) && fsx.existsSync(env.KIT_RUN);
+  const kit = exported ? env.KIT_RUN : env.KIT, mac = platform === "darwin";
   const run = (cmd, args, opts = {}) => { const r = spawn(cmd, args, { encoding: "utf8", timeout: 120_000, ...opts }); return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.stderr ?? ""}` }; };
   const asOwner = (args) => run("sudo", ["-u", env.OWNER, "-H", ...args]);
   const docker = (svc, args) => asOwner(["env", `PATH=${env.PATH}`, ...(svc.stack?.context ? [`DOCKER_CONTEXT=${svc.stack.context}`] : []), "docker", ...args]);
@@ -140,7 +145,10 @@ export function realRestartDeps({ env, stacks = [], platform = process.platform,
   return {
     read: (f) => { try { return fsx.readFileSync(path.join(kit, f), "utf8"); } catch { return null; } },
     mtime: (f) => { try { return fsx.statSync(path.join(kit, f)).mtimeMs; } catch { return 0; } },
-    head: () => asOwner(gitAsOwner(kit, ["rev-parse", "HEAD"])).out.trim(),
+    head: () => {
+      if (exported) { try { return JSON.parse(fsx.readFileSync(path.join(kit, ".kit-export.json"), "utf8")).commit ?? ""; } catch { return ""; } }
+      return asOwner(gitAsOwner(kit, ["rev-parse", "HEAD"])).out.trim();
+    },
     started: (svc) => {
       if (svc.container) {
         const r = docker(svc, ["inspect", "-f", "{{.State.Running}} {{.State.StartedAt}}", svc.container]);

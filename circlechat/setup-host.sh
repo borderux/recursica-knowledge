@@ -367,6 +367,23 @@ refresh_job_filter
 
 # Background jobs, the native way for this OS (systemd on Linux, launchd on macOS).
 ENVS="CC_DIR=$CC_DIR WS=$WS SITE=$SITE OWNER=$(id -un) OWNER_HOME=$HOME"
+# Root's jobs below run from root's own copy of the kit, /opt/recursica-kit/current, through
+# cluster/kit-run.sh, with a Node only root can change (kit/lib.sh root_node, kit_export_once). The
+# owner's account can change this checkout and Homebrew's files, so root runs neither. The copy is
+# made once per run, from this checkout's commit, which must be on main and verified by GitHub.
+# Without the copy, each root job keeps the unit it had, and the setup says so.
+ROOT_KIT_READY=""
+root_kit_ready() {
+  [ -n "$ROOT_KIT_READY" ] && { [ "$ROOT_KIT_READY" = yes ]; return; }
+  ROOT_KIT_READY=no
+  ROOT_NODE="$(root_node)" || return 1
+  local repo
+  repo="$(node --input-type=module -e 'import fs from "node:fs"; const { siteKitRepo } = await import(process.argv[2]); console.log(siteKitRepo(JSON.parse(fs.readFileSync(process.argv[1], "utf8"))));' "$SITE" "$HERE/cluster/kit-repo.mjs")" || return 1
+  [ -n "$repo" ] || { echo "repos.knowledge in site.json is off GitHub, so root's jobs can't run from a verified copy of the kit."; return 1; }
+  kit_export_once "$(cd "$HERE/.." && pwd)" "$ROOT_NODE" "$repo" >/dev/null || return 1
+  ROOT_KIT_READY=yes
+}
+ROOT_KIT_HELD="Root's copy of the kit failed (the lines above say why), so this root job keeps its old unit. Put the kit checkout on a verified commit of main, then run setup-host.sh again:"
 # A client stack's folder sits inside an encrypted disk image, which the "Unlock stack" workflow
 # opens after a restart.
 [ -n "$TENANT" ] && export UNIT_LOG_DIR="$HOME/tenants/$TENANT/logs"
@@ -401,7 +418,8 @@ if [ -n "$(site_get recursicachat.instance)" ]; then
   install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$(command -v node) $HERE/rc-sync.sh" "$CC_DIR" root hourly
 elif [ -n "$(site_get recursicachat)" ]; then
   CC_DIR="$CC_DIR" SITE="$SITE" "$HERE/rc-sync.sh" || echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
-  install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$(command -v node) $HERE/rc-sync.sh" "$CC_DIR" root hourly
+  if root_kit_ready; then install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-sync.sh" "$CC_DIR" root hourly
+  else echo "$ROOT_KIT_HELD rc-sync$SUFFIX"; fi
 else
   uninstall_unit "rc-sync$SUFFIX" >/dev/null
 fi
@@ -409,7 +427,8 @@ fi
 # recursicachat.sessions in site.json (rc-session.sh): a fresh 60-minute session in each program's
 # file every 45 minutes. A long-running job, as root, because only root may run the server's CLI.
 if [ "$(site_get recursicachat.sessions)" != "" ] && [ "$(site_get recursicachat.sessions)" != "[]" ]; then
-  install_unit "rc-session$SUFFIX" "$ENVS KIT_NODE=$(command -v node) $HERE/rc-session.sh" "$CC_DIR" root
+  if root_kit_ready; then install_unit "rc-session$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-session.sh" "$CC_DIR" root
+  else echo "$ROOT_KIT_HELD rc-session$SUFFIX"; fi
 else
   uninstall_unit "rc-session$SUFFIX" >/dev/null
 fi
@@ -418,8 +437,10 @@ fi
 # doesn't expire, so this runs here and when asked, not as a job. As root, because only root may run
 # the server's CLI and write the program's file.
 if [ "$(site_get recursicachat.services)" != "" ] && [ "$(site_get recursicachat.services)" != "[]" ]; then
-  sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" KIT_NODE="$(command -v node)" "$HERE/rc-service.sh" ||
-    echo "Setting up a RecursicaChat service failed (the lines above say why). Fix it, then run: sudo OWNER=\$(id -un) $HERE/rc-service.sh"
+  if root_kit_ready; then
+    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-service.sh ||
+      echo "Setting up a RecursicaChat service failed (the lines above say why). Fix it, then run setup-host.sh again."
+  else echo "$ROOT_KIT_HELD the RecursicaChat services (rc-service.sh)"; fi
 fi
 # Kev's review data, with data.repo in site.json: each hour, the review harnesses' Kev labels (each
 # service's kev_labels folder) and Barb's notes go to a new branch of that private repo, with a pull
@@ -445,7 +466,9 @@ if [ "$GITHUB_APPS" = on ]; then
   a="$( { tailscale ip -4 2>/dev/null || tailscale.exe ip -4 2>/dev/null || true; } | head -1 | tr -d '\r')"
   [ -n "$a" ] && TOKEN_HOSTS="$TOKEN_HOSTS,$a"
   # The service restarts when the kit's version changes, so a new release's code runs.
-  UNIT_SETTINGS="$(cd "$HERE/.." && pwd)/package.json" install_unit "github-tokens$SUFFIX" "KIT=$(cd "$HERE/.." && pwd) OWNER=$(id -un) OWNER_HOME=$HOME WS=$WS CC_DIR=$CC_DIR STACK=$GH_ENV TOKEN_HOSTS=$TOKEN_HOSTS TOKEN_PORT=$GITHUB_TOKEN_PORT $(command -v node) $HERE/github/token-service.mjs" "$CC_DIR" root
+  if root_kit_ready; then
+    UNIT_SETTINGS="$(cd "$HERE/.." && pwd)/package.json" install_unit "github-tokens$SUFFIX" "KIT=$(cd "$HERE/.." && pwd) OWNER=$(id -un) OWNER_HOME=$HOME WS=$WS CC_DIR=$CC_DIR STACK=$GH_ENV TOKEN_HOSTS=$TOKEN_HOSTS TOKEN_PORT=$GITHUB_TOKEN_PORT /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/github/token-service.mjs" "$CC_DIR" root
+  else echo "$ROOT_KIT_HELD github-tokens$SUFFIX"; fi
 else
   uninstall_unit "github-tokens$SUFFIX" >/dev/null
 fi

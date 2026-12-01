@@ -28,6 +28,69 @@ own_for_docker() { [ "$OS" = Darwin ] || return 0; sudo "${CHOWN:-/usr/sbin/chow
 #   require_kit <kit folder> [<owner account>] [<owner home folder>]
 require_kit() { bash "$(dirname "${BASH_SOURCE[0]}")/check-kit.sh" "$@" || exit 1; }
 
+# Root's own copy of the kit (cluster/kit-export.mjs). Root's services run from KIT_RUN, through
+# cluster/kit-run.sh, never from the owner's checkout, which the owner's account can change.
+KIT_EXPORT_ROOT=/opt/recursica-kit
+KIT_RUN="$KIT_EXPORT_ROOT/current"
+# shellcheck disable=SC2034 # read by the scripts that source lib.sh
+KIT_RUN_SH="$KIT_RUN/circlechat/cluster/kit-run.sh"
+
+# Whether only root can change the path: the file or folder itself and each folder above it belong
+# to root, and neither the group nor other accounts can write to one, both on the path as written and
+# after every link. A file in Homebrew's folders fails: they belong to the account that installed
+# Homebrew, so that account could change what root runs.
+#   root_only_path <path>
+root_only_path() {
+  local p real o m
+  real="$(realpath "$1" 2>/dev/null)" || return 1
+  for p in "$1" "$real"; do
+    while :; do
+      # GNU stat (Linux) and BSD stat (macOS) take different options; ask the one that is here.
+      if stat -c '%u' / >/dev/null 2>&1; then read -r o m < <(stat -c '%u %a' "$p" 2>/dev/null) || return 1
+      else read -r o m < <(stat -f '%u %Lp' "$p" 2>/dev/null) || return 1; fi
+      [ "$o" = 0 ] || return 1
+      (( (8#$m & 8#022) == 0 )) || return 1
+      [ "$p" = / ] && break
+      p="$(dirname "$p")"
+    done
+  done
+}
+
+# The Node that root's services run: a Node 22 or newer that only root can change (root_only_path).
+# KIT_ROOT_NODE names one. Otherwise the newest /opt/node/v*/bin/node, then /usr/local/bin/node and
+# /usr/bin/node. Prints the path, or prints each candidate and why it failed and returns 1. The tests
+# set KIT_ROOT_NODE_CHECK=off to name their own Node in KIT_ROOT_NODE.
+#   root_node
+root_node() {
+  local c v why="" seen=""
+  if [ "${KIT_ROOT_NODE_CHECK:-on}" = off ] && [ -n "${KIT_ROOT_NODE:-}" ]; then echo "$KIT_ROOT_NODE"; return 0; fi
+  for c in ${KIT_ROOT_NODE:-} $(ls -d /opt/node/v*/bin/node 2>/dev/null | sort -V -r) /usr/local/bin/node /usr/bin/node; do
+    case " $seen " in *" $c "*) continue ;; esac
+    seen="$seen $c"
+    [ -x "$c" ] || continue
+    if ! root_only_path "$c"; then why="$why
+  $c: another account can change the file or a folder above it"; continue; fi
+    v="$("$c" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" || v=0
+    if [ "${v:-0}" -lt 22 ] 2>/dev/null; then why="$why
+  $c: Node $v, older than 22"; continue; fi
+    echo "$c"; return 0
+  done
+  echo "No Node that only root can change, for root's services.${why:-
+  No Node found in /opt/node, /usr/local/bin or /usr/bin.}
+Install Node 24 from nodejs.org into /opt/node/<version>, owned by root (circlechat/README.md, \"The kit checkout\"), or name one with KIT_ROOT_NODE." >&2
+  return 1
+}
+
+# Root's first export of the kit, or the export of the checkout's new commit: the checkout's commit
+# must be on main and verified by GitHub (cluster/kit-export.mjs). Runs the export code in the checkout
+# as root, once, from a setup a person runs. Prints the export's folder. KIT_EXPORT_UNVERIFIED=1 skips
+# GitHub's check, for CI's commit, which isn't on main yet.
+#   kit_export_once <kit folder> <root's node> [<kit repo>]
+kit_export_once() {
+  sudo env OWNER="$(id -un)" KIT="$1" ${3:+KIT_REPO="$3"} ${KIT_EXPORT_UNVERIFIED:+KIT_EXPORT_UNVERIFIED=1} COMPUTER="${COMPUTER:-$(hostname -s)}" PATH="$(dirname "$2"):/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin" \
+    "$2" "$1/circlechat/cluster/kit-export.mjs" once
+}
+
 # Stop while a model run is live, before any step restarts a service (kit/live-runs.mjs). A service
 # that runs models writes a marker in /opt/recursica-runs, or RECURSICA_RUNS_DIR, for each live run.
 # The check prints each live run and the override, RECURSICA_IGNORE_LIVE_RUNS=1, and exits. A marker

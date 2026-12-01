@@ -31,6 +31,33 @@ case "$(uname -s)" in Darwin) CHOWN="${CHOWN:-/usr/sbin/chown}" ;; *) CHOWN="${C
 CONF="${AGENT_STACKS_CONF:-/etc/agent-stacks.conf}"
 # shellcheck disable=SC1090
 . "$CONF"   # OWNER, OWNER_HOME, KIT, NODE_BIN
+# Root runs NODE_BIN below, so it must be a Node only root can change: the file and every folder above
+# it belong to root, and neither the group nor other accounts can write to one, on the path as written
+# and after every link. Homebrew's Node belongs to the account that installed Homebrew. A NODE_BIN that
+# fails gives way to the newest such Node in /opt/node, then /usr/local/bin and /usr/bin; with none,
+# the deploy stops. kit/lib.sh root_only_path holds the same rule; root runs this copy, so it sits here.
+root_only() {
+  local p real o m
+  real="$(realpath "$1" 2>/dev/null)" || return 1
+  for p in "$1" "$real"; do
+    while :; do
+      # GNU stat (Linux) and BSD stat (macOS) take different options; ask the one that is here.
+      if stat -c '%u' / >/dev/null 2>&1; then read -r o m < <(stat -c '%u %a' "$p" 2>/dev/null) || return 1
+      else read -r o m < <(stat -f '%u %Lp' "$p" 2>/dev/null) || return 1; fi
+      [ "$o" = 0 ] && (( (8#$m & 8#022) == 0 )) || return 1
+      [ "$p" = / ] && break
+      p="$(dirname "$p")"
+    done
+  done
+}
+# The tests name their own config with AGENT_STACKS_CONF and run their own Node; sudo drops the
+# setting, so the runner can't skip the check.
+if [ -z "${AGENT_STACKS_CONF:-}" ] && ! root_only "${NODE_BIN:-}"; then
+  for c in $(ls -d /opt/node/v*/bin/node 2>/dev/null | sort -V -r) /usr/local/bin/node /usr/bin/node; do
+    if [ -x "$c" ] && root_only "$c"; then NODE_BIN="$c"; break; fi
+  done
+  root_only "${NODE_BIN:-}" || { echo "Refused: no Node that only root can change. Install Node 24 into /opt/node/<version>, owned by root, then rerun install-secrets-helper.sh."; exit 1; }
+fi
 MODE=apply
 # The stack's folder: the new name when the new folder exists, else CircleChat 1.x's old name when
 # that folder exists, else the new name. kit/stack-paths.sh holds the same rule. Root runs this copy
