@@ -21,7 +21,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { COMPONENT_ROLES } from "./lib/skill-sections.mjs";
+import {
+  COMPONENT_ROLES,
+  checklistItems as parseChecklist,
+  impactChanges,
+} from "./lib/skill-sections.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -48,18 +52,20 @@ const headings = (t) =>
     .split("\n")
     .filter((l) => /^#{1,6} /.test(l))
     .map((l) => l.trimEnd());
-const section = (t, name) =>
-  t.split(new RegExp(`^## ${name}\\s*$`, "m"))[1]?.split(/^## /m)[0] ?? "";
 const unheaded = (t) => t.replace(/^#{1,6} .*$/gm, "");
-const checklistItems = (t) =>
-  (section(t, "Pre-flight checklist").match(/^- \[ \]/gm) ?? []).length;
+const checklistItems = (t) => parseChecklist(t).length;
 const tableRows = (t) =>
   prose(t)
     .split("\n")
     .filter((l) => /^\s*\|/.test(l)).length;
 const set = (arr) => new Set(arr);
+// An item's impact tag is a code span too, and a changed impact gets its own note below.
 const codeSpans = (t) =>
-  set([...prose(t).matchAll(/`([^`\n]+)`/g)].map((m) => m[1]));
+  set(
+    [...prose(t).matchAll(/`([^`\n]+)`/g)]
+      .map((m) => m[1])
+      .filter((c) => !/^impact: (high|medium|low)$/.test(c)),
+  );
 const links = (t) =>
   set([...prose(t).matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]));
 const skillRefs = (t) =>
@@ -160,6 +166,12 @@ export function review(before, after) {
     note(
       "warn",
       `checklist items ${checklistItems(before)} → ${checklistItems(after)}`,
+    );
+  const impacts = impactChanges(before, after);
+  if (impacts)
+    note(
+      "warn",
+      `impact added or changed on ${impacts} checklist item${impacts > 1 ? "s" : ""} — the impact weighs each review finding`,
     );
   if (fences(before).join() !== fences(after).join())
     note("warn", "a fenced code block changed");

@@ -172,24 +172,24 @@ The number input component connects the label to the input and shows the focus r
 
 ## Pre-flight checklist
 
-- [ ] The value is a quantity, not an identifier, a length of time, or a position on a range.
-- [ ] The field has a visible label. The label names the object, and names the unit when the object does not make the unit obvious.
-- [ ] Label placement is side by side, unless the container is too narrow.
-- [ ] Label placement is set explicitly on every field, to side by side unless the form's container is too narrow. The setting uses the names the code uses, looked up with `component_api`. A field with no setting gets the label above the field (`stacked`), not the house rule.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections.
-- [ ] The value is right-aligned, and the alignment matches the read-only values on the same screen.
-- [ ] Precision is fixed, and the same across every value shown together. Currency has two decimal places.
-- [ ] The label names the unit or the currency, unless the user asked for an affix.
-- [ ] An affix unit or currency is also stated in the label or the help text.
-- [ ] The help text states the minimum, the maximum, the step, and the expected format.
-- [ ] The field is not pre-filled with `0` to avoid an empty field. The field holds no default the persona would have to understand to check.
-- [ ] Help text and error text are set through the number input component. The error text replaces the help text, and restates the rule and the limits.
-- [ ] The error state has a signal that is not color, and no value is quietly forced into range or rewritten.
-- [ ] Every icon inside the field that the persona can use has an accessible name. Every decorative icon is hidden from screen readers.
-- [ ] Typing alone can enter any valid value. Any adjustment control is only a shortcut, and is a separate tab stop.
-- [ ] The arrow keys and the scroll wheel do not change the value unexpectedly.
-- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. No variant or option is invented. No stepper is built unless the knowledge MCP server lists a stepper for the theme.
-- [ ] No styling is set or overridden on the number input. No container or spacer is added to change the number input's look.
-- [ ] A number input without focus looks editable.
-- [ ] Numbers that are not editable here use the read-only field, not a disabled number input.
-- [ ] Open questions were asked about, not decided: increase and decrease controls, the `collapsed` and `expanded` states, a content variant, formatting as the persona types, negative values, and choosing the unit.
+- [ ] The value is a quantity, not an identifier, a length of time, or a position on a range. `impact: high`
+- [ ] The field has a visible label. The label names the object, and names the unit when the object does not make the unit obvious. `impact: high`
+- [ ] Label placement is side by side, unless the container is too narrow. `impact: low`
+- [ ] Label placement is set explicitly on every field, to side by side unless the form's container is too narrow. The setting uses the names the code uses, looked up with `component_api`. A field with no setting gets the label above the field (`stacked`), not the house rule. `impact: low`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
+- [ ] The value is right-aligned, and the alignment matches the read-only values on the same screen. `impact: low`
+- [ ] Precision is fixed, and the same across every value shown together. Currency has two decimal places. `impact: medium`
+- [ ] The label names the unit or the currency, unless the user asked for an affix. `impact: high`
+- [ ] An affix unit or currency is also stated in the label or the help text. `impact: high`
+- [ ] The help text states the minimum, the maximum, the step, and the expected format. `impact: medium`
+- [ ] The field is not pre-filled with `0` to avoid an empty field. The field holds no default the persona would have to understand to check. `impact: high`
+- [ ] Help text and error text are set through the number input component. The error text replaces the help text, and restates the rule and the limits. `impact: high`
+- [ ] The error state has a signal that is not color, and no value is quietly forced into range or rewritten. `impact: high`
+- [ ] Every icon inside the field that the persona can use has an accessible name. Every decorative icon is hidden from screen readers. `impact: high`
+- [ ] Typing alone can enter any valid value. Any adjustment control is only a shortcut, and is a separate tab stop. `impact: high`
+- [ ] The arrow keys and the scroll wheel do not change the value unexpectedly. `impact: high`
+- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. No variant or option is invented. No stepper is built unless the knowledge MCP server lists a stepper for the theme. `impact: low`
+- [ ] No styling is set or overridden on the number input. No container or spacer is added to change the number input's look. `impact: low`
+- [ ] A number input without focus looks editable. `impact: medium`
+- [ ] Numbers that are not editable here use the read-only field, not a disabled number input. `impact: medium`
+- [ ] Open questions were asked about, not decided: increase and decrease controls, the `collapsed` and `expanded` states, a content variant, formatting as the persona types, negative values, and choosing the unit. `impact: medium`

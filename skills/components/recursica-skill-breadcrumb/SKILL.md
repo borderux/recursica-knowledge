@@ -132,23 +132,23 @@ The breadcrumb's styling includes the separator's look, wherever the separator c
 
 ## Pre-flight checklist
 
-- [ ] The application's pages are nested, and the trail is not the only way back to the parent page.
-- [ ] The selected navigation item and the page's heading hierarchy also show the location.
-- [ ] The trail follows the page hierarchy, not the persona's click history.
-- [ ] The trail holds the current page and only the levels above the current page.
-- [ ] The last item is the current page. The current page is not a link, and is marked as current in code.
-- [ ] Every item before the current page is a real link with a real `href`, to a page that exists.
-- [ ] Each label names the destination page with no verb, and matches the heading on the destination page where possible.
-- [ ] No breadcrumb item points to a modal or a panel.
-- [ ] The trail is a named navigation region, and is marked up as a semantic list.
-- [ ] Separators are hidden from assistive technology, and no separator is announced between items.
-- [ ] No breadcrumb item is only an icon, and any decorative icon beside a label is silent.
-- [ ] No hidden copy of the trail or the page title is added for screen readers.
-- [ ] Every breadcrumb link is a tab stop, in visual order, and the current page cannot receive focus.
-- [ ] No part of the trail depends on hover, and the modifier keys are not intercepted.
-- [ ] The trail does not scroll horizontally, wrap into a strip, or shrink to fit.
-- [ ] Every variant, state and content option is one the knowledge MCP server lists for the theme, under the code's name.
-- [ ] No separator token is invented.
-- [ ] No styling is set or overridden on the breadcrumb.
-- [ ] No container or spacer is added to change the breadcrumb's look.
-- [ ] Open questions were asked about, not decided: the separator, long trails, the content variant, the start of the trail, and a level with no landing page.
+- [ ] The application's pages are nested, and the trail is not the only way back to the parent page. `impact: medium`
+- [ ] The selected navigation item and the page's heading hierarchy also show the location. `impact: medium`
+- [ ] The trail follows the page hierarchy, not the persona's click history. `impact: medium`
+- [ ] The trail holds the current page and only the levels above the current page. `impact: medium`
+- [ ] The last item is the current page. The current page is not a link, and is marked as current in code. `impact: high`
+- [ ] Every item before the current page is a real link with a real `href`, to a page that exists. `impact: high`
+- [ ] Each label names the destination page with no verb, and matches the heading on the destination page where possible. `impact: medium`
+- [ ] No breadcrumb item points to a modal or a panel. `impact: medium`
+- [ ] The trail is a named navigation region, and is marked up as a semantic list. `impact: medium`
+- [ ] Separators are hidden from assistive technology, and no separator is announced between items. `impact: medium`
+- [ ] No breadcrumb item is only an icon, and any decorative icon beside a label is silent. `impact: high`
+- [ ] No hidden copy of the trail or the page title is added for screen readers. `impact: medium`
+- [ ] Every breadcrumb link is a tab stop, in visual order, and the current page cannot receive focus. `impact: high`
+- [ ] No part of the trail depends on hover, and the modifier keys are not intercepted. `impact: high`
+- [ ] The trail does not scroll horizontally, wrap into a strip, or shrink to fit. `impact: medium`
+- [ ] Every variant, state and content option is one the knowledge MCP server lists for the theme, under the code's name. `impact: low`
+- [ ] No separator token is invented. `impact: low`
+- [ ] No styling is set or overridden on the breadcrumb. `impact: low`
+- [ ] No container or spacer is added to change the breadcrumb's look. `impact: low`
+- [ ] Open questions were asked about, not decided: the separator, long trails, the content variant, the start of the trail, and a level with no landing page. `impact: medium`

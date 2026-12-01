@@ -155,23 +155,23 @@ The app must add every behavior listed under "Screen readers" and "Keyboard and 
 
 ## Pre-flight checklist
 
-- [ ] The list of options is vast, and the persona picks only a few. The selected options show in a separate list. A checkbox group and a dropdown were ruled out for those reasons.
-- [ ] Both lists have visible names that tell the two lists apart, and each list has an accessible name.
-- [ ] A filter is present, and the filter announces how many items a filtered list shows.
-- [ ] Selecting an item does not move the item. Items move through the move buttons.
-- [ ] Both lists use the same sort order, and the sort order stays the same after a move.
-- [ ] Each move button's name says what moves where. Each move button is a real button, pressed with Enter and Space.
-- [ ] Every step of a transfer works from the keyboard, with no dragging. Any drag and drop is an extra way to move items.
-- [ ] After a move, focus goes to a chosen place.
-- [ ] After a move, the result is announced: the items that moved, and the new count in each list.
-- [ ] The selected state is set in code, not shown by highlight color alone.
-- [ ] No move-all control was built.
-- [ ] A list long enough to seem to need a move-all control was raised with the user as a screen-structure problem.
-- [ ] The transfer list has a real label, with the selection rules in assistive text.
-- [ ] The label placement matches every other field in the same form, with one placement per form, as `recursica-skill-forms` requires.
-- [ ] The error state has a signal that is not color. The label, the help text, and the error text are set through the transfer list component.
-- [ ] The tab order runs: label, filter, first list, move buttons, second list.
-- [ ] The transfer list is in the form's single column, and not inside a card.
-- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. No header, filter, or wrapper is built by hand.
-- [ ] No styling is set or overridden on the transfer list. No container or spacer is added to change the transfer list's look.
-- [ ] Open questions were asked about, not decided: item checkboxes, ordering.
+- [ ] The list of options is vast, and the persona picks only a few. The selected options show in a separate list. A checkbox group and a dropdown were ruled out for those reasons. `impact: medium`
+- [ ] Both lists have visible names that tell the two lists apart, and each list has an accessible name. `impact: high`
+- [ ] A filter is present, and the filter announces how many items a filtered list shows. `impact: high`
+- [ ] Selecting an item does not move the item. Items move through the move buttons. `impact: medium`
+- [ ] Both lists use the same sort order, and the sort order stays the same after a move. `impact: medium`
+- [ ] Each move button's name says what moves where. Each move button is a real button, pressed with Enter and Space. `impact: high`
+- [ ] Every step of a transfer works from the keyboard, with no dragging. Any drag and drop is an extra way to move items. `impact: high`
+- [ ] After a move, focus goes to a chosen place. `impact: high`
+- [ ] After a move, the result is announced: the items that moved, and the new count in each list. `impact: high`
+- [ ] The selected state is set in code, not shown by highlight color alone. `impact: high`
+- [ ] No move-all control was built. `impact: low`
+- [ ] A list long enough to seem to need a move-all control was raised with the user as a screen-structure problem. `impact: medium`
+- [ ] The transfer list has a real label, with the selection rules in assistive text. `impact: high`
+- [ ] The label placement matches every other field in the same form, with one placement per form, as `recursica-skill-forms` requires. `impact: medium`
+- [ ] The error state has a signal that is not color. The label, the help text, and the error text are set through the transfer list component. `impact: high`
+- [ ] The tab order runs: label, filter, first list, move buttons, second list. `impact: high`
+- [ ] The transfer list is in the form's single column, and not inside a card. `impact: low`
+- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. No header, filter, or wrapper is built by hand. `impact: low`
+- [ ] No styling is set or overridden on the transfer list. No container or spacer is added to change the transfer list's look. `impact: low`
+- [ ] Open questions were asked about, not decided: item checkboxes, ordering. `impact: medium`

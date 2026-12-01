@@ -183,24 +183,24 @@ Apps most often miss the behavior in the two lists.
 
 ## Pre-flight checklist
 
-- [ ] Selecting one option never rules out another option, and no single-choice question is built as checkboxes.
-- [ ] The group holds at least two items, and about 7 ± 2 or fewer. Label length and how alike the options are guide the count.
-- [ ] Checkbox items are stacked vertically. There is no horizontal group, and `side-by-side` is used only for label placement.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections.
-- [ ] `checkbox`, `checkbox-item`, and `checkbox-group` are used together. No form holds a bare `checkbox` without the item and the group.
-- [ ] The group has a real label, and every item has a real label. The group label never does an item label's job, and an item label never does the group label's job.
-- [ ] The group label is announced when focus enters the group.
-- [ ] The checked and indeterminate states are available in code, never shown only by a fill or a mark.
-- [ ] Selection rules are in assistive text shown with the assistive element, and the required state is available in code.
-- [ ] A select-all control appears only where the group is long, and clicking an indeterminate header checkbox selects all.
-- [ ] Each row checkbox in a table names the table row, and the header checkbox names what the header checkbox selects.
-- [ ] Space toggles the box, and every checkbox is a separate tab stop.
-- [ ] The arrow keys do not move focus between items, and key handling comes from the adapter.
-- [ ] Clicking the item label toggles the box.
-- [ ] Focus is never moved for the persona, including when a checkbox reveals fields below.
-- [ ] The disabled state is used only for options that are unavailable for now. A value that can never be edited uses the read-only field.
-- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme.
-- [ ] No styling is set or overridden on the checkbox.
-- [ ] No container or spacer is added to change the checkbox's look.
-- [ ] The group saves with the form, in the same save mode as every other part of the application.
-- [ ] Open questions were asked about, not decided: the group error state, the multi-select dropdown, where a select-all control sits, limits on selection, and nesting depth.
+- [ ] Selecting one option never rules out another option, and no single-choice question is built as checkboxes. `impact: medium`
+- [ ] The group holds at least two items, and about 7 ± 2 or fewer. Label length and how alike the options are guide the count. `impact: medium`
+- [ ] Checkbox items are stacked vertically. There is no horizontal group, and `side-by-side` is used only for label placement. `impact: medium`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
+- [ ] `checkbox`, `checkbox-item`, and `checkbox-group` are used together. No form holds a bare `checkbox` without the item and the group. `impact: high`
+- [ ] The group has a real label, and every item has a real label. The group label never does an item label's job, and an item label never does the group label's job. `impact: high`
+- [ ] The group label is announced when focus enters the group. `impact: high`
+- [ ] The checked and indeterminate states are available in code, never shown only by a fill or a mark. `impact: high`
+- [ ] Selection rules are in assistive text shown with the assistive element, and the required state is available in code. `impact: high`
+- [ ] A select-all control appears only where the group is long, and clicking an indeterminate header checkbox selects all. `impact: medium`
+- [ ] Each row checkbox in a table names the table row, and the header checkbox names what the header checkbox selects. `impact: high`
+- [ ] Space toggles the box, and every checkbox is a separate tab stop. `impact: high`
+- [ ] The arrow keys do not move focus between items, and key handling comes from the adapter. `impact: medium`
+- [ ] Clicking the item label toggles the box. `impact: high`
+- [ ] Focus is never moved for the persona, including when a checkbox reveals fields below. `impact: high`
+- [ ] The disabled state is used only for options that are unavailable for now. A value that can never be edited uses the read-only field. `impact: medium`
+- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. `impact: low`
+- [ ] No styling is set or overridden on the checkbox. `impact: low`
+- [ ] No container or spacer is added to change the checkbox's look. `impact: low`
+- [ ] The group saves with the form, in the same save mode as every other part of the application. `impact: high`
+- [ ] Open questions were asked about, not decided: the group error state, the multi-select dropdown, where a select-all control sits, limits on selection, and nesting depth. `impact: medium`

@@ -162,29 +162,29 @@ On screen, a switch shows the on or off state only by the thumb's position and t
 
 ## Pre-flight checklist
 
-- [ ] Every switch is in the page's content. No switch appears in chrome, a toolbar, a filter bar or a page header.
-- [ ] The binary-inverse test passes. The opposite state is known, unique, and binary.
-- [ ] The label test passes. The label alone names what the switch controls, with no competing values.
-- [ ] The label names what the switch controls, never the state. The label does not change when the switch turns on or off.
-- [ ] No switch controls a setting where turning the switch on or off by accident could have serious consequences.
-- [ ] No switch controls a setting that is destructive, cannot be undone, or is high-risk.
-- [ ] A switch in a table row passes the editable-cell rule in `recursica-skill-tables` and saves right away.
-- [ ] A switch on the switch's own saves right away. A switch in a form saves with the form, in the application's one save mode for forms.
-- [ ] When a switch saves right away, the page shows a save status that stays on the page.
-- [ ] No two forms in the application use different save modes.
-- [ ] `switch`, `switch-item`, and `switch-group` are used together, and the switches in each group are stacked vertically.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections.
-- [ ] Each switch has assistive text below the switch, built with the assistive element.
-- [ ] The assistive text states the rule that governs the switch, or the consequence of turning the switch on or off.
-- [ ] The on and off state is available in code, never shown only by the thumb's position or the track's color.
-- [ ] The thumb icon is hidden from screen readers.
-- [ ] A group of switches has a group label, announced when focus enters the group.
-- [ ] Space toggles the switch, no drag or swipe is needed, and key handling comes from the component library.
-- [ ] Each switch is a separate tab stop, with no arrow-key movement or roving focus between switches.
-- [ ] Clicking the item label toggles the switch.
-- [ ] Focus is never moved for the persona, including when turning the switch on or off reveals fields below.
-- [ ] The disabled state is used only for switches that are unavailable for now.
-- [ ] A value that can never be edited uses the read-only field.
-- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme.
-- [ ] No styling is set or overridden on the switch. No container or spacer is added to change the switch's look.
-- [ ] Open questions were asked about, not decided: which side of the label the switch sits on, the error state, the state while a change is saving, and group size.
+- [ ] Every switch is in the page's content. No switch appears in chrome, a toolbar, a filter bar or a page header. `impact: medium`
+- [ ] The binary-inverse test passes. The opposite state is known, unique, and binary. `impact: medium`
+- [ ] The label test passes. The label alone names what the switch controls, with no competing values. `impact: medium`
+- [ ] The label names what the switch controls, never the state. The label does not change when the switch turns on or off. `impact: high`
+- [ ] No switch controls a setting where turning the switch on or off by accident could have serious consequences. `impact: high`
+- [ ] No switch controls a setting that is destructive, cannot be undone, or is high-risk. `impact: high`
+- [ ] A switch in a table row passes the editable-cell rule in `recursica-skill-tables` and saves right away. `impact: high`
+- [ ] A switch on the switch's own saves right away. A switch in a form saves with the form, in the application's one save mode for forms. `impact: high`
+- [ ] When a switch saves right away, the page shows a save status that stays on the page. `impact: medium`
+- [ ] No two forms in the application use different save modes. `impact: high`
+- [ ] `switch`, `switch-item`, and `switch-group` are used together, and the switches in each group are stacked vertically. `impact: high`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
+- [ ] Each switch has assistive text below the switch, built with the assistive element. `impact: medium`
+- [ ] The assistive text states the rule that governs the switch, or the consequence of turning the switch on or off. `impact: medium`
+- [ ] The on and off state is available in code, never shown only by the thumb's position or the track's color. `impact: high`
+- [ ] The thumb icon is hidden from screen readers. `impact: medium`
+- [ ] A group of switches has a group label, announced when focus enters the group. `impact: high`
+- [ ] Space toggles the switch, no drag or swipe is needed, and key handling comes from the component library. `impact: high`
+- [ ] Each switch is a separate tab stop, with no arrow-key movement or roving focus between switches. `impact: medium`
+- [ ] Clicking the item label toggles the switch. `impact: medium`
+- [ ] Focus is never moved for the persona, including when turning the switch on or off reveals fields below. `impact: high`
+- [ ] The disabled state is used only for switches that are unavailable for now. `impact: medium`
+- [ ] A value that can never be edited uses the read-only field. `impact: medium`
+- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. `impact: low`
+- [ ] No styling is set or overridden on the switch. No container or spacer is added to change the switch's look. `impact: low`
+- [ ] Open questions were asked about, not decided: which side of the label the switch sits on, the error state, the state while a change is saving, and group size. `impact: medium`

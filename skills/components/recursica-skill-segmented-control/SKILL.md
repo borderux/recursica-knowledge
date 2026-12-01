@@ -135,19 +135,19 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 
 ## Pre-flight checklist
 
-- [ ] Exactly one option can be chosen, and one option is always selected.
-- [ ] The segmented control has 2 to 5 options, each with a label of one or two words.
-- [ ] A choice with more than five options uses a vertical radio group or a dropdown, not tabs.
-- [ ] The segmented control saves changes in the same mode as every other part of the application.
-- [ ] Switching is quick, and selecting an option causes no slow reload and no destructive change.
-- [ ] A screen reader announces the group as a radio group with an accessible name and one option selected.
-- [ ] The selected state is available in code and is not shown by color alone.
-- [ ] Every icon-only segment has an explicit accessible name.
-- [ ] The group is one tab stop. The arrow keys move the selection, and no single segment has a tabindex.
-- [ ] Focus lands on the selected segment when the persona tabs in.
-- [ ] A persona using a screen reader can perceive every content change that switching causes.
-- [ ] Every variant, option, and state is one the theme's UI kit lists, and no variant or option is invented.
-- [ ] The orientation is horizontal, and every vertical single-select is a radio group.
-- [ ] No styling is set or overridden on the segmented control.
-- [ ] No container or spacer is added to change the segmented control's look.
-- [ ] Open questions were asked about, not decided: when to use fill width, a disabled segment when the theme has no disabled state, a segmented control as a labeled form field, and behavior below desktop size.
+- [ ] Exactly one option can be chosen, and one option is always selected. `impact: medium`
+- [ ] The segmented control has 2 to 5 options, each with a label of one or two words. `impact: medium`
+- [ ] A choice with more than five options uses a vertical radio group or a dropdown, not tabs. `impact: medium`
+- [ ] The segmented control saves changes in the same mode as every other part of the application. `impact: medium`
+- [ ] Switching is quick, and selecting an option causes no slow reload and no destructive change. `impact: high`
+- [ ] A screen reader announces the group as a radio group with an accessible name and one option selected. `impact: high`
+- [ ] The selected state is available in code and is not shown by color alone. `impact: high`
+- [ ] Every icon-only segment has an explicit accessible name. `impact: high`
+- [ ] The group is one tab stop. The arrow keys move the selection, and no single segment has a tabindex. `impact: high`
+- [ ] Focus lands on the selected segment when the persona tabs in. `impact: medium`
+- [ ] A persona using a screen reader can perceive every content change that switching causes. `impact: high`
+- [ ] Every variant, option, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
+- [ ] The orientation is horizontal, and every vertical single-select is a radio group. `impact: low`
+- [ ] No styling is set or overridden on the segmented control. `impact: low`
+- [ ] No container or spacer is added to change the segmented control's look. `impact: low`
+- [ ] Open questions were asked about, not decided: when to use fill width, a disabled segment when the theme has no disabled state, a segmented control as a labeled form field, and behavior below desktop size. `impact: medium`

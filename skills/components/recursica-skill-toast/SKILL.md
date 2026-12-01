@@ -152,24 +152,24 @@ The theme also sets which icon each toast style shows. Never change the icon a s
 
 ## Pre-flight checklist
 
-- [ ] Each toast message is short-lived and safe to miss. No critical message and no information needed later is in a toast. No alert component that does not exist is named as the alternative.
-- [ ] Errors on a field stay on the field. The undo for a single item that stays in view stays in place. A delete that cannot be undone is confirmed before the action instead.
-- [ ] Every toast style is one the theme's UI kit lists, such as `default`, `success`, or `error` in the standard UI kit. No warning style or other style is invented.
-- [ ] The toast's text names what happened. The style and the icon only support the text, and are never the only way the message is shown.
-- [ ] A success toast appears only when the persona cannot see the result. No success shows as a check mark on a field.
-- [ ] No toast replaces the status message that must stay on screen when each field saves separately.
-- [ ] Each event has one toast, with a count for a bulk action. Each toast has at most one action.
-- [ ] A live region is in the page before the message is added, and the toast is announced without moving focus.
-- [ ] Error toasts are announced right away (`assertive`). Success toasts and toasts in the default style wait until the screen reader finishes speaking (`polite`). Every toast is announced, and nothing repeats the toast's text.
-- [ ] The icon is silent, and the text states the result.
-- [ ] Stacked toasts share one live region, with messages in order. The announcements of stacked toasts never overlap.
-- [ ] Every toast action has a real accessible name that includes the item the action affects. Every close control has a real accessible name.
-- [ ] The duration (how long the toast stays on screen) and the undo time are the code library's defaults.
-- [ ] A changed duration or undo time was asked for by the user.
-- [ ] The persona can dismiss every toast, and duplicate toasts are combined, not stacked.
-- [ ] Each toast message reports an event that just happened. Each message about a condition that has not happened yet was raised as a case for a banner.
-- [ ] The toast can be reached by keyboard at a predictable point in the tab order while the toast is visible.
-- [ ] If hover pauses the toast's timer, focus pauses the timer too. Closing a toast does not depend on a pointer.
-- [ ] The toast covers no control the persona needs and does not hide the focus ring. No content the persona needs appears only on hover.
-- [ ] No styling is set or overridden on the toast. No container or spacer is added to change the toast's look. Each toast style shows the icon the theme sets for that style.
-- [ ] Open questions were asked about, not decided: duration values, how the action button is styled, where toasts appear on screen, stacking, warnings and critical alerts, and toasts for a background job.
+- [ ] Each toast message is short-lived and safe to miss. No critical message and no information needed later is in a toast. No alert component that does not exist is named as the alternative. `impact: high`
+- [ ] Errors on a field stay on the field. The undo for a single item that stays in view stays in place. A delete that cannot be undone is confirmed before the action instead. `impact: high`
+- [ ] Every toast style is one the theme's UI kit lists, such as `default`, `success`, or `error` in the standard UI kit. No warning style or other style is invented. `impact: low`
+- [ ] The toast's text names what happened. The style and the icon only support the text, and are never the only way the message is shown. `impact: high`
+- [ ] A success toast appears only when the persona cannot see the result. No success shows as a check mark on a field. `impact: low`
+- [ ] No toast replaces the status message that must stay on screen when each field saves separately. `impact: medium`
+- [ ] Each event has one toast, with a count for a bulk action. Each toast has at most one action. `impact: medium`
+- [ ] A live region is in the page before the message is added, and the toast is announced without moving focus. `impact: high`
+- [ ] Error toasts are announced right away (`assertive`). Success toasts and toasts in the default style wait until the screen reader finishes speaking (`polite`). Every toast is announced, and nothing repeats the toast's text. `impact: high`
+- [ ] The icon is silent, and the text states the result. `impact: high`
+- [ ] Stacked toasts share one live region, with messages in order. The announcements of stacked toasts never overlap. `impact: high`
+- [ ] Every toast action has a real accessible name that includes the item the action affects. Every close control has a real accessible name. `impact: high`
+- [ ] The duration (how long the toast stays on screen) and the undo time are the code library's defaults. `impact: medium`
+- [ ] A changed duration or undo time was asked for by the user. `impact: medium`
+- [ ] The persona can dismiss every toast, and duplicate toasts are combined, not stacked. `impact: medium`
+- [ ] Each toast message reports an event that just happened. Each message about a condition that has not happened yet was raised as a case for a banner. `impact: medium`
+- [ ] The toast can be reached by keyboard at a predictable point in the tab order while the toast is visible. `impact: high`
+- [ ] If hover pauses the toast's timer, focus pauses the timer too. Closing a toast does not depend on a pointer. `impact: high`
+- [ ] The toast covers no control the persona needs and does not hide the focus ring. No content the persona needs appears only on hover. `impact: high`
+- [ ] No styling is set or overridden on the toast. No container or spacer is added to change the toast's look. Each toast style shows the icon the theme sets for that style. `impact: low`
+- [ ] Open questions were asked about, not decided: duration values, how the action button is styled, where toasts appear on screen, stacking, warnings and critical alerts, and toasts for a background job. `impact: medium`

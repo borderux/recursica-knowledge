@@ -201,30 +201,30 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 
 ## Pre-flight checklist
 
-- [ ] The page underneath the panel is needed while the panel is open. No critical content is hidden in the panel.
-- [ ] Every task that must be finished or given up first is in a modal. Brief feedback is in a toast.
-- [ ] Every variant and option on the panel is one the knowledge MCP server lists for the theme. No side, width, size, or type variant is set unless the theme has that variant. No variant or option is invented.
-- [ ] A button opens the panel, with no browser history entry. The panel has an address whenever possible.
-- [ ] The header names the panel's purpose and is connected as the panel's accessible name.
-- [ ] No card wraps the panel content, and no form, form section, or form control sits inside a card.
-- [ ] Every form in the panel stacks the labels, uses a single column, and follows the application's one save mode.
-- [ ] Label placement is one decision for the whole form. Every field in the form stacks, with no mix of stacked and side-by-side labels at one breakpoint.
-- [ ] The panel footer has one primary action at the bottom right. The alternative sits directly to the left of the primary action.
-- [ ] The panel is non-modal: the panel traps no focus. The page behind the panel stays usable and reachable by assistive technology.
-- [ ] Focus moves into the panel when the panel opens. Focus returns to the element that opened the panel when the panel closes.
-- [ ] Escape closes the panel without saving, and closing the panel is never pointer-only.
-- [ ] Focus is not trapped, and the page behind the panel is not made inert.
-- [ ] The page behind a non-modal panel stays readable and reachable by assistive technology.
-- [ ] The tab order follows the visual order and does not jump unpredictably between the panel and the page.
-- [ ] The close control has a real accessible name, and the focus ring is intact. No control or content the persona needs appears only on hover.
-- [ ] Changes the panel makes to the page are announced, not only redrawn.
-- [ ] No styling is set or overridden on the panel. No container or spacer is added to change the panel's look.
-- [ ] The panel is non-modal: focus is not trapped, and the page behind the panel stays reachable by keyboard. The behavior was checked in the running application, not assumed from the settings in the code.
-- [ ] No panel is nested inside another panel. Each stacked panel covers the first panel completely and uses the same side as the first panel.
-- [ ] The panel sits flush against the left or right edge and runs full height. Panels are open on only one side.
-- [ ] Nothing scrolls horizontally. Content that made the panel scroll up and down is on a page instead. The page repeats the context the content needed.
-- [ ] The panel closes on a route change, unless the navigation only opens another panel or a modal.
-- [ ] Below the tablet breakpoint, the panel opens as a page. More than two stacked panels, and any top or bottom panel, were confirmed with the user before being built.
-- [ ] Every form in the panel uses stacked label placement for every field. No table is inside the panel, and secondary material is in a separate tab.
-- [ ] Closing a panel with unsaved form data asks first. Closing a panel the persona has not changed does not ask.
-- [ ] Open questions were asked about, not decided: the opening transition, panel width, top or bottom panel design, divider visibility, and a loading state.
+- [ ] The page underneath the panel is needed while the panel is open. No critical content is hidden in the panel. `impact: medium`
+- [ ] Every task that must be finished or given up first is in a modal. Brief feedback is in a toast. `impact: medium`
+- [ ] Every variant and option on the panel is one the knowledge MCP server lists for the theme. No side, width, size, or type variant is set unless the theme has that variant. No variant or option is invented. `impact: low`
+- [ ] A button opens the panel, with no browser history entry. The panel has an address whenever possible. `impact: medium`
+- [ ] The header names the panel's purpose and is connected as the panel's accessible name. `impact: high`
+- [ ] No card wraps the panel content, and no form, form section, or form control sits inside a card. `impact: low`
+- [ ] Every form in the panel stacks the labels, uses a single column, and follows the application's one save mode. `impact: high`
+- [ ] Label placement is one decision for the whole form. Every field in the form stacks, with no mix of stacked and side-by-side labels at one breakpoint. `impact: medium`
+- [ ] The panel footer has one primary action at the bottom right. The alternative sits directly to the left of the primary action. `impact: low`
+- [ ] The panel is non-modal: the panel traps no focus. The page behind the panel stays usable and reachable by assistive technology. `impact: high`
+- [ ] Focus moves into the panel when the panel opens. Focus returns to the element that opened the panel when the panel closes. `impact: high`
+- [ ] Escape closes the panel without saving, and closing the panel is never pointer-only. `impact: high`
+- [ ] Focus is not trapped, and the page behind the panel is not made inert. `impact: high`
+- [ ] The page behind a non-modal panel stays readable and reachable by assistive technology. `impact: high`
+- [ ] The tab order follows the visual order and does not jump unpredictably between the panel and the page. `impact: high`
+- [ ] The close control has a real accessible name, and the focus ring is intact. No control or content the persona needs appears only on hover. `impact: high`
+- [ ] Changes the panel makes to the page are announced, not only redrawn. `impact: high`
+- [ ] No styling is set or overridden on the panel. No container or spacer is added to change the panel's look. `impact: low`
+- [ ] The panel is non-modal: focus is not trapped, and the page behind the panel stays reachable by keyboard. The behavior was checked in the running application, not assumed from the settings in the code. `impact: high`
+- [ ] No panel is nested inside another panel. Each stacked panel covers the first panel completely and uses the same side as the first panel. `impact: medium`
+- [ ] The panel sits flush against the left or right edge and runs full height. Panels are open on only one side. `impact: low`
+- [ ] Nothing scrolls horizontally. Content that made the panel scroll up and down is on a page instead. The page repeats the context the content needed. `impact: medium`
+- [ ] The panel closes on a route change, unless the navigation only opens another panel or a modal. `impact: medium`
+- [ ] Below the tablet breakpoint, the panel opens as a page. More than two stacked panels, and any top or bottom panel, were confirmed with the user before being built. `impact: medium`
+- [ ] Every form in the panel uses stacked label placement for every field. No table is inside the panel, and secondary material is in a separate tab. `impact: medium`
+- [ ] Closing a panel with unsaved form data asks first. Closing a panel the persona has not changed does not ask. `impact: high`
+- [ ] Open questions were asked about, not decided: the opening transition, panel width, top or bottom panel design, divider visibility, and a loading state. `impact: medium`

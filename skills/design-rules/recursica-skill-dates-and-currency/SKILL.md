@@ -223,26 +223,26 @@ Do not extend a rule above to cover one of these open questions. A persona will 
 
 ## Pre-flight checklist
 
-- [ ] Dates use a three-letter month, a day of one or two digits, and a four-digit year. The parts follow the order of the persona's locale.
-- [ ] No read-only date appears as numbers separated by slashes or hyphens.
-- [ ] Every displayed date and time is built by a formatter, in the persona's locale and time zone. No value is cut out of a machine serialization, and no date cut from a UTC timestamp reaches a screen.
-- [ ] Each formatter is created once and shared. No formatter is defined separately in each place that uses a formatter, or created for each row.
-- [ ] Every date field is identified as a date with no time or as an exact moment. No time-zone conversion shifts a date with no time.
-- [ ] Times are in the persona's own time zone, not the tenant's.
-- [ ] A time zone is stated for every value outside the persona's time zone. A time zone is also stated when the persona's time zone is unknown. A time zone is also stated when the persona has switched time zones.
-- [ ] Times for events that happened in another place are shown in the time zone where each event happened. The times are labeled, with a way to convert the times.
-- [ ] Recent events use relative time within one week, and the absolute date after one week. The relative text comes from the platform's relative-time formatter, no relative value reaches the cutoff, and no seconds are shown.
-- [ ] Every quantity of four figures or more has grouped digits, from a formatter in the persona's locale. No plain `2046` appears, and no hand-written comma regex is used. No identifier, year, version, or port is grouped.
-- [ ] Currency is right-aligned, with two decimal places on every value.
-- [ ] The currency symbol is in the column header, not in each cell.
-- [ ] Any converted currency is labeled in the cell that shows the converted currency.
-- [ ] Accounting parentheses are padded so the decimal points stay lined up.
-- [ ] All numbers are right-aligned, with the same precision all the way down each column.
-- [ ] Ranges drop the parts both ends share and carry one currency symbol at the start. Both ends of a range keep the same precision.
-- [ ] No range mixes levels of rounding, and a range with a large gap shows the full values.
-- [ ] Read-only fields and editable fields without focus both use the clear format. Only an input with focus shows the masked numeric form, and the input switches back when focus leaves.
-- [ ] 12-hour or 24-hour time follows the persona's preference, and the choice does not change from screen to screen.
-- [ ] Durations use unit labels (`3h 20m`), never a clock format. A duration extends to days only after the duration passes one day.
-- [ ] Seconds appear only for values under a minute across a set of objects. Once seconds appear, every value in that set shows seconds.
-- [ ] Alignment is uniform across read-only values and editable values on the same screen.
-- [ ] Open questions were asked about, not decided: week, quarter, or fiscal conventions, a duration that passes one day, and seconds outside a set of compared values.
+- [ ] Dates use a three-letter month, a day of one or two digits, and a four-digit year. The parts follow the order of the persona's locale. `impact: high`
+- [ ] No read-only date appears as numbers separated by slashes or hyphens. `impact: high`
+- [ ] Every displayed date and time is built by a formatter, in the persona's locale and time zone. No value is cut out of a machine serialization, and no date cut from a UTC timestamp reaches a screen. `impact: high`
+- [ ] Each formatter is created once and shared. No formatter is defined separately in each place that uses a formatter, or created for each row. `impact: medium`
+- [ ] Every date field is identified as a date with no time or as an exact moment. No time-zone conversion shifts a date with no time. `impact: high`
+- [ ] Times are in the persona's own time zone, not the tenant's. `impact: high`
+- [ ] A time zone is stated for every value outside the persona's time zone. A time zone is also stated when the persona's time zone is unknown. A time zone is also stated when the persona has switched time zones. `impact: high`
+- [ ] Times for events that happened in another place are shown in the time zone where each event happened. The times are labeled, with a way to convert the times. `impact: high`
+- [ ] Recent events use relative time within one week, and the absolute date after one week. The relative text comes from the platform's relative-time formatter, no relative value reaches the cutoff, and no seconds are shown. `impact: medium`
+- [ ] Every quantity of four figures or more has grouped digits, from a formatter in the persona's locale. No plain `2046` appears, and no hand-written comma regex is used. No identifier, year, version, or port is grouped. `impact: high`
+- [ ] Currency is right-aligned, with two decimal places on every value. `impact: low`
+- [ ] The currency symbol is in the column header, not in each cell. `impact: low`
+- [ ] Any converted currency is labeled in the cell that shows the converted currency. `impact: high`
+- [ ] Accounting parentheses are padded so the decimal points stay lined up. `impact: low`
+- [ ] All numbers are right-aligned, with the same precision all the way down each column. `impact: low`
+- [ ] Ranges drop the parts both ends share and carry one currency symbol at the start. Both ends of a range keep the same precision. `impact: low`
+- [ ] No range mixes levels of rounding, and a range with a large gap shows the full values. `impact: medium`
+- [ ] Read-only fields and editable fields without focus both use the clear format. Only an input with focus shows the masked numeric form, and the input switches back when focus leaves. `impact: high`
+- [ ] 12-hour or 24-hour time follows the persona's preference, and the choice does not change from screen to screen. `impact: medium`
+- [ ] Durations use unit labels (`3h 20m`), never a clock format. A duration extends to days only after the duration passes one day. `impact: medium`
+- [ ] Seconds appear only for values under a minute across a set of objects. Once seconds appear, every value in that set shows seconds. `impact: medium`
+- [ ] Alignment is uniform across read-only values and editable values on the same screen. `impact: low`
+- [ ] Open questions were asked about, not decided: week, quarter, or fiscal conventions, a duration that passes one day, and seconds outside a set of compared values. `impact: medium`

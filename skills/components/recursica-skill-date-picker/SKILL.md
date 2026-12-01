@@ -177,22 +177,22 @@ The application builds the calendar trigger (the control that opens the calendar
 
 ## Pre-flight checklist
 
-- [ ] The value is one calendar date, close enough to today that a calendar helps.
-- [ ] Dates the persona knows by heart, or dates far in the past, use a text field instead.
-- [ ] Every date picker has a visible label, set in the date picker component. The label makes sense without the headings, text, or layout around the field. A date and a time on one line are one control with one label.
-- [ ] Label placement is side by side, unless the container is too narrow.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections.
-- [ ] Each date picker without focus shows the readable format, as in `Jan 7, 2026`. The numeric format appears only while the date picker has focus, and the readable format returns when focus leaves.
-- [ ] The expected format is stated in help text, and the time zone is stated wherever the time zone matters.
-- [ ] Typing works without ever opening the calendar.
-- [ ] Only today's date is pre-filled, and only when today's date is the date being recorded.
-- [ ] Help text and error text are set through the date picker component. The error message replaces the help text and restates the rule.
-- [ ] The error state has a signal that is not color.
-- [ ] The calendar trigger has an accessible name, is a separate tab stop, and works with Enter or Space. Decorative icons are hidden from screen readers.
-- [ ] The calendar popover opens from the keyboard, and the arrow keys move between dates. Escape closes the calendar popover and returns focus to the field.
-- [ ] Focus never jumps ahead automatically between the parts of a date, and is never moved for the persona.
-- [ ] Every variant and state is one the knowledge MCP server lists for the theme. No size variant, range variant, or inline calendar is added unless the knowledge MCP server lists one for the theme.
-- [ ] No styling is set or overridden on the date picker. No container or spacer is added to change the date picker's look.
-- [ ] Every field without focus looks editable, not disabled.
-- [ ] Dates that are not editable where the dates are shown use the read-only field, not a disabled date picker.
-- [ ] Open questions were asked about, not decided: date ranges, what the calendar popover contains, whether the calendar opens on focus, the earliest and latest dates and unavailable dates, and conventions for weeks, quarters, and fiscal periods.
+- [ ] The value is one calendar date, close enough to today that a calendar helps. `impact: medium`
+- [ ] Dates the persona knows by heart, or dates far in the past, use a text field instead. `impact: medium`
+- [ ] Every date picker has a visible label, set in the date picker component. The label makes sense without the headings, text, or layout around the field. A date and a time on one line are one control with one label. `impact: high`
+- [ ] Label placement is side by side, unless the container is too narrow. `impact: low`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
+- [ ] Each date picker without focus shows the readable format, as in `Jan 7, 2026`. The numeric format appears only while the date picker has focus, and the readable format returns when focus leaves. `impact: high`
+- [ ] The expected format is stated in help text, and the time zone is stated wherever the time zone matters. `impact: high`
+- [ ] Typing works without ever opening the calendar. `impact: high`
+- [ ] Only today's date is pre-filled, and only when today's date is the date being recorded. `impact: high`
+- [ ] Help text and error text are set through the date picker component. The error message replaces the help text and restates the rule. `impact: high`
+- [ ] The error state has a signal that is not color. `impact: high`
+- [ ] The calendar trigger has an accessible name, is a separate tab stop, and works with Enter or Space. Decorative icons are hidden from screen readers. `impact: high`
+- [ ] The calendar popover opens from the keyboard, and the arrow keys move between dates. Escape closes the calendar popover and returns focus to the field. `impact: high`
+- [ ] Focus never jumps ahead automatically between the parts of a date, and is never moved for the persona. `impact: high`
+- [ ] Every variant and state is one the knowledge MCP server lists for the theme. No size variant, range variant, or inline calendar is added unless the knowledge MCP server lists one for the theme. `impact: low`
+- [ ] No styling is set or overridden on the date picker. No container or spacer is added to change the date picker's look. `impact: low`
+- [ ] Every field without focus looks editable, not disabled. `impact: medium`
+- [ ] Dates that are not editable where the dates are shown use the read-only field, not a disabled date picker. `impact: medium`
+- [ ] Open questions were asked about, not decided: date ranges, what the calendar popover contains, whether the calendar opens on focus, the earliest and latest dates and unavailable dates, and conventions for weeks, quarters, and fiscal periods. `impact: medium`

@@ -91,3 +91,12 @@ test("every checklist topic in the repository matches, apart from the logged one
   );
   assert.equal(acknowledged.length, Object.keys(KNOWN).length);
 });
+
+test("the impact tag at the end of the open-questions item is not a topic", () => {
+  assert.deepEqual(
+    namedTopics(
+      "- [ ] Open questions were asked about, not decided: progress, success, and retrying. `impact: medium`",
+    ),
+    ["progress", "success", "retrying"],
+  );
+});

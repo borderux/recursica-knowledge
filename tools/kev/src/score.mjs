@@ -2,7 +2,10 @@
 // Pure: takes the two parsed files, returns scores from 0 to 1, the counts behind them, and one
 // line of evidence per Barb finding and per lead, so every score traces to named items.
 //
-// A Barb finding is matched to Kev's item by skill slug and checklist text.
+// A Barb finding is matched to Kev's item by skill slug and checklist text. A finding that
+// copied the item's impact tag still matches, because the key leaves the tag out.
+
+import { splitImpact } from "./skill.mjs";
 
 // An unsure item is listed in Kev's report and is not cleared, but the report does not point at
 // it as likely. Half credit in the catch score. A guess, like KEV_FLAG and KEV_PASS.
@@ -13,7 +16,7 @@ export const UNSURE_CREDIT = 0.5;
 export const HOLD_MIN = 1;
 
 const norm = (s) => s.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-const key = (skill, item) => `${skill}::${norm(item)}`;
+const key = (skill, item) => `${skill}::${norm(splitImpact(item).text)}`;
 const share = (part, whole) => (whole ? part / whole : null);
 
 // The verdict Kev gave one Barb finding, and the credit each score gives that verdict.

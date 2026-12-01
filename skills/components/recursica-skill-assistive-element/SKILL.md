@@ -122,17 +122,17 @@ The assistive element helps only when the code connects the assistive element to
 
 ## Pre-flight checklist
 
-- [ ] The help text states every rule the persona needs, before the persona can break the rule.
-- [ ] A constraint with several rules is split into fragments or bullets, not written as a paragraph.
-- [ ] The error text restates the broken rule. No error text says "Invalid input".
-- [ ] The error text replaces the help text. The help text and the error text never show together.
-- [ ] The error has a signal that is not color.
-- [ ] The help text and the error text are set on the field component. Neither text shows as a separate element beside the field.
-- [ ] The assistive element's position follows the field's label placement. Every field in the form uses that one placement, as `recursica-skill-forms` requires.
-- [ ] The error is announced when the error appears, and is not announced twice.
-- [ ] A screen reader does not announce the icon, and the words of the message give the meaning.
-- [ ] The assistive element is not a tab stop, holds no control, and shows no text only on hover.
-- [ ] Focus does not move when an error appears.
-- [ ] Every type is one the theme lists, such as the help type and the error type. No third type is invented.
-- [ ] No styling is set or overridden on the assistive element. No container or spacer is added to change the assistive element's look.
-- [ ] Open questions were asked about, not decided: character and word counters, links in help text, and several errors on one field.
+- [ ] The help text states every rule the persona needs, before the persona can break the rule. `impact: medium`
+- [ ] A constraint with several rules is split into fragments or bullets, not written as a paragraph. `impact: medium`
+- [ ] The error text restates the broken rule. No error text says "Invalid input". `impact: high`
+- [ ] The error text replaces the help text. The help text and the error text never show together. `impact: low`
+- [ ] The error has a signal that is not color. `impact: high`
+- [ ] The help text and the error text are set on the field component. Neither text shows as a separate element beside the field. `impact: high`
+- [ ] The assistive element's position follows the field's label placement. Every field in the form uses that one placement, as `recursica-skill-forms` requires. `impact: medium`
+- [ ] The error is announced when the error appears, and is not announced twice. `impact: high`
+- [ ] A screen reader does not announce the icon, and the words of the message give the meaning. `impact: high`
+- [ ] The assistive element is not a tab stop, holds no control, and shows no text only on hover. `impact: high`
+- [ ] Focus does not move when an error appears. `impact: high`
+- [ ] Every type is one the theme lists, such as the help type and the error type. No third type is invented. `impact: low`
+- [ ] No styling is set or overridden on the assistive element. No container or spacer is added to change the assistive element's look. `impact: low`
+- [ ] Open questions were asked about, not decided: character and word counters, links in help text, and several errors on one field. `impact: medium`

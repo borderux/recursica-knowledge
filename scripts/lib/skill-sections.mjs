@@ -17,6 +17,60 @@ export const CHECKLIST_HEADING = "Pre-flight checklist";
  */
 export const CONFIRMED_HEADING = "### Confirmed with the user, not in the code";
 
+/**
+ * Every checklist item ends with an impact tag, a code span such as `` `impact: high` ``, after
+ * one space at the end of the item's last line. The impact says how much breaking the item hurts
+ * a persona, and a review weighs each finding by the impact. The tag is not part of the item's
+ * text: code that matches an item word for word, such as Kev's labels, reads the text without it.
+ */
+export const IMPACTS = ["high", "medium", "low"];
+/** The impact tag at the end of an item, with the space before it. */
+export const IMPACT_TAG = /\s*`impact: (high|medium|low)`\s*$/;
+
+/** An item's text without the trailing impact tag: `{ text, impact }`, impact null when untagged. */
+export function splitImpact(item) {
+  const m = item.match(IMPACT_TAG);
+  return m
+    ? { text: item.slice(0, m.index).trimEnd(), impact: m[1] }
+    : { text: item.trimEnd(), impact: null };
+}
+
+/**
+ * The items of a skill's `## Pre-flight checklist`: `{ line, text, confirmed, impact }`, with
+ * `line` 1-based. An item is a "- [ ] …" line and the indented lines that continue the item, and
+ * `text` joins the lines with single spaces. `confirmed` marks an item under CONFIRMED_HEADING.
+ * The impact tag is stripped from `text` and returned as `impact`.
+ */
+export function checklistItems(text) {
+  const head = h2s(text).find((h) => h.title === CHECKLIST_HEADING);
+  if (!head) return [];
+  const lines = text.split("\n");
+  const next = h2s(text).find((h) => h.line > head.line);
+  const end = next ? next.line - 1 : lines.length;
+  const items = [];
+  let confirmed = false;
+  let current = null;
+  for (let i = head.line; i < end; i++) {
+    const l = lines[i];
+    if (l.trimEnd() === CONFIRMED_HEADING) {
+      confirmed = true;
+      current = null;
+    } else if (/^- \[ \]\s/.test(l)) {
+      current = { line: i + 1, raw: l.replace(/^- \[ \]\s+/, "").trim(), confirmed };
+      items.push(current);
+    } else if (current && /^\s+\S/.test(l)) {
+      current.raw += " " + l.trim();
+    } else if (l.trim()) {
+      current = null;
+    }
+  }
+  return items.map(({ line, raw, confirmed: c }) => ({
+    line,
+    ...splitImpact(raw),
+    confirmed: c,
+  }));
+}
+
 /** The nine sections of a component skill, in order. */
 export const COMPONENT_ROLES = [
   {
@@ -91,4 +145,16 @@ export function sectionBody(text, role) {
   const next = heads.find((x) => x.index > h.index);
   const start = text.indexOf("\n", h.index) + 1;
   return text.slice(start, next ? next.index : text.length);
+}
+
+/**
+ * The number of checklist items whose impact was added or changed between two versions of a
+ * skill. Items are matched by their text without the impact tag, so a new impact on an unchanged
+ * item counts, and a reworded item counts as a different item.
+ */
+export function impactChanges(before, after) {
+  const was = new Map(checklistItems(before).map((i) => [i.text, i.impact]));
+  return checklistItems(after).filter(
+    (i) => was.has(i.text) && i.impact && was.get(i.text) !== i.impact,
+  ).length;
 }

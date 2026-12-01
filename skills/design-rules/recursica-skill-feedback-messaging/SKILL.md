@@ -166,21 +166,21 @@ A partial success should not reach the interface. For that reason, the channel t
 
 ## Pre-flight checklist
 
-- [ ] No confirmation appears for a normal successful action.
-- [ ] Every message about an event or condition that has not happened yet is a banner.
-- [ ] Every message about an event or condition that just happened is a toast.
-- [ ] No banner is built by hand. Where the theme has no banner component, the steps for a missing component were followed.
-- [ ] No brief success or status message is inserted into the page layout.
-- [ ] Every field-level save shows the persistent save status the forms rules require, never a toast.
-- [ ] No field-level save shows an inline message that appears and disappears.
-- [ ] No partial-success message and no list of results for each item appear. Every partial result is raised as a backend problem with how the backend groups changes.
-- [ ] Repeats of the same message are combined into one message, and no messages stack.
-- [ ] Messages never pile up. Duplicates combine, and many messages about one operation become one message. A repeating error is treated as a cause to fix.
-- [ ] The toast duration, the toast persistence and the undo time are the code library's defaults.
-- [ ] A changed duration, persistence or undo time was asked for by the user.
-- [ ] The persona can dismiss every toast.
-- [ ] A loading indicator appears only for operations that take more than about 3 seconds.
-- [ ] The submit button is the loading indicator for the submit action.
-- [ ] No blocking spinner or overlay appears on submit.
-- [ ] A long-running operation waits with no extra message by default. Any "taking longer than usual" message is deliberate, stated as non-standard, and appears no earlier than about 10 seconds.
-- [ ] Open questions were asked about, not decided: what a banner looks like and where a banner sits, the notification channel, toast titles, how long an error toast lasts, and banner versus modal.
+- [ ] No confirmation appears for a normal successful action. `impact: low`
+- [ ] Every message about an event or condition that has not happened yet is a banner. `impact: medium`
+- [ ] Every message about an event or condition that just happened is a toast. `impact: medium`
+- [ ] No banner is built by hand. Where the theme has no banner component, the steps for a missing component were followed. `impact: medium`
+- [ ] No brief success or status message is inserted into the page layout. `impact: medium`
+- [ ] Every field-level save shows the persistent save status the forms rules require, never a toast. `impact: medium`
+- [ ] No field-level save shows an inline message that appears and disappears. `impact: medium`
+- [ ] No partial-success message and no list of results for each item appear. Every partial result is raised as a backend problem with how the backend groups changes. `impact: medium`
+- [ ] Repeats of the same message are combined into one message, and no messages stack. `impact: medium`
+- [ ] Messages never pile up. Duplicates combine, and many messages about one operation become one message. A repeating error is treated as a cause to fix. `impact: medium`
+- [ ] The toast duration, the toast persistence and the undo time are the code library's defaults. `impact: medium`
+- [ ] A changed duration, persistence or undo time was asked for by the user. `impact: medium`
+- [ ] The persona can dismiss every toast. `impact: medium`
+- [ ] A loading indicator appears only for operations that take more than about 3 seconds. `impact: medium`
+- [ ] The submit button is the loading indicator for the submit action. `impact: medium`
+- [ ] No blocking spinner or overlay appears on submit. `impact: medium`
+- [ ] A long-running operation waits with no extra message by default. Any "taking longer than usual" message is deliberate, stated as non-standard, and appears no earlier than about 10 seconds. `impact: low`
+- [ ] Open questions were asked about, not decided: what a banner looks like and where a banner sits, the notification channel, toast titles, how long an error toast lasts, and banner versus modal. `impact: medium`

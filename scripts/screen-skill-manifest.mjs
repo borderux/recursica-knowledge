@@ -27,7 +27,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { IF_USED_HEADING, LOAD_HEADING } from "./lib/skill-sections.mjs";
+import { IF_USED_HEADING, LOAD_HEADING, checklistItems } from "./lib/skill-sections.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKILLS = path.join(ROOT, "skills");
@@ -471,8 +471,7 @@ function selfCheck() {
       const p = path.join(dir, slug, "SKILL.md");
       if (!fs.existsSync(p)) continue;
       const text = fs.readFileSync(p, "utf8");
-      const checklist = section(text, "Pre-flight checklist");
-      const n = checklist ? (checklist.match(/^- \[ \]/gm) ?? []).length : 0;
+      const n = checklistItems(text).length;
       if (n === 0) problems.push(`${category}/${slug}: no pre-flight checklist items`);
       items += n;
 

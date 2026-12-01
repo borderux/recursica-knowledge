@@ -176,31 +176,31 @@ A menu that opens on hover fails in all three places at once.
 
 ## Pre-flight checklist
 
-- [ ] The menu holds more than one action, and no primary action is hidden in the menu.
-- [ ] The menu is not used as navigation.
-- [ ] No navigation item that does not fit the space is moved into a menu.
-- [ ] The list of menu items is short enough to scan.
-- [ ] A long list of menu items is regrouped or cut instead of left to scroll.
-- [ ] The trigger is a button. An icon-only trigger has both a tooltip and an accessible name that names the object.
-- [ ] An action item's label is a verb and an object. A navigation item's label is the object alone.
-- [ ] Supporting text appears only where the label is unclear.
-- [ ] Supporting text sits in the menu item's supporting text, not in a separate element.
-- [ ] Each divider separates two groups of related menu items, and no divider is decorative.
-- [ ] Every destructive item states the consequence in words.
-- [ ] Menu items the persona has no permission for are hidden, not disabled.
-- [ ] The trigger announces that the trigger opens a menu, and whether the menu is open.
-- [ ] The code marks the selected menu item as selected, not only a visual mark such as a checkmark.
-- [ ] Icon-only menu items have accessible names, and dividers are not announced.
-- [ ] Every unavailable menu item is perceivable and announced as disabled, or is not shown.
-- [ ] **The menu does not open on hover.** The menu opens on a click, Enter, or Space.
-- [ ] Focus moves into the menu when the menu opens.
-- [ ] Focus returns to the trigger on every way of closing the menu.
-- [ ] The arrow keys, Escape, Enter, Space, Home, and End all work.
-- [ ] The whole menu is one tab stop, not many.
-- [ ] In a long menu, the focused menu item scrolls into view.
-- [ ] No trigger appears only on hover, and the focus ring is intact.
-- [ ] Every variant, size, placement, and state is one the theme's UI kit lists, and no variant or option is invented.
-- [ ] No submenu is built unless the theme has a submenu.
-- [ ] No styling is set or overridden on the menu.
-- [ ] No container or spacer is added to change the menu's look.
-- [ ] Open questions were asked about, not decided: submenus, menus with multi-select, custom content inside a menu item, how the disabled state is set, the number of items at which a menu is too long, where the menu appears relative to the trigger, right-click context menus, and whether a menu item may be a link.
+- [ ] The menu holds more than one action, and no primary action is hidden in the menu. `impact: medium`
+- [ ] The menu is not used as navigation. `impact: medium`
+- [ ] No navigation item that does not fit the space is moved into a menu. `impact: medium`
+- [ ] The list of menu items is short enough to scan. `impact: medium`
+- [ ] A long list of menu items is regrouped or cut instead of left to scroll. `impact: medium`
+- [ ] The trigger is a button. An icon-only trigger has both a tooltip and an accessible name that names the object. `impact: high`
+- [ ] An action item's label is a verb and an object. A navigation item's label is the object alone. `impact: medium`
+- [ ] Supporting text appears only where the label is unclear. `impact: low`
+- [ ] Supporting text sits in the menu item's supporting text, not in a separate element. `impact: high`
+- [ ] Each divider separates two groups of related menu items, and no divider is decorative. `impact: low`
+- [ ] Every destructive item states the consequence in words. `impact: high`
+- [ ] Menu items the persona has no permission for are hidden, not disabled. `impact: medium`
+- [ ] The trigger announces that the trigger opens a menu, and whether the menu is open. `impact: high`
+- [ ] The code marks the selected menu item as selected, not only a visual mark such as a checkmark. `impact: high`
+- [ ] Icon-only menu items have accessible names, and dividers are not announced. `impact: high`
+- [ ] Every unavailable menu item is perceivable and announced as disabled, or is not shown. `impact: high`
+- [ ] **The menu does not open on hover.** The menu opens on a click, Enter, or Space. `impact: high`
+- [ ] Focus moves into the menu when the menu opens. `impact: high`
+- [ ] Focus returns to the trigger on every way of closing the menu. `impact: high`
+- [ ] The arrow keys, Escape, Enter, Space, Home, and End all work. `impact: high`
+- [ ] The whole menu is one tab stop, not many. `impact: medium`
+- [ ] In a long menu, the focused menu item scrolls into view. `impact: high`
+- [ ] No trigger appears only on hover, and the focus ring is intact. `impact: high`
+- [ ] Every variant, size, placement, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
+- [ ] No submenu is built unless the theme has a submenu. `impact: medium`
+- [ ] No styling is set or overridden on the menu. `impact: low`
+- [ ] No container or spacer is added to change the menu's look. `impact: low`
+- [ ] Open questions were asked about, not decided: submenus, menus with multi-select, custom content inside a menu item, how the disabled state is set, the number of items at which a menu is too long, where the menu appears relative to the trigger, right-click context menus, and whether a menu item may be a link. `impact: medium`

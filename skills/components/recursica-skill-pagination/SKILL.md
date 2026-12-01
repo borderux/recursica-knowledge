@@ -149,23 +149,23 @@ The theme also sets the focus ring and the area that responds to a click or a ta
 
 ## Pre-flight checklist
 
-- [ ] The table is an inset table. Full-size tables use infinite scroll instead.
-- [ ] The choice between scrolling and paginating matches every other screen in the application.
-- [ ] The pagination controls sit in the table's fixed footer, and the table does not scroll.
-- [ ] A long list of page numbers uses the theme's ellipsis. The controls never shrink or scroll.
-- [ ] The table sets the number of table rows, five or ten, not the pagination.
-- [ ] The footer has no rows-per-page select and no results readout, unless the theme has the control. A requirement for either one was flagged as a gap.
-- [ ] No pagination controls are shown when the table has only one page.
-- [ ] Every page number is a link with a real `href`. The current page stays the same after a reload and after the back button.
-- [ ] The pagination controls are a named navigation region, marked up as a list.
-- [ ] The current page is marked as current in code, not only by the current-page style.
-- [ ] Every control has a name that says where the control goes. The previous and next controls have tooltips as well as names.
-- [ ] A page change is announced politely, names the new page, and says that new table rows arrived.
-- [ ] A disabled Previous or Next button is marked disabled in code, not only shown in gray.
-- [ ] On the first and last page, a Previous or Next link is left out. A Previous or Next button is disabled instead. Every table handles both the same way.
-- [ ] Every control is a tab stop in on-screen order. After a page change, focus stays on the pagination control the persona activated.
-- [ ] The pagination component has no custom key handling.
-- [ ] Changing pages did not change the default sort, and each total says what the total covers.
-- [ ] Every variant, state and control is one the theme's UI kit lists. No variant, state, first-page or last-page control, or ellipsis is invented.
-- [ ] No styling is set or overridden on the pagination. No container or spacer is added to change the pagination's look.
-- [ ] Open questions were asked about, not decided: first-page and last-page controls, rows per page, a results readout, where pagination sits in the footer, and error states between pages.
+- [ ] The table is an inset table. Full-size tables use infinite scroll instead. `impact: medium`
+- [ ] The choice between scrolling and paginating matches every other screen in the application. `impact: medium`
+- [ ] The pagination controls sit in the table's fixed footer, and the table does not scroll. `impact: medium`
+- [ ] A long list of page numbers uses the theme's ellipsis. The controls never shrink or scroll. `impact: medium`
+- [ ] The table sets the number of table rows, five or ten, not the pagination. `impact: low`
+- [ ] The footer has no rows-per-page select and no results readout, unless the theme has the control. A requirement for either one was flagged as a gap. `impact: low`
+- [ ] No pagination controls are shown when the table has only one page. `impact: low`
+- [ ] Every page number is a link with a real `href`. The current page stays the same after a reload and after the back button. `impact: medium`
+- [ ] The pagination controls are a named navigation region, marked up as a list. `impact: medium`
+- [ ] The current page is marked as current in code, not only by the current-page style. `impact: high`
+- [ ] Every control has a name that says where the control goes. The previous and next controls have tooltips as well as names. `impact: high`
+- [ ] A page change is announced politely, names the new page, and says that new table rows arrived. `impact: high`
+- [ ] A disabled Previous or Next button is marked disabled in code, not only shown in gray. `impact: high`
+- [ ] On the first and last page, a Previous or Next link is left out. A Previous or Next button is disabled instead. Every table handles both the same way. `impact: medium`
+- [ ] Every control is a tab stop in on-screen order. After a page change, focus stays on the pagination control the persona activated. `impact: high`
+- [ ] The pagination component has no custom key handling. `impact: medium`
+- [ ] Changing pages did not change the default sort, and each total says what the total covers. `impact: high`
+- [ ] Every variant, state and control is one the theme's UI kit lists. No variant, state, first-page or last-page control, or ellipsis is invented. `impact: low`
+- [ ] No styling is set or overridden on the pagination. No container or spacer is added to change the pagination's look. `impact: low`
+- [ ] Open questions were asked about, not decided: first-page and last-page controls, rows per page, a results readout, where pagination sits in the footer, and error states between pages. `impact: medium`

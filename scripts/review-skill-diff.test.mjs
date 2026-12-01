@@ -98,3 +98,15 @@ test("frontmatter and heading changes are flagged", () => {
     ),
   );
 });
+
+test("an impact added or changed is flagged once, not as a lost code span", () => {
+  const list = (a, b) =>
+    `## Pre-flight checklist\n\n- [ ] One \`badge\`. \`impact: ${a}\`\n- [ ] Two. \`impact: ${b}\``;
+  const untagged = "## Pre-flight checklist\n\n- [ ] One `badge`.\n- [ ] Two.";
+  assert.deepEqual(messages(untagged, list("high", "low")), [
+    "warn: impact added or changed on 2 checklist items — the impact weighs each review finding",
+  ]);
+  assert.deepEqual(messages(list("high", "low"), list("medium", "low")), [
+    "warn: impact added or changed on 1 checklist item — the impact weighs each review finding",
+  ]);
+});

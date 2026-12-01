@@ -144,17 +144,17 @@ A persona using a screen reader can use a field only when the field has a label.
 
 ## Pre-flight checklist
 
-- [ ] Every form control and every group of form controls has a real label. The label is given to the field component or the group component.
-- [ ] Each label's placement matches the field's placement, and labels sit beside fields unless the form's container is too narrow.
-- [ ] Every label in a form uses the same placement at each breakpoint. No form mixes placements between fields or form sections. No field's width or height changes the placement of the field's label.
-- [ ] Each label names what the field holds and makes sense when read alone.
-- [ ] Each label uses active verbs and has no colon at the end.
-- [ ] Each form marks only the exception, the required fields or the optional fields, never both.
-- [ ] The form is not cluttered with asterisks. Where one signal applies across the form, the form states the signal once.
-- [ ] The required state and the optional state are available in code, not shown only by the visual marker.
-- [ ] No label is visually hidden, and no label has rules or instructions crammed into the label.
-- [ ] A compound control has one label, and no group label is used as an item label.
-- [ ] Clicking a label moves focus to the label's control.
-- [ ] Any edit icon on a label is a separate tab stop with a separate accessible name.
-- [ ] No styling is set or overridden on the label. No container or spacer is added to change the label's look.
-- [ ] Open questions were asked about, not decided: the edit control on a label, the form-wide signal for required fields, showing the required indicator with the optional text in one application, truncating a label, and when to use the smaller size.
+- [ ] Every form control and every group of form controls has a real label. The label is given to the field component or the group component. `impact: high`
+- [ ] Each label's placement matches the field's placement, and labels sit beside fields unless the form's container is too narrow. `impact: low`
+- [ ] Every label in a form uses the same placement at each breakpoint. No form mixes placements between fields or form sections. No field's width or height changes the placement of the field's label. `impact: medium`
+- [ ] Each label names what the field holds and makes sense when read alone. `impact: medium`
+- [ ] Each label uses active verbs and has no colon at the end. `impact: low`
+- [ ] Each form marks only the exception, the required fields or the optional fields, never both. `impact: low`
+- [ ] The form is not cluttered with asterisks. Where one signal applies across the form, the form states the signal once. `impact: low`
+- [ ] The required state and the optional state are available in code, not shown only by the visual marker. `impact: high`
+- [ ] No label is visually hidden, and no label has rules or instructions crammed into the label. `impact: high`
+- [ ] A compound control has one label, and no group label is used as an item label. `impact: medium`
+- [ ] Clicking a label moves focus to the label's control. `impact: high`
+- [ ] Any edit icon on a label is a separate tab stop with a separate accessible name. `impact: high`
+- [ ] No styling is set or overridden on the label. No container or spacer is added to change the label's look. `impact: low`
+- [ ] Open questions were asked about, not decided: the edit control on a label, the form-wide signal for required fields, showing the required indicator with the optional text in one application, truncating a label, and when to use the smaller size. `impact: medium`

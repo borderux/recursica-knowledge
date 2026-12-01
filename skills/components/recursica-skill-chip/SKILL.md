@@ -137,20 +137,20 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 
 ## Pre-flight checklist
 
-- [ ] Every chip in a group holds the same type of value, with no mixed types in one table cell.
-- [ ] Chips show a field that could hold more than one value. A value that is only ever single, and that the persona cannot act on, is a badge.
-- [ ] No status, and no error condition, is shown as a chip.
-- [ ] A required chip group's validation error appears in the assistive element below the chip group.
-- [ ] No chip reports the chip group's validation error.
-- [ ] Each chip group holds about 7 ± 2 options, judged by label length, and has one behavior: selectable or removable, never both.
-- [ ] Only chips with values the persona added can be removed.
-- [ ] Every chip label is a noun of one or two words.
-- [ ] Each chip group has an accessible name, and each chip announces the chip's label and whether the chip is selected.
-- [ ] The selected state does not depend on color alone.
-- [ ] Every close control's accessible name includes the value the close control removes, and every removal is announced.
-- [ ] Every chip and every close control works from the keyboard, and nothing in the chip group depends on hover.
-- [ ] Focus moves on purpose after a chip is removed.
-- [ ] Every chip uses only the states and variants the theme lists, and no chip is set to the error state.
-- [ ] No styling is set or overridden on the chip.
-- [ ] No container or spacer is added to change the chip's look.
-- [ ] Open questions were asked about, not decided: whether a chip may be disabled, overflow, select-all or clear-all, and a chip that opens a menu.
+- [ ] Every chip in a group holds the same type of value, with no mixed types in one table cell. `impact: medium`
+- [ ] Chips show a field that could hold more than one value. A value that is only ever single, and that the persona cannot act on, is a badge. `impact: medium`
+- [ ] No status, and no error condition, is shown as a chip. `impact: medium`
+- [ ] A required chip group's validation error appears in the assistive element below the chip group. `impact: medium`
+- [ ] No chip reports the chip group's validation error. `impact: medium`
+- [ ] Each chip group holds about 7 ± 2 options, judged by label length, and has one behavior: selectable or removable, never both. `impact: medium`
+- [ ] Only chips with values the persona added can be removed. `impact: high`
+- [ ] Every chip label is a noun of one or two words. `impact: low`
+- [ ] Each chip group has an accessible name, and each chip announces the chip's label and whether the chip is selected. `impact: high`
+- [ ] The selected state does not depend on color alone. `impact: high`
+- [ ] Every close control's accessible name includes the value the close control removes, and every removal is announced. `impact: high`
+- [ ] Every chip and every close control works from the keyboard, and nothing in the chip group depends on hover. `impact: high`
+- [ ] Focus moves on purpose after a chip is removed. `impact: high`
+- [ ] Every chip uses only the states and variants the theme lists, and no chip is set to the error state. `impact: low`
+- [ ] No styling is set or overridden on the chip. `impact: low`
+- [ ] No container or spacer is added to change the chip's look. `impact: low`
+- [ ] Open questions were asked about, not decided: whether a chip may be disabled, overflow, select-all or clear-all, and a chip that opens a menu. `impact: medium`

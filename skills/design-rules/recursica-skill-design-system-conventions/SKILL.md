@@ -214,18 +214,18 @@ If one use of the control causes more than one change of state, the control is h
 
 ## Pre-flight checklist
 
-- [ ] Each behavior works one way across the whole application. A requirement for a second way was raised with the user and was not built.
-- [ ] Every setting that few personas need has a real entry point that is not promoted. All three conditions for hiding the setting hold. The house default is a deliberate choice. Only a minority of personas need the setting. No task requires the setting.
-- [ ] Every hidden control can be reached by keyboard and by assistive technology. Where a hidden control works by a drag or a long-press, a second way to use the control exists. The second way is not a drag.
-- [ ] No meaning relies on one channel alone. Each meaning has a second channel.
-- [ ] Every component meets the accessibility baseline. The focus ring is never hidden, and looks different from hover and from any selected state.
-- [ ] Nothing the persona needs appears only on hover, and the tab order follows the visual order.
-- [ ] A form control's help text, error text and rule text are set on the control's component. The required state is set in code, not by an asterisk alone.
-- [ ] Focus is never moved for the persona except where a component skill says when to move focus. Icons that are controls have an accessible name, and decorative icons are hidden from screen readers.
-- [ ] No workaround, such as an overflow menu or a scroll area inside the page, hides a broken structure. Where a limit cannot be changed, a reason is provided.
-- [ ] Every region has one of three treatments. No container is the default. A region with no peers that needs a separate background has a container with a layer. A card for each object separates peers that pass the card tests.
-- [ ] Repeating objects are shown in a table, with two exceptions. The first exception is a small, finite set where each object has a graphic. The second exception is the aesthetic exception, used with a reason provided.
-- [ ] No form, form section, or form control sits inside a card.
-- [ ] Where a topic skill covers a decision, the topic skill's rule is followed, not the general convention in this skill.
-- [ ] No control both navigates and does a second action. One use of each control causes one change of state.
-- [ ] No new convention that repeats across pages, panels, modals or other regions was added without the user's decision.
+- [ ] Each behavior works one way across the whole application. A requirement for a second way was raised with the user and was not built. `impact: high`
+- [ ] Every setting that few personas need has a real entry point that is not promoted. All three conditions for hiding the setting hold. The house default is a deliberate choice. Only a minority of personas need the setting. No task requires the setting. `impact: medium`
+- [ ] Every hidden control can be reached by keyboard and by assistive technology. Where a hidden control works by a drag or a long-press, a second way to use the control exists. The second way is not a drag. `impact: high`
+- [ ] No meaning relies on one channel alone. Each meaning has a second channel. `impact: high`
+- [ ] Every component meets the accessibility baseline. The focus ring is never hidden, and looks different from hover and from any selected state. `impact: high`
+- [ ] Nothing the persona needs appears only on hover, and the tab order follows the visual order. `impact: high`
+- [ ] A form control's help text, error text and rule text are set on the control's component. The required state is set in code, not by an asterisk alone. `impact: high`
+- [ ] Focus is never moved for the persona except where a component skill says when to move focus. Icons that are controls have an accessible name, and decorative icons are hidden from screen readers. `impact: high`
+- [ ] No workaround, such as an overflow menu or a scroll area inside the page, hides a broken structure. Where a limit cannot be changed, a reason is provided. `impact: medium`
+- [ ] Every region has one of three treatments. No container is the default. A region with no peers that needs a separate background has a container with a layer. A card for each object separates peers that pass the card tests. `impact: low`
+- [ ] Repeating objects are shown in a table, with two exceptions. The first exception is a small, finite set where each object has a graphic. The second exception is the aesthetic exception, used with a reason provided. `impact: medium`
+- [ ] No form, form section, or form control sits inside a card. `impact: low`
+- [ ] Where a topic skill covers a decision, the topic skill's rule is followed, not the general convention in this skill. `impact: medium`
+- [ ] No control both navigates and does a second action. One use of each control causes one change of state. `impact: medium`
+- [ ] No new convention that repeats across pages, panels, modals or other regions was added without the user's decision. `impact: medium`

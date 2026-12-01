@@ -146,19 +146,19 @@ Never set or override how the label connects to the input or how keys work insid
 
 ## Pre-flight checklist
 
-- [ ] The value cannot come from a fixed list of options.
-- [ ] The text field has a visible label, and the label makes sense without the context around the field.
-- [ ] Label placement is side by side, unless the form's container is too narrow.
-- [ ] Label placement is set explicitly to the side-by-side option, unless the form's container is too narrow. A field with no label placement set shows the label above the field, not the house default. The setting uses the name the code uses, looked up with `component_api`.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections.
-- [ ] The placeholder text holds no required information.
-- [ ] The assistive text states the field's rule. On error, an error message that restates the rule replaces the assistive text.
-- [ ] The error state shows an icon or the message text, as well as color.
-- [ ] Every clickable icon inside the field has an accessible name, and every decorative icon is hidden from screen readers.
-- [ ] Every label placement, state and size is one the theme's UI kit lists, and no variant or option is invented. No size is set unless the theme's UI kit lists a size variant.
-- [ ] No styling is set or overridden on the text field.
-- [ ] No container or spacer is added to change the text field's look.
-- [ ] Every unfocused field looks editable.
-- [ ] A value nobody can edit uses the read-only field.
-- [ ] Multi-line text uses a textarea, and a quantity uses a number input.
-- [ ] Open questions were asked about, not decided: character or word counters, a clear or reset control inside the field, and password fields.
+- [ ] The value cannot come from a fixed list of options. `impact: medium`
+- [ ] The text field has a visible label, and the label makes sense without the context around the field. `impact: high`
+- [ ] Label placement is side by side, unless the form's container is too narrow. `impact: low`
+- [ ] Label placement is set explicitly to the side-by-side option, unless the form's container is too narrow. A field with no label placement set shows the label above the field, not the house default. The setting uses the name the code uses, looked up with `component_api`. `impact: low`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
+- [ ] The placeholder text holds no required information. `impact: high`
+- [ ] The assistive text states the field's rule. On error, an error message that restates the rule replaces the assistive text. `impact: medium`
+- [ ] The error state shows an icon or the message text, as well as color. `impact: high`
+- [ ] Every clickable icon inside the field has an accessible name, and every decorative icon is hidden from screen readers. `impact: high`
+- [ ] Every label placement, state and size is one the theme's UI kit lists, and no variant or option is invented. No size is set unless the theme's UI kit lists a size variant. `impact: low`
+- [ ] No styling is set or overridden on the text field. `impact: low`
+- [ ] No container or spacer is added to change the text field's look. `impact: low`
+- [ ] Every unfocused field looks editable. `impact: medium`
+- [ ] A value nobody can edit uses the read-only field. `impact: medium`
+- [ ] Multi-line text uses a textarea, and a quantity uses a number input. `impact: medium`
+- [ ] Open questions were asked about, not decided: character or word counters, a clear or reset control inside the field, and password fields. `impact: medium`

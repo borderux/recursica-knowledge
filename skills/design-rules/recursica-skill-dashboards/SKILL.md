@@ -230,29 +230,29 @@ The whole screen must not shift.
 
 Check every item before treating a dashboard as done.
 
-- [ ] The screen passes the workbench test. A screen where the persona does work is not called a dashboard.
-- [ ] The application is large enough to justify having a dashboard at all.
-- [ ] The team can say what matters on the dashboard. No element on the dashboard is there to cover for not knowing what matters.
-- [ ] The dashboard answers "what needs attention right now", and does not announce that nothing needs attention.
-- [ ] Each status shows the status's threshold and trend, not only the current state.
-- [ ] The dashboard has at most four charts. The dashboard never has more than eight items.
-- [ ] Each item sits in a container with a layer. Cards appear only for a set of items that passes the card tests.
-- [ ] Simple metrics are shown as numbers in larger type, not as charts that repeat the numbers.
-- [ ] The layout is fixed and has a real hierarchy. The layout is not a grid made only of equally weighted cards.
-- [ ] Content runs from broad to detailed, and no essential content sits below the fold.
-- [ ] The dashboard has no full data table. Rollups with a way to click through to the detail replace the full table.
-- [ ] The dashboard has one or two calls to action in total.
-- [ ] Each item has zero or one interactive element.
-- [ ] The dashboard has no filtering, sorting, or view controls.
-- [ ] The navigation is not rebuilt out of cards.
-- [ ] The dashboard has no AI summary widget.
-- [ ] Every object sits in the same place on every visit. No content on the dashboard rearranges itself.
-- [ ] The dashboard is not configurable by default.
-- [ ] Where the dashboard is configurable, the entry point is not advertised, and each persona's individual arrangement is kept.
-- [ ] The dashboard is not empty on first run.
-- [ ] An onboarding element appears only when the requirements call for one, and the persona can dismiss the element.
-- [ ] The dashboard says how up to date the data is, for each part where the refresh schedules differ.
-- [ ] No unrelated data, and no data on different scales, is placed side by side.
-- [ ] The dashboard has a maximum width, and the screen has no inner scrolling area of any kind.
-- [ ] The user confirmed which screen sizes the application supports. Each supported smaller viewport gets an adapted design, not a squeezed version of the desktop design.
-- [ ] Open questions were asked about, not decided: the main position when nothing needs attention, calls to action for several roles, the dashboard's place in the navigation, and loading behavior.
+- [ ] The screen passes the workbench test. A screen where the persona does work is not called a dashboard. `impact: medium`
+- [ ] The application is large enough to justify having a dashboard at all. `impact: medium`
+- [ ] The team can say what matters on the dashboard. No element on the dashboard is there to cover for not knowing what matters. `impact: medium`
+- [ ] The dashboard answers "what needs attention right now", and does not announce that nothing needs attention. `impact: medium`
+- [ ] Each status shows the status's threshold and trend, not only the current state. `impact: medium`
+- [ ] The dashboard has at most four charts. The dashboard never has more than eight items. `impact: medium`
+- [ ] Each item sits in a container with a layer. Cards appear only for a set of items that passes the card tests. `impact: low`
+- [ ] Simple metrics are shown as numbers in larger type, not as charts that repeat the numbers. `impact: low`
+- [ ] The layout is fixed and has a real hierarchy. The layout is not a grid made only of equally weighted cards. `impact: medium`
+- [ ] Content runs from broad to detailed, and no essential content sits below the fold. `impact: medium`
+- [ ] The dashboard has no full data table. Rollups with a way to click through to the detail replace the full table. `impact: medium`
+- [ ] The dashboard has one or two calls to action in total. `impact: medium`
+- [ ] Each item has zero or one interactive element. `impact: medium`
+- [ ] The dashboard has no filtering, sorting, or view controls. `impact: medium`
+- [ ] The navigation is not rebuilt out of cards. `impact: low`
+- [ ] The dashboard has no AI summary widget. `impact: low`
+- [ ] Every object sits in the same place on every visit. No content on the dashboard rearranges itself. `impact: medium`
+- [ ] The dashboard is not configurable by default. `impact: medium`
+- [ ] Where the dashboard is configurable, the entry point is not advertised, and each persona's individual arrangement is kept. `impact: medium`
+- [ ] The dashboard is not empty on first run. `impact: medium`
+- [ ] An onboarding element appears only when the requirements call for one, and the persona can dismiss the element. `impact: medium`
+- [ ] The dashboard says how up to date the data is, for each part where the refresh schedules differ. `impact: high`
+- [ ] No unrelated data, and no data on different scales, is placed side by side. `impact: medium`
+- [ ] The dashboard has a maximum width, and the screen has no inner scrolling area of any kind. `impact: medium`
+- [ ] The user confirmed which screen sizes the application supports. Each supported smaller viewport gets an adapted design, not a squeezed version of the desktop design. `impact: medium`
+- [ ] Open questions were asked about, not decided: the main position when nothing needs attention, calls to action for several roles, the dashboard's place in the navigation, and loading behavior. `impact: medium`

@@ -20,8 +20,10 @@ import {
   checkAll,
   checkLoadLinks,
   checkConfirmedList,
+  checkImpacts,
   COMPONENT_ROLES,
 } from "./check-skill-structure.mjs";
+import { checklistItems, splitImpact } from "./lib/skill-sections.mjs";
 
 const fm = (body) => `---\n${body}\n---\n\n# X\n`;
 const component = (sections) =>
@@ -284,4 +286,90 @@ test("confirmed sub-list: another sub-heading in the checklist is refused", () =
 test("confirmed sub-list: the heading inside a code block is not a heading", () => {
   const text = `## Rules\n\n\`\`\`\n${CONFIRMED}\n\`\`\`\n\n${withChecklist("")}`;
   assert.deepEqual(messages(text), []);
+});
+
+/** A checklist holding `items`, each a raw item line or lines, under `## Pre-flight checklist`. */
+const checklistOf = (...items) =>
+  `## Rules\n\nText.\n\n## Pre-flight checklist\n\nCheck every item.\n\n${items.join("\n")}\n\n## After\n\nText.\n`;
+const impactMessages = (text) => checkImpacts(text).map((p) => p.message);
+
+test("impact: an item tagged at the end of its last line passes, the confirmed sub-list included", () => {
+  const text = checklistOf(
+    "- [ ] Each badge shows a status. `impact: medium`",
+    "- [ ] No badge is clickable,\n  even in a table row. `impact: high`",
+    `\n${CONFIRMED}\n`,
+    "- [ ] The user confirmed the object map. `impact: low`",
+  );
+  assert.deepEqual(impactMessages(text), []);
+});
+
+test("impact: an item with no tag is refused, on the item's last line", () => {
+  const problems = checkImpacts(
+    checklistOf("- [ ] Each badge shows a status. `impact: low`", "- [ ] No badge is clickable,\n  even in a row."),
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0].message, /has no impact/);
+  assert.equal(problems[0].line, 11);
+});
+
+test("impact: two tags, an unknown value, and a tag before the end are refused", () => {
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge. `impact: low` `impact: high`")).join("\n"),
+    /2 impact tags/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge. `impact: critical`")).join("\n"),
+    /unknown impact `impact: critical`/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge. `Impact: High`")).join("\n"),
+    /unknown impact/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge `impact: low` per row.")).join("\n"),
+    /not the last thing/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge `impact: low`\n  per row.")).join("\n"),
+    /not the last thing/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge.  `impact: low`")).join("\n"),
+    /not the last thing/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge.`impact: low`")).join("\n"),
+    /not the last thing/,
+  );
+});
+
+test("impact: a list outside the checklist needs no tag", () => {
+  const text = `## Rules\n\n- [ ] A task list in the rules.\n\n${checklistOf("- [ ] One badge. `impact: low`")}`;
+  assert.deepEqual(impactMessages(text), []);
+});
+
+test("impact: the parser strips the tag from the text and returns the impact", () => {
+  const text = checklistOf(
+    "- [ ] Each badge shows a status. `impact: medium`",
+    "- [ ] No badge is clickable,\n  even in a table row. `impact: high`",
+    `\n${CONFIRMED}\n`,
+    "- [ ] The user confirmed the object map. `impact: low`",
+  );
+  assert.deepEqual(
+    checklistItems(text).map(({ text: t, impact, confirmed }) => [t, impact, confirmed]),
+    [
+      ["Each badge shows a status.", "medium", false],
+      ["No badge is clickable, even in a table row.", "high", false],
+      ["The user confirmed the object map.", "low", true],
+    ],
+  );
+  assert.deepEqual(splitImpact("A `code` span stays. `impact: low`"), {
+    text: "A `code` span stays.",
+    impact: "low",
+  });
+  assert.deepEqual(splitImpact("No tag here."), { text: "No tag here.", impact: null });
+  assert.deepEqual(splitImpact("A tag `impact: low` in the middle."), {
+    text: "A tag `impact: low` in the middle.",
+    impact: null,
+  });
 });

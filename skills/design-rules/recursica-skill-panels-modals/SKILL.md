@@ -217,33 +217,33 @@ A panel exists to sit beside the page the panel depends on. On a screen too narr
 
 ## Pre-flight checklist
 
-- [ ] The choice of page, panel, or modal for each task follows from mode and context. The choice does not follow from how hard or how big the task is.
-- [ ] Every modal exists because the persona must interact or decide in the modal before continuing.
-- [ ] The work in every panel depends on the page beside the panel, or the page depends on the panel's work.
-- [ ] No form that adds to or edits a collection on the page sits inline beside the collection. Each short form opens in a modal or panel, so that closing the modal or panel confirms the list changed. Each long form opens on a separate page.
-- [ ] No panel scrolls horizontally, under any circumstances.
-- [ ] No content in a panel causes scrolling up and down. Content that caused scrolling is on a page.
-- [ ] Every panel is flush against the left or right edge of the viewport. Every panel runs full height, from top to bottom.
-- [ ] Panels are open on only one side at a time, and stacked panels all share that side.
-- [ ] Any top or bottom panel was confirmed with the user, since no top or bottom panel has a design.
-- [ ] No task that needs the page's context has moved to a page only because the task is hard.
-- [ ] Where work moved to a page, the context the work needs is repeated on that page.
-- [ ] No modal opens another modal on top of the first modal, and no two scrims are ever visible at once.
-- [ ] Any reused confirmation modal replaces the modal that was open, instead of stacking on the open modal.
-- [ ] No panel is nested inside a panel. Any second panel stacks fully over the first panel, and closing the second panel shows the first panel again.
-- [ ] Panels stack only where the work drills down, not by default. Any stack of more than two panels was confirmed with the user.
-- [ ] Every form in a panel uses stacked label placement for every field in the form.
-- [ ] No panel holds a table. Repeated content in a panel is shown as groups of stacked fields.
-- [ ] Secondary material sits in a second tab, not below the main content.
-- [ ] Nothing that has already happened is shown in a pending or toned-down style.
-- [ ] Closing a panel with unsaved form data asks before throwing the data away. Closing a panel the persona has not touched does not ask.
-- [ ] Every panel and modal has an address whenever possible, with no history entry. A confirmation modal has no address.
-- [ ] Panels close on a route change, except where the navigation exists only to open another panel or modal.
-- [ ] Below the tablet breakpoint, every panel opens as a page.
-- [ ] Below the tablet breakpoint, no panel opens as a narrower panel or a full-screen overlay styled as a panel.
-- [ ] Modals where the persona does work become pages below the tablet breakpoint, and confirmation modals stay modals.
-- [ ] Below desktop size, no pattern native to iOS or Android takes the place of a panel or modal. A sheet is one such pattern.
-- [ ] No shader, scrim, or tint is drawn behind any open panel, and the code library's default overlay is overridden.
-- [ ] Every drawer is treated as a panel, and no permanent sidebar is called a drawer.
-- [ ] Every modal traps focus. No panel is modal or traps focus, and the page behind a panel stays reachable by keyboard.
-- [ ] Open questions were asked about, not decided: the scrolling limit in numbers, what a top or bottom panel looks like, and whether a panel's width depends on the panel's side.
+- [ ] The choice of page, panel, or modal for each task follows from mode and context. The choice does not follow from how hard or how big the task is. `impact: medium`
+- [ ] Every modal exists because the persona must interact or decide in the modal before continuing. `impact: medium`
+- [ ] The work in every panel depends on the page beside the panel, or the page depends on the panel's work. `impact: medium`
+- [ ] No form that adds to or edits a collection on the page sits inline beside the collection. Each short form opens in a modal or panel, so that closing the modal or panel confirms the list changed. Each long form opens on a separate page. `impact: medium`
+- [ ] No panel scrolls horizontally, under any circumstances. `impact: medium`
+- [ ] No content in a panel causes scrolling up and down. Content that caused scrolling is on a page. `impact: medium`
+- [ ] Every panel is flush against the left or right edge of the viewport. Every panel runs full height, from top to bottom. `impact: low`
+- [ ] Panels are open on only one side at a time, and stacked panels all share that side. `impact: low`
+- [ ] Any top or bottom panel was confirmed with the user, since no top or bottom panel has a design. `impact: medium`
+- [ ] No task that needs the page's context has moved to a page only because the task is hard. `impact: medium`
+- [ ] Where work moved to a page, the context the work needs is repeated on that page. `impact: medium`
+- [ ] No modal opens another modal on top of the first modal, and no two scrims are ever visible at once. `impact: medium`
+- [ ] Any reused confirmation modal replaces the modal that was open, instead of stacking on the open modal. `impact: medium`
+- [ ] No panel is nested inside a panel. Any second panel stacks fully over the first panel, and closing the second panel shows the first panel again. `impact: medium`
+- [ ] Panels stack only where the work drills down, not by default. Any stack of more than two panels was confirmed with the user. `impact: medium`
+- [ ] Every form in a panel uses stacked label placement for every field in the form. `impact: low`
+- [ ] No panel holds a table. Repeated content in a panel is shown as groups of stacked fields. `impact: medium`
+- [ ] Secondary material sits in a second tab, not below the main content. `impact: low`
+- [ ] Nothing that has already happened is shown in a pending or toned-down style. `impact: high`
+- [ ] Closing a panel with unsaved form data asks before throwing the data away. Closing a panel the persona has not touched does not ask. `impact: high`
+- [ ] Every panel and modal has an address whenever possible, with no history entry. A confirmation modal has no address. `impact: medium`
+- [ ] Panels close on a route change, except where the navigation exists only to open another panel or modal. `impact: medium`
+- [ ] Below the tablet breakpoint, every panel opens as a page. `impact: medium`
+- [ ] Below the tablet breakpoint, no panel opens as a narrower panel or a full-screen overlay styled as a panel. `impact: medium`
+- [ ] Modals where the persona does work become pages below the tablet breakpoint, and confirmation modals stay modals. `impact: medium`
+- [ ] Below desktop size, no pattern native to iOS or Android takes the place of a panel or modal. A sheet is one such pattern. `impact: medium`
+- [ ] No shader, scrim, or tint is drawn behind any open panel, and the code library's default overlay is overridden. `impact: medium`
+- [ ] Every drawer is treated as a panel, and no permanent sidebar is called a drawer. `impact: low`
+- [ ] Every modal traps focus. No panel is modal or traps focus, and the page behind a panel stays reachable by keyboard. `impact: high`
+- [ ] Open questions were asked about, not decided: the scrolling limit in numbers, what a top or bottom panel looks like, and whether a panel's width depends on the panel's side. `impact: medium`

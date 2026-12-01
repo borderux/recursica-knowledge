@@ -115,20 +115,20 @@ A wrong role or a wrong connection in the tab set's markup makes the tab set's c
 
 ## Pre-flight checklist
 
-- [ ] Every tab panel is an equal part of one subject, and the order of the tabs does not matter.
-- [ ] No form, and no process with steps in order, is split across tabs.
-- [ ] Every tab has a separate sub-route, stays open after a refresh, and works with back and forward.
-- [ ] Tab labels are nouns. The tab set holds about 7 ± 2 tabs or fewer, and the tabs do not wrap, scroll, or overflow.
-- [ ] A tab set that did not fit is vertical or has shorter labels.
-- [ ] The fix for a tab set that did not fit was chosen without confirming with the user.
-- [ ] One style applies to the whole tab set. No tab item mixes in another style, and no style is invented.
-- [ ] Every style, orientation, and state is one the knowledge MCP server lists for the theme.
-- [ ] The tab list, each tab, and each tab panel have the correct role for each part.
-- [ ] Each tab panel is connected to the tab that controls the panel.
-- [ ] Selection is shown by more than color, and the selected tab is announced as selected.
-- [ ] The tab list is one tab stop, and the arrow keys move between tabs.
-- [ ] The tab set has no custom code for key presses.
-- [ ] Each counter is announced with the counter's tab, cannot be used as a control, and does not animate.
-- [ ] No styling is set or overridden on the tabs.
-- [ ] No container or spacer is added to change the tabs' look.
-- [ ] Open questions were asked about, not decided: whether the tab styles have different meanings, what an empty tab shows, whether a tab may be disabled, and how the orientation is set.
+- [ ] Every tab panel is an equal part of one subject, and the order of the tabs does not matter. `impact: medium`
+- [ ] No form, and no process with steps in order, is split across tabs. `impact: medium`
+- [ ] Every tab has a separate sub-route, stays open after a refresh, and works with back and forward. `impact: medium`
+- [ ] Tab labels are nouns. The tab set holds about 7 ± 2 tabs or fewer, and the tabs do not wrap, scroll, or overflow. `impact: medium`
+- [ ] A tab set that did not fit is vertical or has shorter labels. `impact: medium`
+- [ ] The fix for a tab set that did not fit was chosen without confirming with the user. `impact: low`
+- [ ] One style applies to the whole tab set. No tab item mixes in another style, and no style is invented. `impact: low`
+- [ ] Every style, orientation, and state is one the knowledge MCP server lists for the theme. `impact: low`
+- [ ] The tab list, each tab, and each tab panel have the correct role for each part. `impact: high`
+- [ ] Each tab panel is connected to the tab that controls the panel. `impact: high`
+- [ ] Selection is shown by more than color, and the selected tab is announced as selected. `impact: high`
+- [ ] The tab list is one tab stop, and the arrow keys move between tabs. `impact: high`
+- [ ] The tab set has no custom code for key presses. `impact: medium`
+- [ ] Each counter is announced with the counter's tab, cannot be used as a control, and does not animate. `impact: high`
+- [ ] No styling is set or overridden on the tabs. `impact: low`
+- [ ] No container or spacer is added to change the tabs' look. `impact: low`
+- [ ] Open questions were asked about, not decided: whether the tab styles have different meanings, what an empty tab shows, whether a tab may be disabled, and how the orientation is set. `impact: medium`

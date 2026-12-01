@@ -171,21 +171,21 @@ The application must add every behavior in the two lists below. A drop zone (an 
 
 ## Pre-flight checklist
 
-- [ ] The file upload meets one reason under "When to use a file upload": the main task, several files, or a list that stays in place. A compact file input was ruled out.
-- [ ] The file upload has a real, visible label. The label placement (`layouts` in the standard UI kit) matches every other field in the same form. Each form has one placement, as `recursica-skill-forms` requires.
-- [ ] The help text states the accepted file types and the size limit before the persona picks a file. The file picker allows only the accepted file types.
-- [ ] The add control is a real file input element, in the tab order, and works with Enter or Space.
-- [ ] No drop zone is the only way to add a file. Drag and drop is an extra, and no text suggests that dragging is the only way to add a file.
-- [ ] Every added file shows the file name and has a remove control for that one file. The file name and the remove control are visible without hover.
-- [ ] Each remove control is a tab stop, with an accessible name that includes the file name.
-- [ ] Every addition, removal, and rejection is announced, with the reason for each rejection.
-- [ ] After a removal, focus moves to a specific element, such as the next remove control. At any other time, focus does not move.
-- [ ] A file is removed immediately, with no confirmation dialog.
-- [ ] The list of added files keeps the order the persona added the files in. The number of files in the list is available.
-- [ ] On error, an error message replaces the help text and restates the broken rule. The error message has a signal that is not color.
-- [ ] No upload starts as a side effect of choosing a file. An upload starts when the persona clearly asks to upload. When the form saves all fields together, the upload finishes before the form is submitted. The screen is never blocked while an upload runs.
-- [ ] The tab order runs from the label to the add control, then down the list. The focus ring is intact. If the focus ring looks like the highlight that shows where to drop a file, the gap is reported.
-- [ ] The file upload sits in the form's single column, not inside a card.
-- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. No variant or option is invented. The list of added files comes from the file upload component, with no hand-built list, chips, or list rows.
-- [ ] No styling is set or overridden on the file upload. No container or spacer is added to change the file upload's look.
-- [ ] Open questions were asked about, not decided: progress, success, retrying, previews, and overall limits.
+- [ ] The file upload meets one reason under "When to use a file upload": the main task, several files, or a list that stays in place. A compact file input was ruled out. `impact: medium`
+- [ ] The file upload has a real, visible label. The label placement (`layouts` in the standard UI kit) matches every other field in the same form. Each form has one placement, as `recursica-skill-forms` requires. `impact: high`
+- [ ] The help text states the accepted file types and the size limit before the persona picks a file. The file picker allows only the accepted file types. `impact: medium`
+- [ ] The add control is a real file input element, in the tab order, and works with Enter or Space. `impact: high`
+- [ ] No drop zone is the only way to add a file. Drag and drop is an extra, and no text suggests that dragging is the only way to add a file. `impact: high`
+- [ ] Every added file shows the file name and has a remove control for that one file. The file name and the remove control are visible without hover. `impact: high`
+- [ ] Each remove control is a tab stop, with an accessible name that includes the file name. `impact: high`
+- [ ] Every addition, removal, and rejection is announced, with the reason for each rejection. `impact: high`
+- [ ] After a removal, focus moves to a specific element, such as the next remove control. At any other time, focus does not move. `impact: high`
+- [ ] A file is removed immediately, with no confirmation dialog. `impact: medium`
+- [ ] The list of added files keeps the order the persona added the files in. The number of files in the list is available. `impact: medium`
+- [ ] On error, an error message replaces the help text and restates the broken rule. The error message has a signal that is not color. `impact: high`
+- [ ] No upload starts as a side effect of choosing a file. An upload starts when the persona clearly asks to upload. When the form saves all fields together, the upload finishes before the form is submitted. The screen is never blocked while an upload runs. `impact: high`
+- [ ] The tab order runs from the label to the add control, then down the list. The focus ring is intact. If the focus ring looks like the highlight that shows where to drop a file, the gap is reported. `impact: high`
+- [ ] The file upload sits in the form's single column, not inside a card. `impact: low`
+- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. No variant or option is invented. The list of added files comes from the file upload component, with no hand-built list, chips, or list rows. `impact: low`
+- [ ] No styling is set or overridden on the file upload. No container or spacer is added to change the file upload's look. `impact: low`
+- [ ] Open questions were asked about, not decided: progress, success, retrying, previews, and overall limits. `impact: medium`
