@@ -71,7 +71,7 @@ for d in "${ROOT_DIRS[@]}"; do
   if [ -x "$d/age" ] && root_only_path "$d/age"; then ROOT_AGE="$d/age"; break; fi
 done
 if [ -n "$EVIDENCE" ] && [ -z "$ROOT_AGE" ]; then
-  echo "The guard keeps its lockdown evidence on this computer: no age that only root can change. To upload the evidence encrypted, copy age where only root can change it: sudo install -o root -m 755 \"\$(command -v age)\" /usr/local/bin/age"
+  echo "The guard keeps its lockdown evidence on this computer: no age that only root can change. To upload the evidence encrypted, install age from its release on GitHub, after checking the release's checksum, as root into /usr/local/bin. A copy of Homebrew's age is no better than Homebrew's: the owner's account could have changed it."
 fi
 
 sudo mkdir -p /var/lib/agent-cluster && sudo chmod 700 /var/lib/agent-cluster
