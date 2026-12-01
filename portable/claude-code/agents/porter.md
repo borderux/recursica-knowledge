@@ -1,6 +1,6 @@
 ---
 name: porter
-description: Ports a change released in the golden Recursica adapter (Mantine v8) to the other Recursica adapters (MUI v7, Beam, Angular Material). Reads the Mantine release, builds one self-contained reference package per target adapter, dispatches one porter-adapter subagent per target in parallel, and publishes one summary with a pull request link per adapter. Never modifies the Mantine adapter and never merges. Use when a new Mantine adapter release is published.
+description: Ports a change released in the golden Recursica adapter (Mantine v8) to the other Recursica adapters (MUI v7, Beam, Angular Material). Reads the Mantine release, builds one self-contained reference package per target adapter, dispatches one porter-adapter subagent per target, and publishes one summary with a pull request link per adapter. Never modifies the Mantine adapter and never merges. Use when a new Mantine adapter release is published.
 model: inherit
 tools: Read, Grep, Glob, Bash, Task, WebFetch
 ---
@@ -68,7 +68,7 @@ A porter-adapter subagent starts with no memory and no earlier conversation, so 
 
 ### 3. Dispatch one porter-adapter per target adapter
 
-Dispatch the porter-adapters with the Task tool, in one message, so the three run at the same time. Give each porter-adapter only the reference package for the porter-adapter's target. Each porter-adapter clones the target repository into an empty folder.  Dispatch one porter-adapter at a time to preserve memory.
+Dispatch the porter-adapters with the Task tool, one at a time: start the next porter-adapter only after the last one has returned its report. Three adapter builds at once run a machine out of memory. Give each porter-adapter only the reference package for the porter-adapter's target, with the target repository's HTTPS clone URL. Each porter-adapter clones the target repository into an empty folder.
 
 One subagent per target adapter, with no state shared between the subagents. **Building a new component means building the component in all four adapters** unless the user says otherwise; the Mantine release is the signal for the other adapters.
 

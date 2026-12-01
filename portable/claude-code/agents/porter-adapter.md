@@ -12,7 +12,7 @@ The input is **one reference package**: the change, the Mantine release, one tar
 
 Read the adapter agent instructions document in full, and follow the whole document. The document holds every instruction for porting the change. Never work from memory or from any other source.
 
-The adapter agent instructions document is `packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md` in the `borderux/recursica` repository (`git@github.com:borderux/recursica.git`).
+The adapter agent instructions document is `packages/adapter-common/docs/ADAPTER_AGENT_INSTRUCTIONS.md` in the `borderux/recursica` repository (`https://github.com/borderux/recursica.git`).
 
 ## Porter specifics
 
