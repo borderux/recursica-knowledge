@@ -230,6 +230,7 @@
     ],
     "coder": ["machine-1/ollama/small-local"]
   },
+  "reply_caps": { "local-large": 11264, "local-small": 6144, "coder": 7168 },
   "model_keys": {
     "default": {
       "provider": "anthropic",

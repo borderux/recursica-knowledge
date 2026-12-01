@@ -80,8 +80,8 @@ test("the gateway gets each agent's routes, cloud switch and key", () => {
   assert.deepEqual(g.agents.barb.key, "acme-grok");
   assert.deepEqual(g.fallback, { routes: [], cloud: false, key: null }, "a handle site.json does not list gets no route and no cloud model");
   assert.deepEqual(g.keys["acme-grok"], { model: "key/acme-grok", provider: "xai" });
-  assert.deepEqual(g.routes["local-large"], { local: true, models: ["machine-2/ollama/large-local", "machine-1/ollama/small-local"] }, "a route's cluster models in order, for the spend log's wait at a model server");
-  assert.deepEqual(g.routes["machine-2/mlx/large-mlx"], { local: true }, "an agent may name one cluster model as a route");
+  assert.deepEqual(g.routes["local-large"], { local: true, models: ["machine-2/ollama/large-local", "machine-1/ollama/small-local"], reply_cap: 11264 }, "a route's cluster models in order, for the spend log's wait at a model server, and its reply cap");
+  assert.deepEqual(g.routes["machine-2/mlx/large-mlx"], { local: true }, "an agent may name one cluster model as a route; one no route lists keeps the gateway's default cap");
   assert.deepEqual(g.nodes, ["machine-2.example.ts.net"]);
 });
 

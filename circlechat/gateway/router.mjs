@@ -61,6 +61,17 @@
 // applies without a restart. An engine that can't be reached, or answers 429 or 5xx, passes the
 // request to the next one. The program's caps count these requests too.
 //
+// Every request to a cluster model carries a cap on the reply's length: max_tokens, which Ollama
+// takes as num_predict and stops at. Ollama goes on generating after a caller hangs up, so the cap
+// travels with the request; nothing at the gateway can stop a generation once it is sent. The cap is
+// the route's reply_cap in gateway.json (site.json's reply_caps, kit/render.mjs), or DEFAULT_REPLY_CAP
+// (reply-caps.mjs).
+// A caller's own lower max_tokens stands. A caller's num_predict is dropped, so the cap is the one
+// limit. The spend log line names the cap as reply_cap when the gateway's cap was the limit, and
+// at_reply_cap: true for a reply that stopped there (finish reason "length" or "max_tokens"). A caller
+// that hangs up before the answer ends gets a line with status 499, since the model may go on to the
+// cap. The morning summary lists both (cluster/daily-summary.mjs).
+//
 // Settings come from gateway.json (written by kit/render.mjs from site.json). State lives in the
 // state folder: agent-keys.json (hashes only), task-key.secret, clocks.json (each task's first
 // request, first cluster answer, switches and unsent switch reports) and service-counts.json (each capped key's day
@@ -78,6 +89,7 @@ import { decide, settingFromRow } from "./policy.mjs";
 import { loadKeys, taskKey, taskSecret, verify } from "./keys.mjs";
 import { createAgentSlots, createLanes, waitFields } from "./waits.mjs";
 import { SWITCH_REASONS, rcTasks } from "./rc-tasks.mjs";
+import { DEFAULT_REPLY_CAP, withReplyCap } from "./reply-caps.mjs";
 
 const MINUTE = 60_000;
 export const SETTING_CACHE_MS = MINUTE;
@@ -118,6 +130,13 @@ export const withoutLoadSettings = (body) => withoutSettings(body, LOAD_SETTINGS
 // `dropped`. A route whose models think, and a request that goes to a cloud model, keep them.
 export const REASONING_SETTINGS = ["reasoning_effort", "reasoning", "think", "thinking"];
 export const withoutReasoning = (body) => withoutSettings(body, REASONING_SETTINGS);
+
+// Ollama's own name for the reply's length (an option, or at the top of the request). Dropped, so the
+// gateway's max_tokens is the one limit.
+export const LENGTH_SETTINGS = ["num_predict"];
+const withoutLengthSettings = (body) => withoutSettings(body, LENGTH_SETTINGS, { options: true });
+// A reply's finish reasons that mean it stopped at its length limit: OpenAI's and Anthropic's.
+const AT_LIMIT = new Set(["length", "max_tokens"]);
 
 // Kev-engine's one path, for a program's key with Kev's computers in its gateway block.
 export const KEV_PATH = "/v1/systemone";
@@ -254,6 +273,11 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
   const backendOf = (route) => clusterOf(route)[0] ?? null;
   // A route with a model that can't think: LiteLLM may send a request to any of the route's models.
   const cantThink = (route) => clusterOf(route).some((b) => config.models?.[b]?.thinking === false);
+  // The route's reply cap (gateway.json's reply_cap on the route), or the default.
+  const capOf = (route) => {
+    const v = config.routes?.[route]?.reply_cap;
+    return Number.isInteger(v) && v > 0 ? v : DEFAULT_REPLY_CAP;
+  };
   const settings = new Map();
   let keys = {}, keysAt = null;
   const keyFile = path.join(stateDir, "agent-keys.json");
@@ -337,11 +361,13 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     const id = String(up.headers["x-litellm-model-id"] ?? "");
     const answered = id.includes("|") ? id.slice(id.indexOf("|") + 1) : null;
     const info = answered ? config.models?.[answered] : null;
-    const seen = { model: null, input: null, output: null };
+    const seen = { model: null, input: null, output: null, stop: null };
     let whole = "", pending = "";
     const read = (o) => {
       if (!o || typeof o !== "object") return;
       seen.model = o.model ?? o.message?.model ?? seen.model;
+      // why the reply stopped: OpenAI's finish_reason, Anthropic's stop_reason (in a stream, the message_delta's)
+      seen.stop = o.choices?.find?.((c) => c?.finish_reason)?.finish_reason ?? o.stop_reason ?? o.delta?.stop_reason ?? o.message?.stop_reason ?? seen.stop;
       const u = o.usage ?? o.message?.usage;
       if (u) {
         seen.input = u.prompt_tokens ?? u.input_tokens ?? seen.input;
@@ -360,18 +386,30 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
         if (v && v !== "[DONE]") { try { read(JSON.parse(v)); } catch { /* not JSON */ } }
       }
     });
+    let ended = false;
     up.on("end", () => {
       if (!seen.model && whole.trim().startsWith("{")) { try { read(JSON.parse(whole)); } catch { /* not JSON */ } }
+      ended = true;
       res.end();
       const endAt = now();
       if (timing?.ticket) lanes.leave(timing.ticket, endAt);
       timing?.slot?.release();
-      log({ ...entry, server: info?.server ?? null, model: info?.model ?? answered ?? seen.model, backend: answered, status: up.statusCode, input_tokens: seen.input, output_tokens: seen.output, ...(timing ? waitFields({ ...timing, endAt }) : {}) });
+      // a reply that stopped at the gateway's cap: its finish reason says so, or it used the whole cap
+      const atCap = entry.reply_cap !== undefined && up.statusCode < 300 && (AT_LIMIT.has(seen.stop) || (Number.isInteger(seen.output) && seen.output >= entry.reply_cap));
+      log({ ...entry, server: info?.server ?? null, model: info?.model ?? answered ?? seen.model, backend: answered, status: up.statusCode, input_tokens: seen.input, output_tokens: seen.output, ...(atCap ? { at_reply_cap: true } : {}), ...(timing ? waitFields({ ...timing, endAt }) : {}) });
     });
     up.on("error", () => {
       if (timing?.ticket) lanes.leave(timing.ticket, now());
       timing?.slot?.release();
       res.destroy();
+    });
+    // The caller hung up before the answer ended: the model may go on to the reply's cap (Ollama
+    // doesn't stop when the caller goes), so the spend log keeps the request as a 499.
+    res.once("close", () => {
+      if (ended) return;
+      if (timing?.ticket) lanes.leave(timing.ticket, now());
+      timing?.slot?.release();
+      log({ ...entry, server: info?.server ?? null, model: info?.model ?? answered ?? seen.model, backend: answered, status: 499, reason: "the caller hung up before the answer ended", output_tokens: seen.output });
     });
   }
 
@@ -406,8 +444,13 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     }
     const askedField = asked === null ? {} : { asked };
     if (!route) return fail(res, 403, "no_route", `Agent ${who.agent} has no route in site.json.`);
-    // What goes to the cluster: without a request to think, for a route with a model that can't.
+    // What goes to the cluster: without a request to think, for a route with a model that can't, and
+    // with the route's reply cap, which the model stops at whether or not the caller stays.
     const reasoning = cantThink(route) ? withoutReasoning(body) : { body, dropped: [] };
+    const length = withoutLengthSettings(reasoning.body);
+    const replyCap = withReplyCap(length.body, capOf(route));
+    const clusterBody = replyCap.body;
+    const capField = replyCap.cap === null ? {} : { reply_cap: replyCap.cap };
     // A key with caps: refused at once past either cap, and counted otherwise. The slot is free
     // again when the answer ends or the caller goes.
     if (capped(agent)) {
@@ -492,7 +535,7 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
         const onGone = () => stop.abort();
         gone.signal.addEventListener("abort", onGone, { once: true });
         const timer = left === null ? null : setTimeout(() => stop.abort(), left);
-        let ticket = null;
+        let ticket = null, sent = false;
         try {
           const queued = now();
           held = await shares.take(backend, slotsAgent, stop.signal);
@@ -503,21 +546,23 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
           tries++;
           const sentAt = now();
           ticket = backend ? lanes.enter(backend, sentAt) : null;
-          const up = await upstream(req, pathname, { ...reasoning.body, model: route }, stop.signal);
+          sent = true;
+          const up = await upstream(req, pathname, { ...clusterBody, model: route }, stop.signal);
           if (timer) clearTimeout(timer);
           if (up.statusCode >= 500 || up.statusCode === 429) { up.resume(); throw new Error(`cluster answered ${up.statusCode}`); }
           // The cluster's answer starts the task, and ends the task's time on the cloud: the task's
           // next move to the cloud is a new switch.
           if (clock && !unsure && up.statusCode < 300 && (!clock.startedAt || clock.onCloud)) { clock.startedAt ??= now(); clock.onCloud = false; clocks.save(); }
-          const dropped = [...loading.dropped, ...reasoning.dropped];
+          const dropped = [...loading.dropped, ...reasoning.dropped, ...length.dropped];
           const share = held.cap ? { slots: { agent: slotsAgent, cap: held.cap, wait_ms: slotWait, ...(slotAhead ? { ahead: slotAhead } : {}) } } : {};
-          return relay(res, up, { ...entry, key: "cluster", ...(dropped.length ? { dropped } : {}), ...share }, { receivedAt, sentAt, ticket, tries, slot: held });
+          return relay(res, up, { ...entry, key: "cluster", ...capField, ...(dropped.length ? { dropped } : {}), ...share }, { receivedAt, sentAt, ticket, tries, slot: held });
         } catch {
           if (ticket) lanes.leave(ticket, now());
           held?.release();
           held = null;
           if (timer) clearTimeout(timer);
-          if (gone.signal.aborted) return;
+          // the caller hung up after the request went to the model: it may still generate, to the cap
+          if (gone.signal.aborted) { if (sent) log({ ...entry, key: "cluster", ...capField, model: null, status: 499, reason: "the caller hung up before the model answered" }); return; }
           if (stop.signal.aborted) continue;   // the task's wait ran out: the loop moves to the cloud
           await wait(left === null ? delay : Math.min(delay, left), gone.signal);
           delay = Math.min(delay * 2, 60_000);

@@ -257,7 +257,11 @@ async function main() {
   // On the control computer, the summary adds the key and app inventory (key-inventory.mjs).
   const { keyInventory } = await import("./key-inventory.mjs");
   const inventory = control ? () => keyInventory({ site, ccDir: stackDir(env.OWNER_HOME), tz }) : null;
-  await dailySummary({ env, state, post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text), services: control ? healthServices(site) : [], inventory, tz }).catch((e) => console.error(`daily summary: ${e.message}`));
+  // On the control computer, yesterday's replies cut at a reply cap, from the gateway's spend log (reply-cap-note.mjs).
+  const { replyCapSection } = await import("./reply-cap-note.mjs");
+  const spendLog = path.join(stackDir(env.OWNER_HOME), "gateway-logs/spend.jsonl");
+  const replyCaps = control ? (day) => replyCapSection({ spendLog, day, tz }) : null;
+  await dailySummary({ env, state, post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text), services: control ? healthServices(site) : [], inventory, replyCaps, tz }).catch((e) => console.error(`daily summary: ${e.message}`));
   // The kit checkout follows main. The step runs last, so the update job loads no module from the new commit.
   if (followsMain(site)) {
     await followStep({ env, site, control, stacks, chat, state, kitRepo }).catch((e) => console.error(`kit follows main: ${e.message}`));

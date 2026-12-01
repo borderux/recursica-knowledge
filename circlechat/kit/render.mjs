@@ -39,6 +39,7 @@ import { repoOf } from "./kev-data.mjs";
 import { DEFAULT_TOKEN_PORT, hasApps, validateApps, validateDataApp } from "../github/apps.mjs";
 import { rustdeskErrors, rustdeskSpec } from "../rustdesk/rustdesk.mjs";
 import { DEFAULT_STALL_MINUTES, MODEL_USE_SETTING } from "../gateway/rc-tasks.mjs";
+import { replyCapErrors, replyCapWarnings, routeReplyCap } from "../gateway/reply-caps.mjs";
 import { knowledgeErrors } from "./knowledge.mjs";
 import { validateKeyInventory } from "./key-inventory-config.mjs";
 
@@ -345,9 +346,14 @@ export function gatewayConfig(site) {
     keys: Object.fromEntries(Object.entries(keys).map(([name, k]) => [name, { model: `key/${name}`, provider: k.provider }])),
     // Each route, and each cluster model, which an agent may also name as a route of its own.
     routes: Object.fromEntries([
-      // a route's cluster models in order, for the spend log's estimate of the wait at a model server
-      ...Object.entries(site.routes ?? {}).map(([r, bs]) => [r, { local: bs.some(local), models: bs.filter(local) }]),
-      ...[...cluster.keys()].map((b) => [b, { local: true }]),
+      // a route's cluster models in order, for the spend log's estimate of the wait at a model server,
+      // and the cap on a reply's length from site.json's reply_caps (gateway/reply-caps.mjs)
+      ...Object.entries(site.routes ?? {}).map(([r, bs]) => [r, { local: bs.some(local), models: bs.filter(local), ...(bs.some(local) && routeReplyCap(site, r) !== undefined ? { reply_cap: routeReplyCap(site, r) } : {}) }]),
+      // a cluster model an agent names as its route: the largest cap of the routes that list it
+      ...[...cluster.keys()].map((b) => {
+        const caps = Object.entries(site.routes ?? {}).filter(([, bs]) => bs.includes(b)).map(([r]) => routeReplyCap(site, r));
+        return [b, { local: true, ...(caps.length && caps.every((c) => c !== undefined) ? { reply_cap: Math.max(...caps) } : {}) }];
+      }),
     ]),
     // The server and the model behind each name LiteLLM reports, for the spend log.
     models: Object.fromEntries([
@@ -402,6 +408,7 @@ export function envFile(lines) {
 // The config check's warnings: settings that still work, and that a later release removes, and a
 // computer the other cluster agents can't reach. A warning never stops the setup.
 export const warnings = (site = {}) => [
+  ...replyCapWarnings(site, (b) => !CLOUD_PREFIXES.some((p) => String(b).startsWith(p))),
   ...RETIRED_SETTINGS.filter(([, get]) => get(site) !== undefined)
     .map(([name]) => `${name} is no longer read, since the kit no longer runs CircleChat 1.x. Remove ${name} from site.json`),
   ...((site.nodes ?? []).length > 1 ? site.nodes.filter((n) => !peerAddress(n)) : [])
@@ -1017,6 +1024,8 @@ export function validate(site, { cluster } = {}) {
       if (!known.has(b)) errs.push(`route ${route}: unknown backend "${b}" (use <node>/<server id>/<model id>, or a cloud model: ${CLOUD_PREFIXES.map((p) => `${p}<model>`).join(", ")})`);
     }
   }
+  // Each route's cap on a reply's length: below the context of each model on the route.
+  errs.push(...replyCapErrors(site, (b) => clusterModels(site).get(b)?.m?.context_length));
   // Cloud keys: each named key's provider, cloud model and agents. The key's value is never here.
   if (site.model_keys !== undefined) {
     const mk = site.model_keys;
