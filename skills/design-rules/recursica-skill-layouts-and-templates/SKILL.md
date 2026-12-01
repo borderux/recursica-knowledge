@@ -350,7 +350,7 @@ The list runs in order, from the strongest sign to the weakest.
 - [ ] At the tablet breakpoint or wider, side regions stay. Below the tablet breakpoint, the navigation is in a hamburger menu, and side columns stack under the main content. `impact: medium`
 - [ ] The app shell follows `recursica-skill-navigation`. A few items that will not grow get a top navigation bar. More items, or items expected to grow, get a left rail. Where the choice was not obvious, the user chose. `impact: medium`
 - [ ] A left rail puts navigation at the top, and the profile and settings at the bottom. `impact: low`
-- [ ] Every page has a footer, or a reason for leaving the footer out is provided. `impact: low`
+
 - [ ] The page title sits in the page. A page title that repeats the navigation label is left unchanged. `impact: low`
 - [ ] No explanation sits on the page. Each explanation is behind a control, such as a tooltip, a popover or a link to help. `impact: low`
 - [ ] Every line under a page title or section heading passes the subtraction test. Each line gives an order, a limit, a consequence, or a state that the heading cannot. No optional text under a heading is filled in only because the setting exists. If the defect appeared in several places in the code, the setting itself is removed. Removing only the text in the setting is not enough. `impact: low`
@@ -370,3 +370,7 @@ The list runs in order, from the strongest sign to the weakest.
 - [ ] A row of KPI tiles sits in one container with a layer. No KPI tile is a card. `impact: low`
 - [ ] White space is even, every heading has room above the heading, and elements line up to the theme's grid. `impact: low`
 - [ ] Open questions were asked about, not decided: empty states where data exists but is zero, where global notifications or alerts sit, and what may go in a footer. `impact: medium`
+
+### Confirmed with the user, not in the code
+
+- [ ] Every page has a footer, or a reason for leaving the footer out is provided. `impact: low`
