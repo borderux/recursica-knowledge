@@ -262,7 +262,7 @@ With one message for both states, the persona cannot tell whether to change the 
 ## Pre-flight checklist
 
 - [ ] No limit caps how much information the screen shows, and the idea of "primary attention" did not shape the layout. `impact: medium`
-- [ ] The screen supports the investigations and actions the persona came to do. `impact: high`
+- [ ] The screen supports the investigations and actions the persona came to do. `impact: medium`
 - [ ] Content runs from broadest and largest at the top, to most specific and role-dependent at the bottom. `impact: medium`
 - [ ] The top-left corner holds the brand, unless the user has a reason otherwise. `impact: low`
 - [ ] The persona's workflow outranked every request from the user or a business unit. Only a legal, compliance, or hard technical limit overrode the persona's workflow. `impact: medium`

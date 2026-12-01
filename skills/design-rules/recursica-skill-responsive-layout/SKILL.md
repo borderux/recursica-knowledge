@@ -228,8 +228,8 @@ A designed narrow layout shows two good signs. A narrow layout with neither sign
 - [ ] The breakpoints are the theme's breakpoints. `impact: low`
 - [ ] The main content area stops at the maximum content width. The chrome may stretch wider. `impact: low`
 - [ ] The narrow layout is adaptive as well as responsive. At least one element is replaced or removed, not only rewrapped. `impact: medium`
-- [ ] Every dropped part of the interface was raised first. `impact: high`
-- [ ] No feature disappears at a breakpoint without notice. `impact: high`
+- [ ] Every dropped part of the interface was raised first. `impact: medium`
+- [ ] No feature disappears at a breakpoint without notice. `impact: medium`
 - [ ] Adaptation is based on the viewport width, never on the container width. `impact: low`
 - [ ] Panels open as pages below tablet size. `impact: medium`
 - [ ] Modals where work is done become pages, and confirmations stay modals. `impact: medium`

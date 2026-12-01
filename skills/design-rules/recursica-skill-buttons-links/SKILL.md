@@ -294,7 +294,7 @@ Before treating a set of buttons and links as done, check each item:
 - [ ] The bulk action area holds only controls. The bulk action area has no list of the selected records. No clear or deselect-all control competes with the checkbox in the table header. The bulk action area has no "nothing selected" placeholder and no action on a single record. `impact: medium`
 - [ ] Confirmation modals appear only for destruction that cannot be undone and is hard to recreate. Every action that can be undone happens immediately. `impact: high`
 - [ ] Cancel in a confirmation modal is the secondary button. `impact: low`
-- [ ] Every undo follows `recursica-skill-undo`. `impact: high`
+- [ ] Every undo follows `recursica-skill-undo`. `impact: medium`
 - [ ] Toggles are buttons, labeled with the positive state reached, never with a negative like "Unfollow". `impact: medium`
 - [ ] Rarely used toolbar functions sit in an overflow menu, and standard sets of functions follow convention. `impact: medium`
 - [ ] Controls that open a modal or a panel on the same page are buttons. `impact: medium`

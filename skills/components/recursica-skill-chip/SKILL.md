@@ -143,7 +143,7 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 - [ ] A required chip group's validation error appears in the assistive element below the chip group. `impact: medium`
 - [ ] No chip reports the chip group's validation error. `impact: medium`
 - [ ] Each chip group holds about 7 ± 2 options, judged by label length, and has one behavior: selectable or removable, never both. `impact: medium`
-- [ ] Only chips with values the persona added can be removed. `impact: high`
+- [ ] Only chips with values the persona added can be removed. `impact: medium`
 - [ ] Every chip label is a noun of one or two words. `impact: low`
 - [ ] Each chip group has an accessible name, and each chip announces the chip's label and whether the chip is selected. `impact: high`
 - [ ] The selected state does not depend on color alone. `impact: high`

@@ -160,7 +160,7 @@ Apps get the two jobs wrong more often than any other accordion rule.
 - [ ] The accordion is one level deep unless the theme has a nesting option, and every real hierarchy uses `recursica-skill-tree` instead. `impact: medium`
 - [ ] No form, and no part of one form, is split across accordion items. `impact: medium`
 - [ ] Nothing on the critical path is inside a content panel. No content the persona needs exists only inside a content panel. `impact: medium`
-- [ ] Every item loads collapsed, except the group that holds the current page in a navigation accordion. `impact: low`
+- [ ] Every item loads collapsed, except the group that holds the current page in a navigation accordion. `impact: medium`
 - [ ] Each header label is specific enough to choose a section while every section is closed. `impact: medium`
 - [ ] No item the persona opened closes automatically, and no item whose content has focus is ever closed. `impact: high`
 - [ ] The list of headers is easy to scan, and no card wraps the accordion or the accordion's content. `impact: medium`

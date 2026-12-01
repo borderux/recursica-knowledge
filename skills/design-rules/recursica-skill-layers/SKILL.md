@@ -201,7 +201,7 @@ In the table, plurality (the number of items) means how many layers or cards app
 
 ## Pre-flight checklist
 
-- [ ] The root element declares layer 0. No application starts at a deeper level, and the root element is not left undeclared. `impact: high`
+- [ ] The root element declares layer 0. No application starts at a deeper level, and the root element is not left undeclared. `impact: medium`
 - [ ] Layer 0 is declared exactly once. No header, navigation, main region or section declares layer 0 again. No element inside a deeper layer goes back to layer 0. `impact: medium`
 - [ ] Every region on layer 0 stays on layer 0 because the region does not need containing. The header, the navigation and the main content are all on layer 0 when none of the three regions needs containing. `impact: low`
 - [ ] Where a region needs containing, either the navigation or the main content is on layer 1, not both. `impact: low`

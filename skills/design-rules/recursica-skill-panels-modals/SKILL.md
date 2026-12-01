@@ -224,7 +224,7 @@ A panel exists to sit beside the page the panel depends on. On a screen too narr
 - [ ] No panel scrolls horizontally, under any circumstances. `impact: medium`
 - [ ] No content in a panel causes scrolling up and down. Content that caused scrolling is on a page. `impact: medium`
 - [ ] Every panel is flush against the left or right edge of the viewport. Every panel runs full height, from top to bottom. `impact: low`
-- [ ] Panels are open on only one side at a time, and stacked panels all share that side. `impact: low`
+- [ ] Panels are open on only one side at a time, and stacked panels all share that side. `impact: medium`
 - [ ] Any top or bottom panel was confirmed with the user, since no top or bottom panel has a design. `impact: medium`
 - [ ] No task that needs the page's context has moved to a page only because the task is hard. `impact: medium`
 - [ ] Where work moved to a page, the context the work needs is repeated on that page. `impact: medium`
@@ -234,7 +234,7 @@ A panel exists to sit beside the page the panel depends on. On a screen too narr
 - [ ] Panels stack only where the work drills down, not by default. Any stack of more than two panels was confirmed with the user. `impact: medium`
 - [ ] Every form in a panel uses stacked label placement for every field in the form. `impact: low`
 - [ ] No panel holds a table. Repeated content in a panel is shown as groups of stacked fields. `impact: medium`
-- [ ] Secondary material sits in a second tab, not below the main content. `impact: low`
+- [ ] Secondary material sits in a second tab, not below the main content. `impact: medium`
 - [ ] Nothing that has already happened is shown in a pending or toned-down style. `impact: high`
 - [ ] Closing a panel with unsaved form data asks before throwing the data away. Closing a panel the persona has not touched does not ask. `impact: high`
 - [ ] Every panel and modal has an address whenever possible, with no history entry. A confirmation modal has no address. `impact: medium`

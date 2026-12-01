@@ -149,7 +149,7 @@ A spinner is only animation. A persona using a screen reader knows a spinner is 
 
 - [ ] The persona waits for an operation of unknown length that takes longer than about 3 seconds. No shorter wait shows a loader. `impact: medium`
 - [ ] The loader covers only the region that is loading, and the region has only one loader. `impact: medium`
-- [ ] Text beside the loader says what is happening, and names what is loading. `impact: high`
+- [ ] Text beside the loader says what is happening, and names what is loading. `impact: medium`
 - [ ] The app claims no time estimate. The app claims no progress or percentage, unless the theme's determinate variant shows the progress. `impact: high`
 - [ ] The spinning motion is not the only signal, and the screen respects the reduced-motion setting. `impact: high`
 - [ ] The loader keeps the space the content will fill, so the layout does not jump when the content arrives. `impact: medium`

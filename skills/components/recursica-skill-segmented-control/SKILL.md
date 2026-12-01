@@ -143,7 +143,7 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 - [ ] A screen reader announces the group as a radio group with an accessible name and one option selected. `impact: high`
 - [ ] The selected state is available in code and is not shown by color alone. `impact: high`
 - [ ] Every icon-only segment has an explicit accessible name. `impact: high`
-- [ ] The group is one tab stop. The arrow keys move the selection, and no single segment has a tabindex. `impact: high`
+- [ ] The group is one tab stop. The arrow keys move the selection, and no single segment has a tabindex. `impact: medium`
 - [ ] Focus lands on the selected segment when the persona tabs in. `impact: medium`
 - [ ] A persona using a screen reader can perceive every content change that switching causes. `impact: high`
 - [ ] Every variant, option, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`

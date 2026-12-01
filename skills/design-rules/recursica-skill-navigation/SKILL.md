@@ -250,24 +250,24 @@ Check every item below before treating the navigation as done.
 
 - [ ] The application uses a drawer or a sidebar for navigation, not both at once. `impact: low`
 - [ ] The application has no option to pin the drawer open. `impact: low`
-- [ ] Every view the persona can navigate to has its own route, reachable by URL. `impact: medium`
-- [ ] Navigation adds entries to the browser history, and back and forward work correctly. `impact: medium`
+- [ ] Every view the persona can navigate to has its own route, reachable by URL. `impact: high`
+- [ ] Navigation adds entries to the browser history, and back and forward work correctly. `impact: high`
 - [ ] No modal or panel creates a history entry. Every panel, modal and tab has an address whenever possible. A confirmation modal has none. `impact: medium`
 - [ ] No tab state is kept as remembered UI state in place of a route. `impact: medium`
 - [ ] Each tab has its own sub-path under the route of the view that holds the tabs. `impact: medium`
 - [ ] A top bar holds only a few items, about three or four, that will not grow. More items, or items expected to grow, get a sidebar. No sidebar appears below the tablet breakpoint. `impact: medium`
-- [ ] The navigation is vertical where top-level items will grow. `impact: low`
+- [ ] The navigation is vertical where top-level items will grow. `impact: medium`
 - [ ] Each level holds about 7 ± 2 items, judged by label length and how complex the subject is. `impact: medium`
 - [ ] The item count holds for each role, after permissions hide items. `impact: medium`
 - [ ] Search, notifications, and the account menu are outside primary navigation. `impact: low`
-- [ ] Sub-navigation opens on click, not on hover. `impact: high`
+- [ ] Sub-navigation opens on click, not on hover. `impact: medium`
 - [ ] Clicking a primary item that has a landing page goes to the landing page and expands the item's sub-navigation. `impact: medium`
 - [ ] Clicking a primary item without a landing page expands the item in place. `impact: medium`
 - [ ] No accordion is nested inside another accordion unless the theme has a nesting option. `impact: medium`
 - [ ] Navigation structures with several levels use a tree. `impact: medium`
-- [ ] Navigation is marked up as a semantic ordered or unordered list. `impact: high`
+- [ ] Navigation is marked up as a semantic ordered or unordered list. `impact: medium`
 - [ ] Top-level items with no sub-navigation are links the persona can go to directly. `impact: high`
-- [ ] Collapsible groups load collapsed, except the group containing the current page. `impact: low`
+- [ ] Collapsible groups load collapsed, except the group containing the current page. `impact: medium`
 - [ ] Group labels are specific enough to choose between while the groups are collapsed. `impact: medium`
 - [ ] The active item uses the component's selected state. `impact: low`
 - [ ] The page itself shows the location through the page's heading hierarchy, breadcrumbs, or both. `impact: medium`

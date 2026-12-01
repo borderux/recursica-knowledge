@@ -156,12 +156,12 @@ The theme also sets which icon each toast style shows. Never change the icon a s
 - [ ] Errors on a field stay on the field. The undo for a single item that stays in view stays in place. A delete that cannot be undone is confirmed before the action instead. `impact: high`
 - [ ] Every toast style is one the theme's UI kit lists, such as `default`, `success`, or `error` in the standard UI kit. No warning style or other style is invented. `impact: low`
 - [ ] The toast's text names what happened. The style and the icon only support the text, and are never the only way the message is shown. `impact: high`
-- [ ] A success toast appears only when the persona cannot see the result. No success shows as a check mark on a field. `impact: low`
+- [ ] A success toast appears only when the persona cannot see the result. No success shows as a check mark on a field. `impact: medium`
 - [ ] No toast replaces the status message that must stay on screen when each field saves separately. `impact: medium`
 - [ ] Each event has one toast, with a count for a bulk action. Each toast has at most one action. `impact: medium`
 - [ ] A live region is in the page before the message is added, and the toast is announced without moving focus. `impact: high`
 - [ ] Error toasts are announced right away (`assertive`). Success toasts and toasts in the default style wait until the screen reader finishes speaking (`polite`). Every toast is announced, and nothing repeats the toast's text. `impact: high`
-- [ ] The icon is silent, and the text states the result. `impact: high`
+- [ ] The icon is silent, and the text states the result. `impact: medium`
 - [ ] Stacked toasts share one live region, with messages in order. The announcements of stacked toasts never overlap. `impact: high`
 - [ ] Every toast action has a real accessible name that includes the item the action affects. Every close control has a real accessible name. `impact: high`
 - [ ] The duration (how long the toast stays on screen) and the undo time are the code library's defaults. `impact: medium`

@@ -151,7 +151,7 @@ Never set or override how the label connects to the input or how keys work insid
 - [ ] Label placement is side by side, unless the form's container is too narrow. `impact: low`
 - [ ] Label placement is set explicitly to the side-by-side option, unless the form's container is too narrow. A field with no label placement set shows the label above the field, not the house default. The setting uses the name the code uses, looked up with `component_api`. `impact: low`
 - [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
-- [ ] The placeholder text holds no required information. `impact: high`
+- [ ] The placeholder text holds no required information. `impact: medium`
 - [ ] The assistive text states the field's rule. On error, an error message that restates the rule replaces the assistive text. `impact: medium`
 - [ ] The error state shows an icon or the message text, as well as color. `impact: high`
 - [ ] Every clickable icon inside the field has an accessible name, and every decorative icon is hidden from screen readers. `impact: high`

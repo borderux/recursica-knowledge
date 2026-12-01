@@ -136,7 +136,7 @@ The breadcrumb's styling includes the separator's look, wherever the separator c
 - [ ] The selected navigation item and the page's heading hierarchy also show the location. `impact: medium`
 - [ ] The trail follows the page hierarchy, not the persona's click history. `impact: medium`
 - [ ] The trail holds the current page and only the levels above the current page. `impact: medium`
-- [ ] The last item is the current page. The current page is not a link, and is marked as current in code. `impact: high`
+- [ ] The last item is the current page. The current page is not a link, and is marked as current in code. `impact: medium`
 - [ ] Every item before the current page is a real link with a real `href`, to a page that exists. `impact: high`
 - [ ] Each label names the destination page with no verb, and matches the heading on the destination page where possible. `impact: medium`
 - [ ] No breadcrumb item points to a modal or a panel. `impact: medium`

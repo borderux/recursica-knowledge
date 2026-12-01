@@ -184,7 +184,7 @@ Never set or override the styling of the header row, the body cells or the foote
 - [ ] A deliberate default sort is set. The sorted column shows the sort indicator, even when the sort is fixed. The sort state is announced on the column header, not only styled. `impact: high`
 - [ ] Sorting by more than one column opens from a recognizable control that works by keyboard. The column-visibility gear can be reached by keyboard, and columns can be reordered without dragging. `impact: high`
 - [ ] Each row checkbox names the checkbox's table row. The select-all checkbox has a name and makes the indeterminate state available to assistive technology. `impact: high`
-- [ ] Currency uses the `currency-style` token. The currency format comes from `recursica-skill-dates-and-currency` and `recursica-skill-tables`, not from this skill. The currency format is right-aligned, with the symbol in the column header and two decimals. `impact: high`
+- [ ] Currency uses the `currency-style` token. The currency format comes from `recursica-skill-dates-and-currency` and `recursica-skill-tables`, not from this skill. The currency format is right-aligned, with the symbol in the column header and two decimals. `impact: medium`
 - [ ] Totals sit in the footer row. `impact: medium`
 - [ ] A clickable table row is a single real control, and the only control in that table row. `impact: high`
 - [ ] Inline editing can be started and left from the keyboard. Every editable cell shows the same cue, in every table. `impact: high`

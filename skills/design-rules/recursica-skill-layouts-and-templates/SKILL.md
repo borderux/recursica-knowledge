@@ -366,7 +366,7 @@ The list runs in order, from the strongest sign to the weakest.
 - [ ] No background of the page, or of any region of the page, is painted with stylesheet rules written by hand. No page or region background is painted with the tokens of the code library under the adapter. Every layer is declared with the layer attribute. `impact: medium`
 - [ ] Application chrome sits in the header or the rail, never in the content area. `impact: low`
 - [ ] Every KPI tile passed all three tests. The dataset is too large to take in at a glance, the number changes, and the tile guides an action. No KPI tile is always zero by nature. No KPI tile only repeats the row count of a table below the tile. Where no KPI tile passed, the page has no row of KPI tiles. `impact: medium`
-- [ ] The KPI tiles share one treatment, are named as noun phrases, and agree with each other. `impact: high`
+- [ ] The KPI tiles share one treatment, are named as noun phrases, and agree with each other. `impact: medium`
 - [ ] A row of KPI tiles sits in one container with a layer. No KPI tile is a card. `impact: low`
 - [ ] White space is even, every heading has room above the heading, and elements line up to the theme's grid. `impact: low`
 - [ ] Open questions were asked about, not decided: empty states where data exists but is zero, where global notifications or alerts sit, and what may go in a footer. `impact: medium`

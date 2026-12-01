@@ -141,7 +141,7 @@ The button component shows the focus ring. The button component also responds to
 
 ## Pre-flight checklist
 
-- [ ] No button goes to a different page or URL. `impact: medium`
+- [ ] No button goes to a different page or URL. `impact: high`
 - [ ] Every label is a verb and an object, and says what the button does without the text around the button. `impact: medium`
 - [ ] Any count is in parentheses after label words that do not change, and no count appears at zero. `impact: medium`
 - [ ] The accessible name spells out the count, as in "Apply status to 102 items", while the label shows the count in parentheses. `impact: medium`
@@ -157,6 +157,6 @@ The button component shows the focus ring. The button component also responds to
 - [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
 - [ ] No styling is set or overridden on the button. `impact: low`
 - [ ] No container or spacer is added to change the button's look. `impact: low`
-- [ ] The focus ring comes from the button component. `impact: high`
+- [ ] The focus ring comes from the button component. `impact: medium`
 - [ ] Actions the persona has no permission for are hidden, not disabled. `impact: medium`
 - [ ] Open questions were asked about, not decided: when to use the smaller size, full-width buttons, the icon for a loading button, split buttons and button groups, and setting the disabled state. `impact: medium`

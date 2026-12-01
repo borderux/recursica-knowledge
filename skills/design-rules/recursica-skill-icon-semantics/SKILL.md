@@ -168,7 +168,7 @@ A landmarking icon makes each page look different and shows the persona where th
 - [ ] More is a horizontal ellipsis and never a vertical kebab, and edit is a pencil. `impact: low`
 - [ ] No icon has two different meanings, and every reused icon shares the same basic action. `impact: medium`
 - [ ] No function is shown with two different icons in any part of the application. `impact: medium`
-- [ ] Assistive technology announces no decorative icon. `impact: high`
+- [ ] Assistive technology announces no decorative icon. `impact: medium`
 - [ ] Every icon kept after failing the removal test is a landmarking icon beside a heading. `impact: low`
 - [ ] Every status shown as an icon has an accessible name, and the status never depends on color alone. `impact: high`
 - [ ] No icon the persona cannot interact with sits alone in a table cell. `impact: medium`

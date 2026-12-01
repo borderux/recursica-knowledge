@@ -183,8 +183,8 @@ A menu that opens on hover fails in all three places at once.
 - [ ] A long list of menu items is regrouped or cut instead of left to scroll. `impact: medium`
 - [ ] The trigger is a button. An icon-only trigger has both a tooltip and an accessible name that names the object. `impact: high`
 - [ ] An action item's label is a verb and an object. A navigation item's label is the object alone. `impact: medium`
-- [ ] Supporting text appears only where the label is unclear. `impact: low`
-- [ ] Supporting text sits in the menu item's supporting text, not in a separate element. `impact: high`
+- [ ] Supporting text appears only where the label is unclear. `impact: medium`
+- [ ] Supporting text sits in the menu item's supporting text, not in a separate element. `impact: medium`
 - [ ] Each divider separates two groups of related menu items, and no divider is decorative. `impact: low`
 - [ ] Every destructive item states the consequence in words. `impact: high`
 - [ ] Menu items the persona has no permission for are hidden, not disabled. `impact: medium`
@@ -197,7 +197,7 @@ A menu that opens on hover fails in all three places at once.
 - [ ] Focus returns to the trigger on every way of closing the menu. `impact: high`
 - [ ] The arrow keys, Escape, Enter, Space, Home, and End all work. `impact: high`
 - [ ] The whole menu is one tab stop, not many. `impact: medium`
-- [ ] In a long menu, the focused menu item scrolls into view. `impact: high`
+- [ ] In a long menu, the focused menu item scrolls into view. `impact: medium`
 - [ ] No trigger appears only on hover, and the focus ring is intact. `impact: high`
 - [ ] Every variant, size, placement, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
 - [ ] No submenu is built unless the theme has a submenu. `impact: medium`

@@ -189,8 +189,8 @@ Never set or override the styling of the radio group or the radio items either.
 - [ ] The radio group holds at least two options, and about 7 ± 2 or fewer. Label length and how alike the options are guide the count. `impact: medium`
 - [ ] The options are stacked vertically. No radio group runs in a row, and the side-by-side option is used only for label placement. `impact: medium`
 - [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
-- [ ] The group, item, and radio button components are used together. `impact: high`
-- [ ] No option is selected in advance unless the option is right for nearly everyone. `impact: high`
+- [ ] The group, item, and radio button components are used together. `impact: medium`
+- [ ] No option is selected in advance unless the option is right for nearly everyone. `impact: medium`
 - [ ] The radio group has a real label that states the question. `impact: high`
 - [ ] Every option has a real label that states the option's value. `impact: high`
 - [ ] A screen reader announces the radio group as a group and announces the group label when focus enters the group. `impact: high`
@@ -205,5 +205,5 @@ Never set or override the styling of the radio group or the radio items either.
 - [ ] The disabled state is used only for options that are unavailable for now. Values that can never be edited use the read-only field. `impact: medium`
 - [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
 - [ ] No styling is set or overridden on the radio button, the radio group or the radio items. No container or spacer is added to change the radio button's look. `impact: low`
-- [ ] The radio group saves with the form. The save mode matches every other field and control in the application. `impact: high`
+- [ ] The radio group saves with the form. The save mode matches every other field and control in the application. `impact: medium`
 - [ ] Open questions were asked about, not decided: the group error state, clearing a group, and radio buttons in table rows. `impact: medium`

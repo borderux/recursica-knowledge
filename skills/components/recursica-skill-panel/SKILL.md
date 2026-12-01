@@ -207,7 +207,7 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 - [ ] A button opens the panel, with no browser history entry. The panel has an address whenever possible. `impact: medium`
 - [ ] The header names the panel's purpose and is connected as the panel's accessible name. `impact: high`
 - [ ] No card wraps the panel content, and no form, form section, or form control sits inside a card. `impact: low`
-- [ ] Every form in the panel stacks the labels, uses a single column, and follows the application's one save mode. `impact: high`
+- [ ] Every form in the panel stacks the labels, uses a single column, and follows the application's one save mode. `impact: medium`
 - [ ] Label placement is one decision for the whole form. Every field in the form stacks, with no mix of stacked and side-by-side labels at one breakpoint. `impact: medium`
 - [ ] The panel footer has one primary action at the bottom right. The alternative sits directly to the left of the primary action. `impact: low`
 - [ ] The panel is non-modal: the panel traps no focus. The page behind the panel stays usable and reachable by assistive technology. `impact: high`

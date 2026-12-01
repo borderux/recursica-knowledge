@@ -146,10 +146,10 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 - [ ] Every avatar sits beside the name in text. No avatar is the only way to identify a person or record. `impact: high`
 - [ ] Each avatar's style matches the available data. The style falls back from the photo style to the initials style to the icon style. `impact: medium`
 - [ ] A photo that fails to load falls back to initials or the placeholder icon, never to an empty circle. `impact: low`
-- [ ] Initials are decoration, never a name, and no known persona gets the icon style. `impact: high`
-- [ ] Each avatar is either a control or decoration. `impact: high`
+- [ ] Initials are decoration, never a name, and no known persona gets the icon style. `impact: medium`
+- [ ] Each avatar is either a control or decoration. `impact: medium`
 - [ ] A control avatar has a real accessible name and a tab stop. `impact: high`
-- [ ] A decorative avatar has no tabindex and no event handler. `impact: high`
+- [ ] A decorative avatar has no tabindex and no event handler. `impact: medium`
 - [ ] A decorative avatar has no element or ARIA role that makes the avatar a control. `impact: medium`
 - [ ] A control avatar has a tooltip and an accessible name. Focus returns to the control avatar when the menu the avatar opened closes. `impact: high`
 - [ ] A photo avatar has alternative text naming the person, or is silent with the name in text beside the avatar. `impact: high`

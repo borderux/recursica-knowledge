@@ -141,7 +141,7 @@ The three kinds of control are not filters. A disabled action control among the 
 - [ ] The filter bar holds no switch. Every toggle in the filter bar is a segmented control. `impact: low`
 - [ ] Every filter matches data visible in the collection. `impact: medium`
 - [ ] The applied state of the filters is visible without opening each filter. `impact: medium`
-- [ ] Each filter and the filter's chip stay in sync. `impact: high`
+- [ ] Each filter and the filter's chip stay in sync. `impact: medium`
 - [ ] Filtering announces how many results the filters returned. Zero results shows as "filtered down to nothing", not as an empty collection. `impact: high`
 - [ ] No bulk action, export, or create control sits in the filter group. `impact: medium`
 - [ ] Open questions were asked about, not decided: the house set of relative date ranges, whether filters are kept, where the applied-filter chips sit, how many filters a filter bar may hold, a text search across several fields, and the neutral-state convention. `impact: medium`

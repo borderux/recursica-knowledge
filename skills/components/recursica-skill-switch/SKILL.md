@@ -168,11 +168,11 @@ On screen, a switch shows the on or off state only by the thumb's position and t
 - [ ] The label names what the switch controls, never the state. The label does not change when the switch turns on or off. `impact: high`
 - [ ] No switch controls a setting where turning the switch on or off by accident could have serious consequences. `impact: high`
 - [ ] No switch controls a setting that is destructive, cannot be undone, or is high-risk. `impact: high`
-- [ ] A switch in a table row passes the editable-cell rule in `recursica-skill-tables` and saves right away. `impact: high`
+- [ ] A switch in a table row passes the editable-cell rule in `recursica-skill-tables` and saves right away. `impact: medium`
 - [ ] A switch on the switch's own saves right away. A switch in a form saves with the form, in the application's one save mode for forms. `impact: high`
 - [ ] When a switch saves right away, the page shows a save status that stays on the page. `impact: medium`
-- [ ] No two forms in the application use different save modes. `impact: high`
-- [ ] `switch`, `switch-item`, and `switch-group` are used together, and the switches in each group are stacked vertically. `impact: high`
+- [ ] No two forms in the application use different save modes. `impact: medium`
+- [ ] `switch`, `switch-item`, and `switch-group` are used together, and the switches in each group are stacked vertically. `impact: medium`
 - [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
 - [ ] Each switch has assistive text below the switch, built with the assistive element. `impact: medium`
 - [ ] The assistive text states the rule that governs the switch, or the consequence of turning the switch on or off. `impact: medium`

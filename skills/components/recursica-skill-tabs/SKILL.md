@@ -126,9 +126,9 @@ A wrong role or a wrong connection in the tab set's markup makes the tab set's c
 - [ ] The tab list, each tab, and each tab panel have the correct role for each part. `impact: high`
 - [ ] Each tab panel is connected to the tab that controls the panel. `impact: high`
 - [ ] Selection is shown by more than color, and the selected tab is announced as selected. `impact: high`
-- [ ] The tab list is one tab stop, and the arrow keys move between tabs. `impact: high`
+- [ ] The tab list is one tab stop, and the arrow keys move between tabs. `impact: medium`
 - [ ] The tab set has no custom code for key presses. `impact: medium`
-- [ ] Each counter is announced with the counter's tab, cannot be used as a control, and does not animate. `impact: high`
+- [ ] Each counter is announced with the counter's tab, cannot be used as a control, and does not animate. `impact: medium`
 - [ ] No styling is set or overridden on the tabs. `impact: low`
 - [ ] No container or spacer is added to change the tabs' look. `impact: low`
 - [ ] Open questions were asked about, not decided: whether the tab styles have different meanings, what an empty tab shows, whether a tab may be disabled, and how the orientation is set. `impact: medium`

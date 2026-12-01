@@ -130,9 +130,9 @@ The assistive element helps only when the code connects the assistive element to
 - [ ] The help text and the error text are set on the field component. Neither text shows as a separate element beside the field. `impact: high`
 - [ ] The assistive element's position follows the field's label placement. Every field in the form uses that one placement, as `recursica-skill-forms` requires. `impact: medium`
 - [ ] The error is announced when the error appears, and is not announced twice. `impact: high`
-- [ ] A screen reader does not announce the icon, and the words of the message give the meaning. `impact: high`
+- [ ] A screen reader does not announce the icon, and the words of the message give the meaning. `impact: medium`
 - [ ] The assistive element is not a tab stop, holds no control, and shows no text only on hover. `impact: high`
-- [ ] Focus does not move when an error appears. `impact: high`
+- [ ] Focus does not move when an error appears. `impact: medium`
 - [ ] Every type is one the theme lists, such as the help type and the error type. No third type is invented. `impact: low`
 - [ ] No styling is set or overridden on the assistive element. No container or spacer is added to change the assistive element's look. `impact: low`
 - [ ] Open questions were asked about, not decided: character and word counters, links in help text, and several errors on one field. `impact: medium`

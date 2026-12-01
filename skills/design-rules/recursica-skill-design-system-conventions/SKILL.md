@@ -214,7 +214,7 @@ If one use of the control causes more than one change of state, the control is h
 
 ## Pre-flight checklist
 
-- [ ] Each behavior works one way across the whole application. A requirement for a second way was raised with the user and was not built. `impact: high`
+- [ ] Each behavior works one way across the whole application. A requirement for a second way was raised with the user and was not built. `impact: medium`
 - [ ] Every setting that few personas need has a real entry point that is not promoted. All three conditions for hiding the setting hold. The house default is a deliberate choice. Only a minority of personas need the setting. No task requires the setting. `impact: medium`
 - [ ] Every hidden control can be reached by keyboard and by assistive technology. Where a hidden control works by a drag or a long-press, a second way to use the control exists. The second way is not a drag. `impact: high`
 - [ ] No meaning relies on one channel alone. Each meaning has a second channel. `impact: high`

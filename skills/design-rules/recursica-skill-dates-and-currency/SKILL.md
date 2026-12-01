@@ -232,7 +232,7 @@ Do not extend a rule above to cover one of these open questions. A persona will 
 - [ ] A time zone is stated for every value outside the persona's time zone. A time zone is also stated when the persona's time zone is unknown. A time zone is also stated when the persona has switched time zones. `impact: high`
 - [ ] Times for events that happened in another place are shown in the time zone where each event happened. The times are labeled, with a way to convert the times. `impact: high`
 - [ ] Recent events use relative time within one week, and the absolute date after one week. The relative text comes from the platform's relative-time formatter, no relative value reaches the cutoff, and no seconds are shown. `impact: medium`
-- [ ] Every quantity of four figures or more has grouped digits, from a formatter in the persona's locale. No plain `2046` appears, and no hand-written comma regex is used. No identifier, year, version, or port is grouped. `impact: high`
+- [ ] Every quantity of four figures or more has grouped digits, from a formatter in the persona's locale. No plain `2046` appears, and no hand-written comma regex is used. No identifier, year, version, or port is grouped. `impact: medium`
 - [ ] Currency is right-aligned, with two decimal places on every value. `impact: low`
 - [ ] The currency symbol is in the column header, not in each cell. `impact: low`
 - [ ] Any converted currency is labeled in the cell that shows the converted currency. `impact: high`

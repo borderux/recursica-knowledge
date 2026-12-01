@@ -110,10 +110,10 @@ Every Recursica link already shows the underline, the color, and the focus ring.
 
 - [ ] No action that changes data or state is built as a link. `impact: medium`
 - [ ] Every link is a real anchor with a real `href`. `impact: high`
-- [ ] Every link label names the destination, has no verb, and makes sense out of context. `impact: high`
-- [ ] No two links share a name while going to different destinations. `impact: high`
+- [ ] Every link label names the destination, has no verb, and makes sense out of context. `impact: medium`
+- [ ] No two links share a name while going to different destinations. `impact: medium`
 - [ ] No new tab opens automatically, and the modifier keys are not intercepted. `impact: medium`
-- [ ] Every external link is marked as external, and every download link is marked as a download. Neither mark relies on an icon or color alone. `impact: high`
+- [ ] Every external link is marked as external, and every download link is marked as a download. Neither mark relies on an icon or color alone. `impact: medium`
 - [ ] No link is disabled. Each link to an unavailable destination is left out, or text on the page explains why the destination is unavailable. `impact: medium`
 - [ ] No link appears only on hover, and the focus ring shows on every focused link. `impact: high`
 - [ ] After navigation, focus lands at the start of the new content. `impact: high`

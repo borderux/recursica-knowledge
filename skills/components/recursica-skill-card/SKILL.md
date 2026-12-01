@@ -162,7 +162,7 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 - [ ] No card is nested inside a card, and the screen is not built out of cards. `impact: medium`
 - [ ] No region has a box around the region where white space and type hierarchy could group the region instead. `impact: low`
 - [ ] Every card in the card set has the same layout, and each card header names the specific item. `impact: medium`
-- [ ] The card set is announced as a list with the number of cards. `impact: high`
+- [ ] The card set is announced as a list with the number of cards. `impact: medium`
 - [ ] Each card starts with a heading at the same level. `impact: medium`
 - [ ] The reading order matches the visual order, and every image in a slot has alternative text or is marked decorative. `impact: high`
 - [ ] Every chart in a slot has a data table. `impact: high`

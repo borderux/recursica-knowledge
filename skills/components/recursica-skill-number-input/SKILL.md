@@ -179,11 +179,11 @@ The number input component connects the label to the input and shows the focus r
 - [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
 - [ ] The value is right-aligned, and the alignment matches the read-only values on the same screen. `impact: low`
 - [ ] Precision is fixed, and the same across every value shown together. Currency has two decimal places. `impact: medium`
-- [ ] The label names the unit or the currency, unless the user asked for an affix. `impact: high`
+- [ ] The label names the unit or the currency, unless the user asked for an affix. `impact: medium`
 - [ ] An affix unit or currency is also stated in the label or the help text. `impact: high`
 - [ ] The help text states the minimum, the maximum, the step, and the expected format. `impact: medium`
-- [ ] The field is not pre-filled with `0` to avoid an empty field. The field holds no default the persona would have to understand to check. `impact: high`
-- [ ] Help text and error text are set through the number input component. The error text replaces the help text, and restates the rule and the limits. `impact: high`
+- [ ] The field is not pre-filled with `0` to avoid an empty field. The field holds no default the persona would have to understand to check. `impact: medium`
+- [ ] Help text and error text are set through the number input component. The error text replaces the help text, and restates the rule and the limits. `impact: medium`
 - [ ] The error state has a signal that is not color, and no value is quietly forced into range or rewritten. `impact: high`
 - [ ] Every icon inside the field that the persona can use has an accessible name. Every decorative icon is hidden from screen readers. `impact: high`
 - [ ] Typing alone can enter any valid value. Any adjustment control is only a shortcut, and is a separate tab stop. `impact: high`

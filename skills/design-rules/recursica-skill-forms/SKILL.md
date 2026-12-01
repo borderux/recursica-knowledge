@@ -293,7 +293,7 @@ Check every item before treating a form as done:
 - [ ] Fields are grouped by parent object, or by logical order. Repeating objects are in tables. `impact: medium`
 - [ ] Values that cannot be edited use the read-only component, not a disabled input. `impact: medium`
 - [ ] Only the exception is marked: required _or_ optional, never both. The form has no clutter of asterisks. `impact: medium`
-- [ ] No field shows a required error in a state that does not require the field. Each conditional requirement states the condition. `impact: high`
+- [ ] No field shows a required error in a state that does not require the field. Each conditional requirement states the condition. `impact: medium`
 - [ ] Help text and placeholders state the rules up front. `impact: medium`
 - [ ] Validation runs inline, when the persona leaves a field, and validation does not block the persona. `impact: medium`
 - [ ] The submit button stays disabled until the form is valid and complete. `impact: medium`
@@ -304,8 +304,8 @@ Check every item before treating a form as done:
 - [ ] Enabled fields look enabled, and disabled fields look clearly different. `impact: medium`
 - [ ] Pre-filled values are only values the persona does not have to understand to check. `impact: high`
 - [ ] Revealed content sits directly below, and right next to, the control that reveals the content. `impact: medium`
-- [ ] The application uses exactly one save mode for forms: field-level everywhere, or batch everywhere. `impact: high`
-- [ ] A control that is not part of a form saves right away when the value changes. `impact: high`
+- [ ] The application uses exactly one save mode for forms: field-level everywhere, or batch everywhere. `impact: medium`
+- [ ] A control that is not part of a form saves right away when the value changes. `impact: medium`
 - [ ] Field-level mode shows a save status that stays on the page. Batch mode shows no status and no unsaved-changes indicator. `impact: medium`
 - [ ] A submit button is present in either save mode. `impact: medium`
 - [ ] Tab order matches the visual order. `impact: high`

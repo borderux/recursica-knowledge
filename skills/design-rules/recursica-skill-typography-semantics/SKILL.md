@@ -282,17 +282,17 @@ A correct structure with a long readout is better than a clever structure with a
 - [ ] Emphasis uses `em` or `strong`, never a visual style in place of one of those tags. `impact: medium`
 - [ ] Exactly one H1 exists on the page. `impact: medium`
 - [ ] The H1 is in the markup, even if the H1 is hidden with styles. `impact: medium`
-- [ ] Heading levels follow the structure of the page, not the visual size. `impact: high`
+- [ ] Heading levels follow the structure of the page, not the visual size. `impact: medium`
 - [ ] Every type style comes from a typography token. No text has a custom font size, line height, or letter spacing. `impact: low`
 - [ ] Where no type style existed, the missing style is reported, and no custom value fills the gap. `impact: low`
 - [ ] Vertical spacing around each heading matches the elements before and after the heading. `impact: low`
 - [ ] No single gap token is applied to every heading. `impact: low`
 - [ ] Every visually hidden heading passes both tests: showing the heading broke the layout, and the heading added no understanding. Every visually hidden heading stays available to screen readers. `impact: medium`
-- [ ] No eyebrow text uses a heading level to get the heading level's size. `impact: high`
+- [ ] No eyebrow text uses a heading level to get the heading level's size. `impact: medium`
 - [ ] Every abbreviation is written out in full the first time, with the short form in parentheses. A term that is common knowledge, in a context that cannot be misread, is exempt. `impact: medium`
 - [ ] Copy follows AP style, and no capitalization was set or changed by hand. `impact: low`
 - [ ] The document order matches the visual order. `impact: high`
-- [ ] The markup is correct, even where a screen reader reads more because of the correct markup. `impact: high`
+- [ ] The markup is correct, even where a screen reader reads more because of the correct markup. `impact: medium`
 - [ ] Every `h3`–`h6`, body, and caption text block has a maximum width worked out by the line-length check. `impact: low`
 - [ ] No text block fills a wide container to the container's edge. `impact: low`
 - [ ] The line-length check produced only a width, and changed no font size, line height, or letter-spacing value. `impact: low`

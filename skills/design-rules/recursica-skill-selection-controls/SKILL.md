@@ -244,10 +244,10 @@ Check every item before treating a set of selection controls as done:
 - [ ] Row selection in a table uses a checkbox in the leftmost cell of the table row. Every table that has row checkboxes has a header checkbox. `impact: medium`
 - [ ] A click on an indeterminate header checkbox selects every table row. `impact: medium`
 - [ ] Row checkboxes only choose table rows for bulk actions. Selecting one table row triggers no action on that single record. No separate clear or deselect-all control sits beside the header checkbox. `impact: medium`
-- [ ] A switch in a table row passes the editable-cell rule and saves right away. No row checkbox stands for an on/off value. `impact: high`
+- [ ] A switch in a table row passes the editable-cell rule and saves right away. No row checkbox stands for an on/off value. `impact: medium`
 - [ ] Checkboxes and radio buttons are stacked vertically, never horizontally. Where a horizontal arrangement is needed, a segmented control is used for single select, or selectable chips for multi-select. `impact: medium`
-- [ ] The form uses the application's one save mode. By default, every field saves together when the persona clicks a submit button. `impact: high`
-- [ ] Switches save at the same point everywhere in the application. `impact: high`
+- [ ] The form uses the application's one save mode. By default, every field saves together when the persona clicks a submit button. `impact: medium`
+- [ ] Switches save at the same point everywhere in the application. `impact: medium`
 - [ ] With batch save, the form shows no sign of unsaved changes, and the enabled submit button is the only signal. With instant save, a save status stays on the page. `impact: medium`
 - [ ] Revealed fields submit together with the selection control that revealed the fields. `impact: medium`
 - [ ] Choices that are unavailable for now are disabled. Values that are permanently not editable use the read-only control, or are not in a form control at all. `impact: medium`

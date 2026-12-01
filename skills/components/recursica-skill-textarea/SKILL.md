@@ -185,7 +185,7 @@ The textarea component connects the label to the input and handles the keys insi
 - [ ] The textarea has a visible label, and the label makes sense without the text around the field. `impact: high`
 - [ ] Label placement is side by side, unless the form's container is too narrow. `impact: low`
 - [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. The textarea's label is stacked only when the whole form is stacked. `impact: medium`
-- [ ] No required information is in the placeholder text. `impact: high`
+- [ ] No required information is in the placeholder text. `impact: medium`
 - [ ] The help text says what to include and any limit. On error, an error message that restates the rule replaces the help text. `impact: medium`
 - [ ] The error state has a signal that is not color. `impact: high`
 - [ ] Every character limit the field enforces is stated, and no text is quietly cut off or cleared. `impact: high`

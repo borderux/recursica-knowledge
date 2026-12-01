@@ -274,7 +274,7 @@ Apply the precedence rules below in order. The first precedence rule that settle
 
 Check every item before starting, and again before declaring the work done.
 
-- [ ] The design router was loaded first, before any other Recursica skill. `impact: low`
+- [ ] The design router was loaded first, before any other Recursica skill. `impact: medium`
 - [ ] Every source is a `SKILL.md`. No `DOCS.md` was used, and no convention came from another design system. `impact: medium`
 - [ ] Every name from another design system was translated to the Recursica component. `impact: low`
 - [ ] Every component the theme lacks was checked under other names and confirmed missing with the user. `impact: medium`
@@ -288,7 +288,7 @@ Check every item before starting, and again before declaring the work done.
 - [ ] Each decision follows the decision's owning skill, read for the current screen, not recalled from memory. `impact: medium`
 - [ ] Each conflict between rules was settled by the precedence rules or by the user. `impact: medium`
 - [ ] A conflict between rules was never settled by preference or by averaging, and no conflict was ignored. `impact: medium`
-- [ ] No gap was filled by an invented answer or another design system's convention. The owning skill's open questions and `recursica-skill-design-system-conventions` were checked first. `impact: medium`
+- [ ] No gap was filled by an invented answer or another design system's convention. The owning skill's open questions and `recursica-skill-design-system-conventions` were checked first. `impact: high`
 - [ ] Every open question went to the user before building, with options. `impact: medium`
 - [ ] Each answer from the user was offered as an addition to the owning skill. `impact: low`
-- [ ] Empty, loading, error and partial states are handled, or the user was told no skill covers those states yet. `impact: high`
+- [ ] Empty, loading, error and partial states are handled, or the user was told no skill covers those states yet. `impact: medium`

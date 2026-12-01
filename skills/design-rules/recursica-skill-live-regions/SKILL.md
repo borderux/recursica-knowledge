@@ -144,5 +144,5 @@ An announcement has one of two priority levels:
 - [ ] A filtered result count is announced when the filter applies, not on each keystroke. `impact: medium`
 - [ ] Rapid updates are debounced and combined into fewer announcements, following established practice. `impact: medium`
 - [ ] Every truly new piece of content is announced. `impact: high`
-- [ ] Each announcement is correct as built, not left for testing to catch. `impact: high`
+- [ ] Each announcement is correct as built, not left for testing to catch. `impact: medium`
 - [ ] Open questions were asked about, not decided: how many announcements become noise, which components announce for themselves, what each component must be given, background progress, translated announcements, and exceptions to announcing new content. `impact: medium`

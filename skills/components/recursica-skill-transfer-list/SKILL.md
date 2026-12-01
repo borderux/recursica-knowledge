@@ -157,7 +157,7 @@ The app must add every behavior listed under "Screen readers" and "Keyboard and 
 
 - [ ] The list of options is vast, and the persona picks only a few. The selected options show in a separate list. A checkbox group and a dropdown were ruled out for those reasons. `impact: medium`
 - [ ] Both lists have visible names that tell the two lists apart, and each list has an accessible name. `impact: high`
-- [ ] A filter is present, and the filter announces how many items a filtered list shows. `impact: high`
+- [ ] A filter is present, and the filter announces how many items a filtered list shows. `impact: medium`
 - [ ] Selecting an item does not move the item. Items move through the move buttons. `impact: medium`
 - [ ] Both lists use the same sort order, and the sort order stays the same after a move. `impact: medium`
 - [ ] Each move button's name says what moves where. Each move button is a real button, pressed with Enter and Space. `impact: high`
@@ -165,7 +165,7 @@ The app must add every behavior listed under "Screen readers" and "Keyboard and 
 - [ ] After a move, focus goes to a chosen place. `impact: high`
 - [ ] After a move, the result is announced: the items that moved, and the new count in each list. `impact: high`
 - [ ] The selected state is set in code, not shown by highlight color alone. `impact: high`
-- [ ] No move-all control was built. `impact: low`
+- [ ] No move-all control was built. `impact: medium`
 - [ ] A list long enough to seem to need a move-all control was raised with the user as a screen-structure problem. `impact: medium`
 - [ ] The transfer list has a real label, with the selection rules in assistive text. `impact: high`
 - [ ] The label placement matches every other field in the same form, with one placement per form, as `recursica-skill-forms` requires. `impact: medium`

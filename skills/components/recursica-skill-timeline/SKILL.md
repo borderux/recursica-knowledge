@@ -160,7 +160,7 @@ Every rule in this section also applies to the timeline bullet. Never set or ove
 - [ ] The sort direction is stated in text. `impact: medium`
 - [ ] Each timeline item's title, description, and timestamp are grouped in code as one item. `impact: high`
 - [ ] Every relative timestamp has the absolute date and time in what the screen reader reads. The absolute date and time are not only in a tooltip on hover. `impact: high`
-- [ ] A screen reader announces nothing for every bullet except an avatar bullet. An avatar bullet may have alternative text that names the person instead. The person's name also appears in the text of the timeline item. `impact: high`
+- [ ] A screen reader announces nothing for every bullet except an avatar bullet. An avatar bullet may have alternative text that names the person instead. The person's name also appears in the text of the timeline item. `impact: medium`
 - [ ] The selected state is set in code, and never shown by color alone. `impact: high`
 - [ ] A timeline item that only shows information is not a tab stop. A timeline item the persona can select is a real control with an accessible name. A selectable timeline item holds no second click target. `impact: high`
 - [ ] Any control that loads more entries is reachable by keyboard. The control does not move focus, lose focus, or change focus in any other way. The focus ring is not hidden. `impact: high`

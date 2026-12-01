@@ -164,10 +164,10 @@ The trade-off is not a yes-or-no question. The fact that most personas benefit d
 - [ ] The persona can remove every filter in effect when the screen loads. `impact: high`
 - [ ] No filter is built into the data as a default. `impact: high`
 - [ ] A form that edits an existing object opens filled in with the object's values. `impact: high`
-- [ ] No option is pre-selected unless the option has about a 90 percent chance of being chosen. `impact: high`
+- [ ] No option is pre-selected unless the option has about a 90 percent chance of being chosen. `impact: medium`
 - [ ] No option with later consequences in the workflow is pre-selected, however likely the option is. `impact: high`
-- [ ] For each pre-selected radio button, leaving the radio group unselected was ruled out first. `impact: medium`
-- [ ] Each pre-selected radio button was then checked against all three ways a pre-selected radio button can fail. `impact: medium`
+- [ ] For each pre-selected radio button, leaving the radio group unselected was ruled out first. `impact: high`
+- [ ] Each pre-selected radio button was then checked against all three ways a pre-selected radio button can fail. `impact: high`
 - [ ] The screen keeps the persona's place and the data the persona entered after an error, a refresh, or signing out. `impact: high`
 - [ ] No tab or layout state is stored as a remembered preference in place of a route. `impact: medium`
 - [ ] Where no safe default exists, the user made the choice. `impact: medium`

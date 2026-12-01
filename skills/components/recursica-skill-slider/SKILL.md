@@ -137,15 +137,15 @@ The application must add every behavior in the two lists below. The slider compo
 ## Pre-flight checklist
 
 - [ ] The range has fixed ends, and the slider's minimum and maximum labels (`min-max-label` in the standard UI kit) show both ends. `impact: medium`
-- [ ] The number input is shown with the track, except for an approximate value whose effect is visible right away. `impact: high`
-- [ ] A slider with steps shows step indicators, and the unit is stated in the label. `impact: high`
+- [ ] The number input is shown with the track, except for an approximate value whose effect is visible right away. `impact: medium`
+- [ ] A slider with steps shows step indicators, and the unit is stated in the label. `impact: medium`
 - [ ] The slider's label comes from the label component. `impact: medium`
 - [ ] The slider's label placement (`layouts` in the standard UI kit) matches every other field in the same form. Each form has one placement, as `recursica-skill-forms` requires. `impact: medium`
 - [ ] A slider that is not part of a form saves right away, when the persona finishes moving the thumb. A slider in a form saves with the form. `impact: high`
 - [ ] The help text states the unit, range and step, and the error message restates the rule the value broke. `impact: medium`
 - [ ] The error state has a signal that is not color. `impact: high`
 - [ ] The slider is announced as a slider, with the current value, the minimum, the maximum and the unit. `impact: high`
-- [ ] The value is announced as the value changes, once for each value the persona settles on. No live region duplicates the announcement. `impact: high`
+- [ ] The value is announced as the value changes, once for each value the persona settles on. No live region duplicates the announcement. `impact: medium`
 - [ ] The minimum and maximum labels and the assistive text are connected to the slider in code. The labels and the assistive text are not left as floating text. `impact: high`
 - [ ] The arrow keys move one step. Page Up and Page Down move a larger step. Home and End reach the ends. `impact: high`
 - [ ] The value can be set with no pointer at all, and dragging is never the only way. `impact: high`

@@ -182,7 +182,7 @@ The page layout has a setting that adds a space below a heading for exactly that
 - [ ] No label holds a filler word. Every word in a label makes the label more accurate. `impact: low`
 - [ ] Every label and table header is a noun phrase of at most three words. A qualifier appears only when the noun alone is unclear. No label or table header holds a relative clause or a sentence. No label or table header holds `Your`, `you` or `my`, unless the same screen shows another party's items and names the other party. `impact: medium`
 - [ ] Where the persona would otherwise subtract one column from another, one combined column does the math. The two columns are not kept with longer headings. `impact: medium`
-- [ ] No explanation sits on the page. Each explanation is behind a control, such as a tooltip, a popover or a link to help. `impact: low`
+- [ ] No explanation sits on the page. Each explanation is behind a control, such as a tooltip, a popover or a link to help. `impact: medium`
 - [ ] No label, heading, or page title has a definition next to the name. The line under a page title or a section heading holds no definition of the title or heading. `impact: low`
 - [ ] Every object is named in the personas' vocabulary, not the business's or the data model's. `impact: medium`
 - [ ] The data model's term appears only where the persona does not already know the concept from everyday use. `impact: medium`
@@ -190,8 +190,8 @@ The page layout has a setting that adds a space below a heading for exactly that
 - [ ] Where two roles share a screen, one term is chosen. Where two roles do not share a screen, each role keeps the role's own term. `impact: medium`
 - [ ] The navigation label, the page title, and the column header can be recognized as the same object. A label gets longer on deeper pages only while the extra words add accuracy. `impact: medium`
 - [ ] No object's name disappears on the screen that the object's label leads to. `impact: medium`
-- [ ] Singular or plural matches what the destination holds. `impact: low`
-- [ ] Primary navigation labels are objects, never actions. The verb-plus-object pattern is kept for buttons. `impact: low`
+- [ ] Singular or plural matches what the destination holds. `impact: medium`
+- [ ] Primary navigation labels are objects, never actions. The verb-plus-object pattern is kept for buttons. `impact: medium`
 - [ ] Any qualifier on a navigation label is there to make an ambiguous noun clear, not out of habit. `impact: low`
 - [ ] Every shortened term is known to the persona and cannot be misread in context. Terms that could be misread are written out. `impact: medium`
 - [ ] Acronyms are well known, confirmed with the user, or written out the first time. `impact: medium`

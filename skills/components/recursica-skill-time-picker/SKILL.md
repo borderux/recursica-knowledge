@@ -205,7 +205,7 @@ The time picker's width is fixed.
 - [ ] The error state has a signal that is not color. `impact: high`
 - [ ] Every control inside the field has an accessible name, is a separate tab stop, and works with Enter or Space. The controls include the clock trigger and the AM/PM control. Decorative icons are hidden from screen readers. `impact: high`
 - [ ] The popover opens from the keyboard, and the arrow keys move between values. Escape closes the popover and returns focus to the field. `impact: high`
-- [ ] Focus never jumps ahead automatically between hour, minute, and AM/PM, and is never moved for the persona. `impact: high`
+- [ ] Focus never jumps ahead automatically between hour, minute, and AM/PM, and is never moved for the persona. `impact: medium`
 - [ ] Every variant and state is one the knowledge MCP server lists for the theme. `impact: low`
 - [ ] No size variant, seconds variant, or range variant is added unless the server lists one for the theme. `impact: low`
 - [ ] No warning state or inline clock is added unless the server lists one for the theme. `impact: low`

@@ -124,7 +124,7 @@ A badge is text, not a control. For most components, the accessibility risk is t
 - [ ] No badge shows an error, and no badge uses the warning style or the problem style on a guess. `impact: medium`
 - [ ] Every badge sits right after the badge's object, on the same line. A badge on a card sits in the card's upper-right corner. A badge sits below the object only below the tablet breakpoint, when one line cannot fit both. `impact: medium`
 - [ ] The badge text alone states the full meaning, and no meaning depends on color. `impact: high`
-- [ ] No badge is the title of a region, a group, or a section. A heading is the title. `impact: high`
+- [ ] No badge is the title of a region, a group, or a section. A heading is the title. `impact: medium`
 - [ ] Every badge's intent agrees with the sentiment of the badge's value, and no positive value uses the problem style. `impact: high`
 - [ ] Where the application has more statuses than the theme has intents, the mapping of statuses to intents is deliberate. `impact: medium`
 - [ ] Where the application has more statuses than the theme has intents, the badge text tells the statuses apart. `impact: high`
