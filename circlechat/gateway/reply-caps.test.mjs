@@ -59,5 +59,5 @@ test("real replies per route, from spend log lines: Kev, failures and lines with
   assert.equal(z.judge.at_cap, 1);
   assert.equal(suggestedCap(7495), 11264, "1.5 times the longest, rounded up to a whole 1024");
   assert.equal(suggestedCap(6519), 10240);
-  assert.equal(suggestedCap(10), MIN_REPLY_CAP);
+  assert.equal(suggestedCap(10), 1024, "a whole 1024 at least");
 });
