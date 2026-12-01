@@ -164,27 +164,27 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 
 ## Pre-flight checklist
 
-- [ ] The build is named as either a hover card or a popover.
-- [ ] The content is richer than a phrase, and every short label uses `recursica-skill-tooltip` instead.
-- [ ] No content in the hover card or popover is needed to finish a task.
-- [ ] No content exists only in the hover card or popover.
-- [ ] No form, form control, primary action, or list of actions is in the hover card or popover.
-- [ ] No card wraps the content.
-- [ ] **Hover card:** the hover card holds no control and no tab stops, and never takes focus.
-- [ ] **Hover card:** the hover card appears when a trigger that can take focus receives focus, and closes with Escape.
-- [ ] **Hover card:** the hover card stays open as the pointer crosses the gap between the trigger and the hover card.
-- [ ] **Popover:** the trigger is a real button in the tab order, and Enter or Space opens the popover.
-- [ ] **Popover:** the trigger announces what the trigger opens and whether the popover is open.
-- [ ] **Popover:** the popover has an accessible name.
-- [ ] **Popover:** focus moves into the popover on opening, and returns to the trigger on every way of closing.
-- [ ] **Popover:** Escape closes the popover, and focus is not trapped.
-- [ ] Every control in a popover is a tab stop, in visual order, with a real accessible name.
-- [ ] Any hover card content that has any meaning at all is connected to the trigger as a description.
-- [ ] The hover card is acceptable to leave unread.
-- [ ] Every image in a hover card or popover has alternative text, or is marked as decorative.
-- [ ] No content, control or action the persona needs appears only on hover, and the focus ring is intact everywhere.
-- [ ] Every variant and option is one the knowledge MCP server lists for the theme.
-- [ ] No placement, size, or content variant is invented.
-- [ ] No styling is set or overridden on the hover card or popover.
-- [ ] No container or spacer is added to change the hover card or popover's look.
-- [ ] Open questions were asked about, not decided: placement, the show and hide delays and the grace period, custom content, behavior on touch, and a popover opened from a menu, a modal, or another popover.
+- [ ] The build is named as either a hover card or a popover. `impact: medium`
+- [ ] The content is richer than a phrase, and every short label uses `recursica-skill-tooltip` instead. `impact: medium`
+- [ ] No content in the hover card or popover is needed to finish a task. `impact: high`
+- [ ] No content exists only in the hover card or popover. `impact: high`
+- [ ] No form, form control, primary action, or list of actions is in the hover card or popover. `impact: medium`
+- [ ] No card wraps the content. `impact: low`
+- [ ] **Hover card:** the hover card holds no control and no tab stops, and never takes focus. `impact: high`
+- [ ] **Hover card:** the hover card appears when a trigger that can take focus receives focus, and closes with Escape. `impact: high`
+- [ ] **Hover card:** the hover card stays open as the pointer crosses the gap between the trigger and the hover card. `impact: high`
+- [ ] **Popover:** the trigger is a real button in the tab order, and Enter or Space opens the popover. `impact: high`
+- [ ] **Popover:** the trigger announces what the trigger opens and whether the popover is open. `impact: high`
+- [ ] **Popover:** the popover has an accessible name. `impact: high`
+- [ ] **Popover:** focus moves into the popover on opening, and returns to the trigger on every way of closing. `impact: high`
+- [ ] **Popover:** Escape closes the popover, and focus is not trapped. `impact: high`
+- [ ] Every control in a popover is a tab stop, in visual order, with a real accessible name. `impact: high`
+- [ ] Any hover card content that has any meaning at all is connected to the trigger as a description. `impact: medium`
+- [ ] The hover card is acceptable to leave unread. `impact: high`
+- [ ] Every image in a hover card or popover has alternative text, or is marked as decorative. `impact: high`
+- [ ] No content, control or action the persona needs appears only on hover, and the focus ring is intact everywhere. `impact: high`
+- [ ] Every variant and option is one the knowledge MCP server lists for the theme. `impact: low`
+- [ ] No placement, size, or content variant is invented. `impact: low`
+- [ ] No styling is set or overridden on the hover card or popover. `impact: low`
+- [ ] No container or spacer is added to change the hover card or popover's look. `impact: low`
+- [ ] Open questions were asked about, not decided: placement, the show and hide delays and the grace period, custom content, behavior on touch, and a popover opened from a menu, a modal, or another popover. `impact: medium`

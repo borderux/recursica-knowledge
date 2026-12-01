@@ -66,11 +66,11 @@ No open questions remain.
 
 ## Pre-flight checklist
 
-- [ ] Every action that can easily be undone happens right away and offers an undo, with no confirmation.
-- [ ] A confirmation appears only for an action that is massively destructive, hard to recreate and cannot be undone.
-- [ ] A frequent, minor change has an undo on the page and shows no toast.
-- [ ] A deleted item that stays in view shows `Undo` where `Delete` was.
-- [ ] A destructive action that removes the object from view shows a toast with an Undo button.
-- [ ] An undo appears in both a toast and on the page only rarely.
-- [ ] The Undo button's accessible name includes the item the undo affects.
-- [ ] The undo time is the code library's default, unless the user asked for a change.
+- [ ] Every action that can easily be undone happens right away and offers an undo, with no confirmation. `impact: medium`
+- [ ] A confirmation appears only for an action that is massively destructive, hard to recreate and cannot be undone. `impact: medium`
+- [ ] A frequent, minor change has an undo on the page and shows no toast. `impact: medium`
+- [ ] A deleted item that stays in view shows `Undo` where `Delete` was. `impact: medium`
+- [ ] A destructive action that removes the object from view shows a toast with an Undo button. `impact: high`
+- [ ] An undo appears in both a toast and on the page only rarely. `impact: low`
+- [ ] The Undo button's accessible name includes the item the undo affects. `impact: medium`
+- [ ] The undo time is the code library's default, unless the user asked for a change. `impact: medium`

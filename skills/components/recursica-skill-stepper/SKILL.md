@@ -154,22 +154,22 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 
 ## Pre-flight checklist
 
-- [ ] The form passed the multi-step test, and was not cut up at random. The test passes on separate stages, a large number of fields, or an answer that changes a later step.
-- [ ] No form is spread across tabs. A form that was spread across tabs became a stepper.
-- [ ] The steps are in order and must be done in order. A task that can be done in any order did not become a stepper.
-- [ ] Every size, orientation, and state is one the theme's UI kit lists. No error state, skipped state, or other state is invented.
-- [ ] Each step label names the stage, and each step description is a short fragment, not a sentence.
-- [ ] Next and Back are buttons, and neither button exists to change the URL.
-- [ ] Next is the primary button at the bottom right, with Back in the secondary style beside Next. The final submit uses the theme's loading state, or the disabled look with a spinner, and no blocking overlay.
-- [ ] The primary action stays disabled until the step is complete and valid.
-- [ ] One save mode runs across the whole flow. By default, all fields save together at the final submit, with no status message and no unsaved-changes indicator. The flow saves field by field only if the application does. A flow that saves field by field shows a save status that stays on the page.
-- [ ] Each step's content is in a single column, and not inside a card.
-- [ ] One label placement runs across the whole form at each breakpoint: every field side by side, or every field stacked. The label placement is decided once, not for each step, and not for each field.
-- [ ] "Step N of M" is in what assistive technology reads, not only on screen.
-- [ ] Each step's status is announced in words, and completion is never shown by the connector or color alone.
-- [ ] Each step description is connected to the step. Each step label makes sense without the layout around the step label.
-- [ ] When the step changes, the new position and the new heading are announced. Focus moves to the start of the new step's content. Focus is never left on Next.
-- [ ] Steps the persona can use to move between steps are real controls with names and states. Steps the persona cannot use to move between steps cannot receive focus.
-- [ ] Nothing moves ahead automatically. Back restores the step with the persona's values, and puts focus at the start of the step.
-- [ ] No styling is set or overridden on the stepper. No container or spacer is added to change the stepper's look.
-- [ ] Open questions were asked about, not decided: the smaller size, horizontal or vertical orientation, the maximum number of steps, moving between steps, a route for each step, validation across steps, optional or skipped steps, what a step with an error looks like, a number or a checkmark in the step indicator, and where the stepper sits.
+- [ ] The form passed the multi-step test, and was not cut up at random. The test passes on separate stages, a large number of fields, or an answer that changes a later step. `impact: medium`
+- [ ] No form is spread across tabs. A form that was spread across tabs became a stepper. `impact: medium`
+- [ ] The steps are in order and must be done in order. A task that can be done in any order did not become a stepper. `impact: medium`
+- [ ] Every size, orientation, and state is one the theme's UI kit lists. No error state, skipped state, or other state is invented. `impact: low`
+- [ ] Each step label names the stage, and each step description is a short fragment, not a sentence. `impact: medium`
+- [ ] Next and Back are buttons, and neither button exists to change the URL. `impact: medium`
+- [ ] Next is the primary button at the bottom right, with Back in the secondary style beside Next. The final submit uses the theme's loading state, or the disabled look with a spinner, and no blocking overlay. `impact: medium`
+- [ ] The primary action stays disabled until the step is complete and valid. `impact: medium`
+- [ ] One save mode runs across the whole flow. By default, all fields save together at the final submit, with no status message and no unsaved-changes indicator. The flow saves field by field only if the application does. A flow that saves field by field shows a save status that stays on the page. `impact: high`
+- [ ] Each step's content is in a single column, and not inside a card. `impact: medium`
+- [ ] One label placement runs across the whole form at each breakpoint: every field side by side, or every field stacked. The label placement is decided once, not for each step, and not for each field. `impact: medium`
+- [ ] "Step N of M" is in what assistive technology reads, not only on screen. `impact: high`
+- [ ] Each step's status is announced in words, and completion is never shown by the connector or color alone. `impact: high`
+- [ ] Each step description is connected to the step. Each step label makes sense without the layout around the step label. `impact: medium`
+- [ ] When the step changes, the new position and the new heading are announced. Focus moves to the start of the new step's content. Focus is never left on Next. `impact: high`
+- [ ] Steps the persona can use to move between steps are real controls with names and states. Steps the persona cannot use to move between steps cannot receive focus. `impact: high`
+- [ ] Nothing moves ahead automatically. Back restores the step with the persona's values, and puts focus at the start of the step. `impact: high`
+- [ ] No styling is set or overridden on the stepper. No container or spacer is added to change the stepper's look. `impact: low`
+- [ ] Open questions were asked about, not decided: the smaller size, horizontal or vertical orientation, the maximum number of steps, moving between steps, a route for each step, validation across steps, optional or skipped steps, what a step with an error looks like, a number or a checkmark in the step indicator, and where the stepper sits. `impact: medium`

@@ -132,21 +132,21 @@ The tooltip's beak is part of the tooltip component. Do not draw a separate beak
 
 ## Pre-flight checklist
 
-- [ ] Each tooltip's text is a short label or phrase, not instructions and not a paragraph.
-- [ ] Every icon-only control has a tooltip, and no tooltip makes up for a weak label.
-- [ ] No tooltip holds content needed to complete a task, and no information appears only in a tooltip.
-- [ ] No control, link, or other element the persona can interact with is inside a tooltip.
-- [ ] No form field relies on a tooltip for the field's label, hint, format rule, or error.
-- [ ] No text is cut off and given a tooltip where the column widths or layout should change instead.
-- [ ] The browser's `title` attribute is not used as the tooltip.
-- [ ] Each tooltip is connected to the tooltip's control and announced as the control's description.
-- [ ] The control has an accessible name of the control's own. The tooltip is not the accessible name.
-- [ ] The accessible name and the tooltip text match.
-- [ ] Values that are cut off are available in full in the code.
-- [ ] The tooltip appears on keyboard focus as well as on hover, and stays visible long enough to read.
-- [ ] Escape closes the tooltip without moving focus, and focus never enters the tooltip.
-- [ ] The trigger can take focus, and the trigger's focus ring is not hidden.
-- [ ] Every variant and option on the tooltip is one the knowledge MCP server lists for the theme. No placement, size, or content variant is set unless the theme has one, and no variant or option is invented.
-- [ ] No styling is set or overridden on the tooltip.
-- [ ] No container or spacer is added to change the tooltip's look.
-- [ ] Open questions were asked about, not decided: placement, custom content, show and hide delays, touch behavior, targets that cannot take focus, and the viewport edge.
+- [ ] Each tooltip's text is a short label or phrase, not instructions and not a paragraph. `impact: medium`
+- [ ] Every icon-only control has a tooltip, and no tooltip makes up for a weak label. `impact: medium`
+- [ ] No tooltip holds content needed to complete a task, and no information appears only in a tooltip. `impact: high`
+- [ ] No control, link, or other element the persona can interact with is inside a tooltip. `impact: high`
+- [ ] No form field relies on a tooltip for the field's label, hint, format rule, or error. `impact: high`
+- [ ] No text is cut off and given a tooltip where the column widths or layout should change instead. `impact: medium`
+- [ ] The browser's `title` attribute is not used as the tooltip. `impact: medium`
+- [ ] Each tooltip is connected to the tooltip's control and announced as the control's description. `impact: high`
+- [ ] The control has an accessible name of the control's own. The tooltip is not the accessible name. `impact: high`
+- [ ] The accessible name and the tooltip text match. `impact: medium`
+- [ ] Values that are cut off are available in full in the code. `impact: high`
+- [ ] The tooltip appears on keyboard focus as well as on hover, and stays visible long enough to read. `impact: high`
+- [ ] Escape closes the tooltip without moving focus, and focus never enters the tooltip. `impact: high`
+- [ ] The trigger can take focus, and the trigger's focus ring is not hidden. `impact: high`
+- [ ] Every variant and option on the tooltip is one the knowledge MCP server lists for the theme. No placement, size, or content variant is set unless the theme has one, and no variant or option is invented. `impact: low`
+- [ ] No styling is set or overridden on the tooltip. `impact: low`
+- [ ] No container or spacer is added to change the tooltip's look. `impact: low`
+- [ ] Open questions were asked about, not decided: placement, custom content, show and hide delays, touch behavior, targets that cannot take focus, and the viewport edge. `impact: medium`

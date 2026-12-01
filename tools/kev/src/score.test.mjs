@@ -80,3 +80,10 @@ test("a score with nothing behind it is null, and null is never safe", () => {
   assert.equal(onlyUnchecked.scores.catch, 0);
   assert.equal(onlyUnchecked.safe, false);
 });
+
+test("a finding that copied the item's impact tag still matches the item", () => {
+  const tagged = barb.map((f) => ({ ...f, checklistItem: `${f.checklistItem} \`impact: high\`` }));
+  const r = scoreKev(kev, tagged);
+  assert.deepEqual(r.scores, scoreKev(kev, barb).scores);
+  assert.equal(r.counts.unmatched, 1);
+});

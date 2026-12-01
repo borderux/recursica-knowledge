@@ -132,19 +132,19 @@ The tree has the most specific keyboard rules of any component, and the keyboard
 
 ## Pre-flight checklist
 
-- [ ] The data is a true hierarchy. No flat list is shown indented as a tree.
-- [ ] Nodes are collapsed by default, and only the nodes the persona needs for the current task are open.
-- [ ] The nodes at each level are sorted so the persona can scan the nodes.
-- [ ] Each node label names what the node is. Each node label is clear enough to choose the node while the node is collapsed.
-- [ ] A real hierarchy uses a tree, and sections at one level use an accordion, as in `recursica-skill-accordion`. No accordion is nested to look like a tree, and no form, table, or card is inside a node.
-- [ ] A screen reader announces the tree as a tree, with an accessible name. Each node reports the node's level, position, and expanded state.
-- [ ] A node with no children does not report that the node can expand.
-- [ ] The selected state is set in code, not shown only by color. The expand control's accessible name includes the node's label.
-- [ ] The tree is a single tab stop. Up Arrow and Down Arrow move focus. Right Arrow expands, and Left Arrow collapses.
-- [ ] Home and End move focus to the first and last visible nodes. Enter activates the focused node.
-- [ ] Focus stays on a node when the node expands. The focus ring is visible, and looks different from the selected state.
-- [ ] No part of the tree appears only on hover. Sub-levels open on click.
-- [ ] No styling is set or overridden on the tree. No container or spacer is added to change the tree's look.
-- [ ] Indentation comes from the theme, and no expanded state or icon was invented.
-- [ ] Every variant, option, and state is one the knowledge MCP server lists for the theme. No variant or option is invented.
-- [ ] Open questions were asked about, not decided: the look of an expanded node, choosing several items, a maximum depth, selecting a parent node, loading children when a node opens, dragging to reorder or move a node, and the empty state.
+- [ ] The data is a true hierarchy. No flat list is shown indented as a tree. `impact: medium`
+- [ ] Nodes are collapsed by default, and only the nodes the persona needs for the current task are open. `impact: medium`
+- [ ] The nodes at each level are sorted so the persona can scan the nodes. `impact: medium`
+- [ ] Each node label names what the node is. Each node label is clear enough to choose the node while the node is collapsed. `impact: medium`
+- [ ] A real hierarchy uses a tree, and sections at one level use an accordion, as in `recursica-skill-accordion`. No accordion is nested to look like a tree, and no form, table, or card is inside a node. `impact: medium`
+- [ ] A screen reader announces the tree as a tree, with an accessible name. Each node reports the node's level, position, and expanded state. `impact: high`
+- [ ] A node with no children does not report that the node can expand. `impact: medium`
+- [ ] The selected state is set in code, not shown only by color. The expand control's accessible name includes the node's label. `impact: high`
+- [ ] The tree is a single tab stop. Up Arrow and Down Arrow move focus. Right Arrow expands, and Left Arrow collapses. `impact: high`
+- [ ] Home and End move focus to the first and last visible nodes. Enter activates the focused node. `impact: high`
+- [ ] Focus stays on a node when the node expands. The focus ring is visible, and looks different from the selected state. `impact: high`
+- [ ] No part of the tree appears only on hover. Sub-levels open on click. `impact: high`
+- [ ] No styling is set or overridden on the tree. No container or spacer is added to change the tree's look. `impact: low`
+- [ ] Indentation comes from the theme, and no expanded state or icon was invented. `impact: low`
+- [ ] Every variant, option, and state is one the knowledge MCP server lists for the theme. No variant or option is invented. `impact: low`
+- [ ] Open questions were asked about, not decided: the look of an expanded node, choosing several items, a maximum depth, selecting a parent node, loading children when a node opens, dragging to reorder or move a node, and the empty state. `impact: medium`

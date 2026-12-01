@@ -21,6 +21,7 @@ import {
   COMPONENT_ROLES,
   CONFIRMED_HEADING,
   IF_USED_HEADING,
+  IMPACTS,
   LOAD_HEADING,
   h2s,
   headingFor,
@@ -295,6 +296,60 @@ export function checkConfirmedList(text) {
   return problems;
 }
 
+/**
+ * Every checklist item ends with exactly one impact tag: one space, then `` `impact: high` ``,
+ * `` `impact: medium` `` or `` `impact: low` `` as the last thing on the item's last line. A review
+ * weighs each finding by its item's impact, and code that matches an item word for word strips
+ * exactly that trailing tag. An item with no tag, two tags, another value, or a tag anywhere else
+ * would be weighed wrong or matched as different words, so the check refuses each one.
+ */
+export function checkImpacts(text) {
+  const raw = text.split("\n");
+  const heads = h2s(text);
+  const checklist = heads.find((h) => h.title === CHECKLIST_HEADING);
+  if (!checklist) return [];
+  const next = heads.find((h) => h.line > checklist.line);
+  const to = next ? next.line - 1 : raw.length;
+  const items = [];
+  let current = null;
+  for (let i = checklist.line; i < to; i++) {
+    const l = raw[i];
+    if (/^- \[ \]\s/.test(l)) items.push((current = { line: i + 1, lines: [l] }));
+    else if (current && /^\s+\S/.test(l)) current.lines.push(l);
+    else if (l.trim()) current = null;
+  }
+  const problems = [];
+  const values = IMPACTS.map((v) => `\`impact: ${v}\``).join(", ");
+  for (const item of items) {
+    const whole = item.lines.join("\n");
+    const tags = [...whole.matchAll(/`\s*impact\s*:[^`]*`/gi)];
+    const last = item.lines[item.lines.length - 1];
+    const at = item.line + item.lines.length - 1;
+    if (!tags.length) {
+      problems.push({
+        line: at,
+        message: `checklist item has no impact — end the item with one of ${values}`,
+      });
+    } else if (tags.length > 1) {
+      problems.push({
+        line: at,
+        message: `checklist item has ${tags.length} impact tags — keep one, at the end of the item`,
+      });
+    } else if (!/^`impact: (high|medium|low)`$/.test(tags[0][0])) {
+      problems.push({
+        line: at,
+        message: `checklist item has an unknown impact ${tags[0][0]} — use one of ${values}`,
+      });
+    } else if (!/\S `impact: (high|medium|low)`$/.test(last)) {
+      problems.push({
+        line: at,
+        message: "the impact tag is not the last thing in the checklist item — put it after one space at the end of the item's last line",
+      });
+    }
+  }
+  return problems;
+}
+
 /** Cells in a table row as GitHub splits them: on every pipe not escaped with a backslash. */
 export function cells(row) {
   const parts = row
@@ -374,6 +429,7 @@ export function checkAll({ skills = SKILLS } = {}) {
         : []),
       ...checkReferences(text, file, slugs),
       ...checkConfirmedList(text),
+      ...checkImpacts(text),
       ...checkTables(text),
     ];
     for (const p of found)
@@ -395,6 +451,6 @@ if (
     process.exit(1);
   }
   console.log(
-    `✓ ${skills} skills: frontmatter, component sections, references, checklist sub-lists, and tables.`,
+    `✓ ${skills} skills: frontmatter, component sections, references, checklist sub-lists, impacts, and tables.`,
   );
 }

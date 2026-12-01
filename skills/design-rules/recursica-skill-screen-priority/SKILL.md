@@ -261,25 +261,25 @@ With one message for both states, the persona cannot tell whether to change the 
 
 ## Pre-flight checklist
 
-- [ ] No limit caps how much information the screen shows, and the idea of "primary attention" did not shape the layout.
-- [ ] The screen supports the investigations and actions the persona came to do.
-- [ ] Content runs from broadest and largest at the top, to most specific and role-dependent at the bottom.
-- [ ] The top-left corner holds the brand, unless the user has a reason otherwise.
-- [ ] The persona's workflow outranked every request from the user or a business unit. Only a legal, compliance, or hard technical limit overrode the persona's workflow.
-- [ ] Density matches what the persona comes to do every day.
-- [ ] The three tenets were applied in order: workflow, then physicality, then simplicity.
-- [ ] Every element passed the removal test, and every element with an uncertain answer is reduced instead of cut.
-- [ ] Labels and phrasing are as short as possible, simplified as the final step.
-- [ ] Hierarchy is shown by typography, position, white space, and width, never by color alone.
-- [ ] The screen has no playful or decorative content.
-- [ ] No rarely used element holds permanent space on the screen.
-- [ ] Occasional forms for creating, importing and configuring open from a visible trigger. Forms for importing and configuring, and a short form that adds a record, open in a modal or a panel. A long form that adds a record opens on a separate page.
-- [ ] No content the persona must find sits below a region of changing length, such as a table or a list.
-- [ ] Progressive disclosure uses an existing component, and a long form replaces a stepper where the information refers back and forth.
-- [ ] Beyond the header, footer, and navigation rail, the screen has at most one sticky element.
-- [ ] The application has one scrollbar, and no inner scrolling region. Only a control built to scroll, such as a transfer list, scrolls inside the control.
-- [ ] A full-size table's rows may scroll inside the table. The table stays fixed in position, and no other part of the page scrolls. Only a carousel, or a table as a last resort the user confirmed, scrolls horizontally.
-- [ ] Empty and error states have different messages.
-- [ ] An alignment pass against the other sections is complete.
-- [ ] Every mismatch went to the user to decide, and no mismatch was resolved without telling the user.
-- [ ] Open questions were asked about, not decided: judging done versus overloaded by cognitive load, where the inverted triangle stops applying, research on scan patterns, alignment as a separate skill, how empty and error states are laid out, and what makes an image appropriate.
+- [ ] No limit caps how much information the screen shows, and the idea of "primary attention" did not shape the layout. `impact: medium`
+- [ ] The screen supports the investigations and actions the persona came to do. `impact: medium`
+- [ ] Content runs from broadest and largest at the top, to most specific and role-dependent at the bottom. `impact: medium`
+- [ ] The top-left corner holds the brand, unless the user has a reason otherwise. `impact: low`
+- [ ] The persona's workflow outranked every request from the user or a business unit. Only a legal, compliance, or hard technical limit overrode the persona's workflow. `impact: medium`
+- [ ] Density matches what the persona comes to do every day. `impact: medium`
+- [ ] The three tenets were applied in order: workflow, then physicality, then simplicity. `impact: medium`
+- [ ] Every element passed the removal test, and every element with an uncertain answer is reduced instead of cut. `impact: medium`
+- [ ] Labels and phrasing are as short as possible, simplified as the final step. `impact: low`
+- [ ] Hierarchy is shown by typography, position, white space, and width, never by color alone. `impact: high`
+- [ ] The screen has no playful or decorative content. `impact: low`
+- [ ] No rarely used element holds permanent space on the screen. `impact: medium`
+- [ ] Occasional forms for creating, importing and configuring open from a visible trigger. Forms for importing and configuring, and a short form that adds a record, open in a modal or a panel. A long form that adds a record opens on a separate page. `impact: medium`
+- [ ] No content the persona must find sits below a region of changing length, such as a table or a list. `impact: medium`
+- [ ] Progressive disclosure uses an existing component, and a long form replaces a stepper where the information refers back and forth. `impact: medium`
+- [ ] Beyond the header, footer, and navigation rail, the screen has at most one sticky element. `impact: low`
+- [ ] The application has one scrollbar, and no inner scrolling region. Only a control built to scroll, such as a transfer list, scrolls inside the control. `impact: medium`
+- [ ] A full-size table's rows may scroll inside the table. The table stays fixed in position, and no other part of the page scrolls. Only a carousel, or a table as a last resort the user confirmed, scrolls horizontally. `impact: medium`
+- [ ] Empty and error states have different messages. `impact: high`
+- [ ] An alignment pass against the other sections is complete. `impact: medium`
+- [ ] Every mismatch went to the user to decide, and no mismatch was resolved without telling the user. `impact: medium`
+- [ ] Open questions were asked about, not decided: judging done versus overloaded by cognitive load, where the inverted triangle stops applying, research on scan patterns, alignment as a separate skill, how empty and error states are laid out, and what makes an image appropriate. `impact: medium`

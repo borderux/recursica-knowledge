@@ -284,31 +284,31 @@ A CAPTCHA is a test that tells a person apart from a program.
 
 Check every item before treating a form as done:
 
-- [ ] Every row of the form holds one field, in a single column, from top to bottom, at every container width. Compound controls are the only rows that hold more than one input.
-- [ ] Labels sit to the left of the fields, right-aligned. Labels are stacked above the fields only when the container cannot fit a label and a field side by side.
-- [ ] Every field sets label placement to side by side, using the names the code uses. In the standard UI kit, `layouts` is set to `side-by-side`. A count of the form's field components confirms that every field has the setting.
-- [ ] The whole form uses one label placement at each breakpoint: every field side by side, or every field stacked. Labels never mix placements, including between form sections.
-- [ ] No custom spacing appears between fields. Only the spacing the components set appears.
-- [ ] No form, form section, or form control is inside a card.
-- [ ] Fields are grouped by parent object, or by logical order. Repeating objects are in tables.
-- [ ] Values that cannot be edited use the read-only component, not a disabled input.
-- [ ] Only the exception is marked: required _or_ optional, never both. The form has no clutter of asterisks.
-- [ ] No field shows a required error in a state that does not require the field. Each conditional requirement states the condition.
-- [ ] Help text and placeholders state the rules up front.
-- [ ] Validation runs inline, when the persona leaves a field, and validation does not block the persona.
-- [ ] The submit button stays disabled until the form is valid and complete.
-- [ ] The primary submit button is at the bottom right. The secondary cancel button sits to the left of the submit button.
-- [ ] On submit, the submit button shows a loading, disabled state inside the button, with no blocking spinner or overlay.
-- [ ] Error states use a visual change **plus** an indicator that is not color, and error messages restate the rule.
-- [ ] Microcopy has no sentences. Rules with several parts are bulleted or separated by commas.
-- [ ] Enabled fields look enabled, and disabled fields look clearly different.
-- [ ] Pre-filled values are only values the persona does not have to understand to check.
-- [ ] Revealed content sits directly below, and right next to, the control that reveals the content.
-- [ ] The application uses exactly one save mode for forms: field-level everywhere, or batch everywhere.
-- [ ] A control that is not part of a form saves right away when the value changes.
-- [ ] Field-level mode shows a save status that stays on the page. Batch mode shows no status and no unsaved-changes indicator.
-- [ ] A submit button is present in either save mode.
-- [ ] Tab order matches the visual order.
-- [ ] Any toggle that shows the password has an accessible name, and the form has no challenge CAPTCHA.
-- [ ] The form has no confirmation dialog, unless the action cannot be undone and no way to recover exists.
-- [ ] Open questions were asked about, not decided: validation across steps, and error summaries.
+- [ ] Every row of the form holds one field, in a single column, from top to bottom, at every container width. Compound controls are the only rows that hold more than one input. `impact: medium`
+- [ ] Labels sit to the left of the fields, right-aligned. Labels are stacked above the fields only when the container cannot fit a label and a field side by side. `impact: medium`
+- [ ] Every field sets label placement to side by side, using the names the code uses. In the standard UI kit, `layouts` is set to `side-by-side`. A count of the form's field components confirms that every field has the setting. `impact: low`
+- [ ] The whole form uses one label placement at each breakpoint: every field side by side, or every field stacked. Labels never mix placements, including between form sections. `impact: medium`
+- [ ] No custom spacing appears between fields. Only the spacing the components set appears. `impact: low`
+- [ ] No form, form section, or form control is inside a card. `impact: low`
+- [ ] Fields are grouped by parent object, or by logical order. Repeating objects are in tables. `impact: medium`
+- [ ] Values that cannot be edited use the read-only component, not a disabled input. `impact: medium`
+- [ ] Only the exception is marked: required _or_ optional, never both. The form has no clutter of asterisks. `impact: medium`
+- [ ] No field shows a required error in a state that does not require the field. Each conditional requirement states the condition. `impact: medium`
+- [ ] Help text and placeholders state the rules up front. `impact: medium`
+- [ ] Validation runs inline, when the persona leaves a field, and validation does not block the persona. `impact: medium`
+- [ ] The submit button stays disabled until the form is valid and complete. `impact: medium`
+- [ ] The primary submit button is at the bottom right. The secondary cancel button sits to the left of the submit button. `impact: low`
+- [ ] On submit, the submit button shows a loading, disabled state inside the button, with no blocking spinner or overlay. `impact: medium`
+- [ ] Error states use a visual change **plus** an indicator that is not color, and error messages restate the rule. `impact: high`
+- [ ] Microcopy has no sentences. Rules with several parts are bulleted or separated by commas. `impact: low`
+- [ ] Enabled fields look enabled, and disabled fields look clearly different. `impact: medium`
+- [ ] Pre-filled values are only values the persona does not have to understand to check. `impact: high`
+- [ ] Revealed content sits directly below, and right next to, the control that reveals the content. `impact: medium`
+- [ ] The application uses exactly one save mode for forms: field-level everywhere, or batch everywhere. `impact: high`
+- [ ] A control that is not part of a form saves right away when the value changes. `impact: high`
+- [ ] Field-level mode shows a save status that stays on the page. Batch mode shows no status and no unsaved-changes indicator. `impact: medium`
+- [ ] A submit button is present in either save mode. `impact: medium`
+- [ ] Tab order matches the visual order. `impact: high`
+- [ ] Any toggle that shows the password has an accessible name, and the form has no challenge CAPTCHA. `impact: high`
+- [ ] The form has no confirmation dialog, unless the action cannot be undone and no way to recover exists. `impact: medium`
+- [ ] Open questions were asked about, not decided: validation across steps, and error summaries. `impact: medium`

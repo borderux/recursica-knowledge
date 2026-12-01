@@ -21,7 +21,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listSkills } from "./check-skill-structure.mjs";
-import { UNCOVERED_HEADING, sectionBody } from "./lib/skill-sections.mjs";
+import {
+  UNCOVERED_HEADING,
+  sectionBody,
+  splitImpact,
+} from "./lib/skill-sections.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -57,7 +61,9 @@ export function significant(text) {
 }
 
 /** Topics a checklist line names as uncovered, or `[]` if it names none. */
-export function namedTopics(line) {
+export function namedTopics(item) {
+  // The impact tag at the end of the item is not a topic.
+  const line = splitImpact(item).text;
   // The writing guide's form, "Open questions were asked about, not decided: a, b.", and the two
   // older ones, "…the uncovered list: a, b." and "Uncovered items were asked about, not decided:
   // a, b." Missing a form lets every checklist written in it slip past.

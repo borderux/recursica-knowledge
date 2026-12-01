@@ -22,7 +22,8 @@
  *          words ("must", "never", "only" and the rest) than before. Each can mean a rule was
  *          removed or weakened.
  *   minor  A checklist item was added, the description changed (the description decides when
- *          the skill loads), a heading or a table row was added or removed, or a rule word moved
+ *          the skill loads), an item's impact was added or changed (the impact weighs each
+ *          review finding), a heading or a table row was added or removed, or a rule word moved
  *          or was added. Each can mean a rule was added or changed.
  *   patch  Any other change: wording, examples, typos.
  *
@@ -38,6 +39,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { RULE_WORDS, review, ruleWords } from "./review-skill-diff.mjs";
+import { checklistItems, impactChanges } from "./lib/skill-sections.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CHANGESET_DIR = path.join(ROOT, ".changeset");
@@ -53,12 +55,8 @@ const slugOf = (file) => path.basename(path.dirname(file));
 const prose = (t) => t.replace(/^---\n[\s\S]*?\n---\n/, "");
 const description = (t) =>
   t.match(/^---\n[\s\S]*?^description:\s*(.*)$/m)?.[1] ?? "";
-const checklist = (t) =>
-  (
-    (t.split(/^## Pre-flight checklist\s*$/m)[1] ?? "")
-      .split(/^## /m)[0]
-      .match(/^- \[ \]/gm) ?? []
-  ).length;
+const checklist = (t) => checklistItems(t).length;
+
 const ruleTotal = (t) =>
   Object.values(ruleWords(prose(t).replace(/^#{1,6} .*$/gm, ""))).reduce(
     (a, b) => a + b,
@@ -83,6 +81,12 @@ export function classify(before, after) {
     return { bump: "minor", why: `checklist items ${items[0]} → ${items[1]}` };
   if (description(before) !== description(after))
     return { bump: "minor", why: "description changed" };
+  const impacts = impactChanges(before, after);
+  if (impacts)
+    return {
+      bump: "minor",
+      why: `impact added or changed on ${impacts} checklist item(s)`,
+    };
   const signal = review(before, after).find(
     (n) =>
       /^headings |^table rows |^"[a-z ]+" (moved|added)/.test(n.message) &&

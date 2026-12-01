@@ -107,10 +107,10 @@ A long list does not always break the limit.
 
 Check each item below whenever a decision about how many items to show comes up.
 
-- [ ] Each level of a set holds 7 ± 2 items, leaning below seven for unfamiliar or hard-to-tell-apart content.
-- [ ] Sets over the limit were reorganized into groups or moved to a different control, not hidden behind a "more" control.
-- [ ] The limit was applied only to sets the persona compares.
-- [ ] The limit was not applied to lists the persona recognizes items from, such as reference data in alphabetical order.
-- [ ] Every list left long passes the predictability test: the persona knows what is in the list before opening the list.
-- [ ] No count limit was invented for a part of the interface that neither the table above nor another skill covers.
-- [ ] Every claim about the research is accurate: 7 ± 2 is a convention for easy scanning, not a finding about memory capacity.
+- [ ] Each level of a set holds 7 ± 2 items, leaning below seven for unfamiliar or hard-to-tell-apart content. `impact: medium`
+- [ ] Sets over the limit were reorganized into groups or moved to a different control, not hidden behind a "more" control. `impact: medium`
+- [ ] The limit was applied only to sets the persona compares. `impact: medium`
+- [ ] The limit was not applied to lists the persona recognizes items from, such as reference data in alphabetical order. `impact: medium`
+- [ ] Every list left long passes the predictability test: the persona knows what is in the list before opening the list. `impact: medium`
+- [ ] No count limit was invented for a part of the interface that neither the table above nor another skill covers. `impact: medium`
+- [ ] Every claim about the research is accurate: 7 ± 2 is a convention for easy scanning, not a finding about memory capacity. `impact: low`

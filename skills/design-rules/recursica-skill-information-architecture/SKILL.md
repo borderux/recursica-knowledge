@@ -158,15 +158,15 @@ Name a section that is not an object with a noun, as in `Approvals`, never `Appr
 
 ## Pre-flight checklist
 
-- [ ] An object map was written and confirmed with the user as part of the brief, before any code was written.
-- [ ] Every object on the object map has a separate identity and more than one instance.
-- [ ] No property, filtered view or action is on the object map as an object.
-- [ ] The objects and groupings come from the personas' work. The sources are the personas' field terms, how the work is done outside software, and products the personas already use. The objects and groupings do not come from the database or the team's shorthand.
-- [ ] Every object is reachable where the object map says. Nothing the persona can reach is missing from the object map.
-- [ ] Only an object that people look for by itself, across all of the object's parents, has a top-level navigation item.
-- [ ] No object that only makes sense inside another object has a top-level navigation item. The persona reaches each such object from the object's parent.
-- [ ] An object with several parents is reachable from each parent and has one detail route of the object's own. The object is never copied into each parent.
-- [ ] Every section that is not an object came from the request. The object map records where each section came from. No section that is not an object was invented.
-- [ ] The object map says where the next likely addition would go. The addition fits without moving any part of the structure that is already there.
-- [ ] No decision made with this skill set how any part of the application looks. The choice of tabs, sections, page or panel was left to the skills that own each choice.
-- [ ] Open questions were asked about, not decided: how a parent's related objects appear on the parent's detail page, the order of items within a level, an object that exists only once per account, how deep objects may nest, whether the structure may differ by role, and what happens to routes when the object map changes.
+- [ ] An object map was written and confirmed with the user as part of the brief, before any code was written. `impact: medium`
+- [ ] Every object on the object map has a separate identity and more than one instance. `impact: medium`
+- [ ] No property, filtered view or action is on the object map as an object. `impact: medium`
+- [ ] The objects and groupings come from the personas' work. The sources are the personas' field terms, how the work is done outside software, and products the personas already use. The objects and groupings do not come from the database or the team's shorthand. `impact: medium`
+- [ ] Every object is reachable where the object map says. Nothing the persona can reach is missing from the object map. `impact: medium`
+- [ ] Only an object that people look for by itself, across all of the object's parents, has a top-level navigation item. `impact: medium`
+- [ ] No object that only makes sense inside another object has a top-level navigation item. The persona reaches each such object from the object's parent. `impact: medium`
+- [ ] An object with several parents is reachable from each parent and has one detail route of the object's own. The object is never copied into each parent. `impact: high`
+- [ ] Every section that is not an object came from the request. The object map records where each section came from. No section that is not an object was invented. `impact: medium`
+- [ ] The object map says where the next likely addition would go. The addition fits without moving any part of the structure that is already there. `impact: medium`
+- [ ] No decision made with this skill set how any part of the application looks. The choice of tabs, sections, page or panel was left to the skills that own each choice. `impact: medium`
+- [ ] Open questions were asked about, not decided: how a parent's related objects appear on the parent's detail page, the order of items within a level, an object that exists only once per account, how deep objects may nest, whether the structure may differ by role, and what happens to routes when the object map changes. `impact: medium`

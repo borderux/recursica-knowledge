@@ -156,20 +156,20 @@ Apps get the two jobs wrong more often than any other accordion rule.
 
 ## Pre-flight checklist
 
-- [ ] Collapsing the content is justified. The persona does not need the collapsed content often, and the page is not sparse.
-- [ ] The accordion is one level deep unless the theme has a nesting option, and every real hierarchy uses `recursica-skill-tree` instead.
-- [ ] No form, and no part of one form, is split across accordion items.
-- [ ] Nothing on the critical path is inside a content panel. No content the persona needs exists only inside a content panel.
-- [ ] Every item loads collapsed, except the group that holds the current page in a navigation accordion.
-- [ ] Each header label is specific enough to choose a section while every section is closed.
-- [ ] No item the persona opened closes automatically, and no item whose content has focus is ever closed.
-- [ ] The list of headers is easy to scan, and no card wraps the accordion or the accordion's content.
-- [ ] Every header is a real button and announces whether the item is expanded or collapsed. Every header is connected to the header's content panel.
-- [ ] The open or closed state is shown by more than the chevron. Every icon that shows information has an accessible name, and every decorative icon is silent.
-- [ ] Enter and Space both open and close an item, and each header is a tab stop.
-- [ ] The tab order runs from a header, to the open item's content, to the next header. The tab order matches the visual order.
-- [ ] A closed item's content is removed from the accessibility tree and the tab order, not only hidden.
-- [ ] Focus never moves when an item opens or closes, nothing opens on hover, and the focus ring is intact.
-- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. No header has an invented disabled look.
-- [ ] No styling is set or overridden on the accordion. No container or spacer is added to change the accordion's look.
-- [ ] Open questions were asked about, not decided: whether opening one item closes the other items, whether the divider can be hidden, an item the persona cannot open, animation for opening and closing an item, linking directly to an item, and an accordion inside a table row.
+- [ ] Collapsing the content is justified. The persona does not need the collapsed content often, and the page is not sparse. `impact: medium`
+- [ ] The accordion is one level deep unless the theme has a nesting option, and every real hierarchy uses `recursica-skill-tree` instead. `impact: medium`
+- [ ] No form, and no part of one form, is split across accordion items. `impact: medium`
+- [ ] Nothing on the critical path is inside a content panel. No content the persona needs exists only inside a content panel. `impact: medium`
+- [ ] Every item loads collapsed, except the group that holds the current page in a navigation accordion. `impact: medium`
+- [ ] Each header label is specific enough to choose a section while every section is closed. `impact: medium`
+- [ ] No item the persona opened closes automatically, and no item whose content has focus is ever closed. `impact: high`
+- [ ] The list of headers is easy to scan, and no card wraps the accordion or the accordion's content. `impact: medium`
+- [ ] Every header is a real button and announces whether the item is expanded or collapsed. Every header is connected to the header's content panel. `impact: high`
+- [ ] The open or closed state is shown by more than the chevron. Every icon that shows information has an accessible name, and every decorative icon is silent. `impact: high`
+- [ ] Enter and Space both open and close an item, and each header is a tab stop. `impact: high`
+- [ ] The tab order runs from a header, to the open item's content, to the next header. The tab order matches the visual order. `impact: high`
+- [ ] A closed item's content is removed from the accessibility tree and the tab order, not only hidden. `impact: high`
+- [ ] Focus never moves when an item opens or closes, nothing opens on hover, and the focus ring is intact. `impact: high`
+- [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. No header has an invented disabled look. `impact: low`
+- [ ] No styling is set or overridden on the accordion. No container or spacer is added to change the accordion's look. `impact: low`
+- [ ] Open questions were asked about, not decided: whether opening one item closes the other items, whether the divider can be hidden, an item the persona cannot open, animation for opening and closing an item, linking directly to an item, and an accordion inside a table row. `impact: medium`

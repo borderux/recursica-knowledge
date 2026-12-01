@@ -113,3 +113,36 @@ test("a changed file in a skill's folder besides SKILL.md is a patch to that ski
     },
   });
 });
+
+test("an impact added to every item is minor, and the reason names the impacts", () => {
+  const after = skill({
+    body: "**Never put a form in a card.** A card holds one object.",
+    checklist: ["No form is in a card. `impact: medium`", "Every card has a peer. `impact: low`"],
+  });
+  assert.deepEqual(classify(base, after), {
+    bump: "minor",
+    why: "impact added or changed on 2 checklist item(s)",
+  });
+});
+
+test("a changed impact is minor, and a reworded item keeps its count", () => {
+  const tagged = (a, b) =>
+    skill({
+      body: "**Never put a form in a card.** A card holds one object.",
+      checklist: [`No form is in a card. \`impact: ${a}\``, `Every card has a peer. \`impact: ${b}\``],
+    });
+  assert.deepEqual(classify(tagged("medium", "low"), tagged("high", "low")), {
+    bump: "minor",
+    why: "impact added or changed on 1 checklist item(s)",
+  });
+  const reworded = tagged("medium", "low").replace("has a peer", "sits beside a peer");
+  assert.equal(classify(tagged("medium", "low"), reworded).bump, "patch");
+});
+
+test("an item removed while impacts are added is still major", () => {
+  const after = skill({
+    body: "**Never put a form in a card.** A card holds one object.",
+    checklist: ["No form is in a card. `impact: medium`"],
+  });
+  assert.equal(classify(base, after).bump, "major");
+});

@@ -273,30 +273,30 @@ The house rule admits the positive label is slightly a dark pattern.
 
 Before treating a set of buttons and links as done, check each item:
 
-- [ ] Every control that navigates is a link, and every control that performs an action is a button.
-- [ ] No button navigates, and no link triggers a server-side action.
-- [ ] Actions that need less visual weight use a button in the least prominent style, not a link. In the standard UI kit, the least prominent style is `text`.
-- [ ] Page changes that need less visual weight use a link, not a button in the least prominent style.
-- [ ] Every link renders a real `href` in the HTML.
-- [ ] No control opens a new tab automatically, unless a new tab is clearly the only result the control could have.
-- [ ] Every button label is a verb plus an object. A button label is shortened to the verb alone only where the meaning is completely clear.
-- [ ] Every link label names the object, with no verb.
-- [ ] Every icon-only button has a tooltip, and no tooltip makes up for a weak label.
-- [ ] Each page, panel, modal, or other region that holds content has exactly one primary action. The other actions are secondary or in a menu.
-- [ ] The primary action uses the primary style. Secondary and tertiary actions use a less prominent style, such as `outline` or `text` in the standard UI kit.
-- [ ] No button uses the smaller size to fit more buttons side by side.
-- [ ] The affirmative action is at the bottom right, with true alternatives right beside the affirmative action. Rarely used extra functions are at the bottom left.
-- [ ] No link in a table row is disabled.
-- [ ] Table row actions that are unavailable are plain disabled buttons.
-- [ ] Each table row has one main action, never in the primary style. Any other table row actions are in an ellipsis menu.
-- [ ] Table row actions whose label is the same on every table row are icon-only with tooltips. Table row actions whose label changes are text.
-- [ ] A single bulk action appears on the first selection. Several bulk actions are always visible, and disabled until a row is selected.
-- [ ] The bulk action area holds only controls. The bulk action area has no list of the selected records. No clear or deselect-all control competes with the checkbox in the table header. The bulk action area has no "nothing selected" placeholder and no action on a single record.
-- [ ] Confirmation modals appear only for destruction that cannot be undone and is hard to recreate. Every action that can be undone happens immediately.
-- [ ] Cancel in a confirmation modal is the secondary button.
-- [ ] Every undo follows `recursica-skill-undo`.
-- [ ] Toggles are buttons, labeled with the positive state reached, never with a negative like "Unfollow".
-- [ ] Rarely used toolbar functions sit in an overflow menu, and standard sets of functions follow convention.
-- [ ] Controls that open a modal or a panel on the same page are buttons.
-- [ ] The button that starts any action, such as Export, shows the loading state while the action runs.
-- [ ] Open questions were asked about, not decided: split buttons, when to move actions into an overflow menu, and keyboard shortcuts.
+- [ ] Every control that navigates is a link, and every control that performs an action is a button. `impact: medium`
+- [ ] No button navigates, and no link triggers a server-side action. `impact: medium`
+- [ ] Actions that need less visual weight use a button in the least prominent style, not a link. In the standard UI kit, the least prominent style is `text`. `impact: medium`
+- [ ] Page changes that need less visual weight use a link, not a button in the least prominent style. `impact: medium`
+- [ ] Every link renders a real `href` in the HTML. `impact: medium`
+- [ ] No control opens a new tab automatically, unless a new tab is clearly the only result the control could have. `impact: medium`
+- [ ] Every button label is a verb plus an object. A button label is shortened to the verb alone only where the meaning is completely clear. `impact: medium`
+- [ ] Every link label names the object, with no verb. `impact: medium`
+- [ ] Every icon-only button has a tooltip, and no tooltip makes up for a weak label. `impact: medium`
+- [ ] Each page, panel, modal, or other region that holds content has exactly one primary action. The other actions are secondary or in a menu. `impact: low`
+- [ ] The primary action uses the primary style. Secondary and tertiary actions use a less prominent style, such as `outline` or `text` in the standard UI kit. `impact: low`
+- [ ] No button uses the smaller size to fit more buttons side by side. `impact: low`
+- [ ] The affirmative action is at the bottom right, with true alternatives right beside the affirmative action. Rarely used extra functions are at the bottom left. `impact: medium`
+- [ ] No link in a table row is disabled. `impact: medium`
+- [ ] Table row actions that are unavailable are plain disabled buttons. `impact: low`
+- [ ] Each table row has one main action, never in the primary style. Any other table row actions are in an ellipsis menu. `impact: low`
+- [ ] Table row actions whose label is the same on every table row are icon-only with tooltips. Table row actions whose label changes are text. `impact: medium`
+- [ ] A single bulk action appears on the first selection. Several bulk actions are always visible, and disabled until a row is selected. `impact: medium`
+- [ ] The bulk action area holds only controls. The bulk action area has no list of the selected records. No clear or deselect-all control competes with the checkbox in the table header. The bulk action area has no "nothing selected" placeholder and no action on a single record. `impact: medium`
+- [ ] Confirmation modals appear only for destruction that cannot be undone and is hard to recreate. Every action that can be undone happens immediately. `impact: high`
+- [ ] Cancel in a confirmation modal is the secondary button. `impact: low`
+- [ ] Every undo follows `recursica-skill-undo`. `impact: medium`
+- [ ] Toggles are buttons, labeled with the positive state reached, never with a negative like "Unfollow". `impact: medium`
+- [ ] Rarely used toolbar functions sit in an overflow menu, and standard sets of functions follow convention. `impact: medium`
+- [ ] Controls that open a modal or a panel on the same page are buttons. `impact: medium`
+- [ ] The button that starts any action, such as Export, shows the loading state while the action runs. `impact: medium`
+- [ ] Open questions were asked about, not decided: split buttons, when to move actions into an overflow menu, and keyboard shortcuts. `impact: medium`

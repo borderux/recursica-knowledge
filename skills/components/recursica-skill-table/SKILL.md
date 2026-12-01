@@ -177,22 +177,22 @@ Never set or override the styling of the header row, the body cells or the foote
 
 ## Pre-flight checklist
 
-- [ ] The records are table data. The records are not a few items that each have a graphic, such as a chart or an image.
-- [ ] The table is a real table, with real header cells connected to the header cells' columns. The table has an accessible name.
-- [ ] Horizontal scrolling appears only after fewer columns, a drill-down and stacked text all failed to fit the table.
-- [ ] Null cells show `NA` in the style `recursica-skill-tables` sets: italics, neutral 500, and the same text in every column. No cell is empty, and no zero stands in for a missing value.
-- [ ] A deliberate default sort is set. The sorted column shows the sort indicator, even when the sort is fixed. The sort state is announced on the column header, not only styled.
-- [ ] Sorting by more than one column opens from a recognizable control that works by keyboard. The column-visibility gear can be reached by keyboard, and columns can be reordered without dragging.
-- [ ] Each row checkbox names the checkbox's table row. The select-all checkbox has a name and makes the indeterminate state available to assistive technology.
-- [ ] Currency uses the `currency-style` token. The currency format comes from `recursica-skill-dates-and-currency` and `recursica-skill-tables`, not from this skill. The currency format is right-aligned, with the symbol in the column header and two decimals.
-- [ ] Totals sit in the footer row.
-- [ ] A clickable table row is a single real control, and the only control in that table row.
-- [ ] Inline editing can be started and left from the keyboard. Every editable cell shows the same cue, in every table.
-- [ ] Every repeated row action names the record or other item the action acts on. Nothing is revealed on hover.
-- [ ] Every sort, filter, and page change announces the result.
-- [ ] The table has no invented density variant, selected-row state, or hover state.
-- [ ] No styling is set or overridden on the table, the header row, the body cells or the footer row. No container or spacer is added to change the table's look.
-- [ ] No cell's value is wrapped in a text component. Every column of the table shows in the same typeface, size, and weight. The type was checked by comparing the columns on screen, not by reading the markup.
-- [ ] A column that was too wide is fixed with a width set by data type, not with the cell's `max-width` token.
-- [ ] A loading table shows the loader by default, never skeleton rows. Below the tablet breakpoint, a table appears only when all the table's columns fit the screen width.
-- [ ] Open questions were asked about, not decided: how a selected table row looks, row hover, table rows that expand and nested detail, the meaning of the disabled state on a cell, a supported way to mark a missing value, and the empty state.
+- [ ] The records are table data. The records are not a few items that each have a graphic, such as a chart or an image. `impact: medium`
+- [ ] The table is a real table, with real header cells connected to the header cells' columns. The table has an accessible name. `impact: high`
+- [ ] Horizontal scrolling appears only after fewer columns, a drill-down and stacked text all failed to fit the table. `impact: medium`
+- [ ] Null cells show `NA` in the style `recursica-skill-tables` sets: italics, neutral 500, and the same text in every column. No cell is empty, and no zero stands in for a missing value. `impact: high`
+- [ ] A deliberate default sort is set. The sorted column shows the sort indicator, even when the sort is fixed. The sort state is announced on the column header, not only styled. `impact: high`
+- [ ] Sorting by more than one column opens from a recognizable control that works by keyboard. The column-visibility gear can be reached by keyboard, and columns can be reordered without dragging. `impact: high`
+- [ ] Each row checkbox names the checkbox's table row. The select-all checkbox has a name and makes the indeterminate state available to assistive technology. `impact: high`
+- [ ] Currency uses the `currency-style` token. The currency format comes from `recursica-skill-dates-and-currency` and `recursica-skill-tables`, not from this skill. The currency format is right-aligned, with the symbol in the column header and two decimals. `impact: medium`
+- [ ] Totals sit in the footer row. `impact: medium`
+- [ ] A clickable table row is a single real control, and the only control in that table row. `impact: high`
+- [ ] Inline editing can be started and left from the keyboard. Every editable cell shows the same cue, in every table. `impact: high`
+- [ ] Every repeated row action names the record or other item the action acts on. Nothing is revealed on hover. `impact: high`
+- [ ] Every sort, filter, and page change announces the result. `impact: high`
+- [ ] The table has no invented density variant, selected-row state, or hover state. `impact: low`
+- [ ] No styling is set or overridden on the table, the header row, the body cells or the footer row. No container or spacer is added to change the table's look. `impact: low`
+- [ ] No cell's value is wrapped in a text component. Every column of the table shows in the same typeface, size, and weight. The type was checked by comparing the columns on screen, not by reading the markup. `impact: low`
+- [ ] A column that was too wide is fixed with a width set by data type, not with the cell's `max-width` token. `impact: low`
+- [ ] A loading table shows the loader by default, never skeleton rows. Below the tablet breakpoint, a table appears only when all the table's columns fit the screen width. `impact: medium`
+- [ ] Open questions were asked about, not decided: how a selected table row looks, row hover, table rows that expand and nested detail, the meaning of the disabled state on a cell, a supported way to mark a missing value, and the empty state. `impact: medium`

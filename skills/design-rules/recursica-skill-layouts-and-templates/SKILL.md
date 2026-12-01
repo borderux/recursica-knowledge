@@ -345,28 +345,28 @@ The list runs in order, from the strongest sign to the weakest.
 
 ## Pre-flight checklist
 
-- [ ] Any layout template used is a starting point, not a requirement. Every region in the template passed the region's own rules.
-- [ ] The user confirmed which devices, screen sizes and orientations the application supports.
-- [ ] At the tablet breakpoint or wider, side regions stay. Below the tablet breakpoint, the navigation is in a hamburger menu, and side columns stack under the main content.
-- [ ] The app shell follows `recursica-skill-navigation`. A few items that will not grow get a top navigation bar. More items, or items expected to grow, get a left rail. Where the choice was not obvious, the user chose.
-- [ ] A left rail puts navigation at the top, and the profile and settings at the bottom.
-- [ ] Every page has a footer, or a reason for leaving the footer out is provided.
-- [ ] The page title sits in the page. A page title that repeats the navigation label is left unchanged.
-- [ ] No explanation sits on the page. Each explanation is behind a control, such as a tooltip, a popover or a link to help.
-- [ ] Every line under a page title or section heading passes the subtraction test. Each line gives an order, a limit, a consequence, or a state that the heading cannot. No optional text under a heading is filled in only because the setting exists. If the defect appeared in several places in the code, the setting itself is removed. Removing only the text in the setting is not enough.
-- [ ] Breadcrumbs follow the depth of the application. A shallow application has none. A deep application shows breadcrumbs below the top level. No top-level page has a breadcrumb.
-- [ ] The primary action sits at the bottom right, unless the user moved the primary action.
-- [ ] Filters are placed by the width of the content the filters act on, not by a breakpoint. No filter rail is merged with the navigation rail.
-- [ ] Regions are divided by space and headings, with a horizontal rule only where space was not enough. No region is divided by cards.
-- [ ] No form field is inside a card.
-- [ ] Content stays within the design system's maximum width. The content is centered, either in the space beside the chrome or in the whole viewport. The whole application uses one way of centering. Leftover space is left empty, not filled. The centering holds at the viewport the screen was built on and at a viewport well beyond the maximum width.
-- [ ] No region is sized to a bare viewport height inside a declared layer. Every full-height region subtracts the layer padding by reading the layer's padding token. A page with little content does not scroll at all when measured.
-- [ ] A loading page shows nothing, with no skeleton screen. A spinner appears only past about three seconds, or for slow regions of an otherwise loaded page.
-- [ ] Layer 0 is declared once, on the root element, and never declared again. Every region uses space first. A separate background appears only where regions could not be told apart. A region without peers has a layer instead of a card.
-- [ ] No background of the page, or of any region of the page, is painted with stylesheet rules written by hand. No page or region background is painted with the tokens of the code library under the adapter. Every layer is declared with the layer attribute.
-- [ ] Application chrome sits in the header or the rail, never in the content area.
-- [ ] Every KPI tile passed all three tests. The dataset is too large to take in at a glance, the number changes, and the tile guides an action. No KPI tile is always zero by nature. No KPI tile only repeats the row count of a table below the tile. Where no KPI tile passed, the page has no row of KPI tiles.
-- [ ] The KPI tiles share one treatment, are named as noun phrases, and agree with each other.
-- [ ] A row of KPI tiles sits in one container with a layer. No KPI tile is a card.
-- [ ] White space is even, every heading has room above the heading, and elements line up to the theme's grid.
-- [ ] Open questions were asked about, not decided: empty states where data exists but is zero, where global notifications or alerts sit, and what may go in a footer.
+- [ ] Any layout template used is a starting point, not a requirement. Every region in the template passed the region's own rules. `impact: medium`
+- [ ] The user confirmed which devices, screen sizes and orientations the application supports. `impact: medium`
+- [ ] At the tablet breakpoint or wider, side regions stay. Below the tablet breakpoint, the navigation is in a hamburger menu, and side columns stack under the main content. `impact: medium`
+- [ ] The app shell follows `recursica-skill-navigation`. A few items that will not grow get a top navigation bar. More items, or items expected to grow, get a left rail. Where the choice was not obvious, the user chose. `impact: medium`
+- [ ] A left rail puts navigation at the top, and the profile and settings at the bottom. `impact: low`
+- [ ] Every page has a footer, or a reason for leaving the footer out is provided. `impact: low`
+- [ ] The page title sits in the page. A page title that repeats the navigation label is left unchanged. `impact: low`
+- [ ] No explanation sits on the page. Each explanation is behind a control, such as a tooltip, a popover or a link to help. `impact: low`
+- [ ] Every line under a page title or section heading passes the subtraction test. Each line gives an order, a limit, a consequence, or a state that the heading cannot. No optional text under a heading is filled in only because the setting exists. If the defect appeared in several places in the code, the setting itself is removed. Removing only the text in the setting is not enough. `impact: low`
+- [ ] Breadcrumbs follow the depth of the application. A shallow application has none. A deep application shows breadcrumbs below the top level. No top-level page has a breadcrumb. `impact: medium`
+- [ ] The primary action sits at the bottom right, unless the user moved the primary action. `impact: low`
+- [ ] Filters are placed by the width of the content the filters act on, not by a breakpoint. No filter rail is merged with the navigation rail. `impact: medium`
+- [ ] Regions are divided by space and headings, with a horizontal rule only where space was not enough. No region is divided by cards. `impact: low`
+- [ ] No form field is inside a card. `impact: low`
+- [ ] Content stays within the design system's maximum width. The content is centered, either in the space beside the chrome or in the whole viewport. The whole application uses one way of centering. Leftover space is left empty, not filled. The centering holds at the viewport the screen was built on and at a viewport well beyond the maximum width. `impact: low`
+- [ ] No region is sized to a bare viewport height inside a declared layer. Every full-height region subtracts the layer padding by reading the layer's padding token. A page with little content does not scroll at all when measured. `impact: low`
+- [ ] A loading page shows nothing, with no skeleton screen. A spinner appears only past about three seconds, or for slow regions of an otherwise loaded page. `impact: medium`
+- [ ] Layer 0 is declared once, on the root element, and never declared again. Every region uses space first. A separate background appears only where regions could not be told apart. A region without peers has a layer instead of a card. `impact: low`
+- [ ] No background of the page, or of any region of the page, is painted with stylesheet rules written by hand. No page or region background is painted with the tokens of the code library under the adapter. Every layer is declared with the layer attribute. `impact: medium`
+- [ ] Application chrome sits in the header or the rail, never in the content area. `impact: low`
+- [ ] Every KPI tile passed all three tests. The dataset is too large to take in at a glance, the number changes, and the tile guides an action. No KPI tile is always zero by nature. No KPI tile only repeats the row count of a table below the tile. Where no KPI tile passed, the page has no row of KPI tiles. `impact: medium`
+- [ ] The KPI tiles share one treatment, are named as noun phrases, and agree with each other. `impact: medium`
+- [ ] A row of KPI tiles sits in one container with a layer. No KPI tile is a card. `impact: low`
+- [ ] White space is even, every heading has room above the heading, and elements line up to the theme's grid. `impact: low`
+- [ ] Open questions were asked about, not decided: empty states where data exists but is zero, where global notifications or alerts sit, and what may go in a footer. `impact: medium`

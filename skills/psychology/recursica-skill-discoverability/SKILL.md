@@ -108,11 +108,11 @@ For example, a persona who never needed to hide a table column does not look for
 
 When a decision about configuration or customization comes up, check each item below.
 
-- [ ] A well-thought-out default exists. The hidden control lets the persona override the default. The hidden control does not replace deciding.
-- [ ] The persona can finish every task without finding the hidden control.
-- [ ] The entry point is easy to recognize on sight: a settings or gear control in a sensible place.
-- [ ] The entry point is not a gesture the persona must remember.
-- [ ] The hidden control can be reached by keyboard and by assistive technology. Any drag or long-press has another way to reach the control.
-- [ ] Nothing is hidden because the screen is crowded.
-- [ ] Nothing the persona would want to reach was hidden using this skill's reasoning. Examples include export, opting out and canceling.
-- [ ] Any claim about the research is accurate. Personas will not look for a benefit the personas have not felt. Not looking for a benefit is different from being unable to find hidden parts of the interface.
+- [ ] A well-thought-out default exists. The hidden control lets the persona override the default. The hidden control does not replace deciding. `impact: medium`
+- [ ] The persona can finish every task without finding the hidden control. `impact: high`
+- [ ] The entry point is easy to recognize on sight: a settings or gear control in a sensible place. `impact: medium`
+- [ ] The entry point is not a gesture the persona must remember. `impact: medium`
+- [ ] The hidden control can be reached by keyboard and by assistive technology. Any drag or long-press has another way to reach the control. `impact: high`
+- [ ] Nothing is hidden because the screen is crowded. `impact: medium`
+- [ ] Nothing the persona would want to reach was hidden using this skill's reasoning. Examples include export, opting out and canceling. `impact: medium`
+- [ ] Any claim about the research is accurate. Personas will not look for a benefit the personas have not felt. Not looking for a benefit is different from being unable to find hidden parts of the interface. `impact: medium`

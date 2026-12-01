@@ -191,25 +191,25 @@ The time picker's width is fixed.
 
 ## Pre-flight checklist
 
-- [ ] The value is a time of day, not an offset, a duration, or one of a few set times.
-- [ ] Every time picker has a visible label that makes sense without the context around the field. A date and a time on one line are one control with one label.
-- [ ] Label placement is side by side, unless the container is too narrow.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections.
-- [ ] A 12-hour or 24-hour clock follows the persona's preference, and stays the same on every screen.
-- [ ] The time is in the persona's time zone, or the time zone is stated.
-- [ ] A time from an event in a different place is shown in that place's time zone. The time zone is labeled, and the persona can convert the time.
-- [ ] Seconds appear only when values under a minute are compared across several objects. Then every value in the compared group shows seconds.
-- [ ] Both typing and picking work, and neither one is the only way.
-- [ ] The expected format is stated in help text.
-- [ ] Help text and error text are set through the time picker component. The error message replaces the help text and restates the rule.
-- [ ] The error state has a signal that is not color.
-- [ ] Every control inside the field has an accessible name, is a separate tab stop, and works with Enter or Space. The controls include the clock trigger and the AM/PM control. Decorative icons are hidden from screen readers.
-- [ ] The popover opens from the keyboard, and the arrow keys move between values. Escape closes the popover and returns focus to the field.
-- [ ] Focus never jumps ahead automatically between hour, minute, and AM/PM, and is never moved for the persona.
-- [ ] Every variant and state is one the knowledge MCP server lists for the theme.
-- [ ] No size variant, seconds variant, or range variant is added unless the server lists one for the theme.
-- [ ] No warning state or inline clock is added unless the server lists one for the theme.
-- [ ] No styling is set or overridden on the time picker. No container or spacer is added to change the time picker's look.
-- [ ] Every field without focus looks editable, not disabled.
-- [ ] Times that cannot be edited use the read-only field, not a disabled time picker.
-- [ ] Open questions were asked about, not decided: the AM/PM control, what the popover contains, a masked format while the field has focus, seconds, time ranges, and the disabled state missing from the design-system website.
+- [ ] The value is a time of day, not an offset, a duration, or one of a few set times. `impact: medium`
+- [ ] Every time picker has a visible label that makes sense without the context around the field. A date and a time on one line are one control with one label. `impact: high`
+- [ ] Label placement is side by side, unless the container is too narrow. `impact: low`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
+- [ ] A 12-hour or 24-hour clock follows the persona's preference, and stays the same on every screen. `impact: medium`
+- [ ] The time is in the persona's time zone, or the time zone is stated. `impact: high`
+- [ ] A time from an event in a different place is shown in that place's time zone. The time zone is labeled, and the persona can convert the time. `impact: high`
+- [ ] Seconds appear only when values under a minute are compared across several objects. Then every value in the compared group shows seconds. `impact: medium`
+- [ ] Both typing and picking work, and neither one is the only way. `impact: medium`
+- [ ] The expected format is stated in help text. `impact: medium`
+- [ ] Help text and error text are set through the time picker component. The error message replaces the help text and restates the rule. `impact: medium`
+- [ ] The error state has a signal that is not color. `impact: high`
+- [ ] Every control inside the field has an accessible name, is a separate tab stop, and works with Enter or Space. The controls include the clock trigger and the AM/PM control. Decorative icons are hidden from screen readers. `impact: high`
+- [ ] The popover opens from the keyboard, and the arrow keys move between values. Escape closes the popover and returns focus to the field. `impact: high`
+- [ ] Focus never jumps ahead automatically between hour, minute, and AM/PM, and is never moved for the persona. `impact: medium`
+- [ ] Every variant and state is one the knowledge MCP server lists for the theme. `impact: low`
+- [ ] No size variant, seconds variant, or range variant is added unless the server lists one for the theme. `impact: low`
+- [ ] No warning state or inline clock is added unless the server lists one for the theme. `impact: low`
+- [ ] No styling is set or overridden on the time picker. No container or spacer is added to change the time picker's look. `impact: low`
+- [ ] Every field without focus looks editable, not disabled. `impact: medium`
+- [ ] Times that cannot be edited use the read-only field, not a disabled time picker. `impact: medium`
+- [ ] Open questions were asked about, not decided: the AM/PM control, what the popover contains, a masked format while the field has focus, seconds, time ranges, and the disabled state missing from the design-system website. `impact: medium`

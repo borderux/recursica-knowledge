@@ -215,26 +215,26 @@ Do not change the space between the label and the field, or the space between fi
 
 ## Pre-flight checklist
 
-- [ ] The list of options is too long to scan.
-- [ ] The persona knows the values well enough to type one value.
-- [ ] The list has at least four options, the dropdown floor. A short list of options is shown on the page instead.
-- [ ] The submitted value matches an option in the list. Typed text that matches no option is not accepted as a value.
-- [ ] The field has a real label that makes sense without the text around the field. The placeholder is not used as the label.
-- [ ] Label placement is side by side, unless the container is too narrow.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections.
-- [ ] No required information is in the placeholder. The field's rules are in the assistive text.
-- [ ] Any default is correct for nearly everyone.
-- [ ] On error, an error message that restates the rule replaces the assistive text, with a signal that is not color.
-- [ ] The filtered list is not cut off by the viewport, a panel, a modal, or any scrolling ancestor.
-- [ ] A screen reader announces the expanded state, and the filtered result count once the typing stops. The screen reader also announces "no results", the active option, and the chosen value. The screen reader gets no more announcements than the persona needs.
-- [ ] The field is one tab stop. The arrow keys move the active option, Enter selects, and Escape closes the list and returns focus to the input.
-- [ ] Home and End still move the caret in the input.
-- [ ] The autocomplete's built-in key handling and filtering are unchanged, and real focus never moves into the list.
-- [ ] Focus is never moved for the persona, including when the filter narrows the list to one result.
-- [ ] Nothing the persona needs requires hover or a pointer. The focus ring is intact, and looks different from the active option style and the selected option style.
-- [ ] Disabled is used only for fields that are unavailable for now. Values that can never be edited use the read-only field.
-- [ ] Every variant, size, and state is one the theme's UI kit lists. The built-in connection between the label and the input is unchanged. The space between the label and the field, and the space between fields, are unchanged. Every field without focus looks editable, not disabled.
-- [ ] No styling is set or overridden on the autocomplete.
-- [ ] No container or spacer is added to change the autocomplete's look.
-- [ ] The field saves with the form, in the same save mode as every other field in the application.
-- [ ] Open questions were asked about, not decided: the replacement threshold, free text, how many characters to type, match order, no results, loading, multi-select, and list details.
+- [ ] The list of options is too long to scan. `impact: medium`
+- [ ] The persona knows the values well enough to type one value. `impact: medium`
+- [ ] The list has at least four options, the dropdown floor. A short list of options is shown on the page instead. `impact: medium`
+- [ ] The submitted value matches an option in the list. Typed text that matches no option is not accepted as a value. `impact: high`
+- [ ] The field has a real label that makes sense without the text around the field. The placeholder is not used as the label. `impact: high`
+- [ ] Label placement is side by side, unless the container is too narrow. `impact: low`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. `impact: medium`
+- [ ] No required information is in the placeholder. The field's rules are in the assistive text. `impact: medium`
+- [ ] Any default is correct for nearly everyone. `impact: medium`
+- [ ] On error, an error message that restates the rule replaces the assistive text, with a signal that is not color. `impact: high`
+- [ ] The filtered list is not cut off by the viewport, a panel, a modal, or any scrolling ancestor. `impact: high`
+- [ ] A screen reader announces the expanded state, and the filtered result count once the typing stops. The screen reader also announces "no results", the active option, and the chosen value. The screen reader gets no more announcements than the persona needs. `impact: high`
+- [ ] The field is one tab stop. The arrow keys move the active option, Enter selects, and Escape closes the list and returns focus to the input. `impact: high`
+- [ ] Home and End still move the caret in the input. `impact: medium`
+- [ ] The autocomplete's built-in key handling and filtering are unchanged, and real focus never moves into the list. `impact: high`
+- [ ] Focus is never moved for the persona, including when the filter narrows the list to one result. `impact: medium`
+- [ ] Nothing the persona needs requires hover or a pointer. The focus ring is intact, and looks different from the active option style and the selected option style. `impact: high`
+- [ ] Disabled is used only for fields that are unavailable for now. Values that can never be edited use the read-only field. `impact: medium`
+- [ ] Every variant, size, and state is one the theme's UI kit lists. The built-in connection between the label and the input is unchanged. The space between the label and the field, and the space between fields, are unchanged. Every field without focus looks editable, not disabled. `impact: medium`
+- [ ] No styling is set or overridden on the autocomplete. `impact: low`
+- [ ] No container or spacer is added to change the autocomplete's look. `impact: low`
+- [ ] The field saves with the form, in the same save mode as every other field in the application. `impact: high`
+- [ ] Open questions were asked about, not decided: the replacement threshold, free text, how many characters to type, match order, no results, loading, multi-select, and list details. `impact: medium`

@@ -196,23 +196,23 @@ Do not set or override the parts the dropdown component provides:
 
 ## Pre-flight checklist
 
-- [ ] The list of options passes the affordance test: the persona knows which options the dropdown holds before opening the dropdown.
-- [ ] The dropdown has at least four options. A list of three or fewer options uses radio buttons.
-- [ ] The options are too many for a visible group, or the space saved in a long form justifies a dropdown.
-- [ ] Any default is correct for nearly everyone, and no value the persona would have to check is pre-selected.
-- [ ] Where no default exists, the dropdown shows placeholder text, and the placeholder holds no required information.
-- [ ] The dropdown has a real label that makes sense without the text around the dropdown. The placeholder is not used as the label.
-- [ ] Label placement is side by side, unless the form's container is too narrow.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. Label placement is set explicitly on the field, to `side-by-side` unless the form's container is too narrow. A field with no label placement set shows the label above the field (`stacked`), which breaks the house rule. The label placement setting uses the name the code uses, looked up with `component_api`.
-- [ ] The open menu is not cut off by the viewport, a panel, a modal, or any scrolling ancestor.
-- [ ] Selection rules are in the assistive text. On error, an error message that restates the rule replaces the assistive text, with a signal that is not color.
-- [ ] A screen reader announces the expanded state, the number of options, the active option, and the selected value.
-- [ ] The dropdown is one tab stop. Enter, Space, and the Down Arrow key open the list. The arrow keys, Home, and End move the active option. Enter selects, and Escape closes the list and returns focus to the field.
-- [ ] Key handling inside the dropdown comes from the dropdown component, and real focus never moves into the list.
-- [ ] Focus is never moved for the persona after a selection.
-- [ ] Nothing the persona needs requires hover or a pointer. The focus ring is intact, and looks different from the active option style and the selected option style.
-- [ ] A disabled dropdown is used only for a field that is unavailable for now. A value that can never be edited is in a read-only field.
-- [ ] Every variant, size, and state is one the theme's UI kit lists. No field without focus looks disabled.
-- [ ] No styling is set or overridden on the dropdown. No container or spacer is added to change the dropdown's look.
-- [ ] The dropdown saves with the form, in the same save mode as every other field in the application.
-- [ ] Open questions were asked about, not decided: multi-select, the open menu, the autocomplete threshold, clearing, grouped options, and an empty list of options.
+- [ ] The list of options passes the affordance test: the persona knows which options the dropdown holds before opening the dropdown. `impact: medium`
+- [ ] The dropdown has at least four options. A list of three or fewer options uses radio buttons. `impact: medium`
+- [ ] The options are too many for a visible group, or the space saved in a long form justifies a dropdown. `impact: medium`
+- [ ] Any default is correct for nearly everyone, and no value the persona would have to check is pre-selected. `impact: medium`
+- [ ] Where no default exists, the dropdown shows placeholder text, and the placeholder holds no required information. `impact: medium`
+- [ ] The dropdown has a real label that makes sense without the text around the dropdown. The placeholder is not used as the label. `impact: high`
+- [ ] Label placement is side by side, unless the form's container is too narrow. `impact: low`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. Label placement is set explicitly on the field, to `side-by-side` unless the form's container is too narrow. A field with no label placement set shows the label above the field (`stacked`), which breaks the house rule. The label placement setting uses the name the code uses, looked up with `component_api`. `impact: medium`
+- [ ] The open menu is not cut off by the viewport, a panel, a modal, or any scrolling ancestor. `impact: high`
+- [ ] Selection rules are in the assistive text. On error, an error message that restates the rule replaces the assistive text, with a signal that is not color. `impact: high`
+- [ ] A screen reader announces the expanded state, the number of options, the active option, and the selected value. `impact: high`
+- [ ] The dropdown is one tab stop. Enter, Space, and the Down Arrow key open the list. The arrow keys, Home, and End move the active option. Enter selects, and Escape closes the list and returns focus to the field. `impact: high`
+- [ ] Key handling inside the dropdown comes from the dropdown component, and real focus never moves into the list. `impact: high`
+- [ ] Focus is never moved for the persona after a selection. `impact: medium`
+- [ ] Nothing the persona needs requires hover or a pointer. The focus ring is intact, and looks different from the active option style and the selected option style. `impact: high`
+- [ ] A disabled dropdown is used only for a field that is unavailable for now. A value that can never be edited is in a read-only field. `impact: medium`
+- [ ] Every variant, size, and state is one the theme's UI kit lists. No field without focus looks disabled. `impact: medium`
+- [ ] No styling is set or overridden on the dropdown. No container or spacer is added to change the dropdown's look. `impact: low`
+- [ ] The dropdown saves with the form, in the same save mode as every other field in the application. `impact: high`
+- [ ] Open questions were asked about, not decided: multi-select, the open menu, the autocomplete threshold, clearing, grouped options, and an empty list of options. `impact: medium`

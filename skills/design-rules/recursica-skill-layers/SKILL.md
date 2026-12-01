@@ -201,26 +201,26 @@ In the table, plurality (the number of items) means how many layers or cards app
 
 ## Pre-flight checklist
 
-- [ ] The root element declares layer 0. No application starts at a deeper level, and the root element is not left undeclared.
-- [ ] Layer 0 is declared exactly once. No header, navigation, main region or section declares layer 0 again. No element inside a deeper layer goes back to layer 0.
-- [ ] Every region on layer 0 stays on layer 0 because the region does not need containing. The header, the navigation and the main content are all on layer 0 when none of the three regions needs containing.
-- [ ] Where a region needs containing, either the navigation or the main content is on layer 1, not both.
-- [ ] The choice of the navigation or the main content on layer 1 is the same on every page in the application.
-- [ ] Only levels 0 to 3 are used.
-- [ ] Layer 2 has a stated reason.
-- [ ] Every use of layer 3 was questioned as a sign of a structural problem.
-- [ ] The screen uses only layers 0, 1, 2 and 3.
-- [ ] Every region was tried with space and type hierarchy first. A layer appears only where regions still blurred together.
-- [ ] No layer is opened only because the markup nests.
-- [ ] No background or background color (the `surface` property), border, radius, padding, shadow, or elevation is set on a layer.
-- [ ] None of the same properties is set on any element imitating a layer.
-- [ ] No theme value is hardcoded in any part of the application. Every theme value comes from a token.
-- [ ] No layer is faked with style values written into the code. Any layer that could not be declared is reported as a gap.
-- [ ] No separation depends on how two levels happen to differ in the current theme.
-- [ ] Less prominent text uses the low-emphasis token, not a second gray.
-- [ ] Alert, warning, and success colors come from the layer the element sits on.
-- [ ] No layer level stands for rank, status, importance, or any other meaning.
-- [ ] Space and headings divide the page. A layer appears only where space could not set a region apart.
-- [ ] No card has been swapped for a layer, and no layer has been swapped for a card.
-- [ ] The contents of every newly opened layer have been checked, not only the container.
-- [ ] Open questions were asked about, not decided: which regions that hold content sit at which level by default, whether a modal or panel opens a new layer scope, and what a layer does below the tablet breakpoint.
+- [ ] The root element declares layer 0. No application starts at a deeper level, and the root element is not left undeclared. `impact: medium`
+- [ ] Layer 0 is declared exactly once. No header, navigation, main region or section declares layer 0 again. No element inside a deeper layer goes back to layer 0. `impact: medium`
+- [ ] Every region on layer 0 stays on layer 0 because the region does not need containing. The header, the navigation and the main content are all on layer 0 when none of the three regions needs containing. `impact: low`
+- [ ] Where a region needs containing, either the navigation or the main content is on layer 1, not both. `impact: low`
+- [ ] The choice of the navigation or the main content on layer 1 is the same on every page in the application. `impact: low`
+- [ ] Only levels 0 to 3 are used. `impact: medium`
+- [ ] Layer 2 has a stated reason. `impact: low`
+- [ ] Every use of layer 3 was questioned as a sign of a structural problem. `impact: low`
+- [ ] The screen uses only layers 0, 1, 2 and 3. `impact: medium`
+- [ ] Every region was tried with space and type hierarchy first. A layer appears only where regions still blurred together. `impact: low`
+- [ ] No layer is opened only because the markup nests. `impact: low`
+- [ ] No background or background color (the `surface` property), border, radius, padding, shadow, or elevation is set on a layer. `impact: low`
+- [ ] None of the same properties is set on any element imitating a layer. `impact: low`
+- [ ] No theme value is hardcoded in any part of the application. Every theme value comes from a token. `impact: medium`
+- [ ] No layer is faked with style values written into the code. Any layer that could not be declared is reported as a gap. `impact: medium`
+- [ ] No separation depends on how two levels happen to differ in the current theme. `impact: low`
+- [ ] Less prominent text uses the low-emphasis token, not a second gray. `impact: low`
+- [ ] Alert, warning, and success colors come from the layer the element sits on. `impact: low`
+- [ ] No layer level stands for rank, status, importance, or any other meaning. `impact: medium`
+- [ ] Space and headings divide the page. A layer appears only where space could not set a region apart. `impact: low`
+- [ ] No card has been swapped for a layer, and no layer has been swapped for a card. `impact: low`
+- [ ] The contents of every newly opened layer have been checked, not only the container. `impact: medium`
+- [ ] Open questions were asked about, not decided: which regions that hold content sit at which level by default, whether a modal or panel opens a new layer scope, and what a layer does below the tablet breakpoint. `impact: medium`

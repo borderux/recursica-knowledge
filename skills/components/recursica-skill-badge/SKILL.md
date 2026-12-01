@@ -119,22 +119,22 @@ A badge is text, not a control. For most components, the accessibility risk is t
 
 ## Pre-flight checklist
 
-- [ ] Every badge value is read-only, set by the application, and one value.
-- [ ] No persona can act on a badge. No badge can receive focus or be dismissed.
-- [ ] No badge shows an error, and no badge uses the warning style or the problem style on a guess.
-- [ ] Every badge sits right after the badge's object, on the same line. A badge on a card sits in the card's upper-right corner. A badge sits below the object only below the tablet breakpoint, when one line cannot fit both.
-- [ ] The badge text alone states the full meaning, and no meaning depends on color.
-- [ ] No badge is the title of a region, a group, or a section. A heading is the title.
-- [ ] Every badge's intent agrees with the sentiment of the badge's value, and no positive value uses the problem style.
-- [ ] Where the application has more statuses than the theme has intents, the mapping of statuses to intents is deliberate.
-- [ ] Where the application has more statuses than the theme has intents, the badge text tells the statuses apart.
-- [ ] No badge uses an invented intent that the theme does not list.
-- [ ] Every count includes the unit in what a screen reader announces.
-- [ ] A screen reader announces each badge as part of the badge's object, not as a separate fragment.
-- [ ] No badge has a `tabindex`, a click handler, or a role that suggests a persona can act on the badge.
-- [ ] A status change swaps the badge with no animation, and any live update is announced politely or not at all.
-- [ ] Every badge uses a style the theme lists.
-- [ ] No badge relies on a size variant or a content variant that the theme does not list.
-- [ ] No styling is set or overridden on any badge.
-- [ ] No container or spacer is added to change a badge's look.
-- [ ] Open questions were asked about, not decided: the mapping of statuses to intents, what the warning style and the problem style are for, a size variant and a content variant, a limit on counts, an icon beside the badge text, and a count of zero.
+- [ ] Every badge value is read-only, set by the application, and one value. `impact: medium`
+- [ ] No persona can act on a badge. No badge can receive focus or be dismissed. `impact: medium`
+- [ ] No badge shows an error, and no badge uses the warning style or the problem style on a guess. `impact: medium`
+- [ ] Every badge sits right after the badge's object, on the same line. A badge on a card sits in the card's upper-right corner. A badge sits below the object only below the tablet breakpoint, when one line cannot fit both. `impact: medium`
+- [ ] The badge text alone states the full meaning, and no meaning depends on color. `impact: high`
+- [ ] No badge is the title of a region, a group, or a section. A heading is the title. `impact: medium`
+- [ ] Every badge's intent agrees with the sentiment of the badge's value, and no positive value uses the problem style. `impact: high`
+- [ ] Where the application has more statuses than the theme has intents, the mapping of statuses to intents is deliberate. `impact: medium`
+- [ ] Where the application has more statuses than the theme has intents, the badge text tells the statuses apart. `impact: high`
+- [ ] No badge uses an invented intent that the theme does not list. `impact: low`
+- [ ] Every count includes the unit in what a screen reader announces. `impact: high`
+- [ ] A screen reader announces each badge as part of the badge's object, not as a separate fragment. `impact: high`
+- [ ] No badge has a `tabindex`, a click handler, or a role that suggests a persona can act on the badge. `impact: medium`
+- [ ] A status change swaps the badge with no animation, and any live update is announced politely or not at all. `impact: medium`
+- [ ] Every badge uses a style the theme lists. `impact: low`
+- [ ] No badge relies on a size variant or a content variant that the theme does not list. `impact: low`
+- [ ] No styling is set or overridden on any badge. `impact: low`
+- [ ] No container or spacer is added to change a badge's look. `impact: low`
+- [ ] Open questions were asked about, not decided: the mapping of statuses to intents, what the warning style and the problem style are for, a size variant and a content variant, a limit on counts, an icon beside the badge text, and a count of zero. `impact: medium`

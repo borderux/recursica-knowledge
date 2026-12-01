@@ -144,25 +144,25 @@ Every rule in this section also applies to the timeline bullet. Never set or ove
 
 ## Pre-flight checklist
 
-- [ ] No completed or past entry is shown in a faded or pending style.
-- [ ] The events are in sequence and in the past. A process happening now uses a stepper.
-- [ ] A large number of records, or records to sort or compare, use a table. Entries with no order use a list.
-- [ ] A long history is grouped or split into pages, not shown all at once.
-- [ ] Every state and bullet type is one the theme's UI kit lists. No completed, current, or error state was invented.
-- [ ] No alignment, orientation, size, or connecting line variant is used unless the theme's UI kit lists one.
-- [ ] The timeline items are in time order, in one stated direction, and events that happened close together are grouped.
-- [ ] Every timestamp uses the clear format: relative time for recent events, and no dates in numbers with slashes or hyphens.
-- [ ] The time zone is stated wherever the time is not in the persona's time zone. An event whose place matters shows the time unconverted, with the time zone labeled.
-- [ ] One timestamp format is used across the whole timeline. The timestamp sits in the timestamp's place in the timeline item, not in the title.
-- [ ] The title and the description say who and what. No meaning depends on the bullet alone.
-- [ ] One bullet type is used in the whole timeline. No timeline sits in a card or holds a form control.
-- [ ] The events are announced as a list with the number of events, in visual order.
-- [ ] The sort direction is stated in text.
-- [ ] Each timeline item's title, description, and timestamp are grouped in code as one item.
-- [ ] Every relative timestamp has the absolute date and time in what the screen reader reads. The absolute date and time are not only in a tooltip on hover.
-- [ ] A screen reader announces nothing for every bullet except an avatar bullet. An avatar bullet may have alternative text that names the person instead. The person's name also appears in the text of the timeline item.
-- [ ] The selected state is set in code, and never shown by color alone.
-- [ ] A timeline item that only shows information is not a tab stop. A timeline item the persona can select is a real control with an accessible name. A selectable timeline item holds no second click target.
-- [ ] Any control that loads more entries is reachable by keyboard. The control does not move focus, lose focus, or change focus in any other way. The focus ring is not hidden.
-- [ ] No styling is set or overridden on the timeline or the timeline bullet. No container or spacer is added to change the timeline's look.
-- [ ] Open questions were asked about, not decided: alignment, the connecting line, two-track or comparing timelines, what the selected state means, whether a timeline item may be selected, be a link, or have an action, the default sort direction, when and how to group a long history, whether the alternative icon bullet differs from the icon bullet, and the empty state.
+- [ ] No completed or past entry is shown in a faded or pending style. `impact: high`
+- [ ] The events are in sequence and in the past. A process happening now uses a stepper. `impact: medium`
+- [ ] A large number of records, or records to sort or compare, use a table. Entries with no order use a list. `impact: medium`
+- [ ] A long history is grouped or split into pages, not shown all at once. `impact: medium`
+- [ ] Every state and bullet type is one the theme's UI kit lists. No completed, current, or error state was invented. `impact: low`
+- [ ] No alignment, orientation, size, or connecting line variant is used unless the theme's UI kit lists one. `impact: low`
+- [ ] The timeline items are in time order, in one stated direction, and events that happened close together are grouped. `impact: high`
+- [ ] Every timestamp uses the clear format: relative time for recent events, and no dates in numbers with slashes or hyphens. `impact: high`
+- [ ] The time zone is stated wherever the time is not in the persona's time zone. An event whose place matters shows the time unconverted, with the time zone labeled. `impact: high`
+- [ ] One timestamp format is used across the whole timeline. The timestamp sits in the timestamp's place in the timeline item, not in the title. `impact: medium`
+- [ ] The title and the description say who and what. No meaning depends on the bullet alone. `impact: high`
+- [ ] One bullet type is used in the whole timeline. No timeline sits in a card or holds a form control. `impact: medium`
+- [ ] The events are announced as a list with the number of events, in visual order. `impact: high`
+- [ ] The sort direction is stated in text. `impact: medium`
+- [ ] Each timeline item's title, description, and timestamp are grouped in code as one item. `impact: high`
+- [ ] Every relative timestamp has the absolute date and time in what the screen reader reads. The absolute date and time are not only in a tooltip on hover. `impact: high`
+- [ ] A screen reader announces nothing for every bullet except an avatar bullet. An avatar bullet may have alternative text that names the person instead. The person's name also appears in the text of the timeline item. `impact: medium`
+- [ ] The selected state is set in code, and never shown by color alone. `impact: high`
+- [ ] A timeline item that only shows information is not a tab stop. A timeline item the persona can select is a real control with an accessible name. A selectable timeline item holds no second click target. `impact: high`
+- [ ] Any control that loads more entries is reachable by keyboard. The control does not move focus, lose focus, or change focus in any other way. The focus ring is not hidden. `impact: high`
+- [ ] No styling is set or overridden on the timeline or the timeline bullet. No container or spacer is added to change the timeline's look. `impact: low`
+- [ ] Open questions were asked about, not decided: alignment, the connecting line, two-track or comparing timelines, what the selected state means, whether a timeline item may be selected, be a link, or have an action, the default sort direction, when and how to group a long history, whether the alternative icon bullet differs from the icon bullet, and the empty state. `impact: medium`

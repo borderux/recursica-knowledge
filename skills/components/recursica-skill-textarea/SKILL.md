@@ -180,21 +180,21 @@ The textarea component connects the label to the input and handles the keys insi
 
 ## Pre-flight checklist
 
-- [ ] The expected answer is longer than one line, and a single-line field would be wrong.
-- [ ] No field with a label that promises prose (`Description`, `Notes`, `Comments`, `Justification`, `Reason`, `Summary`, `Details`) is built as a single-line text field.
-- [ ] The textarea has a visible label, and the label makes sense without the text around the field.
-- [ ] Label placement is side by side, unless the form's container is too narrow.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. The textarea's label is stacked only when the whole form is stacked.
-- [ ] No required information is in the placeholder text.
-- [ ] The help text says what to include and any limit. On error, an error message that restates the rule replaces the help text.
-- [ ] The error state has a signal that is not color.
-- [ ] Every character limit the field enforces is stated, and no text is quietly cut off or cleared.
-- [ ] A screen reader announces the field as multi-line. Any clickable icon added to the field has an accessible name, and any decorative icon is hidden from screen readers.
-- [ ] Tab leaves the field. Enter inserts a line break and does not submit the form. Escape does not clear the field.
-- [ ] Text that overflows the field scrolls from the keyboard. The persona never needs to resize the field to finish the text.
-- [ ] Focus never moves automatically, and no live count is announced on every keystroke.
-- [ ] No styling is set or overridden on the textarea. No container or spacer is added to change the textarea's look.
-- [ ] No number of rows and no height is set on the textarea. The textarea has no wrapper and no custom margins.
-- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented.
-- [ ] Text that nobody can edit uses the read-only field, not a disabled textarea.
-- [ ] Open questions were asked about, not decided: growing to fit the text, text longer than the fixed number of rows, the character counter, a rich text editor, and a minimum length.
+- [ ] The expected answer is longer than one line, and a single-line field would be wrong. `impact: medium`
+- [ ] No field with a label that promises prose (`Description`, `Notes`, `Comments`, `Justification`, `Reason`, `Summary`, `Details`) is built as a single-line text field. `impact: medium`
+- [ ] The textarea has a visible label, and the label makes sense without the text around the field. `impact: high`
+- [ ] Label placement is side by side, unless the form's container is too narrow. `impact: low`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. The textarea's label is stacked only when the whole form is stacked. `impact: medium`
+- [ ] No required information is in the placeholder text. `impact: medium`
+- [ ] The help text says what to include and any limit. On error, an error message that restates the rule replaces the help text. `impact: medium`
+- [ ] The error state has a signal that is not color. `impact: high`
+- [ ] Every character limit the field enforces is stated, and no text is quietly cut off or cleared. `impact: high`
+- [ ] A screen reader announces the field as multi-line. Any clickable icon added to the field has an accessible name, and any decorative icon is hidden from screen readers. `impact: high`
+- [ ] Tab leaves the field. Enter inserts a line break and does not submit the form. Escape does not clear the field. `impact: high`
+- [ ] Text that overflows the field scrolls from the keyboard. The persona never needs to resize the field to finish the text. `impact: high`
+- [ ] Focus never moves automatically, and no live count is announced on every keystroke. `impact: high`
+- [ ] No styling is set or overridden on the textarea. No container or spacer is added to change the textarea's look. `impact: low`
+- [ ] No number of rows and no height is set on the textarea. The textarea has no wrapper and no custom margins. `impact: low`
+- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
+- [ ] Text that nobody can edit uses the read-only field, not a disabled textarea. `impact: medium`
+- [ ] Open questions were asked about, not decided: growing to fit the text, text longer than the fixed number of rows, the character counter, a rich text editor, and a minimum length. `impact: medium`

@@ -158,21 +158,21 @@ Do not change the space between the label and the file input. Do not change the 
 
 ## Pre-flight checklist
 
-- [ ] The file is one field among many, so a separate upload area does not fit.
-- [ ] The file input has a real, visible label. The label placement matches every other field in the same form, with one placement per form, as `recursica-skill-forms` requires.
-- [ ] The help text states the accepted file types and the size limit before the persona picks a file. The file picker offers only the accepted file types.
-- [ ] The placeholder holds no field rule.
-- [ ] The name of the picked file shows as the field's value. The full file name is available even when the visible name is truncated.
-- [ ] On error, an error message that restates the broken rule replaces the help text.
-- [ ] The error state has a signal that is not color.
-- [ ] The control is a native file input (an `<input type="file">` element), in the tab order, and Enter or Space activates the control.
-- [ ] A drop zone is never the only way to add a file. Any drag and drop is an extra way to add a file.
-- [ ] Each clear or remove control is a tab stop, with an accessible name that includes the file name.
-- [ ] Removed files and rejected files are announced. After a removal, focus is moved on purpose.
-- [ ] The field's icon is silent. The required state follows `recursica-skill-label`.
-- [ ] Choosing a file does not start an upload. The upload starts when the persona clearly asks for the upload. When the form saves every field together, the upload finishes before the form submits.
-- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented.
-- [ ] No styling is set or overridden on the file input.
-- [ ] No container or spacer is added to change the file input's look.
-- [ ] Every file input without focus looks editable, not disabled.
-- [ ] Open questions were asked about, not decided: progress, success, more than one file, chips, and retrying.
+- [ ] The file is one field among many, so a separate upload area does not fit. `impact: medium`
+- [ ] The file input has a real, visible label. The label placement matches every other field in the same form, with one placement per form, as `recursica-skill-forms` requires. `impact: high`
+- [ ] The help text states the accepted file types and the size limit before the persona picks a file. The file picker offers only the accepted file types. `impact: medium`
+- [ ] The placeholder holds no field rule. `impact: medium`
+- [ ] The name of the picked file shows as the field's value. The full file name is available even when the visible name is truncated. `impact: high`
+- [ ] On error, an error message that restates the broken rule replaces the help text. `impact: high`
+- [ ] The error state has a signal that is not color. `impact: high`
+- [ ] The control is a native file input (an `<input type="file">` element), in the tab order, and Enter or Space activates the control. `impact: high`
+- [ ] A drop zone is never the only way to add a file. Any drag and drop is an extra way to add a file. `impact: high`
+- [ ] Each clear or remove control is a tab stop, with an accessible name that includes the file name. `impact: high`
+- [ ] Removed files and rejected files are announced. After a removal, focus is moved on purpose. `impact: high`
+- [ ] The field's icon is silent. The required state follows `recursica-skill-label`. `impact: medium`
+- [ ] Choosing a file does not start an upload. The upload starts when the persona clearly asks for the upload. When the form saves every field together, the upload finishes before the form submits. `impact: high`
+- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
+- [ ] No styling is set or overridden on the file input. `impact: low`
+- [ ] No container or spacer is added to change the file input's look. `impact: low`
+- [ ] Every file input without focus looks editable, not disabled. `impact: medium`
+- [ ] Open questions were asked about, not decided: progress, success, more than one file, chips, and retrying. `impact: medium`

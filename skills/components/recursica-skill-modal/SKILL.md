@@ -147,21 +147,21 @@ Never restyle the overlay behind the modal. Never change when the scroll divider
 
 ## Pre-flight checklist
 
-- [ ] Blocking the page is justified, and the task is short and self-contained.
-- [ ] No action that can be undone asks for confirmation. Each action that can be undone offers undo instead.
-- [ ] Every variant and option on the modal is one the knowledge MCP server lists for the theme. No size, type, or severity variant is set unless the theme has one, and no variant or option is invented.
-- [ ] A button opens the modal, with no browser history entry. The modal has an address whenever possible, unless the modal is a confirmation.
-- [ ] The title states the decision, and the label of the primary action says what will happen.
-- [ ] No modal opens another modal on top of the first modal, and no two scrims are ever visible at once. A reused confirmation modal replaces the open modal instead of stacking on the open modal.
-- [ ] No card wraps the content of the modal.
-- [ ] The dialog is announced as modal and named by the modal's title, and every element behind the modal is inert.
-- [ ] Focus moves into the modal when the modal opens, and stays trapped while the modal is open.
-- [ ] Focus returns to the element that opened the modal when the modal closes.
-- [ ] Escape closes the modal and acts as cancel, and closing the modal is never pointer-only.
-- [ ] Every modal has a cancel action. The one exception is a modal the persona must finish before using the application, and the user confirmed that exception.
-- [ ] The close control has a real accessible name, and the focus ring is intact.
-- [ ] The destructive consequence is stated in words, not shown by color.
-- [ ] No styling is set or overridden on the modal.
-- [ ] No container or spacer is added to change the modal's look.
-- [ ] The overlay behind the modal is not restyled.
-- [ ] Open questions were asked about, not decided: whether clicking the overlay closes the modal, a loading state inside a modal, and confirming inside a modal.
+- [ ] Blocking the page is justified, and the task is short and self-contained. `impact: medium`
+- [ ] No action that can be undone asks for confirmation. Each action that can be undone offers undo instead. `impact: medium`
+- [ ] Every variant and option on the modal is one the knowledge MCP server lists for the theme. No size, type, or severity variant is set unless the theme has one, and no variant or option is invented. `impact: low`
+- [ ] A button opens the modal, with no browser history entry. The modal has an address whenever possible, unless the modal is a confirmation. `impact: medium`
+- [ ] The title states the decision, and the label of the primary action says what will happen. `impact: high`
+- [ ] No modal opens another modal on top of the first modal, and no two scrims are ever visible at once. A reused confirmation modal replaces the open modal instead of stacking on the open modal. `impact: medium`
+- [ ] No card wraps the content of the modal. `impact: low`
+- [ ] The dialog is announced as modal and named by the modal's title, and every element behind the modal is inert. `impact: high`
+- [ ] Focus moves into the modal when the modal opens, and stays trapped while the modal is open. `impact: high`
+- [ ] Focus returns to the element that opened the modal when the modal closes. `impact: high`
+- [ ] Escape closes the modal and acts as cancel, and closing the modal is never pointer-only. `impact: high`
+- [ ] Every modal has a cancel action. The one exception is a modal the persona must finish before using the application, and the user confirmed that exception. `impact: high`
+- [ ] The close control has a real accessible name, and the focus ring is intact. `impact: high`
+- [ ] The destructive consequence is stated in words, not shown by color. `impact: high`
+- [ ] No styling is set or overridden on the modal. `impact: low`
+- [ ] No container or spacer is added to change the modal's look. `impact: low`
+- [ ] The overlay behind the modal is not restyled. `impact: low`
+- [ ] Open questions were asked about, not decided: whether clicking the overlay closes the modal, a loading state inside a modal, and confirming inside a modal. `impact: medium`

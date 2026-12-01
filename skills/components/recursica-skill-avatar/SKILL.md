@@ -143,20 +143,20 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 
 ## Pre-flight checklist
 
-- [ ] Every avatar sits beside the name in text. No avatar is the only way to identify a person or record.
-- [ ] Each avatar's style matches the available data. The style falls back from the photo style to the initials style to the icon style.
-- [ ] A photo that fails to load falls back to initials or the placeholder icon, never to an empty circle.
-- [ ] Initials are decoration, never a name, and no known persona gets the icon style.
-- [ ] Each avatar is either a control or decoration.
-- [ ] A control avatar has a real accessible name and a tab stop.
-- [ ] A decorative avatar has no tabindex and no event handler.
-- [ ] A decorative avatar has no element or ARIA role that makes the avatar a control.
-- [ ] A control avatar has a tooltip and an accessible name. Focus returns to the control avatar when the menu the avatar opened closes.
-- [ ] A photo avatar has alternative text naming the person, or is silent with the name in text beside the avatar.
-- [ ] Initials avatars and icon avatars are silent, and no avatar is announced as an unlabeled graphic.
-- [ ] No name is repeated in a hidden element while the visible name stays in the reading order.
-- [ ] Each avatar's size follows how crowded the layout around the avatar is, not how important the person is.
-- [ ] The account menu sits outside primary navigation.
-- [ ] Every style and size is one the theme's UI kit lists. No avatar has an invented group, status dot, badge slot, or border variant.
-- [ ] No styling is set or overridden on the avatar. No container or spacer is added to change the avatar's look.
-- [ ] Open questions were asked about, not decided: the two sets of styles, avatar groups, which size belongs in which layout, how initials are chosen, avatars for an entity that is not a person, presence and status, and when to use each type.
+- [ ] Every avatar sits beside the name in text. No avatar is the only way to identify a person or record. `impact: high`
+- [ ] Each avatar's style matches the available data. The style falls back from the photo style to the initials style to the icon style. `impact: medium`
+- [ ] A photo that fails to load falls back to initials or the placeholder icon, never to an empty circle. `impact: low`
+- [ ] Initials are decoration, never a name, and no known persona gets the icon style. `impact: medium`
+- [ ] Each avatar is either a control or decoration. `impact: medium`
+- [ ] A control avatar has a real accessible name and a tab stop. `impact: high`
+- [ ] A decorative avatar has no tabindex and no event handler. `impact: medium`
+- [ ] A decorative avatar has no element or ARIA role that makes the avatar a control. `impact: medium`
+- [ ] A control avatar has a tooltip and an accessible name. Focus returns to the control avatar when the menu the avatar opened closes. `impact: high`
+- [ ] A photo avatar has alternative text naming the person, or is silent with the name in text beside the avatar. `impact: high`
+- [ ] Initials avatars and icon avatars are silent, and no avatar is announced as an unlabeled graphic. `impact: high`
+- [ ] No name is repeated in a hidden element while the visible name stays in the reading order. `impact: medium`
+- [ ] Each avatar's size follows how crowded the layout around the avatar is, not how important the person is. `impact: low`
+- [ ] The account menu sits outside primary navigation. `impact: medium`
+- [ ] Every style and size is one the theme's UI kit lists. No avatar has an invented group, status dot, badge slot, or border variant. `impact: low`
+- [ ] No styling is set or overridden on the avatar. No container or spacer is added to change the avatar's look. `impact: low`
+- [ ] Open questions were asked about, not decided: the two sets of styles, avatar groups, which size belongs in which layout, how initials are chosen, avatars for an entity that is not a person, presence and status, and when to use each type. `impact: medium`

@@ -147,21 +147,21 @@ A spinner is only animation. A persona using a screen reader knows a spinner is 
 
 ## Pre-flight checklist
 
-- [ ] The persona waits for an operation of unknown length that takes longer than about 3 seconds. No shorter wait shows a loader.
-- [ ] The loader covers only the region that is loading, and the region has only one loader.
-- [ ] Text beside the loader says what is happening, and names what is loading.
-- [ ] The app claims no time estimate. The app claims no progress or percentage, unless the theme's determinate variant shows the progress.
-- [ ] The spinning motion is not the only signal, and the screen respects the reduced-motion setting.
-- [ ] The loader keeps the space the content will fill, so the layout does not jump when the content arrives.
-- [ ] The start and the end of loading are both announced politely. The announcements come from a live region that was on the page before the loader appeared.
-- [ ] A failure stops the spinner and is announced as a failure, not left silent.
-- [ ] Checks and retries are not announced on every cycle.
-- [ ] Focus is never put on the loader, and never left on a control that disappeared behind the loader.
-- [ ] After a region's content is replaced, focus lands in the new content, not at the top of the page.
-- [ ] Content under the loader, and content that has not arrived, is not left as hidden tab stops.
-- [ ] The text that says what is loading does not appear only on hover.
-- [ ] The focus ring on the controls around the loader is intact.
-- [ ] Every loader size is one the theme's UI kit lists, such as `small`, `default`, or `large` in the standard UI kit. No type, label, track, skeleton screen, or determinate variant is invented.
-- [ ] No styling is set or overridden on the loader. No container or spacer is added to change the loader's look.
-- [ ] The spinner's animation is not changed.
-- [ ] Open questions were asked about, not decided: showing progress, a label on the loader, the three adapter loader types, a spinner for the whole page, loading and error states for a table, delaying the loader, and which size to use in which region that holds content.
+- [ ] The persona waits for an operation of unknown length that takes longer than about 3 seconds. No shorter wait shows a loader. `impact: medium`
+- [ ] The loader covers only the region that is loading, and the region has only one loader. `impact: medium`
+- [ ] Text beside the loader says what is happening, and names what is loading. `impact: medium`
+- [ ] The app claims no time estimate. The app claims no progress or percentage, unless the theme's determinate variant shows the progress. `impact: high`
+- [ ] The spinning motion is not the only signal, and the screen respects the reduced-motion setting. `impact: high`
+- [ ] The loader keeps the space the content will fill, so the layout does not jump when the content arrives. `impact: medium`
+- [ ] The start and the end of loading are both announced politely. The announcements come from a live region that was on the page before the loader appeared. `impact: high`
+- [ ] A failure stops the spinner and is announced as a failure, not left silent. `impact: high`
+- [ ] Checks and retries are not announced on every cycle. `impact: medium`
+- [ ] Focus is never put on the loader, and never left on a control that disappeared behind the loader. `impact: high`
+- [ ] After a region's content is replaced, focus lands in the new content, not at the top of the page. `impact: high`
+- [ ] Content under the loader, and content that has not arrived, is not left as hidden tab stops. `impact: high`
+- [ ] The text that says what is loading does not appear only on hover. `impact: medium`
+- [ ] The focus ring on the controls around the loader is intact. `impact: high`
+- [ ] Every loader size is one the theme's UI kit lists, such as `small`, `default`, or `large` in the standard UI kit. No type, label, track, skeleton screen, or determinate variant is invented. `impact: low`
+- [ ] No styling is set or overridden on the loader. No container or spacer is added to change the loader's look. `impact: low`
+- [ ] The spinner's animation is not changed. `impact: low`
+- [ ] Open questions were asked about, not decided: showing progress, a label on the loader, the three adapter loader types, a spinner for the whole page, loading and error states for a table, delaying the loader, and which size to use in which region that holds content. `impact: medium`

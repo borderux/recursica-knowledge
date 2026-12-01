@@ -143,23 +143,23 @@ Never set or override the connection between the label and the value. The read-o
 
 ## Pre-flight checklist
 
-- [ ] The value cannot be edited on this screen. The value is shown with a read-only field, not a disabled input.
-- [ ] Data that nobody ever edits, outside a form, is plain text instead of a read-only field.
-- [ ] A visible label is given to the read-only field, and the label makes sense when read alone.
-- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. Label placement is side by side unless the form's container is too narrow.
-- [ ] No state is set or faked on the read-only field: no error, no disabled and no focus styling.
-- [ ] The value uses the display format. Dates have a spelled-out month, numbers have a fixed number of decimal places, and durations have unit labels.
-- [ ] The read-only values are aligned the same way as the editable values on the same screen.
-- [ ] The time zone is in the value's text. The label names the unit or the currency, as the input's label does.
-- [ ] The read-only field shows no input, and a screen reader does not announce the read-only field as an input.
-- [ ] The label is connected to the value in code, not only visually.
-- [ ] The value is real text that can be selected and copied, never an image.
-- [ ] The read-only field has no required or optional marker, no disabled look and no `aria-disabled`.
-- [ ] An empty value is never left silent.
-- [ ] The read-only field is not a tab stop and has no `tabindex`. The read-only field does not interrupt the tab order around the read-only field.
-- [ ] No part of the read-only field depends on hover or focus.
-- [ ] Any edit control stays visible, is a separate tab stop and keeps the focus ring. The edit control's accessible name says what the control edits.
-- [ ] Every variant and option is one the knowledge MCP server lists for the theme. No variant or option is invented.
-- [ ] No styling is set or overridden on the read-only field. No container or spacer is added to change the read-only field's look.
-- [ ] Read-only fields and editable fields keep different looks.
-- [ ] Open questions were asked about, not decided: the edit control that appears on hover, required and optional markers, empty and null values, long values, help text, and use in a compound control.
+- [ ] The value cannot be edited on this screen. The value is shown with a read-only field, not a disabled input. `impact: medium`
+- [ ] Data that nobody ever edits, outside a form, is plain text instead of a read-only field. `impact: low`
+- [ ] A visible label is given to the read-only field, and the label makes sense when read alone. `impact: high`
+- [ ] Label placement matches every other field in the same form. Each form has one placement at each breakpoint, with no mixing between fields or form sections. Label placement is side by side unless the form's container is too narrow. `impact: medium`
+- [ ] No state is set or faked on the read-only field: no error, no disabled and no focus styling. `impact: medium`
+- [ ] The value uses the display format. Dates have a spelled-out month, numbers have a fixed number of decimal places, and durations have unit labels. `impact: high`
+- [ ] The read-only values are aligned the same way as the editable values on the same screen. `impact: low`
+- [ ] The time zone is in the value's text. The label names the unit or the currency, as the input's label does. `impact: high`
+- [ ] The read-only field shows no input, and a screen reader does not announce the read-only field as an input. `impact: medium`
+- [ ] The label is connected to the value in code, not only visually. `impact: high`
+- [ ] The value is real text that can be selected and copied, never an image. `impact: high`
+- [ ] The read-only field has no required or optional marker, no disabled look and no `aria-disabled`. `impact: medium`
+- [ ] An empty value is never left silent. `impact: medium`
+- [ ] The read-only field is not a tab stop and has no `tabindex`. The read-only field does not interrupt the tab order around the read-only field. `impact: medium`
+- [ ] No part of the read-only field depends on hover or focus. `impact: high`
+- [ ] Any edit control stays visible, is a separate tab stop and keeps the focus ring. The edit control's accessible name says what the control edits. `impact: high`
+- [ ] Every variant and option is one the knowledge MCP server lists for the theme. No variant or option is invented. `impact: low`
+- [ ] No styling is set or overridden on the read-only field. No container or spacer is added to change the read-only field's look. `impact: low`
+- [ ] Read-only fields and editable fields keep different looks. `impact: medium`
+- [ ] Open questions were asked about, not decided: the edit control that appears on hover, required and optional markers, empty and null values, long values, help text, and use in a compound control. `impact: medium`

@@ -30,9 +30,23 @@ export function section(text, heading) {
   return next === -1 ? text.slice(from) : text.slice(from, next);
 }
 
-// Checklist items are "- [ ] ..." with indented continuation lines: `{ text, confirmed }`, where
-// `confirmed` marks an item under CONFIRMED_HEADING. scripts/check-skill-structure.mjs keeps that
-// sub-list at the end of the checklist, so every item after the sub-heading is in the sub-list.
+// Every checklist item ends with an impact tag, such as `impact: high` in a code span, which says
+// how much breaking the item hurts a persona. The tag is not part of the item's words: Kev's labels
+// and Barb's findings key an item by its text without the tag. scripts/lib/skill-sections.mjs
+// states the same tag.
+export const IMPACTS = ["high", "medium", "low"];
+export const IMPACT_TAG = /\s*`impact: (high|medium|low)`\s*$/;
+
+// An item's text without the impact tag: `{ text, impact }`, impact null when the item has none.
+export function splitImpact(item) {
+  const m = item.match(IMPACT_TAG);
+  return m ? { text: item.slice(0, m.index).trimEnd(), impact: m[1] } : { text: item.trimEnd(), impact: null };
+}
+
+// Checklist items are "- [ ] ..." with indented continuation lines: `{ text, confirmed, impact }`,
+// where `confirmed` marks an item under CONFIRMED_HEADING and `impact` is the item's impact tag,
+// stripped from `text`. scripts/check-skill-structure.mjs keeps the sub-list at the end of the
+// checklist, so every item after the sub-heading is in the sub-list.
 export function checklist(text) {
   const body = section(text, "Pre-flight checklist");
   if (!body) return [];
@@ -43,7 +57,7 @@ export function checklist(text) {
     else if (/^- \[ \]\s/.test(line)) items.push({ text: line.replace(/^- \[ \]\s+/, "").trim(), confirmed });
     else if (items.length && /^\s+\S/.test(line)) items[items.length - 1].text += " " + line.trim();
   }
-  return items;
+  return items.map(({ text: raw, confirmed: c }) => ({ ...splitImpact(raw), confirmed: c }));
 }
 
 // Every checklist item's text, the confirmed sub-list included.
@@ -80,6 +94,7 @@ export function loadSkill({ slug, path, text }) {
     text,
     description: desc.trim(),
     items: list.map((item) => item.text),
+    impacts: list.map((item) => item.impact),
     askable: askable(list),
     uncovered: uncovered ? uncovered.trim() : null,
   };

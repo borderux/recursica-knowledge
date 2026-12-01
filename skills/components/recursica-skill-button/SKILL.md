@@ -141,22 +141,22 @@ The button component shows the focus ring. The button component also responds to
 
 ## Pre-flight checklist
 
-- [ ] No button goes to a different page or URL.
-- [ ] Every label is a verb and an object, and says what the button does without the text around the button.
-- [ ] Any count is in parentheses after label words that do not change, and no count appears at zero.
-- [ ] The accessible name spells out the count, as in "Apply status to 102 items", while the label shows the count in parentheses.
-- [ ] Each page, panel, or modal has exactly one button in the primary style.
-- [ ] Every icon-only button has a tooltip and an accessible name.
-- [ ] Every button is a real `button` element, is in the tab order, and works with Enter and Space.
-- [ ] No action appears only on hover.
-- [ ] Every row action names the object, or gets the object from the row.
-- [ ] Focus returns to the button when a modal or menu that the button opened closes.
-- [ ] A loading button shows the theme's loading state, or the disabled look with an animated icon. The loading button has no spinner beside the button, no new label and no new state. The loading button does not move or resize.
-- [ ] A loading button is disabled, marked busy, and keeps the accessible name.
-- [ ] A loading button follows the persona's reduced-motion preference.
-- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented.
-- [ ] No styling is set or overridden on the button.
-- [ ] No container or spacer is added to change the button's look.
-- [ ] The focus ring comes from the button component.
-- [ ] Actions the persona has no permission for are hidden, not disabled.
-- [ ] Open questions were asked about, not decided: when to use the smaller size, full-width buttons, the icon for a loading button, split buttons and button groups, and setting the disabled state.
+- [ ] No button goes to a different page or URL. `impact: high`
+- [ ] Every label is a verb and an object, and says what the button does without the text around the button. `impact: medium`
+- [ ] Any count is in parentheses after label words that do not change, and no count appears at zero. `impact: medium`
+- [ ] The accessible name spells out the count, as in "Apply status to 102 items", while the label shows the count in parentheses. `impact: medium`
+- [ ] Each page, panel, or modal has exactly one button in the primary style. `impact: low`
+- [ ] Every icon-only button has a tooltip and an accessible name. `impact: high`
+- [ ] Every button is a real `button` element, is in the tab order, and works with Enter and Space. `impact: high`
+- [ ] No action appears only on hover. `impact: high`
+- [ ] Every row action names the object, or gets the object from the row. `impact: high`
+- [ ] Focus returns to the button when a modal or menu that the button opened closes. `impact: high`
+- [ ] A loading button shows the theme's loading state, or the disabled look with an animated icon. The loading button has no spinner beside the button, no new label and no new state. The loading button does not move or resize. `impact: medium`
+- [ ] A loading button is disabled, marked busy, and keeps the accessible name. `impact: high`
+- [ ] A loading button follows the persona's reduced-motion preference. `impact: medium`
+- [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
+- [ ] No styling is set or overridden on the button. `impact: low`
+- [ ] No container or spacer is added to change the button's look. `impact: low`
+- [ ] The focus ring comes from the button component. `impact: medium`
+- [ ] Actions the persona has no permission for are hidden, not disabled. `impact: medium`
+- [ ] Open questions were asked about, not decided: when to use the smaller size, full-width buttons, the icon for a loading button, split buttons and button groups, and setting the disabled state. `impact: medium`

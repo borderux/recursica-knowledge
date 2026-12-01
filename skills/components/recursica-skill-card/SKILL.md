@@ -156,19 +156,19 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 
 ## Pre-flight checklist
 
-- [ ] All five tests pass, or the card set uses the aesthetic exception and is labeled a choice made for looks.
-- [ ] A high plurality went to a table, and a single object did not become a card.
-- [ ] No form, form section, or form control is inside a card.
-- [ ] No card is nested inside a card, and the screen is not built out of cards.
-- [ ] No region has a box around the region where white space and type hierarchy could group the region instead.
-- [ ] Every card in the card set has the same layout, and each card header names the specific item.
-- [ ] The card set is announced as a list with the number of cards.
-- [ ] Each card starts with a heading at the same level.
-- [ ] The reading order matches the visual order, and every image in a slot has alternative text or is marked decorative.
-- [ ] Every chart in a slot has a data table.
-- [ ] Every repeated control names the control's object.
-- [ ] No static card is a tab stop, and a clickable card contains no other element the persona can act on.
-- [ ] Every card variant, option and state is one the theme lists, and no variant or option is invented.
-- [ ] No styling is set or overridden on the card.
-- [ ] No container or spacer is added to change the card's look.
-- [ ] Open questions were asked about, not decided: the raised style versus the outlined style, how many cards make a small finite card set, card layout across breakpoints, selectable cards, the empty state of a card set, the header button with the footer in one card.
+- [ ] All five tests pass, or the card set uses the aesthetic exception and is labeled a choice made for looks. `impact: medium`
+- [ ] A high plurality went to a table, and a single object did not become a card. `impact: medium`
+- [ ] No form, form section, or form control is inside a card. `impact: low`
+- [ ] No card is nested inside a card, and the screen is not built out of cards. `impact: medium`
+- [ ] No region has a box around the region where white space and type hierarchy could group the region instead. `impact: low`
+- [ ] Every card in the card set has the same layout, and each card header names the specific item. `impact: medium`
+- [ ] The card set is announced as a list with the number of cards. `impact: medium`
+- [ ] Each card starts with a heading at the same level. `impact: medium`
+- [ ] The reading order matches the visual order, and every image in a slot has alternative text or is marked decorative. `impact: high`
+- [ ] Every chart in a slot has a data table. `impact: high`
+- [ ] Every repeated control names the control's object. `impact: high`
+- [ ] No static card is a tab stop, and a clickable card contains no other element the persona can act on. `impact: high`
+- [ ] Every card variant, option and state is one the theme lists, and no variant or option is invented. `impact: low`
+- [ ] No styling is set or overridden on the card. `impact: low`
+- [ ] No container or spacer is added to change the card's look. `impact: low`
+- [ ] Open questions were asked about, not decided: the raised style versus the outlined style, how many cards make a small finite card set, card layout across breakpoints, selectable cards, the empty state of a card set, the header button with the footer in one card. `impact: medium`

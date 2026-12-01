@@ -274,21 +274,21 @@ Apply the precedence rules below in order. The first precedence rule that settle
 
 Check every item before starting, and again before declaring the work done.
 
-- [ ] The design router was loaded first, before any other Recursica skill.
-- [ ] Every source is a `SKILL.md`. No `DOCS.md` was used, and no convention came from another design system.
-- [ ] Every name from another design system was translated to the Recursica component.
-- [ ] Every component the theme lacks was checked under other names and confirmed missing with the user.
-- [ ] A missing component came from the app's code, if the code had a version.
-- [ ] Each missing component has a defect filed on Theme Forge.
-- [ ] No component was extended in the build. Each requirement no component in the theme or the code meets was flagged as an opportunity to extend a component.
-- [ ] Every component on the screen has both of the component's skills loaded: the component skill and the design-rules skill.
-- [ ] The screen's object was named before any component was chosen.
-- [ ] Routing was decided before layout.
-- [ ] Each decision in the decision-order table was made with the owning skill or raised as a question with the user.
-- [ ] Each decision follows the decision's owning skill, read for the current screen, not recalled from memory.
-- [ ] Each conflict between rules was settled by the precedence rules or by the user.
-- [ ] A conflict between rules was never settled by preference or by averaging, and no conflict was ignored.
-- [ ] No gap was filled by an invented answer or another design system's convention. The owning skill's open questions and `recursica-skill-design-system-conventions` were checked first.
-- [ ] Every open question went to the user before building, with options.
-- [ ] Each answer from the user was offered as an addition to the owning skill.
-- [ ] Empty, loading, error and partial states are handled, or the user was told no skill covers those states yet.
+- [ ] The design router was loaded first, before any other Recursica skill. `impact: medium`
+- [ ] Every source is a `SKILL.md`. No `DOCS.md` was used, and no convention came from another design system. `impact: medium`
+- [ ] Every name from another design system was translated to the Recursica component. `impact: low`
+- [ ] Every component the theme lacks was checked under other names and confirmed missing with the user. `impact: medium`
+- [ ] A missing component came from the app's code, if the code had a version. `impact: low`
+- [ ] Each missing component has a defect filed on Theme Forge. `impact: low`
+- [ ] No component was extended in the build. Each requirement no component in the theme or the code meets was flagged as an opportunity to extend a component. `impact: medium`
+- [ ] Every component on the screen has both of the component's skills loaded: the component skill and the design-rules skill. `impact: medium`
+- [ ] The screen's object was named before any component was chosen. `impact: medium`
+- [ ] Routing was decided before layout. `impact: medium`
+- [ ] Each decision in the decision-order table was made with the owning skill or raised as a question with the user. `impact: medium`
+- [ ] Each decision follows the decision's owning skill, read for the current screen, not recalled from memory. `impact: medium`
+- [ ] Each conflict between rules was settled by the precedence rules or by the user. `impact: medium`
+- [ ] A conflict between rules was never settled by preference or by averaging, and no conflict was ignored. `impact: medium`
+- [ ] No gap was filled by an invented answer or another design system's convention. The owning skill's open questions and `recursica-skill-design-system-conventions` were checked first. `impact: high`
+- [ ] Every open question went to the user before building, with options. `impact: medium`
+- [ ] Each answer from the user was offered as an addition to the owning skill. `impact: low`
+- [ ] Empty, loading, error and partial states are handled, or the user was told no skill covers those states yet. `impact: medium`
