@@ -205,5 +205,5 @@ Never set or override the styling of the radio group or the radio items either.
 - [ ] The disabled state is used only for options that are unavailable for now. Values that can never be edited use the read-only field. `impact: medium`
 - [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
 - [ ] No styling is set or overridden on the radio button, the radio group or the radio items. No container or spacer is added to change the radio button's look. `impact: low`
-- [ ] The radio group saves with the form. The save mode matches every other field and control in the application. `impact: medium`
+- [ ] The radio group saves with the form. The save mode matches every other field and control in the application. `impact: high`
 - [ ] Open questions were asked about, not decided: the group error state, clearing a group, and radio buttons in table rows. `impact: medium`

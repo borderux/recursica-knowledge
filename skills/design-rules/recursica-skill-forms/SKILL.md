@@ -304,8 +304,8 @@ Check every item before treating a form as done:
 - [ ] Enabled fields look enabled, and disabled fields look clearly different. `impact: medium`
 - [ ] Pre-filled values are only values the persona does not have to understand to check. `impact: high`
 - [ ] Revealed content sits directly below, and right next to, the control that reveals the content. `impact: medium`
-- [ ] The application uses exactly one save mode for forms: field-level everywhere, or batch everywhere. `impact: medium`
-- [ ] A control that is not part of a form saves right away when the value changes. `impact: medium`
+- [ ] The application uses exactly one save mode for forms: field-level everywhere, or batch everywhere. `impact: high`
+- [ ] A control that is not part of a form saves right away when the value changes. `impact: high`
 - [ ] Field-level mode shows a save status that stays on the page. Batch mode shows no status and no unsaved-changes indicator. `impact: medium`
 - [ ] A submit button is present in either save mode. `impact: medium`
 - [ ] Tab order matches the visual order. `impact: high`

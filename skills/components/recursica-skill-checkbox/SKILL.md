@@ -202,5 +202,5 @@ Apps most often miss the behavior in the two lists.
 - [ ] Every variant, size, and state is one the knowledge MCP server lists for the theme. `impact: low`
 - [ ] No styling is set or overridden on the checkbox. `impact: low`
 - [ ] No container or spacer is added to change the checkbox's look. `impact: low`
-- [ ] The group saves with the form, in the same save mode as every other part of the application. `impact: medium`
+- [ ] The group saves with the form, in the same save mode as every other part of the application. `impact: high`
 - [ ] Open questions were asked about, not decided: the group error state, the multi-select dropdown, where a select-all control sits, limits on selection, and nesting depth. `impact: medium`

@@ -138,7 +138,7 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 - [ ] Exactly one option can be chosen, and one option is always selected. `impact: medium`
 - [ ] The segmented control has 2 to 5 options, each with a label of one or two words. `impact: medium`
 - [ ] A choice with more than five options uses a vertical radio group or a dropdown, not tabs. `impact: medium`
-- [ ] The segmented control saves changes in the same mode as every other part of the application. `impact: medium`
+- [ ] The segmented control saves changes in the same mode as every other part of the application. `impact: high`
 - [ ] Switching is quick, and selecting an option causes no slow reload and no destructive change. `impact: high`
 - [ ] A screen reader announces the group as a radio group with an accessible name and one option selected. `impact: high`
 - [ ] The selected state is available in code and is not shown by color alone. `impact: high`

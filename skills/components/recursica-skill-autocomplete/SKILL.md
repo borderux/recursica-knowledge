@@ -236,5 +236,5 @@ Do not change the space between the label and the field, or the space between fi
 - [ ] Every variant, size, and state is one the theme's UI kit lists. The built-in connection between the label and the input is unchanged. The space between the label and the field, and the space between fields, are unchanged. Every field without focus looks editable, not disabled. `impact: medium`
 - [ ] No styling is set or overridden on the autocomplete. `impact: low`
 - [ ] No container or spacer is added to change the autocomplete's look. `impact: low`
-- [ ] The field saves with the form, in the same save mode as every other field in the application. `impact: medium`
+- [ ] The field saves with the form, in the same save mode as every other field in the application. `impact: high`
 - [ ] Open questions were asked about, not decided: the replacement threshold, free text, how many characters to type, match order, no results, loading, multi-select, and list details. `impact: medium`

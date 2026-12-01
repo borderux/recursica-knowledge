@@ -162,7 +162,7 @@ The rules below add to the accessibility baseline in `recursica-skill-design-sys
 - [ ] Next and Back are buttons, and neither button exists to change the URL. `impact: medium`
 - [ ] Next is the primary button at the bottom right, with Back in the secondary style beside Next. The final submit uses the theme's loading state, or the disabled look with a spinner, and no blocking overlay. `impact: medium`
 - [ ] The primary action stays disabled until the step is complete and valid. `impact: medium`
-- [ ] One save mode runs across the whole flow. By default, all fields save together at the final submit, with no status message and no unsaved-changes indicator. The flow saves field by field only if the application does. A flow that saves field by field shows a save status that stays on the page. `impact: medium`
+- [ ] One save mode runs across the whole flow. By default, all fields save together at the final submit, with no status message and no unsaved-changes indicator. The flow saves field by field only if the application does. A flow that saves field by field shows a save status that stays on the page. `impact: high`
 - [ ] Each step's content is in a single column, and not inside a card. `impact: medium`
 - [ ] One label placement runs across the whole form at each breakpoint: every field side by side, or every field stacked. The label placement is decided once, not for each step, and not for each field. `impact: medium`
 - [ ] "Step N of M" is in what assistive technology reads, not only on screen. `impact: high`

@@ -214,5 +214,5 @@ Do not set or override the parts the dropdown component provides:
 - [ ] A disabled dropdown is used only for a field that is unavailable for now. A value that can never be edited is in a read-only field. `impact: medium`
 - [ ] Every variant, size, and state is one the theme's UI kit lists. No field without focus looks disabled. `impact: medium`
 - [ ] No styling is set or overridden on the dropdown. No container or spacer is added to change the dropdown's look. `impact: low`
-- [ ] The dropdown saves with the form, in the same save mode as every other field in the application. `impact: medium`
+- [ ] The dropdown saves with the form, in the same save mode as every other field in the application. `impact: high`
 - [ ] Open questions were asked about, not decided: multi-select, the open menu, the autocomplete threshold, clearing, grouped options, and an empty list of options. `impact: medium`
