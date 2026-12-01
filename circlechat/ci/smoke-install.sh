@@ -23,10 +23,14 @@ KEY="sk-ant-ci-placeholder-$(openssl rand -hex 8)"
 echo "ANTHROPIC_API_KEY=$KEY" > "$CC/.env"
 
 # Root's services run a Node only root can change (kit/lib.sh root_node). The runner's Node sits in
-# the tool cache, which the runner's account owns, so a copy goes to /opt/node.
+# the tool cache, which the runner's account owns, and the runner image lets other accounts write to
+# /opt and /usr/local. So a copy goes to a new folder under /usr/lib, and KIT_ROOT_NODE names it.
 NODE_VERSION="$(node -p process.version)"
-sudo install -d -o root -m 755 "/opt/node/$NODE_VERSION/bin"
-sudo install -o root -m 755 "$(command -v node)" "/opt/node/$NODE_VERSION/bin/node"
+CI_NODE="/usr/lib/recursica-ci-node/$NODE_VERSION/bin/node"
+sudo install -d -o root -g root -m 755 "$(dirname "$CI_NODE")"
+sudo install -o root -g root -m 755 "$(command -v node)" "$CI_NODE"
+stat -c '%U %a %n' / /usr /usr/lib "$(dirname "$CI_NODE")" "$CI_NODE"
+export KIT_ROOT_NODE="$CI_NODE"
 # A pull request's commit isn't on main, so GitHub can't verify it. Root's first copy of the kit
 # skips GitHub's check, as only a setup a person runs with sudo may (cluster/kit-export.mjs).
 export KIT_EXPORT_UNVERIFIED=1

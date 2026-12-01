@@ -104,11 +104,11 @@ test("lists.mjs imports only node: modules, so a copy of the one file runs", () 
 test("the start-up job and install-cluster.sh load the lists after the rules, from the root-owned copy", () => {
   const install = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
   const copy = 'sudo install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs';
-  const load = 'sudo "$NODE_BIN" /var/lib/agent-cluster/lists.mjs load';
+  const load = 'sudo "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load';
   const units = install.split("\n").filter((l) => l.includes("install_unit agentguard-firewall"));
   assert.equal(units.length, 2);
-  assert.match(units.find((l) => l.includes("nft-load.sh")), /"bash \/var\/lib\/agent-cluster\/nft-load\.sh \/etc\/agentguard\.nft; \$NODE_BIN \/var\/lib\/agent-cluster\/lists\.mjs load" \/ root boot$/);
-  assert.match(units.find((l) => l.includes("pfctl")), /; pfctl -a agentguard -f \/var\/lib\/agent-cluster\/pf-base\.conf; \$NODE_BIN \/var\/lib\/agent-cluster\/lists\.mjs load" \/ root boot$/);
+  assert.match(units.find((l) => l.includes("nft-load.sh")), /"bash \/var\/lib\/agent-cluster\/nft-load\.sh \/etc\/agentguard\.nft; \$ROOT_NODE \/var\/lib\/agent-cluster\/lists\.mjs load" \/ root boot$/);
+  assert.match(units.find((l) => l.includes("pfctl")), /; pfctl -a agentguard -f \/var\/lib\/agent-cluster\/pf-base\.conf; \$ROOT_NODE \/var\/lib\/agent-cluster\/lists\.mjs load" \/ root boot$/);
   assert.ok(!/\$HERE\/(firewall\/)?lists\.mjs"? load/.test(install), "nothing runs the kit checkout's lists.mjs");
   const lines = install.split("\n").map((l) => l.trim());
   assert.equal(lines.filter((l) => l === copy).length, 2, "a root-owned copy on Linux and on macOS");
