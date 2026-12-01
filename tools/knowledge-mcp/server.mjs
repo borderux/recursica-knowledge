@@ -87,7 +87,7 @@ const SHA = /^[0-9a-f]{40}$/
 // words: code gives the reference package and the porting documents in the message, applies the
 // reply's edits, runs the checks and commits. Porter is not served: code dispatches.
 export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty']
-export const HARNESS_PROMPTS = ['analyst', 'claire', 'lexicon', 'persona', 'porter-adapter', 'tagger']
+export const HARNESS_PROMPTS = ['analyst', 'claire', 'explainer', 'lexicon', 'persona', 'porter-adapter', 'tagger']
 export const PROMPT_TARGETS = {
   'claude-code': { names: AGENT_PROMPTS, dir: path.posix.join('portable', 'claude-code', 'agents') },
   harness: { names: HARNESS_PROMPTS, dir: path.posix.join('portable', 'harness', 'agents') },
