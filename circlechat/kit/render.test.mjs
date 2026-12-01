@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { agentPeers, clusterStackName, followsMain, gatewayKevUrl, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, render, stackName, validate, warnings } from "./render.mjs";
+import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, render, stackName, validate, warnings } from "./render.mjs";
 import { repoOf } from "./kev-data.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
@@ -186,6 +186,65 @@ test("a service's gateway block gives gateway.json the handle svc-<name>, its ro
   const none = withJudge();
   delete none.recursicachat.services[0].gateway;
   assert.equal(render(none).gateway.agents["svc-example-service"], undefined, "a service without a gateway block gets no handle");
+});
+
+// Each agent's share of a cluster model's slots: slots on the model, which the gateway enforces.
+function withSlots() {
+  const s = withJudge();
+  const ollama = s.nodes.find((n) => n.name === "machine-2").servers.find((x) => x.kind === "ollama");
+  ollama.parallel = 4;
+  ollama.models[0].slots = { barb: 3, betty: 1 };
+  s.recursicachat.services.push({ name: "example-harness", agents: ["barb"], account: "_program", file: "/opt/program/run/harness-token", gateway: { routes: ["judge"], max_parallel: 4, daily_requests: 5000 } });
+  return s;
+}
+
+test("a model's slots give gateway.json each agent's share, and each handle the agent whose share it uses", () => {
+  const s = withSlots();
+  assert.deepEqual(validate(s), []);
+  const g = render(s).gateway;
+  assert.deepEqual(g.models["machine-2/ollama/large-local"].slots, { barb: 3, betty: 1 });
+  assert.equal(g.models["machine-2/ollama/large-local"].parallel, 4);
+  assert.ok(!("slots" in g.models["machine-1/ollama/small-local"]), "a model without slots gets none");
+  assert.equal(g.agents.barb.slots_agent, "barb");
+  assert.equal(g.agents.betty.slots_agent, "betty");
+  assert.equal(g.agents["svc-example-harness"].slots_agent, "barb", "a program that drives one agent uses the agent's share");
+  assert.ok(!("slots_agent" in g.agents.loki), "an agent the slots leave out is not held");
+  assert.ok(!("slots_agent" in g.agents["svc-example-service"]), "a program whose agent has no share is not held");
+  assert.ok(Object.values(render(withJudge()).gateway.agents).every((a) => !("slots_agent" in a)), "without slots, gateway.json is as before");
+  // A program named in slots uses its own share, on every model; one that drives several agents uses none.
+  const own = withSlots();
+  own.nodes.find((n) => n.name === "machine-1").servers[0].models[0].slots = { "example-harness": 1 };
+  assert.deepEqual(validate(own), []);
+  assert.equal(render(own).gateway.agents["svc-example-harness"].slots_agent, "example-harness");
+  const site = {
+    agents: { barb: {}, betty: {} },
+    nodes: [{ name: "m1", servers: [{ id: "ollama", kind: "ollama", models: [{ id: "large", slots: { barb: 3, betty: 1 } }] }] }],
+    recursicachat: { services: [{ name: "both", agents: ["barb", "betty"], gateway: {} }] },
+  };
+  assert.deepEqual(slotsAgents(site), { barb: "barb", "rc-barb": "barb", betty: "betty", "rc-betty": "betty" });
+});
+
+test("the config check refuses a share that is not a whole number above 0, an unknown name, or shares past the server's parallel", () => {
+  const bad = (change, re) => {
+    const s = withSlots();
+    const ollama = s.nodes.find((n) => n.name === "machine-2").servers.find((x) => x.kind === "ollama");
+    change(s, ollama.models[0], ollama);
+    assert.match(validate(s).join("\n"), re);
+  };
+  const at = "node machine-2, server ollama, model large-local";
+  for (const v of [0, -1, 1.5, "3", null]) bad((s, m) => { m.slots.barb = v; }, new RegExp(`${at}: slots\\.barb must be a whole number above 0`));
+  bad((s, m) => { m.slots.ghost = 1; delete m.slots.betty; }, new RegExp(`${at}: slots\\.ghost names neither an agent in agents nor a program with a gateway block in recursicachat\\.services`));
+  bad((s, m) => { m.slots.betty = 2; }, new RegExp(`${at}: slots add up to 5, more than the model has: 4 \\(the server's parallel\\)`));
+  bad((s, m) => { m.slots = {}; }, new RegExp(`${at}: slots must name at least one agent`));
+  bad((s, m) => { m.slots = [3, 1]; }, new RegExp(`${at}: slots must name at least one agent`));
+  bad((s) => { s.nodes.find((n) => n.name === "machine-2").servers.find((x) => x.kind === "mlx-lm").models[0].slots = { barb: 1, betty: 1 }; },
+    /node machine-2, server mlx, model large-mlx: slots add up to 2, more than the model has: 1 \(an mlx-lm server answers one request at a time\)/);
+  // A server that leaves parallel to Ollama: the gateway can't see the number, so no sum is checked.
+  const s = withSlots();
+  const ollama = s.nodes.find((n) => n.name === "machine-2").servers.find((x) => x.kind === "ollama");
+  delete ollama.parallel;
+  ollama.models[0].slots = { barb: 6, betty: 2 };
+  assert.deepEqual(validate(s), []);
 });
 
 test("a service's gateway block takes local routes only, whole numbers in bounds, and no other setting", () => {

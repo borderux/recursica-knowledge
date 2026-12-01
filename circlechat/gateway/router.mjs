@@ -43,6 +43,16 @@
 // caps, such as every agent's, has no such limit. A program's key reaches only its own routes, never a
 // cloud model, and never a task: each of its requests is outside a task, so cluster only.
 //
+// A cluster model may split its slots between agents: site.json's `slots` on the model, such as
+// { "barb": 3, "betty": 1 }, which gateway.json carries on the model. Each gateway handle names the
+// agent whose share the handle's requests use, as slots_agent in gateway.json: an agent's own handle
+// and rc-<agent>, and a program's svc-<name> (kit/render.mjs slotsAgents). A request to the cluster
+// whose agent already has its share in flight on the route's first cluster model waits at the
+// gateway, oldest first, until one of the agent's requests on the model ends, and never fails for
+// it. The wait is part of gateway_wait_ms, and the spend log line names the share in `slots`. The
+// task's wait and the caller's hang-up end the wait for a slot as they end any wait at the gateway.
+// An agent the model's slots leave out, and every model without slots, go at once, as before.
+//
 // A program's key may also reach Kev-engine, the model Kev asks its yes/no questions of, when its
 // gateway block in site.json lists Kev's computers (gateway.kev). Kev-engine speaks its own API, not
 // a model API, so LiteLLM never sees these requests: POST /v1/systemone goes to the engines in
@@ -66,7 +76,7 @@ import os from "node:os";
 import path from "node:path";
 import { decide, settingFromRow } from "./policy.mjs";
 import { loadKeys, taskKey, taskSecret, verify } from "./keys.mjs";
-import { createLanes, waitFields } from "./waits.mjs";
+import { createAgentSlots, createLanes, waitFields } from "./waits.mjs";
 import { SWITCH_REASONS, rcTasks } from "./rc-tasks.mjs";
 
 const MINUTE = 60_000;
@@ -237,6 +247,8 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
   // (waits.mjs): the server's parallel setting from gateway.json, or none when site.json leaves it to
   // the server. A route names its models in order; a request is counted on the first.
   const lanes = createLanes((m) => config.models?.[m]?.parallel ?? null);
+  // Each agent's share of a cluster model's slots (site.json's slots on the model), enforced.
+  const shares = createAgentSlots((m, a) => config.models?.[m]?.slots?.[a] ?? null);
   // A route's cluster models in order; an agent may also name one cluster model as its route.
   const clusterOf = (route) => config.routes?.[route]?.models ?? (config.models?.[route] ? [route] : []);
   const backendOf = (route) => clusterOf(route)[0] ?? null;
@@ -353,10 +365,12 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
       res.end();
       const endAt = now();
       if (timing?.ticket) lanes.leave(timing.ticket, endAt);
+      timing?.slot?.release();
       log({ ...entry, server: info?.server ?? null, model: info?.model ?? answered ?? seen.model, backend: answered, status: up.statusCode, input_tokens: seen.input, output_tokens: seen.output, ...(timing ? waitFields({ ...timing, endAt }) : {}) });
     });
     up.on("error", () => {
       if (timing?.ticket) lanes.leave(timing.ticket, now());
+      timing?.slot?.release();
       res.destroy();
     });
   }
@@ -463,6 +477,12 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
       // means try again, never the cloud. Only the task's wait (d.until) moves the request to the cloud.
       let delay = retryMs;
       const backend = backendOf(route);
+      // The agent's share of the backend's slots: held from a try's send to the answer's end, and
+      // given back when the try fails, so a back-off never holds a slot. The caller's hang-up gives
+      // it back too. slotWait sums the waits for a slot over the request's tries.
+      const slotsAgent = agent.slots_agent ?? null;
+      let held = null, slotWait = 0, slotAhead = 0;
+      res.once("close", () => held?.release());
       for (;;) {
         if (gone.signal.aborted) return;
         const left = d.until === undefined ? null : d.until - now();
@@ -472,10 +492,17 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
         const onGone = () => stop.abort();
         gone.signal.addEventListener("abort", onGone, { once: true });
         const timer = left === null ? null : setTimeout(() => stop.abort(), left);
-        tries++;
-        const sentAt = now();
-        const ticket = backend ? lanes.enter(backend, sentAt) : null;
+        let ticket = null;
         try {
+          const queued = now();
+          held = await shares.take(backend, slotsAgent, stop.signal);
+          // The caller hung up, or the task's wait ran out, while the request waited for a slot.
+          if (!held) throw new Error("the request left the queue for its agent's slots");
+          slotWait += now() - queued;
+          slotAhead = Math.max(slotAhead, held.ahead);
+          tries++;
+          const sentAt = now();
+          ticket = backend ? lanes.enter(backend, sentAt) : null;
           const up = await upstream(req, pathname, { ...reasoning.body, model: route }, stop.signal);
           if (timer) clearTimeout(timer);
           if (up.statusCode >= 500 || up.statusCode === 429) { up.resume(); throw new Error(`cluster answered ${up.statusCode}`); }
@@ -483,9 +510,12 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
           // next move to the cloud is a new switch.
           if (clock && !unsure && up.statusCode < 300 && (!clock.startedAt || clock.onCloud)) { clock.startedAt ??= now(); clock.onCloud = false; clocks.save(); }
           const dropped = [...loading.dropped, ...reasoning.dropped];
-          return relay(res, up, { ...entry, key: "cluster", ...(dropped.length ? { dropped } : {}) }, { receivedAt, sentAt, ticket, tries });
+          const share = held.cap ? { slots: { agent: slotsAgent, cap: held.cap, wait_ms: slotWait, ...(slotAhead ? { ahead: slotAhead } : {}) } } : {};
+          return relay(res, up, { ...entry, key: "cluster", ...(dropped.length ? { dropped } : {}), ...share }, { receivedAt, sentAt, ticket, tries, slot: held });
         } catch {
           if (ticket) lanes.leave(ticket, now());
+          held?.release();
+          held = null;
           if (timer) clearTimeout(timer);
           if (gone.signal.aborted) return;
           if (stop.signal.aborted) continue;   // the task's wait ran out: the loop moves to the cloud
@@ -658,5 +688,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     server.listen(port, "0.0.0.0");
   }
   console.log(`gateway on :4000, and :4001 for port jobs; ${Object.keys(config.agents ?? {}).length} agent(s) in site.json`);
+  for (const [m, info] of Object.entries(config.models ?? {})) {
+    if (info?.slots) console.log(`slots on ${m}: ${Object.entries(info.slots).map(([a, n]) => `${a} ${n}`).join(", ")} of ${info.parallel ?? "the server's own number of"} slots`);
+  }
   console.log(db.describe);
 }

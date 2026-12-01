@@ -74,3 +74,68 @@ export function waitFields({ receivedAt, sentAt, endAt, ticket = null, tries = 1
   }
   return out;
 }
+
+/**
+ * Each agent's share of a cluster model's slots: site.json's `slots` on the model, such as
+ * { "barb": 3, "betty": 1 }. Unlike the lanes above, the share is enforced: a request whose agent
+ * already has its share of requests in flight on the model waits at the gateway, oldest first, until
+ * one of the agent's requests on the model ends. A request never fails for being over its share.
+ * `capOf(model, agent)` is the agent's share of the model's slots, or null for an agent the model's
+ * `slots` leaves out, and then the request goes at once.
+ */
+export function createAgentSlots(capOf) {
+  const pools = new Map();
+  const pool = (model, agent) => {
+    const k = `${model}\n${agent}`;
+    if (!pools.has(k)) pools.set(k, { busy: 0, waiting: [] });
+    return pools.get(k);
+  };
+  return {
+    /**
+     * Waits for one of the agent's slots on the model. Resolves { cap, ahead, release } once a slot
+     * is the request's: cap is the agent's share (null without one), and ahead is the request's place
+     * in the agent's queue when it came, 1 for the first, or 0 when a slot was free. Resolves null
+     * when `signal` aborts first, and the request then leaves the queue. release() ends the
+     * request's hold on the slot; a second call does nothing.
+     */
+    take(model, agent, signal) {
+      const cap = model && agent ? capOf(model, agent) : null;
+      if (!cap) return Promise.resolve({ cap: null, ahead: 0, release() {} });
+      if (signal?.aborted) return Promise.resolve(null);
+      const p = pool(model, agent);
+      const hold = (ahead) => {
+        let done = false;
+        return {
+          cap, ahead,
+          release() {
+            if (done) return;
+            done = true;
+            p.busy--;
+            while (p.waiting.length && p.busy < cap) {
+              p.busy++;
+              p.waiting.shift().grant();
+            }
+          },
+        };
+      };
+      if (p.busy < cap && !p.waiting.length) {
+        p.busy++;
+        return Promise.resolve(hold(0));
+      }
+      const ahead = p.waiting.length + 1;
+      return new Promise((resolve) => {
+        const w = {
+          grant() { signal?.removeEventListener("abort", leave); resolve(hold(ahead)); },
+        };
+        const leave = () => { p.waiting = p.waiting.filter((x) => x !== w); resolve(null); };
+        signal?.addEventListener("abort", leave, { once: true });
+        p.waiting.push(w);
+      });
+    },
+    /** For the tests: the agent's share, slots taken and requests waiting. */
+    state: (model, agent) => {
+      const p = pool(model, agent);
+      return { cap: capOf(model, agent) ?? null, busy: p.busy, waiting: p.waiting.length };
+    },
+  };
+}
