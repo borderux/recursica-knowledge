@@ -727,6 +727,32 @@ test("a task's comments are work: cleared before the task, and their authors sta
   db.close();
 });
 
+// The server groups plans for one piece of work, such as one prototype or one study, in plan groups, and
+// asks a person to name a group that starts from their message. Groups belong to the plans, so they are
+// work: a clear empties them, before the tasks, and keeps the people.
+test("plan groups, their plans and their namings are work: cleared before the tasks, and the people stay", () => {
+  const tables = ["plan_group_namings", "plan_group_plans", "plan_groups"];
+  const tasks = WORK.findIndex(([t]) => t === "tasks");
+  for (const t of tables) {
+    const i = WORK.findIndex(([w]) => w === t);
+    assert.ok(i >= 0 && i < tasks, `${t} is work, before tasks`);
+    assert.ok(!KEPT.includes(t), `${t} is not kept`);
+  }
+  assert.deepEqual(unlistedTables(["tasks", ...tables]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  db.exec(`CREATE TABLE plan_groups (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+CREATE TABLE plan_group_plans (plan_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, chat_id TEXT NOT NULL, added_at INTEGER NOT NULL);
+CREATE TABLE plan_group_namings (group_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, message_id TEXT NOT NULL, chat_id TEXT NOT NULL, suggested TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, answered_at INTEGER);
+INSERT INTO plan_groups VALUES ('pg_1', 'design:example-app', 'Example app', 'svc_1', 1);
+INSERT INTO plan_group_plans VALUES ('plan_1', 'pg_1', 'c_1', 2);
+INSERT INTO plan_group_namings VALUES ('pg_1', 'u_1', 'm_1', 'c_1', 'Example app', 'Make the example app', 'pending', 3, NULL);`);
+  assert.deepEqual(refusals(db), []);
+  clear(db);
+  for (const t of tables) assert.equal(count(db, t), 0, `${t} is empty`);
+  assert.equal(count(db, "users"), 2, "the people stay");
+  db.close();
+});
+
 // The server keeps the domain Google verified at each person's sign-in in a table of its own, one row
 // per person. The row belongs to the person, not to the work, so a clear keeps it.
 test("a person's verified domain is kept, like the person", () => {

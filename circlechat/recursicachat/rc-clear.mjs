@@ -35,6 +35,9 @@ export const WORK = [
   ["task_cloud_switches"], // each move of a task to a cloud model, which the model gateway reports
   ["task_status_by"], // the person who last set a task's status, and when
   ["task_comments"], // the comments people and agents left on a task
+  ["plan_group_namings"], // a person asked to name a plan group, the message it started from, and the answer
+  ["plan_group_plans"], // which plan group each plan is in
+  ["plan_groups"], // the groups of plans for one piece of work, such as one prototype or one study
   ["tasks"], // a plan is the tasks that share a plan_id
   ["chat_reads"],
   ["chat_members"],
