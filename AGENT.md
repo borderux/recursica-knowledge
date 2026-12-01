@@ -513,9 +513,9 @@ agent its whole toolset when a `tools:` line names a tool Grok does not recogniz
 method and `platform/harness.md`: the prompt for a model with no tools, which a harness gives the
 material in the message. Code states the reply's format, checks the reply and writes the files.
 The front matter is the fragment's `front-matter` block, `name` and `description` only. Today that
-is Claire, Analyst, Lexicon, Percy and Tagger. The knowledge MCP server serves those five with
-`agent_prompt` and `target: "harness"`. It does not serve Claire's claude-code prompts, which name
-the client data's stores and tools.
+is Claire, Analyst, Lexicon, Percy, Tagger and Porter's porter-adapter. The knowledge MCP server
+serves those six with `agent_prompt` and `target: "harness"`. It does not serve Claire's claude-code
+prompts, which name the client data's stores and tools.
 
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
 a subagent's front matter _is_ the artifact, so a build instruction has no business in the file a

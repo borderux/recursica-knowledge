@@ -809,12 +809,12 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these five (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these six (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's and four of her subagents', with name and description only and no tool", () => {
+test("the harness prompts are Claire's, four of her subagents' and porter-adapter's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "claire.md", "lexicon.md", "persona.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -832,4 +832,25 @@ test("the harness prompts are Claire's and four of her subagents', with name and
     "the description comes from platform/harness.md, not SKILL.md's tool-holding description",
   );
   assert.ok(!fs.existsSync(path.join(dir, "scribe.md")), "Scribe has no harness pass");
+  assert.ok(!fs.existsSync(path.join(dir, "porter.md")), "Porter has no harness pass: code dispatches the ports");
+});
+
+/**
+ * porter-adapter's harness prompt is the porting method with the harness note: code gives the
+ * reference package and every document's text in the message, and takes each step that acts.
+ * Nothing of the session fragment reaches it: no tool list, no clone address, no report file.
+ */
+test("porter-adapter's harness prompt says the documents arrive in the message and code takes the steps that act", () => {
+  const file = path.join(repoRoot, "portable", "harness", "agents", "porter-adapter.md");
+  const text = fs.readFileSync(file, "utf8");
+  assert.match(text, /^The input is \*\*one reference package\*\*/m, "the method body is SKILL.md's");
+  assert.match(text, /adapter agent instructions document's text is in the message/);
+  assert.match(text, /calls no tool, writes no file, runs no command and opens no pull request/);
+  assert.match(text, /Code adds the trailer\./);
+  assert.doesNotMatch(text, /https?:\/\/|git@|PORTER_REPORT|--trailer|\btools:|Task tool/, "nothing of the session fragment");
+  assert.notEqual(
+    frontmatter(file).description,
+    frontmatter(path.join(repoRoot, "portable", "claude-code", "agents", "porter-adapter.md")).description,
+    "the description comes from platform/harness.md, not the session fragment's",
+  );
 });
