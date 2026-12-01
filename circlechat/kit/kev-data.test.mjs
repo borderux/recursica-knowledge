@@ -65,6 +65,10 @@ test("opens a pull request into main, and closes only the older notes pull reque
     "POST /repos/acme/kev-data/issues/7/comments",
     "PATCH /repos/acme/kev-data/pulls/7",
   ]);
+  // the pull request's body says what a label's scope means
+  const bodies = [];
+  await openPull({ repo: "acme/kev-data", branch: "kev-notes/20260102-000000", token: "t", fetch: (url, init = {}) => { if (init.method === "POST" && url.endsWith("/pulls")) bodies.push(JSON.parse(init.body).body); return f.fetch(url, init); } });
+  assert.match(bodies[0], /A label's scope says what its review reviewed: "screen", or "component" for one adapter component's own code\. A label without a scope is a screen's\./);
 });
 
 // The scripts, with a stand-in for git and a fake GitHub API in a process of its own.
@@ -241,6 +245,12 @@ test("a Kev label: every field of version 1, and the merge keeps main's lines, t
   // an unsettled finding: Feisty could neither refute it with a quote nor confirm it, with her reason, or no reply read
   assert.equal(labelProblem(JSON.parse(label(1, { outcome: "unsettled", feisty: { reason: "Feisty's refutation quoted nothing code could find", correction: null } }))), null);
   assert.equal(labelProblem(JSON.parse(label(1, { outcome: "unsettled", feisty: null }))), null);
+  // scope, past version 1's fields: optional, and checked when present
+  assert.equal(labelProblem(JSON.parse(label(1, { scope: "screen" }))), null);
+  assert.equal(labelProblem(JSON.parse(label(1, { scope: "component", file: "src/components/Widget/Widget.tsx" }))), null);
+  assert.equal(labelProblem(JSON.parse(label(1))), null, "a version 1 label without a scope stays valid");
+  assert.match(labelProblem(JSON.parse(label(1, { scope: "page" }))), /scope, when present, must be screen or component/);
+  assert.match(labelProblem(JSON.parse(label(1, { scope: null }))), /scope, when present/);
   const main = `${label(0)}\n`;
   assert.equal(merge(main, `${label(0)}\n`), main, "nothing new: main's file, unchanged");
   assert.equal(merge(label(0), `${label(1)}\n${label(1)}\n`), `${label(0)}\n${label(1)}\n`);

@@ -39,11 +39,15 @@ export const FIELDS = ["v", "run", "id", "at", "agent", "review", "repo", "commi
 const STRINGS = ["id", "at", "agent", "review", "repo", "commit", "file", "skill", "item"];
 export const KEV_SAID = ["lead", "unsure", "clear", "none"];
 export const OUTCOMES = ["confirmed", "refuted", "unsettled", "not-raised"];
+// An optional field past version 1's: what the review reviewed, a screen or one adapter component's
+// own code. A label without it is a screen's, as every version 1 label before it was.
+export const SCOPES = ["screen", "component"];
 const ACCOUNT = /^_?[a-z][a-z0-9_-]{0,31}$/;
 
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 
-// Why <obj> is not a Kev label, version 1, or null when it is one. Says nothing about "run".
+// Why <obj> is not a Kev label, version 1, or null when it is one. Says nothing about "run". The
+// optional "scope" is checked only when present, so a label without it stays valid.
 export function labelProblem(obj) {
   if (!isObject(obj)) return "not a JSON object";
   const missing = FIELDS.filter((k) => !Object.hasOwn(obj, k));
@@ -57,6 +61,7 @@ export function labelProblem(obj) {
   if (obj.evidence !== null && typeof obj.evidence !== "string") return "evidence must be text or null";
   if (obj.feisty !== null && !isObject(obj.feisty)) return "feisty must be an object or null";
   if (obj.person !== null && !(isObject(obj.person) && ["right", "wrong"].includes(obj.person.verdict))) return "person must be null or hold a verdict, right or wrong";
+  if (Object.hasOwn(obj, "scope") && !SCOPES.includes(obj.scope)) return `scope, when present, must be ${SCOPES.join(" or ")}`;
   return null;
 }
 

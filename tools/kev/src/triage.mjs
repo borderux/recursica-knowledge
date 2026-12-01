@@ -57,65 +57,7 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
   }
 
   const perSkill = await pool(
-    active.map((skill) => async () => {
-      if (!skill.items.length) {
-        return { skill, items: [], error: "no pre-flight checklist — a gap in the corpus, not a pass" };
-      }
-      const questions = (make, idx) => Object.fromEntries(idx.map((i) => [qid(i), make(skill.items[i])]));
-
-      // 2. Set aside items code can't decide (browser-only, or about process). Items under the
-      //    checklist's "Confirmed with the user, not in the code" sub-heading are set aside with
-      //    no question. The rest are asked about, by item text only, so the answer caches across
-      //    every screen.
-      const askIdx = skill.askable;
-      const checkP = askIdx.length
-        ? await engine.nouls({ skill: skill.slug }, questions(checkableFromSource, askIdx))
-        : {};
-      const codeIdx = askIdx.filter((i) => checkP[qid(i)] >= config.checkable);
-
-      // 3. Does any unit break the item? Keep the worst unit as the citation. Each unit is cut
-      //    until its request, with this skill's brief, fits the engine (src/fit.mjs).
-      const skillBrief = brief(skill.text, config.skillSections, config.skillChars);
-      const breakQs = questions(breaksHere, codeIdx);
-      const chunkState = (u) => ({ how_to_judge: CHUNK_GUIDE, skill: skillBrief, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } });
-      const mine = codeIdx.length ? sized(unitsFor(skill), chunkState, breakQs) : unitsFor(skill);
-      const unitAnswers = codeIdx.length
-        ? await pool(mine.map((u) => () => engine.nouls(chunkState(u), breakQs)), inFlight())
-        : [];
-
-      // 4. Is something required missing from the screen as a whole? Only when the whole screen,
-      //    with this skill's brief, fits one request; otherwise the pass is skipped, and the
-      //    report says so.
-      const missingState = screenState && { how_to_judge: SCREEN_GUIDE, skill: skillBrief, screen: screenState };
-      const missingQs = questions(missingOnScreen, codeIdx);
-      const missingFits = missingState && codeIdx.length ? fits(missingState, missingQs) : false;
-      if (missingState && codeIdx.length && !missingFits)
-        notes.push(`${skill.slug}: the screen-wide pass was skipped: the whole screen with the skill's brief is about ${requestTokens(missingState, missingQs)} tokens, over Kev-engine's ${config.engineMaxTokens}`);
-      const missingP = missingFits ? await engine.nouls(missingState, missingQs) : null;
-
-      const items = skill.items.map((text, i) => {
-        if (!codeIdx.includes(i)) {
-          return { item: text, status: "not-checkable", kind: null, p: null, where: null };
-        }
-        let pBreak = 0;
-        let where = null;
-        unitAnswers.forEach((a, ui) => {
-          if (a[qid(i)] > pBreak) { pBreak = a[qid(i)]; where = mine[ui]; }
-        });
-        const pMissing = missingP ? missingP[qid(i)] : null;
-        const top = Math.max(pBreak, pMissing ?? 0);
-        const status = top >= config.flag ? "lead" : top >= config.pass ? "unsure" : "clear";
-        const kind = pMissing !== null && pMissing > pBreak ? "missing" : "breaks";
-        return {
-          item: text,
-          status,
-          kind,
-          p: Number(top.toFixed(3)),
-          where: kind === "breaks" && where ? `${where.file}:${where.from}-${where.to}` : null,
-        };
-      });
-      return { skill, items };
-    }),
+    active.map((skill) => () => checkSkill(skill, { engine, units: unitsFor(skill), screenState, notes })),
     inFlight(),
   );
 
@@ -139,4 +81,75 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
     usage: { ...engine.usage, cacheHits: engine.cache.hits },
     seconds: Math.round((Date.now() - started) / 100) / 10,
   };
+}
+
+/**
+ * Steps 2 to 4 for one skill, on the units that can bear on it: set aside what code can't decide,
+ * ask each unit whether it breaks each item, then ask the whole screen (or component) whether
+ * something required is missing. Screen mode and component mode (src/component.mjs) both run it.
+ * `only`, when given, is the set of the skill's item indexes in scope: every other item is reported
+ * "out-of-scope" and never asked about.
+ */
+export async function checkSkill(skill, { engine, units: mineAll, screenState, notes, only = null }) {
+  if (!skill.items.length) {
+    return { skill, items: [], error: "no pre-flight checklist — a gap in the corpus, not a pass" };
+  }
+  const inScope = (i) => !only || only.has(i);
+  const questions = (make, idx) => Object.fromEntries(idx.map((i) => [qid(i), make(skill.items[i])]));
+
+  // 2. Set aside items code can't decide (browser-only, or about process). Items under the
+  //    checklist's "Confirmed with the user, not in the code" sub-heading are set aside with
+  //    no question. The rest are asked about, by item text only, so the answer caches across
+  //    every screen.
+  const askIdx = skill.askable.filter(inScope);
+  const checkP = askIdx.length
+    ? await engine.nouls({ skill: skill.slug }, questions(checkableFromSource, askIdx))
+    : {};
+  const codeIdx = askIdx.filter((i) => checkP[qid(i)] >= config.checkable);
+
+  // 3. Does any unit break the item? Keep the worst unit as the citation. Each unit is cut
+  //    until its request, with this skill's brief, fits the engine (src/fit.mjs).
+  const skillBrief = brief(skill.text, config.skillSections, config.skillChars);
+  const breakQs = questions(breaksHere, codeIdx);
+  const chunkState = (u) => ({ how_to_judge: CHUNK_GUIDE, skill: skillBrief, code: { file: u.file, lines: `${u.from}-${u.to}`, text: u.text } });
+  const mine = codeIdx.length ? sized(mineAll, chunkState, breakQs) : mineAll;
+  const unitAnswers = codeIdx.length
+    ? await pool(mine.map((u) => () => engine.nouls(chunkState(u), breakQs)), inFlight())
+    : [];
+
+  // 4. Is something required missing from the screen as a whole? Only when the whole screen,
+  //    with this skill's brief, fits one request; otherwise the pass is skipped, and the
+  //    report says so.
+  const missingState = screenState && { how_to_judge: SCREEN_GUIDE, skill: skillBrief, screen: screenState };
+  const missingQs = questions(missingOnScreen, codeIdx);
+  const missingFits = missingState && codeIdx.length ? fits(missingState, missingQs) : false;
+  if (missingState && codeIdx.length && !missingFits)
+    notes.push(`${skill.slug}: the screen-wide pass was skipped: the whole screen with the skill's brief is about ${requestTokens(missingState, missingQs)} tokens, over Kev-engine's ${config.engineMaxTokens}`);
+  const missingP = missingFits ? await engine.nouls(missingState, missingQs) : null;
+
+  const items = skill.items.map((text, i) => {
+    if (!inScope(i)) {
+      return { item: text, status: "out-of-scope", kind: null, p: null, where: null };
+    }
+    if (!codeIdx.includes(i)) {
+      return { item: text, status: "not-checkable", kind: null, p: null, where: null };
+    }
+    let pBreak = 0;
+    let where = null;
+    unitAnswers.forEach((a, ui) => {
+      if (a[qid(i)] > pBreak) { pBreak = a[qid(i)]; where = mine[ui]; }
+    });
+    const pMissing = missingP ? missingP[qid(i)] : null;
+    const top = Math.max(pBreak, pMissing ?? 0);
+    const status = top >= config.flag ? "lead" : top >= config.pass ? "unsure" : "clear";
+    const kind = pMissing !== null && pMissing > pBreak ? "missing" : "breaks";
+    return {
+      item: text,
+      status,
+      kind,
+      p: Number(top.toFixed(3)),
+      where: kind === "breaks" && where ? `${where.file}:${where.from}-${where.to}` : null,
+    };
+  });
+  return { skill, items };
 }

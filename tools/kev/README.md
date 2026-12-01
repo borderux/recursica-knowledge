@@ -41,6 +41,39 @@ It never hands full Barb a list of skills to check. Barb's own rules reject a na
 4. Each remaining item is asked per file (whole files up to `KEV_FILE_MAX_LINES`, chunks
    beyond), then once over the whole screen for anything missing.
 
+## Component mode
+
+**Kev also runs on one Recursica adapter component's own code, before Barb's checker on the same
+component** (`src/component.mjs`, since Kev 0.2.0). A review harness runs it for an adapter repo:
+
+```sh
+node bin/kev.mjs --json --root <adapter> --component Panel --items <items.json> <adapter>/src/components/Panel/Panel.tsx
+```
+
+- **The skill is the component's own,** from the knowledge server's component manifest,
+  `skills_for_component`. It maps the name exactly, case and dashes aside: `Panel` is
+  `recursica-skill-panel`, and `TextField` and `text-field` are `recursica-skill-text-field`. Kev adds
+  no design-rules skill. A component file imports the UI kit it wraps, not a Recursica adapter, so the
+  screen manifest would name only the design rules for every screen, and those are about composing a
+  screen.
+- **No skill, or more than one, fails the run** with the server's reason, such as `kev failed: no
+skill for Radio: …`. Kev never checks a component against a guessed skill. A server older than
+  the component manifest answers `unknown tool: skills_for_component`, and the run fails the same way.
+- **The caller says which items are in scope.** `--items` names a JSON list of the skill's checklist
+  items, each its text or its key (lower case, quotes and the box dropped, white space as one). Kev
+  asks only about those, and reports every other item as `out-of-scope`. Kev never computes a scope
+  of its own: the review harness computes it, so the scope has one implementation. A listed item the
+  skill doesn't have fails the run, because the scope and the skill disagree.
+- **Kev's usual passes run on each in-scope item,** with the same questions as on a screen: whether
+  the source can decide it, whether each unit breaks it, and whether something it requires is
+  missing from the component's files as a whole. Every unit is asked about, with markup or without:
+  a component's rules govern its logic too. Kev reads only the files given, and follows no import.
+- **The report says so:** `mode: "component"`, `component: { name, skill, match }` and
+  `scope: { asked, outOfScope }` in `--json`, and a line in the markdown report.
+
+The engine was trained on screens. How often Barb confirms Kev's leads on components is measured
+in the review harness's adapter eval, as the share of Kev's leads Barb confirms.
+
 ## Each request fits the engine
 
 **Kev sizes every request to Kev-engine's row before it sends it** ([src/fit.mjs](src/fit.mjs)). The engine
@@ -82,6 +115,7 @@ export KNOWLEDGE_MCP_URL=http://127.0.0.1:4011/mcp       # the knowledge MCP ser
 export KNOWLEDGE_MCP_KEY_FILE=/path/to/kev.key           # Kev's key; engine defaults to http://localhost:8009
 node bin/kev.mjs --root /path/to/app /path/to/app/src/routes/Users.jsx
 node bin/kev.mjs --json … > kev.json      # for eval
+node bin/kev.mjs --component Panel --items items.json …/Panel.tsx   # one adapter component (see "Component mode")
 KEV_MOCK=1 node bin/kev.mjs …         # offline dry run, fake numbers, token estimate
 ```
 
