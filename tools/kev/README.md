@@ -87,10 +87,18 @@ longer fits beside the state with a 422 (`branch too long`), which fails the who
   Otherwise it is skipped, and the report's `notes` say so for each skill.
 - **A single line too long for one request is an error that names the file and line**, never a request
   the engine would cut or refuse.
-- **Kev has no tokenizer, so it counts characters**: `KEV_CHARS_PER_TOKEN` (2.4), below the lowest rate
-  measured with the engine's own tokenizer on line-numbered TSX, TypeScript and skill text (2.52; 3.42
-  overall). A size is never short. The engine's `KEV_DATE_FACTS` preprocessing, off by default, would add
-  text Kev doesn't count.
+- **Kev has no tokenizer, so it counts characters, and each digit as one token**, as the engine's
+  tokenizer makes them. Every other character counts as 1/`KEV_CHARS_PER_TOKEN` (2.4) of a token. A
+  count of characters alone fell short on short numbered lines and on numbers, such as an SVG path:
+  a line's number (`  12| `) is 6 characters and 5 or 6 tokens. Measured with the engine's tokenizer
+  on 786 line-numbered TS and TSX texts and the eval screens' states, the count is 0.79 of the real
+  one at the median, and at most 1.12 times short. The engine's `KEV_DATE_FACTS` preprocessing, off
+  by default, would add text Kev doesn't count.
+- **A request the engine still refuses as too long (422) is cut in two and asked again.** The engine
+  cuts the state at its row, and then refuses every question, so a refusal is the engine's own
+  count saying the request was over. A unit is cut at its middle line, each half keeping its line
+  numbers; the whole-screen pass is skipped; the report's `notes` name each. One estimate that fell
+  short costs a request, never the review. Any other engine error still fails the pass.
 
 ## Statuses
 

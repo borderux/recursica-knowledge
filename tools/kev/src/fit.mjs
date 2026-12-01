@@ -5,9 +5,15 @@
 // each request before it sends it: the state, as the engine flattens it, plus the longest question,
 // within the row, with a margin for the engine's own marker tokens.
 //
-// Kev has no tokenizer, so it counts characters: config.charsPerToken, set below the lowest rate
-// measured with the engine's own tokenizer on line-numbered TSX, TypeScript and skill text (2.52;
-// 3.42 overall), so an estimate is never short.
+// Kev has no tokenizer, so it counts characters. The engine's tokenizer makes one token of each
+// digit, so each digit counts as one token, and every other character as 1/config.charsPerToken of
+// one. A count of characters alone fell short: a line's number ("  12| ") is 6 characters and 5 or 6
+// tokens, and a file of short lines or of numbers (an SVG path) came to 1.6 to 2.2 characters a
+// token, under the 2.4 Kev assumed. A screen's whole-screen pass was then over the row, and the
+// engine refused it (2026-12-01). Measured with the engine's tokenizer on 786 line-numbered TS and TSX
+// texts and Kev's eval screens' states, this count is 0.79 of the real one at the median, and
+// at most 1.12 times short (an SVG sprite). So the count is an estimate, not a bound, and a request
+// the engine still refuses as too long is cut in half and asked again (askFitting).
 import { config } from "./config.mjs";
 
 /** The state as the engine flattens it for the model (kev/api.py render): field names kept as labels. */
@@ -21,19 +27,27 @@ export function render(v, indent = 0) {
     .join("\n");
 }
 
-/** At least as many tokens as the engine's tokenizer makes of `text`. */
-export const tokensOf = (text) => Math.ceil(String(text).length / config.charsPerToken);
+/** About as many tokens as the engine's tokenizer makes of `text`: each digit one, the rest by characters. */
+export function tokensOf(text) {
+  const t = String(text);
+  const digits = t.match(/[0-9]/g)?.length ?? 0;
+  return digits + Math.ceil((t.length - digits) / config.charsPerToken);
+}
 
 /** The engine's marker tokens around the state and each question, with room to spare. */
 const MARKERS = 64;
 
-/** A request's size in tokens, estimated from above: the state, plus its longest question's branch. */
+/**
+ * A request's size in tokens: the state, plus room for its longest question's branch. The engine cuts
+ * the state at the row, and then no question fits beside it: so the state's room is the row less the
+ * longest question, never the whole row.
+ */
 export function requestTokens(state, questions) {
   const longest = Math.max(0, ...Object.values(questions ?? {}).map((q) => tokensOf(JSON.stringify(q))));
   return tokensOf(render(state)) + longest + MARKERS;
 }
 
-/** Whether a request fits Kev-engine's row. */
+/** Whether a request fits Kev-engine's row, by the estimate. */
 export const fits = (state, questions) => requestTokens(state, questions) <= config.engineMaxTokens;
 
 /** A unit cut in two at its middle line, each half keeping its own line numbers; null for a single line. */
@@ -63,4 +77,35 @@ export function sized(units, stateOf, questions) {
     todo.unshift(...halves);
   }
   return out;
+}
+
+/** Kev-engine's refusal of a request too long for its row (a 422), as opposed to any other error. */
+export class TooLong extends Error {}
+const TOO_LONG = /branch too long|state exceeds|packed request exceeds/i;
+/** The engine's error as a TooLong when it is the engine's "too long" refusal; any other error as it is. */
+export function tooLong(e) {
+  const status = Number(e?.status ?? e?.statusCode ?? 0);
+  return status === 422 && TOO_LONG.test(String(e?.message ?? "")) ? new TooLong(String(e.message)) : e;
+}
+
+/**
+ * Asks about each unit, `ask(unit)`, through `run` (such as a pool). A unit the engine refuses as too
+ * long (TooLong) is cut in two at its middle line, and each half is asked about in turn, so one
+ * estimate that fell short costs one more request, never the review. A single line the engine
+ * refuses is an error that names the file and the line. `note(text)` hears of each cut.
+ * Returns [{ unit, answer }] in the units' order, with a cut unit's halves in its place.
+ */
+export async function askFitting(units, ask, { run = (fns) => Promise.all(fns.map((f) => f())), note = () => {} } = {}) {
+  const one = async (u) => {
+    try {
+      return [{ unit: u, answer: await ask(u) }];
+    } catch (e) {
+      if (!(e instanceof TooLong)) throw e;
+      const halves = splitUnit(u);
+      if (!halves) throw new Error(`${u.file}:${u.from} is one line too long for one Kev-engine request: the engine refused it (${e.message})`);
+      note(`${u.file}:${u.from}-${u.to} was cut in two and asked again: Kev-engine refused it as too long (${e.message})`);
+      return [...(await one(halves[0])), ...(await one(halves[1]))];
+    }
+  };
+  return (await run(units.map((u) => () => one(u)))).flat();
 }

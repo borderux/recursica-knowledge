@@ -32,8 +32,8 @@ export const config = {
   // (SERVE_MAX_BRANCH in kev/model.py). The engine cuts a longer state without a word, and refuses
   // a question that no longer fits beside it (422). Every request is sized to it (src/fit.mjs).
   engineMaxTokens: num("KEV_ENGINE_MAX_TOKENS", 8192),
-  // Characters per engine token, set below the lowest rate measured with the engine's tokenizer on
-  // line-numbered TSX, TypeScript and skill text (2.52; 3.42 overall), so a size is never short.
+  // Characters per engine token for every character but a digit, which counts as one token
+  // (src/fit.mjs tokensOf). A request the engine still refuses as too long is cut and asked again.
   charsPerToken: num("KEV_CHARS_PER_TOKEN", 2.4),
   // A file up to this many lines is judged whole; longer files are chunked. A unit whose request
   // is still over engineMaxTokens is cut further (src/fit.mjs).

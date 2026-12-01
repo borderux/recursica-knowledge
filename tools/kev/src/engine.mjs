@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { noul, TypeSafeClient } from "@typesafe-ai/sdk";
 import { config, inFlight } from "./config.mjs";
 import { failover } from "./failover.mjs";
-import { fits, requestTokens } from "./fit.mjs";
+import { fits, requestTokens, tooLong } from "./fit.mjs";
 import { gate, retrying } from "./limit.mjs";
 
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 32);
@@ -72,7 +72,8 @@ export function createEngine() {
       const qs = Object.fromEntries(slice.map((id) => [id, todo[id].q]));
       // the last check before the engine: triage sizes every request, so one over the row is a bug here, never a request sent to be cut or refused
       if (!config.mock && !fits(state, qs)) throw new Error(`a request to Kev-engine would be about ${requestTokens(state, qs)} tokens, over the engine's ${config.engineMaxTokens}: Kev sizes each request to fit, so this one wasn't sized (src/fit.mjs)`);
-      const res = await ask({ state, questions: qs });
+      // the engine's "too long" refusal as a TooLong, so the pass can cut the unit and ask again (fit.mjs askFitting)
+      const res = await ask({ state, questions: qs }).catch((e) => { throw tooLong(e); });
       usage.requests++;
       usage.input_tokens += res.usage?.input_tokens ?? 0;
       usage.output_tokens += res.usage?.output_tokens ?? 0;
