@@ -5,8 +5,9 @@
 # Usage: rc-check-agent.sh <handle>
 #
 # What it needs, from the environment:
-#   RC_CHECK_EMAIL  the check's own RecursicaChat account: a member or a builder, never an owner or
-#                   an admin (the server's CLI refuses those)
+#   RC_CHECK_EMAIL  the check's own RecursicaChat account: a member, never an owner, an admin or a
+#                   builder. Root reads the account's role from the server's database before the
+#                   session (kit/rc-member.mjs), and the check stops for any other role.
 #   RC_URL          the server (http://127.0.0.1:3100)
 #   RC_APP          the server's app folder (/opt/recursicachat/app)
 #   RC_DATA         the server's data folder, CIRCLECHAT_DATA (/opt/recursicachat/data)
@@ -26,7 +27,6 @@
 # checked with SITE, as root only (kit/rc-server.sh): the check then runs as root too, so no process
 # of the owner's account holds the session or reads the server's data. Root reads site.json as OWNER:
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> RC_CHECK_EMAIL=<email> circlechat/rc-check-agent.sh <handle>
-# There RC_CHECK_EMAIL must be a member account: the check stops for a builder, an admin or an owner.
 #
 # The session: the server's CLI, run as root, gives the account a session of at most an hour and
 # prints only its token. The token goes straight from the CLI into the check through a pipe: no
@@ -36,7 +36,7 @@ set -euo pipefail
 
 HANDLE="${1:?usage: rc-check-agent.sh <handle>}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-: "${RC_CHECK_EMAIL:?Set RC_CHECK_EMAIL to the account the check signs in as, a member or a builder.}"
+: "${RC_CHECK_EMAIL:?Set RC_CHECK_EMAIL to the account the check signs in as, a member.}"
 if [ -n "${SITE:-}" ]; then
   KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
   [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to read site.json. Set KIT_NODE."; exit 2; }
@@ -69,12 +69,17 @@ RC_NODE="${RC_NODE:-$(command -v node || true)}"
 CHECK_NODE="${CHECK_NODE:-node}"
 case "$RC_NODE" in "$(dirname "$RC_APP")"/*) echo "RC_NODE is inside the server's folder. Use a Node the owner's account can run."; exit 2 ;; esac
 [ -n "$RC_NODE" ] && [ -x "$RC_NODE" ] || { echo "RC_NODE is not a Node this account can run. Set RC_NODE to one."; exit 2; }
-# A named server: the check signs in as a member account only, never as a builder or an account that
-# sets up agents. Root reads the account's role from the server's database (kit/rc-member.mjs).
-if [ -n "${RC_NAME:-}" ]; then
-  role="$("$KIT_NODE" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$RC_CHECK_EMAIL" 2>&1)" || { echo "$role"; exit 2; }
-  [ "$role" = member ] || { echo "The server named $RC_NAME gets a check only from a member account, and the role of $RC_CHECK_EMAIL is: $role"; exit 2; }
-fi
+
+# sudo asks for the password here, before the role read and the pipe, so its prompt never mixes with
+# the check's output.
+sudo -v
+as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+
+# The check signs in as a member account only, never as a builder or an account that sets up agents.
+# Root reads the account's role from the server's database (kit/rc-member.mjs), with the kit's Node,
+# or the CLI's without SITE.
+role="$(as_root "${KIT_NODE:-$RC_NODE}" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$RC_CHECK_EMAIL" 2>&1)" || { echo "$role"; exit 2; }
+[ "$role" = member ] || { echo "The server${RC_NAME:+ named $RC_NAME} gets a check only from a member account, and the role of $RC_CHECK_EMAIL is: $role"; exit 2; }
 
 # The server's CLI, as root (kit/rc-cli.sh). It switches to the data folder's owner itself.
 . "$HERE/kit/rc-cli.sh"
@@ -99,9 +104,6 @@ stop_check() { [ -z "$CHILD" ] || kill "$CHILD" 2>/dev/null || true; }
 trap on_exit EXIT
 trap 'stop_check; exit 130' INT
 trap 'stop_check; exit 143' TERM HUP
-
-# sudo asks for the password here, before the pipe, so its prompt never mixes with the check's output.
-sudo -v
 
 { cli session "$RC_CHECK_EMAIL" --minutes 60 | RC_URL="$RC_URL" "$CHECK_NODE" "$HERE/kit/rc-agent-check.mjs" "$HANDLE"; } &
 CHILD=$!

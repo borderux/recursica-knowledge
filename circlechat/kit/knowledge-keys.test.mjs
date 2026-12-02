@@ -39,6 +39,9 @@ test("each caller gets a key in each of its files, and the server gets only the 
     const text = fs.readFileSync(path.join(f.state, "keys.json"), "utf8");
     assert.ok(!text.includes(kevA.trim()), "keys.json holds a key");
     assert.ok(!r.lines.join("\n").includes("ckm_"), "a key reached an output line");
+    // The kit signs in to RecursicaChat as no one: an admin gives the server the new key.
+    assert.match(r.lines.join("\n"), /^recursicachat: an admin replaces the AUTHORIZATION secret of recursica-knowledge in RecursicaChat's Settings > MCP servers/m);
+    assert.doesNotMatch(r.lines.join("\n"), /^kev: an admin replaces/m, "only for the RecursicaChat key");
 
     // A rerun keeps every key.
     const again = f.make(lines);

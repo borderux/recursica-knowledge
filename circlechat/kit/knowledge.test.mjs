@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { knowledgeAccounts, knowledgeCallers, knowledgeErrors, knowledgeInstance, main } from "./knowledge.mjs";
-import { render, validate } from "./render.mjs";
+import { knowledgeAccounts, knowledgeCallers, knowledgeErrors, knowledgeInstance, knowledgeWarnings, main } from "./knowledge.mjs";
+import { render, validate, warnings } from "./render.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
-const RC = { name: "recursicachat", agents: ["designer"], builder: "agent-setup@example.com" };
+const RC = { name: "recursicachat", agents: ["designer"] };
 const withKnowledge = (callers = [{ name: "example-harness", account: "_example", file: "/opt/example/run/knowledge.key" }], extra = {}) => {
   const s = structuredClone(example);
   s.knowledge = { port: 4011, callers };
@@ -60,7 +60,7 @@ test("each caller is checked: its name, its account, and a key file of its own",
   assert.match(knowledgeErrors(s).join("\n"), /RecursicaChat session or service file/);
 });
 
-test("the recursicachat caller needs the server, the agents on it, and a builder account", () => {
+test("the recursicachat caller needs the server and the agents on it, and no account", () => {
   const s = withKnowledge([RC]);
   assert.match(knowledgeErrors(s).join("\n"), /needs a recursicachat block/);
   s.recursicachat = {};
@@ -69,10 +69,20 @@ test("the recursicachat caller needs the server, the agents on it, and a builder
   s.knowledge.callers = [{ ...RC, agents: ["designer", "designer", "Bad"] }];
   assert.match(knowledgeErrors(s).join("\n"), /"Bad" is not an agent's handle/);
   assert.match(knowledgeErrors(s).join("\n"), /lists an agent twice/);
-  s.knowledge.callers = [{ ...RC, builder: "nobody", account: "_x" }];
-  const errs = knowledgeErrors(s).join("\n");
-  assert.match(errs, /builder must be the email of a builder account/);
-  assert.match(errs, /account is not a setting of the recursicachat caller/);
+  s.knowledge.callers = [{ ...RC, account: "_x" }];
+  assert.match(knowledgeErrors(s).join("\n"), /account is not a setting of the recursicachat caller: name and agents/);
+});
+
+test("a recursicachat caller's builder still loads, and the config check warns that it is no longer read", () => {
+  const s = withKnowledge([{ ...RC, builder: "agent-setup@example.com" }]);
+  s.recursicachat = {};
+  assert.deepEqual(knowledgeErrors(s), [], "no refusal");
+  const w = "knowledge.callers[0].builder is no longer read: an admin registers the knowledge server on RecursicaChat, and the kit signs in as no one. Remove builder from site.json, and remove the account from RecursicaChat";
+  assert.deepEqual(knowledgeWarnings(s), [w]);
+  assert.ok(warnings(s).includes(w), "the config check prints it");
+  assert.deepEqual(knowledgeWarnings(withKnowledge([RC])), []);
+  assert.deepEqual(knowledgeWarnings({}), []);
+  assert.deepEqual(knowledgeCallers(s)[0], { name: "recursicachat", files: [], agents: ["designer"] }, "nothing reads it");
 });
 
 test("without an instance, the block belongs to the cluster's own stack", () => {
@@ -101,7 +111,7 @@ test("the CLI gives setup and the key step their lines, and refuses a broken blo
   assert.equal(o.text, "example-harness\t_example\t/opt/example/run/knowledge.key\nrecursicachat\t-\t-\n");
   o = out();
   main(["recursicachat", file], { out: o.fn });
-  assert.equal(o.text, "http://127.0.0.1:4011/mcp\tagent-setup@example.com\tdesigner\thttp://127.0.0.1:3100\n");
+  assert.equal(o.text, "http://127.0.0.1:4011/mcp\tdesigner\n", "the URL and the agents, and no account");
   fs.writeFileSync(file, JSON.stringify(example));
   o = out();
   main(["settings", file], { out: o.fn });

@@ -20,8 +20,10 @@
 // instead of sending. A server too old to keep starters doesn't print them in agent-get, and rc-sync.sh then
 // leaves them out (want --no-starters).
 // The CLI sets only the settings that differ. The server restarts an agent when the model or the
-// sandbox changes, so a sync with nothing to change restarts nothing. The sync never adds an agent:
-// an agent missing on the server is a failure, and the other agents still sync.
+// sandbox changes, so a sync with nothing to change restarts nothing. The sync never adds an agent,
+// and signs in as no one: only an admin adds an agent, on the server's Add an agent form. For an
+// agent missing on the server, rc-sync.sh prints what the admin enters (form), skips the agent, and
+// the other agents still sync.
 //
 //   node rc-sync.mjs settings <site.json>        the wrapper's settings, one per line
 //   node rc-sync.mjs server <site.json>          the server's own names, one per line (serverSettings)
@@ -30,8 +32,8 @@
 //   node rc-sync.mjs want <site.json> <handle> [--no-starters]
 //                                                the agent's settings as JSON, for cli.ts agent-set;
 //                                                --no-starters leaves the starters out
-//   node rc-sync.mjs form <site.json> <handle>   for a named server: what an admin enters on the server's
-//                                                Add an agent form, for an agent not on the server yet
+//   node rc-sync.mjs form <site.json> <handle>   what an admin enters on the server's Add an agent form,
+//                                                for an agent not on the server yet
 //   node rc-sync.mjs warn <site.json>            reads cli.ts agent-models on stdin; prints a warning
 //                                                for each agent whose model can use another's key
 // Exit 1 when the agent's settings could not be made, 2 on a usage or setup error.
@@ -40,7 +42,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { rcInstance, rcAgents, rcHandle, rcProvider, recursicachatErrors, svcHandle, svcKeyFile } from "./render.mjs";
-import { KNOWLEDGE_STATE, RC_KEY_FILE } from "./knowledge.mjs";
+import { RC_KEY_FILE } from "./knowledge.mjs";
 import { isMain } from "./main-module.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -65,16 +67,15 @@ export function wrapperSettings(site) {
 
 // The server's own names, for the wrappers, one per line (kit/render.mjs rcInstance): the instance's
 // name, empty for the first server; the server account's home and its Colima VM's Docker socket, for
-// rc-sync.sh's skills step; the server's address, for rc-check-agent.sh; and the knowledge MCP
-// server's key for RecursicaChat and the record of what the sync registered on this server, for
-// rc-sync.sh's knowledge step. Each server keeps a record of its own: rc-registered.json for the
-// first, rc-registered-<instance>.json for a named one. Last, the server's account, which runs
-// Docker's command for rc-sync.sh's skills step. Empty lines without a recursicachat block.
+// rc-sync.sh's skills step; the server's address, for rc-check-agent.sh; the file of the knowledge
+// MCP server's key for RecursicaChat, which rc-sync.sh's knowledge step names in an admin's steps;
+// and last, the server's account, which runs Docker's command for rc-sync.sh's skills step. Empty
+// lines without a recursicachat block.
 export function serverSettings(site) {
   const rc = site.recursicachat;
-  if (rc === undefined) return ["", "", "", "", "", "", ""];
+  if (rc === undefined) return ["", "", "", "", "", ""];
   const i = rcInstance(rc);
-  return [i.name, i.home, i.socket, i.url, RC_KEY_FILE, `${KNOWLEDGE_STATE}/rc-registered${i.suffix}.json`, i.account];
+  return [i.name, i.home, i.socket, i.url, RC_KEY_FILE, i.account];
 }
 
 // Each member session circlechat/rc-session.sh keeps fresh: the email, the account and the file.
@@ -140,18 +141,19 @@ export function startersIn(list, at) {
 const AUTONOMY_LABELS = { ask: "Asks first", act: "Does it, then tells me", auto: "Fully on its own" };
 const SANDBOX_LABELS = { docker: "docker, its own container", local: "local, a process on the server" };
 
-// For a server named by recursicachat.instance, the sync adds no agent and signs in as no one:
-// agents are added only by an admin, on the server's Add an agent form. For an agent not on the
-// server yet, rc-sync.sh prints these lines, skips the agent, and keeps the rest. Once the agent is
-// on the server, the next sync gives it its gateway provider and key, marks it managed, and sets
-// the five settings and the starters, as for every agent. Throws as wanted does.
-export function formLines(site, handle, instance, kitRoot = KIT_ROOT) {
+// The sync adds no agent and signs in as no one: agents are added only by an admin, on the server's
+// Add an agent form. For an agent not on the server yet, rc-sync.sh prints these lines, skips the
+// agent, and keeps the rest. Once the agent is on the server, the next sync gives it its gateway
+// provider and key, marks it managed, and sets the five settings and the starters, as for every
+// agent. instance is the server's name, recursicachat.instance, or empty for the first server.
+// Throws as wanted does.
+export function formLines(site, handle, instance = "", kitRoot = KIT_ROOT) {
   const w = wanted(site, handle, kitRoot);
   const [, , provider, , routes] = rootAgents(site).find((r) => r[0] === handle);
   const name = handle.charAt(0).toUpperCase() + handle.slice(1);
   const dollars = (w.budgetCents / 100).toFixed(2);
   return [
-    `skipped: @${handle} is not on the server named ${instance}. The sync adds no agent and signs in as no one: an admin adds @${handle} on the server's Add an agent form first, with:`,
+    `skipped: @${handle} is not on the server${instance ? ` named ${instance}` : ""}. The sync adds no agent and signs in as no one: an admin adds @${handle} on the server's Add an agent form first, with:`,
     `  Name: ${name}, with the handle ${handle} (select the handle under the name to change it)`,
     "  Engine: Hermes Agent",
     `  Model: ${w.model} (the provider ${provider}, with the models ${routes})`,
@@ -229,10 +231,8 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
     }
     if (cmd === "form" && handle && flag === undefined) {
       const site = readSite(file);
-      const name = site.recursicachat?.instance;
-      if (typeof name !== "string") throw new SetupError("form is for a server named by recursicachat.instance");
       try {
-        for (const l of formLines(site, handle, name, kitRoot)) out(`${handle}: ${l}\n`);
+        for (const l of formLines(site, handle, rcInstance(site.recursicachat).name, kitRoot)) out(`${handle}: ${l}\n`);
         return 0;
       } catch (e) {
         log(e.message);

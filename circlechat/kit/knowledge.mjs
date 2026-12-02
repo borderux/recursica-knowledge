@@ -9,7 +9,7 @@
 //     "callers": [
 //       { "name": "example-harness", "account": "_example", "file": "/opt/example/run/knowledge.key" },
 //       { "name": "kev", "files": [{ "account": "_example", "file": "/opt/example/run/knowledge-kev.key" }] },
-//       { "name": "recursicachat", "agents": ["betty", "barb"], "builder": "agent-setup@example.com" }
+//       { "name": "recursicachat", "agents": ["betty", "barb"] }
 //     ]
 //   }
 //
@@ -23,9 +23,10 @@
 // - callers: one key each. A caller's key file belongs to the caller's account, mode 400, in a
 //   folder that belongs to root. A caller whose runs happen under several accounts, such as Kev,
 //   lists each account's own copy under files. The key is the same in each copy.
-// - recursicachat: the RecursicaChat 2.0 server's own key, which the kit keeps and gives to the
-//   server. The agent sync (circlechat/rc-sync.sh) registers the knowledge server on RecursicaChat
-//   with that key, and grants it to the agents listed, signed in as the builder account.
+// - recursicachat: the RecursicaChat 2.0 server's own key, which the kit keeps. An admin registers
+//   the knowledge server on RecursicaChat with that key, and grants it to the agents listed. The
+//   agent sync (circlechat/rc-sync.sh) signs in as no one: it prints each step the admin takes.
+//   builder, the account earlier kits signed in as, is no longer read: the config check warns.
 //
 // The paths are fixed:
 //   /opt/recursica-knowledge/<commit>/   an export of one commit of the knowledge repo, read-only
@@ -38,9 +39,8 @@
 //                                                 an empty first line for no knowledge block
 //   node knowledge.mjs callers <site.json>        name, account, file, tab-separated, one key file a
 //                                                 line; "-" for the account and file of recursicachat
-//   node knowledge.mjs recursicachat <site.json>  the knowledge server's URL, the builder's email,
-//                                                 the agents, comma-separated, and RecursicaChat's
-//                                                 own address, tab-separated; nothing without a
+//   node knowledge.mjs recursicachat <site.json>  the knowledge server's URL and the agents,
+//                                                 comma-separated, tab-separated; nothing without a
 //                                                 recursicachat caller
 // Exit 2 for a site.json with problems.
 import fs from "node:fs";
@@ -90,10 +90,10 @@ const ACCOUNT = /^_?[a-z][a-z0-9_-]{0,31}$/;
 const FILE = /^\/[A-Za-z0-9._/-]+$/;
 const HANDLE = /^[a-z0-9][a-z0-9_-]{0,36}$/;
 
-/** Each caller as { name, files: [{ account, file }], agents?, builder? }. */
+/** Each caller as { name, files: [{ account, file }], agents? }. */
 export function knowledgeCallers(site) {
   return (site.knowledge?.callers ?? []).map((c) => {
-    if (c.name === RC_CALLER) return { name: c.name, files: [], agents: c.agents, builder: c.builder };
+    if (c.name === RC_CALLER) return { name: c.name, files: [], agents: c.agents };
     return { name: c.name, files: c.files ?? [{ account: c.account, file: c.file }] };
   });
 }
@@ -153,7 +153,8 @@ export function knowledgeErrors(site = {}) {
     else if (names.has(c.name)) errs.push(`${at}.name ${c.name} is listed twice`);
     else names.add(c.name);
     if (c.name === RC_CALLER) {
-      for (const key of Object.keys(c)) if (!["name", "agents", "builder"].includes(key)) errs.push(`${at}.${key} is not a setting of the ${RC_CALLER} caller: name, agents and builder. The kit keeps the server's key`);
+      // builder is no longer read, and knowledgeWarnings says so.
+      for (const key of Object.keys(c)) if (!["name", "agents", "builder"].includes(key)) errs.push(`${at}.${key} is not a setting of the ${RC_CALLER} caller: name and agents. The kit keeps the server's key`);
       if (!site.recursicachat) errs.push(`${at}: the ${RC_CALLER} caller needs a recursicachat block, the server the kit registers the knowledge server on`);
       if (k.instance !== undefined) errs.push(`${at}: a second server (knowledge.instance) has no ${RC_CALLER} caller yet: the agent sync reads the first server's key`);
       if (!Array.isArray(c.agents) || !c.agents.length) errs.push(`${at}.agents must list the handles of the agents the knowledge server is granted to, such as ["betty"]`);
@@ -161,7 +162,6 @@ export function knowledgeErrors(site = {}) {
       // the agent is on the server, and says so until then.
       else for (const h of c.agents) if (typeof h !== "string" || !HANDLE.test(h)) errs.push(`${at}.agents: ${JSON.stringify(h)} is not an agent's handle`);
       if (Array.isArray(c.agents) && new Set(c.agents).size !== c.agents.length) errs.push(`${at}.agents lists an agent twice`);
-      if (typeof c.builder !== "string" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.builder)) errs.push(`${at}.builder must be the email of a builder account on the server: the sync signs in as the account to register the knowledge server`);
       return;
     }
     for (const key of Object.keys(c)) if (!["name", "account", "file", "files"].includes(key)) errs.push(`${at}.${key} is not a setting: name, and account and file, or files`);
@@ -183,6 +183,18 @@ export function knowledgeErrors(site = {}) {
     });
   });
   return errs;
+}
+
+/**
+ * The config check's warnings about the knowledge block: settings that still load, and that nothing
+ * reads. The recursicachat caller's builder named the account earlier kits signed in as, to register
+ * the knowledge server. Now only an admin registers it, and the kit signs in as no one.
+ */
+export function knowledgeWarnings(site = {}) {
+  const callers = Array.isArray(site.knowledge?.callers) ? site.knowledge.callers : [];
+  return callers.flatMap((c, i) => (c?.name === RC_CALLER && c.builder !== undefined
+    ? [`knowledge.callers[${i}].builder is no longer read: an admin registers the knowledge server on RecursicaChat, and the kit signs in as no one. Remove builder from site.json, and remove the account from RecursicaChat`]
+    : []));
 }
 
 function readSite(file) {
@@ -211,7 +223,7 @@ export function main(argv = process.argv.slice(2), { out = (t) => process.stdout
     }
     if (cmd === "recursicachat") {
       const c = knowledgeCallers(site).find((x) => x.name === RC_CALLER);
-      if (c) out(`${knowledgeUrl(site)}\t${c.builder}\t${c.agents.join(",")}\t${rcInstance(site.recursicachat).url}\n`);
+      if (c) out(`${knowledgeUrl(site)}\t${c.agents.join(",")}\n`);
       return 0;
     }
     log("usage: knowledge.mjs settings|callers|recursicachat <site.json>");

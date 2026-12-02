@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // The role of one account on a RecursicaChat 2.0 server, read from the server's database, read-only.
-// For a server named by recursicachat.instance, circlechat/rc-session.sh and circlechat/rc-check-agent.sh
-// run it as root before they make a session: on a named server the kit signs in as a member account
-// only, never as an owner, an admin, a builder or an account that sets up agents. Agents are added
-// by an admin on the server's own form.
+// circlechat/rc-session.sh and circlechat/rc-check-agent.sh run it as root before they make a
+// session: on every server the kit signs in as a member account only, never as an owner, an admin,
+// a builder or an account that sets up agents. Agents are added by an admin on the server's own form.
 //
 //   node rc-member.mjs <database> <email>    prints the account's role (owner, admin, builder or
 //                                            member), or "none" for no such account

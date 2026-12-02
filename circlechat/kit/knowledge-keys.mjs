@@ -16,7 +16,9 @@
 //     written to a new file in that folder, which then takes the old file's place in one step, so
 //     root never writes through a link and the caller reads the old key or the new one, never half.
 //   - The recursicachat caller's key goes to /var/lib/recursica-knowledge/recursicachat.key, root's
-//     own, mode 400. The agent sync gives the key to the RecursicaChat server (kit/rc-knowledge.mjs).
+//     own, mode 400. An admin gives the key to the RecursicaChat server, in Settings > MCP servers:
+//     the agent sync prints the steps (kit/rc-knowledge.mjs). After a new key, the admin replaces
+//     the server's AUTHORIZATION secret, and the line for the new key says so.
 //   - A key stays while every one of the caller's files holds it. A new key is made when a file is
 //     missing, empty or holds another key, when the caller has no key yet, or with --rotate. The
 //     old key stops working once keys.json holds the new key's hash.
@@ -30,7 +32,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { KNOWLEDGE_STATE, RC_CALLER } from "./knowledge.mjs";
+import { KNOWLEDGE_STATE, RC_CALLER, RC_SERVER_NAME } from "./knowledge.mjs";
 import { isMain } from "./main-module.mjs";
 
 export const KEY_PREFIX = "ckm_";
@@ -149,6 +151,8 @@ export function makeKeys({ callers, group, rotate = "", dir = KNOWLEDGE_STATE, r
     }
     next[name] = { sha256: sha256(key), issued: now().toISOString() };
     say(`${name}: a new key in ${targets.map((t) => t.file).join(", ")} (${need}); the old one stops working now`);
+    // The kit signs in to RecursicaChat as no one, so an admin gives the server the new key.
+    if (name === RC_CALLER) say(`${name}: an admin replaces the AUTHORIZATION secret of ${RC_SERVER_NAME} in RecursicaChat's Settings > MCP servers with "Bearer " and the new key: until then, its agents can't read the skills`);
   }
   for (const name of Object.keys(records)) if (!(name in callers)) say(`${name}: no longer in site.json, so its key no longer works`);
   replaceFile(keysFile, `${JSON.stringify({ callers: next }, null, 2)}\n`, { uid: rootUid, gid, mode: 0o440 });

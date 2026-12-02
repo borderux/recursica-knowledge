@@ -4,9 +4,9 @@
 // server. The check is the harness's own: it talks to the server's API only, and nothing of it runs
 // inside the server.
 //
-// The check signs in as its own RecursicaChat account, a member or a builder, never an owner or an
-// admin. The server's CLI, run as root, gives the account a session of at most an hour
-// (`cli.ts session <email>`), and the wrapper pipes the session's token to this script's stdin. The
+// The check signs in as its own RecursicaChat account, a member, never an owner, an admin or a
+// builder: the kit signs in as no account that can set up agents. The server's CLI, run as root,
+// gives the account a session of at most an hour (`cli.ts session <email>`), and the wrapper pipes the session's token to this script's stdin. The
 // wrapper ends the account's sessions on every way out (`cli.ts end-sessions <email>`). The token goes in an Authorization
 // header only: never an argument, an environment variable or an output line. A session cookie sent
 // by a script is refused by the server's origin check, so the check never sends a cookie.
@@ -175,10 +175,11 @@ export async function runChecks({ api, handle, opts = {}, log = () => {} }) {
   };
 
   const { user: me } = await api.get("/api/me");
-  // The check runs as a member or a builder only: an owner or an admin sees and can change more,
-  // so a pass as one of them says nothing about what the agent's own people see. The server's CLI
-  // refuses to give an owner or an admin a session anyway.
-  if (!me || !["member", "builder"].includes(me.role)) throw new Error(`the check's account is ${me?.role ?? "unknown"}, and the check runs as a member or a builder only`);
+  // The check runs as a member only: an owner, an admin or a builder sees and can change more, so a
+  // pass as one of them says nothing about what the agent's own people see, and the kit signs in as
+  // no account that can set up agents. The server's CLI refuses an owner or an admin a session anyway,
+  // and rc-check-agent.sh refuses a builder before it asks for one.
+  if (me?.role !== "member") throw new Error(`the check's account is ${me?.role ?? "unknown"}, and the check runs as a member only`);
   const { agents = [] } = await api.get("/api/agents");
   const agent = agents.find((a) => a.handle === handle);
   if (!agent) throw new Error(`no agent @${handle} on this server`);

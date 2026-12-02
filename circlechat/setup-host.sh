@@ -446,7 +446,8 @@ fi
 # agent's instructions, model, autonomy, sandbox and monthly budget, from the kit and site.json
 # (rc-sync.sh), through the server's root-only CLI. Now, then hourly. The job runs as root, because
 # only root may run the server's CLI. The kit's own steps run as the owner. A failed sync leaves the
-# setup going: an agent not yet added on the server fails the sync until the agent is added.
+# setup going. The sync adds no agent: for an agent not yet on the server, it prints what an admin
+# enters on the server's Add an agent form, and skips the agent until the admin adds it.
 # A server named by recursicachat.instance is synced as root only (kit/rc-server.sh).
 if [ -n "$(site_get recursicachat.instance)" ]; then
   if root_kit_ready; then

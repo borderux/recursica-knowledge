@@ -10,7 +10,10 @@
 # RecursicaChat 2.0"). Without the block, the script does nothing.
 #
 # Everything on the server goes through the server's root-only CLI (kit/rc-cli.sh). The sync signs in
-# to nothing, so no account and no session is involved. For each agent:
+# to nothing, so no account and no session is involved. It adds no agent: only an admin adds an
+# agent, on the server's Add an agent form. For an agent in site.json that isn't on the server yet,
+# the sync prints what the admin enters on the form (rc-sync.mjs form) and skips the agent, with no
+# provider, key or setting. That is no failure: the next sync tries again. For each agent on the server:
 #   1. The agent's model key: the agent's own gateway handle, rc-<handle>, never a 1.x agent's handle,
 #      and the agent's own provider on the server, gw-<handle>. When the provider's stored key is the
 #      key the gateway records for rc-<handle>, the step only refreshes the provider's address and
@@ -28,26 +31,21 @@
 #      none (kit/rc-skills.mjs). Hermes's own hermes-agent and every skill that isn't bundled, such
 #      as one the agent learned, stay. Only while the server is quiet (cluster/quiet.mjs): no turn
 #      running and no one online. The engine sees the change at its next start; nothing restarts.
-#   5. The knowledge MCP server, with a recursicachat caller in site.json's knowledge block: registered
-#      on the server with the caller's key, and granted to the agents the caller lists
-#      (kit/rc-knowledge.mjs). The check reads the server's database and changes nothing. Only when
-#      something differs does the step sign in, as the caller's builder account, with a 10-minute
-#      session from the CLI, and end the account's sessions after. The tools' rules are an admin's.
+#   5. The knowledge MCP server, with a recursicachat caller in site.json's knowledge block: an admin
+#      registers it in Settings > MCP servers, with the caller's key, and grants it to the agents the
+#      caller lists. The step reads the server's database, as root, changes nothing, and prints each
+#      step the admin takes (rc-knowledge.mjs form). The steps name the key's file, never the key.
 # Then a warning for each agent on the server whose model can use another agent's key.
 #
 # As root (the hourly job), the script runs only the server's CLI and the key step as root. The read
 # of site.json and the kit's files run as OWNER, the account that owns the stacks.
 #
 # A second server on the same Mac, named by recursicachat.instance in its stack's site.json, gets
-# its own folders, Docker socket and knowledge record (kit/rc-server.sh). Its sync runs as root
-# only, so the owner's account never holds an answer of its CLI:
+# its own folders and Docker socket (kit/rc-server.sh). Its sync runs as root only, so the owner's
+# account never holds an answer of its CLI:
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-sync.sh
 # Its gateway keys go to GW_STATE when the caller sets it, else to $CC_DIR/gateway-state when the
 # caller sets CC_DIR, else to the gateway-state folder beside its site.json.
-# On a named server the sync adds no agent and signs in as no one, not even the knowledge block's
-# builder: an admin adds each agent on the server's Add an agent form. For an agent not on the
-# server yet, the sync prints what the admin enters on the form (rc-sync.mjs form) and skips the
-# agent. Step 5 prints the steps an admin takes in Settings > MCP servers (rc-knowledge.mjs form).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CHECK=""
@@ -119,10 +117,10 @@ FAILED=0
 while IFS=$'\t' read -r -u 3 h gw provider model routes; do
   [ -n "$h" ] || continue
 
-  # 0. A named server: agents are added only by an admin, on the server's Add an agent form. An
-  # agent not on the server yet gets no provider, no key and no setting: the sync prints what the
-  # admin enters on the form, and skips the agent. That is no failure: the next sync tries again.
-  if [ -n "$RC_NAME" ] && ! state="$(rc_cli agent-get "$h" </dev/null 2>&1)"; then
+  # 0. Agents are added only by an admin, on the server's Add an agent form. An agent not on the
+  # server yet gets no provider, no key and no setting: the sync prints what the admin enters on the
+  # form, and skips the agent. That is no failure: the next sync tries again.
+  if ! state="$(rc_cli agent-get "$h" </dev/null 2>&1)"; then
     case "$state" in
       *"no agent @$h"*)
         form="$(kit form "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $form"; FAILED=1; continue; }
@@ -151,8 +149,7 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
     echo "$h: FAILED: no new key reached $provider (the lines above say why)."; FAILED=1; continue
   fi
 
-  # 2. Managed: the app refuses changes to the five settings.
-  state="$(rc_cli agent-get "$h" </dev/null 2>&1)" || { echo "$h: FAILED: $state"; FAILED=1; continue; }
+  # 2. Managed: the app refuses changes to the five settings. $state is step 0's agent-get.
   case "$state" in
     *'"managed":true'*) ;;
     *)
@@ -219,35 +216,19 @@ skills_step() {
 }
 skills_step
 
-# 5. The knowledge MCP server, for the agents its recursicachat caller lists.
+# 5. The knowledge MCP server, for the agents its recursicachat caller lists. The kit signs in as no
+# one, so an admin registers and grants the knowledge server in Settings > MCP servers. The step reads
+# the database, as root, and prints each step the admin takes. A step left is no failure: the admin's
+# work waits, and the next sync says so.
 knowledge_step() {
-  local line url builder agents api out code
+  local line url agents out code
   line="$(as_owner "$KIT_NODE" "$HERE/kit/knowledge.mjs" recursicachat "$SITE")" || { echo "knowledge: FAILED: $line"; FAILED=1; return; }
   [ -n "$line" ] || return 0
-  IFS=$'\t' read -r url builder agents api <<<"$line"
-  # The knowledge server's key for RecursicaChat, and this server's own record (kit/rc-sync.mjs
-  # serverSettings): /var/lib/recursica-knowledge/rc-registered.json for the first server.
-  local key="$RC_KNOWLEDGE_KEY" record="$RC_KNOWLEDGE_RECORD"
-  # A named server: the kit signs in as no one, so an admin registers and grants the knowledge
-  # server in Settings > MCP servers. The step reads the database, as root, and prints each step
-  # the admin takes. A step left is no failure: the admin's work waits, and the next sync says so.
-  if [ -n "$RC_NAME" ]; then
-    out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" form "$RC_DATA/circlechat.db" "$url" "$agents" "$key" </dev/null)" && code=0 || code=$?
-    printf '%s\n' "$out"
-    [ "$code" = 0 ] || [ "$code" = 10 ] || FAILED=1
-    return
-  fi
-  # The check reads the database only, as root, and never signs in.
-  out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" check "$RC_DATA/circlechat.db" "$url" "$agents" "$key" "$record" </dev/null)" && code=0 || code=$?
+  IFS=$'\t' read -r url agents <<<"$line"
+  # The file of the knowledge server's key for RecursicaChat (kit/rc-sync.mjs serverSettings).
+  out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" form "$RC_DATA/circlechat.db" "$url" "$agents" "$RC_KNOWLEDGE_KEY" </dev/null)" && code=0 || code=$?
   printf '%s\n' "$out"
-  [ "$code" = 10 ] || { [ "$code" = 0 ] || FAILED=1; return; }
-  [ -z "$CHECK" ] || return 0
-  # The session goes from the CLI straight into the step's stdin, and never into a variable.
-  if ! rc_cli session "$builder" --minutes 10 2>/dev/null </dev/null | as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" apply "$api" "$url" "$agents" "$key" "$record"; then
-    echo "knowledge: FAILED: the knowledge MCP server isn't registered on RecursicaChat yet (the lines above say why). $builder must be a builder account that isn't deactivated."
-    FAILED=1
-  fi
-  rc_cli end-sessions "$builder" </dev/null >/dev/null 2>&1 || { echo "knowledge: the sessions of $builder could NOT be ended: run the server's CLI end-sessions for the account."; FAILED=1; }
+  [ "$code" = 0 ] || [ "$code" = 10 ] || FAILED=1
 }
 knowledge_step
 

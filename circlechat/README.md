@@ -1963,7 +1963,7 @@ commit. The tools are in `tools/knowledge-mcp/README.md`.
   "callers": [
     { "name": "example-harness", "account": "_example", "file": "/opt/example/run/knowledge.key" },
     { "name": "kev", "files": [{ "account": "_example", "file": "/opt/example/run/knowledge-kev.key" }] },
-    { "name": "recursicachat", "agents": ["betty", "barb"], "builder": "agent-setup@example.com" }
+    { "name": "recursicachat", "agents": ["betty", "barb"] }
   ]
 }
 ```
@@ -1976,8 +1976,10 @@ commit. The tools are in `tools/knowledge-mcp/README.md`.
 - **A caller with `files`:** a program that runs under several accounts, such as Kev, which each
   design review runs. One key, with a copy in each account's own file.
 - **The `recursicachat` caller:** the RecursicaChat 2.0 server's own key, which the kit keeps in
-  `/var/lib/recursica-knowledge/recursicachat.key`, root's own. The agent sync registers the server
-  on RecursicaChat with that key, for the agents listed.
+  `/var/lib/recursica-knowledge/recursicachat.key`, root's own. An admin registers the server on
+  RecursicaChat with that key, for the agents listed, from the steps the agent sync prints (below).
+  The caller's `builder`, the account earlier kits signed in as, is no longer read. The config check
+  warns while site.json still names it: remove the line, and remove the account in RecursicaChat.
 
 ### What setup-host.sh installs
 
@@ -2041,8 +2043,9 @@ the first export, which reads the kit's repo as the owner. Until the first serve
 has made one, it stops and says so.
 
 **To rotate one caller's key,** run `circlechat/knowledge-mcp.sh --rotate <caller>` as the owner. The
-old key stops working at once. A new `recursicachat` key also registers the server again on
-RecursicaChat, so an admin sets the tools' rules again (below).
+old key stops working at once. After a new `recursicachat` key, an admin replaces the server's
+`AUTHORIZATION` secret on RecursicaChat with `Bearer ` and the new key, and the key step says so.
+Until then, the agents on RecursicaChat can't read the skills.
 
 ### The hourly export
 
@@ -2076,29 +2079,36 @@ is code, so it runs from the export. Kev reads every skill through the server.
 
 ### The server on RecursicaChat
 
-**The agent sync registers the server on the stack's RecursicaChat 2.0 server, for the agents the
-`recursicachat` caller lists** (`circlechat/kit/rc-knowledge.mjs`, step 5 of `rc-sync.sh`). The
-server's CLI has no command for an MCP server, so the sync works through the server's API:
+**An admin registers the server on the stack's RecursicaChat 2.0 server, for the agents the
+`recursicachat` caller lists. The agent sync prints each step** (`circlechat/kit/rc-knowledge.mjs`,
+step 5 of `rc-sync.sh`). The kit signs in to RecursicaChat as no one, so no script adds the MCP
+server or grants it, as no script adds an agent.
 
-1. **The check** reads the server's database, read-only, and changes nothing. A sync that finds the
-   server registered with the current key and granted to the listed agents signs in to nothing.
-2. **The change,** only when the check finds a difference: the sync makes a 10-minute session for
-   the `builder` account with the server's CLI, as root. With that session, the sync adds the MCP
-   server `recursica-knowledge` (stored as `recursica_knowledge`), transport HTTP, with the
-   `AUTHORIZATION` secret `Bearer <key>`, and grants the server to the listed agents and to nothing
-   else. Then the sync ends the account's sessions. The key and the session never reach an argument,
-   a file or an output line.
-3. **A new key or a new address registers the server again:** the sync removes the old server and
-   adds a new one. The server keeps a secret the sync can't read, so the kit records the key's
-   SHA-256 and the server's id in `/var/lib/recursica-knowledge/rc-registered.json`.
+1. **The sync reads the server's database,** as root, read-only, and changes nothing. A server
+   registered at the right address, with an `AUTHORIZATION` secret, and granted to the listed agents
+   alone needs no step.
+2. **Otherwise the sync prints each step an admin takes in Settings → MCP servers:** add the MCP
+   server `recursica-knowledge` (stored as `recursica_knowledge`), transport HTTP, at the knowledge
+   server's address, with the `AUTHORIZATION` secret `Bearer ` and the key in
+   `/var/lib/recursica-knowledge/recursicachat.key`, which only root reads; then grant it to the
+   listed agents and to no chat or workspace. A server at another address, or with no
+   `AUTHORIZATION` secret, is removed and added again. A server that can't list its tools gets a
+   Refresh. The steps name the key's file, never the key.
+3. **An agent not on the server yet waits.** The sync names it, and the admin grants the server to
+   the agent once the agent is added.
 
-The builder account must be a builder, never an owner or an admin, and must not be deactivated
-while a change waits. `rc-sync.sh --check` reports what would change.
+A step left is no failure: the next sync prints it again. The kit can't read the secret an admin
+entered, so it can't tell an old key from the current one. After a new key, the admin replaces the
+`AUTHORIZATION` secret. `rc-sync.sh --check` prints the same steps.
+
+Earlier kits signed in as the caller's `builder` account to register the server, and kept a record
+in `/var/lib/recursica-knowledge/rc-registered.json`. Nothing reads the record now, and a server
+those kits registered needs no new step.
 
 **An admin allows the tools.** The server adds a new MCP server's tools switched off, and takes a
-tool's rule only from an admin. After each new registration, the sync prints each tool whose rule is
-not Allow. An admin sets each one to **Allow** in **Settings → MCP servers → recursica_knowledge**.
-Every tool only reads the skills.
+tool's rule only from an admin. The sync prints each tool whose rule is not Allow. An admin sets
+each one to **Allow** in **Settings → MCP servers → recursica_knowledge**. Every tool only reads the
+skills.
 
 ## RecursicaChat 2.0
 
@@ -2128,8 +2138,10 @@ the computer that runs the server. The check is the harness's: nothing of it run
    one short line with no transcript in it. Nothing may follow the reply, and the agent may call no
    tool but `attach_files` in the chat during the check.
 
-**The check signs in as its own account, a member or a builder.** Set `RC_CHECK_EMAIL` to the
-account. The server's CLI, run as root, gives the account a session of at most an hour and prints
+**The check signs in as its own account, a member.** Set `RC_CHECK_EMAIL` to the account. Before
+the session, root reads the account's role from the server's database (`kit/rc-member.mjs`), and
+the check stops for a builder, an admin or an owner: the kit signs in as no account that can set up
+agents. The server's CLI, run as root, gives the account a session of at most an hour and prints
 only the token. The wrapper pipes the token straight into the check: no argument, environment
 variable, file or output holds it. The check sends it as a Bearer header, never a cookie. On every
 way out, a failure or Ctrl-C included, the wrapper ends every session of the account with the CLI's
@@ -2174,8 +2186,14 @@ sync sets five settings, the agent's starters and a model key for each agent wit
   `[placeholders]` in square brackets opens a fill-in dialog, one field per placeholder, instead of
   sending. A server too old to keep starters prints none in `cli.ts agent-get`: the sync then sets the
   other settings and notes that the starters wait for a newer RecursicaChat.
-- **The sync never adds an agent.** Add the agent in RecursicaChat first, with the agent's handle
-  from site.json. Until then, the sync fails for that agent, and the other agents still sync.
+- **The sync never adds an agent.** Only an admin adds an agent, on the server's Add an agent form,
+  with the agent's handle from site.json. For an agent that isn't on the server yet, the sync prints
+  what the admin enters (`rc-sync.mjs form`): the name and handle, the engine, the model with its
+  provider and models, the sandbox, how much it does on its own, and the monthly budget, which is on
+  the agent's page. The sync then skips the agent with no provider, key or setting, and the other
+  agents still sync. A skipped agent is no failure. Once the agent is on the server, the next sync
+  gives it its own provider and gateway key, marks it managed, and sets its five settings and
+  starters.
 - **No account is needed.** Earlier kits signed in as a builder account made for the sync. The sync
   no longer uses `recursicachat.account`, and says so while site.json still names the account: remove
   the line, and remove the account in RecursicaChat.
@@ -2496,10 +2514,7 @@ sudo OWNER=$(id -un) SITE="$HOME/tenants/acme/stack/site.json" RC_CHECK_EMAIL=ag
 - **The gateway keys go to the stack's own gateway.** `GW_STATE`, the gateway's state folder, is the caller's `GW_STATE` when set, then `$CC_DIR/gateway-state` when the caller sets `CC_DIR`, and otherwise the `gateway-state` folder beside the stack's site.json. It is never the cluster's own stack's folder by default. A stack whose gateway state is somewhere else, such as one whose files the owner doesn't own, passes `GW_STATE`. The gateway's address comes from the stack's `site.gateway_local_port`, as for the first server.
 - **`install.sh` takes the same `GW_STATE`.** It copies the gateway listener's key, `rc-tasks.key`, from that folder, and from `$CC_DIR/gateway-state` when the caller doesn't set it, as before. For a stack whose gateway state is somewhere else, run `sudo GW_STATE=<the folder> SITE=<the stack's site.json> circlechat/recursicachat/install.sh`.
 - **The skills step uses the named server's own Colima VM**, at `/opt/recursicachat-acme/home/.colima/rc/docker.sock`.
-- **The kit adds no agent to a named server, and signs in to it as no one.** Only an admin adds an agent, on the server's Add an agent form. For an agent in site.json that isn't on the server yet, `rc-sync.sh` prints what the admin enters, then skips the agent with no provider, key or setting. The lines name the agent's name and handle, the engine, the model with its provider and models, the sandbox, how much it does on its own, and the monthly budget, which is on the agent's page. A skipped agent is no failure. Once the agent is on the server, the next sync gives it its own provider and gateway key, marks it managed, and sets its five settings and starters.
-- **An admin sets up the knowledge MCP server too.** The sync never signs in as the knowledge block's `builder`. With a `recursicachat` caller in the stack's `knowledge` block, it reads the server's database as root and prints each step an admin takes in Settings > MCP servers. The admin adds the server at that block's port, with the key in the file the step names, and grants it to the caller's agents alone. The kit can't see a key an admin entered, so after a new key the admin replaces the server's AUTHORIZATION secret.
-- **Sessions are for member accounts only.** `rc-session.sh` and `rc-check-agent.sh` read the account's role from the server's database as root (`kit/rc-member.mjs`). They make no session for a builder, an admin or an owner. `rc-service.sh` still makes a program's service account and token through the server's CLI, for agents already on the server.
-- **The first server keeps its behavior in this change.** Its sync still registers the knowledge server with the builder's session, and fails for an agent missing on the server. A later change brings the same rule to every server.
+- **The kit adds no agent to a named server, and signs in to it as no one,** as on every server. For an agent not on the server yet, `rc-sync.sh` prints what an admin enters on the server's Add an agent form, and skips the agent ("Agents on RecursicaChat 2.0"). The knowledge step prints an admin's steps in Settings > MCP servers ("The server on RecursicaChat"). `rc-session.sh` and `rc-check-agent.sh` make sessions for member accounts only. `rc-service.sh` still makes a program's service account and token through the server's CLI, for agents already on the server.
 - **The vault key is the server's own.** The config check refuses a `recursicachat.vault_key_file` in the first server's folders. Use one such as `/etc/recursicachat-acme/master.key`.
 - **The agent check runs as root too,** from a member account, so no process of the owner's account holds its session. It prints the agent's replies to whoever runs it. On a sealed stack, run it only where the stack's data may be shown.
 
@@ -2650,8 +2665,10 @@ After a new token, change its date in site.json through the stacks repo. After a
 
 **A program that uses the RecursicaChat 2.0 server's API from outside gets a member session from
 `circlechat/rc-session.sh`, never a password or an admin account.** The server has no API token for a
-program. Its root-only CLI makes a session for a member account, at most 60 minutes long, and
-refuses one for an owner or an admin. List each program in site.json:
+program. Its root-only CLI makes a session for an account, at most 60 minutes long, and refuses one
+for an owner or an admin. The job makes one for a member account only: root reads the account's role
+from the server's database first (`kit/rc-member.mjs`), and a builder gets no session. List each
+program in site.json:
 
 ```json
 "recursicachat": {
