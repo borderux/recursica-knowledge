@@ -18,13 +18,14 @@ const line = (name) => {
   return m[0];
 };
 
-test("both files in /etc/recursicachat are checked and installed as root:_recursicachat 440", () => {
-  for (const f of ["gateway.key", "task-settings.json"]) {
+test("each file in /etc/recursicachat is checked and installed as root:_recursicachat 440", () => {
+  for (const f of ["gateway.key", "task-settings.json", "work-roles.json"]) {
     const esc = f.replace(".", "\\.");
     assert.match(install, new RegExp(`if current "\\$OUT/${esc}" "\\$ETC/${esc}" root:_recursicachat:440; then`), f);
     assert.match(install, new RegExp(`install -m 440 -o root -g _recursicachat "\\$OUT/${esc}" "\\$ETC/${esc}"`), f);
   }
   assert.match(install, /task-settings\.json, the task settings the server offers +root:_recursicachat 440$/m, "the header comment matches");
+  assert.match(install, /work-roles\.json, the work roles from site\.json's +root:_recursicachat 440$/m, "the header comment matches");
 });
 
 test("current(): the text, owner, group and mode must all match", { skip: process.platform !== "darwin" && "stat -f is macOS's form" }, () => {

@@ -89,6 +89,58 @@ test("run.sh gives the server its task settings and its gateway listener, on 127
   assert.doesNotMatch(run, /CIRCLECHAT_GATEWAY_KEY=/, "the key itself is never in the environment");
 });
 
+// The contract between the kit and the server: the work-roles file's exact shape.
+test("work-roles.json holds recursicachat.work_roles exactly as the server reads it, and run.sh names the file", () => {
+  const work_roles = { roles: ["Role A", "Role B", "Role C"], new_people: ["Role A"] };
+  const files = render({ recursicachat: { ...SITE.recursicachat, work_roles } }, DIRS);
+  assert.equal(files["work-roles.json"], JSON.stringify({ roles: ["Role A", "Role B", "Role C"], newPeople: ["Role A"] }, null, 2) + "\n");
+  assert.match(files["run.sh"], /^WORK_ROLES=on$/m);
+  assert.match(files["run.sh"], /^WORK_ROLES_FILE=\/etc\/recursicachat\/work-roles\.json$/m);
+  assert.match(files["run.sh"], /^\[ "\$WORK_ROLES" = off \] \|\| export CIRCLECHAT_WORK_ROLES_FILE="\$WORK_ROLES_FILE"$/m);
+  // new_people left out: no role for a new account.
+  const none = render({ recursicachat: { ...SITE.recursicachat, work_roles: { roles: ["Role A"] } } }, DIRS);
+  assert.deepEqual(JSON.parse(none["work-roles.json"]), { roles: ["Role A"], newPeople: [] });
+});
+
+test("with no recursicachat.work_roles, no work-roles.json and the work roles off in run.sh", () => {
+  const files = render(SITE, DIRS);
+  assert.equal(files["work-roles.json"], undefined);
+  assert.match(files["run.sh"], /^WORK_ROLES=off$/m);
+  // The roles are off in a run.sh that reads WORK_ROLES=off: the export line is the only one.
+  assert.equal(files["run.sh"].match(/CIRCLECHAT_WORK_ROLES_FILE/g).length, 1);
+});
+
+test("a bad recursicachat.work_roles stops the render, so the server never gets a file it turns off", () => {
+  const bad = [
+    ["roles", { roles: [] }],
+    ["roles", { roles: Array.from({ length: 33 }, (_, i) => `Role ${i}`) }],
+    ["roles[0]", { roles: ["x".repeat(41)] }],
+    ["repeats", { roles: ["Role A", "role a"] }],
+    ["new_people[0]", { roles: ["Role A"], new_people: ["Role B"] }],
+    ["is not a setting", { roles: ["Role A"], newPeople: ["Role A"] }],
+    ["must be an object", ["Role A"]],
+  ];
+  for (const [why, work_roles] of bad) {
+    assert.throws(() => render({ recursicachat: { ...SITE.recursicachat, work_roles } }, DIRS), (e) => e.message.includes(why), `${why}: ${JSON.stringify(work_roles)}`);
+  }
+});
+
+test("run.sh starts the server with the work roles off when it can't read the file, and says so", () => {
+  const run = render({ recursicachat: { ...SITE.recursicachat, work_roles: { roles: ["Role A"] } } }, DIRS)["run.sh"];
+  assert.match(run, /\[\[ "\$WORK_ROLES" =~ \^\(on\|off\)\$ \]\] \|\| fail "WORK_ROLES must be on or off"/);
+  assert.match(run, /can't read \$WORK_ROLES_FILE, so the work roles are off; run the kit's recursicachat\/install\.sh" >&2\n  WORK_ROLES=off$/m);
+  assert.match(run, /\[ ! -L "\$WORK_ROLES_FILE" \]/, "never through a link");
+});
+
+test("install.sh installs work-roles.json only for the server's account, and removes it when site.json has no block", () => {
+  const install = readFileSync(join(here, "install.sh"), "utf8");
+  assert.match(install, /install -m 440 -o root -g _recursicachat "\$OUT\/work-roles\.json" "\$ETC\/work-roles\.json"/);
+  assert.doesNotMatch(install, /install -m 644 [^\n]*work-roles\.json/, "only the server's account reads the work roles");
+  assert.match(install, /^elif \[ -e "\$OUT\/work-roles\.json" \]; then$/m);
+  assert.match(install, /^  rm -f "\$ETC\/work-roles\.json"$/m);
+  assert.match(install, /"\$OUT\/work-roles\.json" \|\| fail "work-roles\.json is not valid JSON"/);
+});
+
 test("install.sh copies the gateway's key into the server's key file only from a plain file with a key's shape", () => {
   const install = readFileSync(join(here, "install.sh"), "utf8");
   assert.match(install, /GW_KEY_SRC="\$CC_DIR\/gateway-state\/rc-tasks\.key"/);

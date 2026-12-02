@@ -27,6 +27,9 @@
 #                             makes in $CC_DIR/gateway-state/rc-tasks.key. Until that
 #                             copy exists, the script says so and installs neither
 #                             file, and the server runs with no task settings.
+#                             work-roles.json, the work roles from site.json's         root:_recursicachat 440
+#                             recursicachat.work_roles (kit/render.mjs workRoles).
+#                             With no block, an installed copy is removed.
 #   /opt/recursicachat/home/  .colima/_lima/_config/override.yaml, from                 _recursicachat 600
 #                             lima-override.yaml: the ports the server's Colima VM
 #                             forwards to the Mac. The server's account writes it.
@@ -34,7 +37,8 @@
 # group or mode differs from the list above, so a wrong mode is put right. A changed backup or restore-test job is loaded
 # again at once. A changed server or Colima job is not restarted: the script prints the command,
 # so the restart happens when you choose. A changed script takes effect at its next start.
-# A changed task-settings.json or gateway.key takes effect at the server's next start, as run.sh does.
+# A changed task-settings.json, gateway.key or work-roles.json takes effect at the server's next start,
+# as run.sh does.
 # It never touches the data, the vault key, the Google secret or the restic password.
 set -euo pipefail
 umask 022
@@ -72,6 +76,7 @@ for f in "$OUT"/*.plist; do plutil -lint -s "$f" || fail "$(basename "$f") is no
 for f in "$OUT"/*.sh; do bash -n "$f" || fail "$(basename "$f") is not valid bash"; done
 for f in "$OUT"/*.mjs; do "$NODE" --check "$f" || fail "$(basename "$f") is not valid JavaScript"; done
 "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/task-settings.json" || fail "task-settings.json is not valid JSON"
+[ ! -e "$OUT/work-roles.json" ] || "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/work-roles.json" || fail "work-roles.json is not valid JSON"
 
 mkdir -p "$BIN" && chown root:wheel "$BIN" && chmod 755 "$BIN"
 mkdir -p /var/log/recursicachat && chown root:wheel /var/log/recursicachat && chmod 700 /var/log/recursicachat
@@ -115,6 +120,23 @@ else
     install -m 440 -o root -g _recursicachat "$OUT/task-settings.json" "$ETC/task-settings.json"
     echo "task-settings.json installed. The server reads it at its next start."
   fi
+fi
+
+# The work roles (run.sh), only when site.json sets them. Only the server's account reads them, as it
+# reads the task settings. With no block, run.sh starts the server with the roles off, and an
+# installed copy is removed, so the folder matches site.json.
+if [ ! -d "$ETC" ] || [ -L "$ETC" ]; then
+  [ ! -e "$OUT/work-roles.json" ] || echo "No $ETC folder yet: work-roles.json is not installed, and the server starts with the work roles off. Set up the server's keys first, then run this script again."
+elif [ -e "$OUT/work-roles.json" ]; then
+  if current "$OUT/work-roles.json" "$ETC/work-roles.json" root:_recursicachat:440; then
+    echo "work-roles.json is unchanged"
+  else
+    install -m 440 -o root -g _recursicachat "$OUT/work-roles.json" "$ETC/work-roles.json"
+    echo "work-roles.json installed. The server reads it at its next start."
+  fi
+elif [ -e "$ETC/work-roles.json" ] || [ -L "$ETC/work-roles.json" ]; then
+  rm -f "$ETC/work-roles.json"
+  echo "work-roles.json removed: site.json sets no work roles. The server turns them off at its next start."
 fi
 
 # The ports the server's Colima VM forwards to the Mac (lima-override.yaml): 127.0.0.1 only, and never

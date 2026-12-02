@@ -64,6 +64,7 @@ export const KEPT = [
   "user_handles",
   "user_photos",
   "user_verified_domains", // the domain Google verified at a person's sign-in, never the address: goes with the person
+  "user_work_roles", // the work roles an admin gave a person, such as Designer: goes with the person
   "agents",
   "managed_agents",
   "agent_starters", // the suggestions an empty chat with an agent shows: settings, set by rc-sync

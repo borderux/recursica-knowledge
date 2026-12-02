@@ -771,6 +771,23 @@ test("a person's verified domain is kept, like the person", () => {
   db.close();
 });
 
+// The server keeps each person's work roles, such as Designer, in a table of its own, one row per
+// person and role. The rows belong to the person, not to the work, so a clear keeps them.
+test("a person's work roles are kept, like the person", () => {
+  assert.ok(KEPT.includes("user_work_roles"), "user_work_roles is kept");
+  assert.ok(!WORK.some(([t]) => t === "user_work_roles"), "user_work_roles is not work");
+  assert.deepEqual(unlistedTables(["users", "user_work_roles"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  db.exec("CREATE TABLE user_work_roles (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, role TEXT NOT NULL, PRIMARY KEY (user_id, role));");
+  db.exec("INSERT INTO user_work_roles SELECT id, 'Designer' FROM users LIMIT 1;");
+  db.exec("INSERT INTO user_work_roles SELECT id, 'Researcher' FROM users LIMIT 1;");
+  assert.deepEqual(refusals(db), []);
+  clear(db);
+  assert.equal(count(db, "user_work_roles"), 2, "the work roles stay");
+  assert.equal(count(db, "users"), 2, "the person stays");
+  db.close();
+});
+
 test("schemaTables: each table the server's code creates, without a migration's passing name", () => {
   const code = [
     "CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY);",
