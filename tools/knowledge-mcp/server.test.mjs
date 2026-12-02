@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { family, declarationsFor, readSkill, served, TOOLS, callTool, toolList, componentSkill, AGENT_PROMPTS, HARNESS_PROMPTS, EXPORT_FILE } from './server.mjs'
+import { family, declarationsFor, readSkill, served, TOOLS, callTool, toolList, componentSkill, AGENT_PROMPTS, HARNESS_PROMPTS, EXPORT_FILE, errorText } from './server.mjs'
 import { loadTerms, termHits, namesHits } from '../../scripts/check-agent-method-terms.mjs'
 
 const SERVER = fileURLToPath(new URL('./server.mjs', import.meta.url))
@@ -601,4 +601,11 @@ test('the service listens on the loopback address only', async () => {
     s.stop()
     fs.rmSync(ex.dir, { recursive: true, force: true })
   }
+})
+
+test('KNOWLEDGE_MCP_LOG=counts keeps an error\'s own text out of the log', () => {
+  const err = new TypeError('no skill matches "a lookup that quotes client material"')
+  assert.equal(errorText(err, { KNOWLEDGE_MCP_LOG: 'counts' }), '(TypeError; its text is left out)')
+  assert.doesNotMatch(errorText(err, { KNOWLEDGE_MCP_LOG: 'counts' }), /lookup|client/)
+  assert.match(errorText(err, {}), /a lookup that quotes client material/, 'without the setting the log keeps the text, as before')
 })

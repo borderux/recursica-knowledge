@@ -1693,6 +1693,43 @@ commit. The tools are in `tools/knowledge-mcp/README.md`.
 Without a `knowledge` block, the setup removes the service. The accounts, the exports and the key
 files stay.
 
+### A second server, for a stack of its own
+
+**`knowledge.instance` gives a stack a knowledge MCP server of its own,** on the same control
+computer. A stack with `site.tenant` needs one, and so does a sealed stack (`site.sealed`): their
+callers never share the cluster's server.
+
+```json
+"knowledge": { "instance": "acme", "port": 4012, "callers": [ ... ] }
+```
+
+- **`instance`:** 2 to 16 lowercase letters and digits, starting with a letter. The second server
+  has its own account, `_knowledgemcp_<instance>` on a Mac and `knowledge-mcp-<instance>` on Linux,
+  its own keys folder, `/var/lib/recursica-knowledge-<instance>`, its own service,
+  `knowledge-mcp-<instance>`, and its own port. A key file in that folder is refused.
+- **The same exports:** the second server serves `/opt/recursica-knowledge/current`, read-only,
+  and the export account and the hourly export are the ones described below.
+- **No `recursicachat` caller yet:** the agent sync reads the first server's key, so the render
+  refuses that caller on a second server.
+- **On a sealed stack, the log keeps no error text.** The service runs with
+  `KNOWLEDGE_MCP_LOG=counts`, and a failed call logs the error's kind only, since an error's text
+  can quote a lookup. Each call's line names the caller, the tool, the commit and the time, as on
+  every server, and never a lookup's words.
+
+Run `circlechat/knowledge-mcp.sh` with `SITE` set to the stack's site.json, as the owner. A stack
+whose site.json is root's alone, such as one an installer wrote with mode 600, sets up its second
+server as root instead, with nothing run as the owner:
+
+```sh
+sudo SITE=/opt/acme-environment/site.json KIT_NODE=/opt/node/v24.22.3/bin/node /opt/recursica-kit/current/circlechat/knowledge-mcp.sh
+```
+
+As root, the script sets up a second server only, and refuses a block with no `instance`. It reads
+only what no other account can change: the site.json, its folder, `KIT_NODE` and every file in the
+kit's `circlechat` folder must be root's, with no write for the group or others. It never makes
+the first export, which reads the kit's repo as the owner. Until the first server's hourly export
+has made one, it stops and says so.
+
 **To rotate one caller's key,** run `circlechat/knowledge-mcp.sh --rotate <caller>` as the owner. The
 old key stops working at once. A new `recursicachat` key also registers the server again on
 RecursicaChat, so an admin sets the tools' rules again (below).

@@ -24,7 +24,8 @@
 // No key is ever printed, logged or put in an argument. A failure for one caller says why and goes
 // on to the next; the script then exits 1.
 //
-// KNOWLEDGE_STATE_DIR and KNOWLEDGE_ROOT_OWNER are for the tests.
+// KNOWLEDGE_STATE_DIR is the keys folder: knowledge-mcp.sh sets it for a second server
+// (knowledge.instance). KNOWLEDGE_ROOT_OWNER is for the tests.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

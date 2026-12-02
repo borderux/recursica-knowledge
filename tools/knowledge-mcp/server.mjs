@@ -97,6 +97,11 @@ function logf(...parts) {
   process.stderr.write(`[${SERVER_NAME}] ${parts.join(' ')}\n`)
 }
 
+// KNOWLEDGE_MCP_LOG=counts (a sealed stack's server, circlechat/knowledge-mcp.sh): an error's own text
+// stays out of the log, since it can quote a caller's lookup. The log keeps the tool, the caller,
+// the commit, ok or error, and the time.
+export const errorText = (err, env = process.env) => (env.KNOWLEDGE_MCP_LOG === 'counts' ? `(${err?.name ?? 'Error'}; its text is left out)` : err?.stack || err?.message || String(err))
+
 export { TOOLS }
 
 // ---------------------------------------------------------------- one commit per call
@@ -873,7 +878,7 @@ export async function callTool(name, args, { mode = 'stdio', knowledgeRoot = ROO
     const structuredContent = { ...result, commit }
     return { content: [{ type: 'text', text: `${JSON.stringify(structuredContent, null, 2)}\n\n${commitLine(commit)}` }], structuredContent }
   } catch (err) {
-    logf(`tool ${name} failed:`, err.message)
+    logf(`tool ${name} failed:`, process.env.KNOWLEDGE_MCP_LOG === 'counts' ? errorText(err) : err.message)
     return { content: [{ type: 'text', text: `ERROR: ${err.message}\n\n${commitLine(commit)}` }], structuredContent: { error: err.message, commit }, isError: true }
   }
 }
@@ -1035,7 +1040,7 @@ export function createService({ keys, port }) {
         if (!answers.length) return send(202)
         send(200, Array.isArray(body) ? answers : answers[0])
       } catch (err) {
-        logf('handler crashed:', err.stack || err.message)
+        logf('handler crashed:', errorText(err))
         send(500, { jsonrpc: '2.0', id: null, error: { code: -32603, message: 'internal error' } })
       }
     })
@@ -1125,7 +1130,7 @@ function startStdio() {
     handleMessage(msg)
       .then((answer) => answer && send(answer))
       .catch((err) => {
-        logf('handler crashed:', err.stack || err.message)
+        logf('handler crashed:', errorText(err))
         send({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: `internal error: ${err.message}` } })
       })
   })

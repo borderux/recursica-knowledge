@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { knowledgeAccounts, knowledgeCallers, knowledgeErrors, main } from "./knowledge.mjs";
+import { knowledgeAccounts, knowledgeCallers, knowledgeErrors, knowledgeInstance, main } from "./knowledge.mjs";
 import { render, validate } from "./render.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
@@ -75,10 +75,12 @@ test("the recursicachat caller needs the server, the agents on it, and a builder
   assert.match(errs, /account is not a setting of the recursicachat caller/);
 });
 
-test("the block belongs to the cluster's own stack", () => {
+test("without an instance, the block belongs to the cluster's own stack", () => {
   const s = withKnowledge();
   s.site.tenant = "acme";
-  assert.match(knowledgeErrors(s).join("\n"), /cluster's own stack only/);
+  assert.match(knowledgeErrors(s).join("\n"), /knowledge needs knowledge\.instance on a stack with site\.tenant/);
+  s.knowledge.instance = "acme";
+  assert.deepEqual(knowledgeErrors(s), []);
   assert.match(knowledgeErrors({ knowledge: [] }).join("\n"), /must be an object/);
   assert.match(knowledgeErrors({ knowledge: { port: 4011, callers: [], extra: 1 } }).join("\n"), /knowledge\.extra is not a setting/);
 });
@@ -92,7 +94,7 @@ test("the CLI gives setup and the key step their lines, and refuses a broken blo
   fs.writeFileSync(file, JSON.stringify(s));
   let o = out();
   assert.equal(main(["settings", file], { out: o.fn, platform: "darwin" }), 0);
-  assert.equal(o.text, "4011\n_knowledgemcp\n_knowledgeexport\n");
+  assert.equal(o.text, "4011\n_knowledgemcp\n_knowledgeexport\n/var/lib/recursica-knowledge\nknowledge-mcp\n\n");
   assert.deepEqual(knowledgeAccounts("linux"), { server: "knowledge-mcp", exporter: "knowledge-export" });
   o = out();
   main(["callers", file], { out: o.fn });
@@ -109,4 +111,42 @@ test("the CLI gives setup and the key step their lines, and refuses a broken blo
   assert.equal(main(["callers", file], { out: o.fn, log: (t) => logs.push(t) }), 2);
   assert.match(logs.join("\n"), /knowledge\.port must be a port number/);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("a second server: its own account, keys folder and service; the same exports; no error text on a sealed stack", () => {
+  const s = withKnowledge();
+  assert.deepEqual(knowledgeInstance(s, "darwin"), { name: "", server: "_knowledgemcp", exporter: "_knowledgeexport", state: "/var/lib/recursica-knowledge", unit: "knowledge-mcp", log: "" });
+  s.site.tenant = "acme";
+  s.knowledge.instance = "acme";
+  assert.deepEqual(knowledgeInstance(s, "darwin"), { name: "acme", server: "_knowledgemcp_acme", exporter: "_knowledgeexport", state: "/var/lib/recursica-knowledge-acme", unit: "knowledge-mcp-acme", log: "" });
+  assert.equal(knowledgeInstance(s, "linux").server, "knowledge-mcp-acme");
+  s.site.sealed = true;
+  assert.equal(knowledgeInstance(s, "darwin").log, "counts");
+  for (const bad of ["A", "a", "acme-b", "1acme", 7]) assert.match(knowledgeErrors({ ...s, knowledge: { ...s.knowledge, instance: bad } }).join("\n"), /knowledge\.instance must be 2 to 16/, String(bad));
+  const sealed = withKnowledge();
+  sealed.site.sealed = true;
+  assert.match(knowledgeErrors(sealed).join("\n"), /knowledge needs knowledge\.instance on a sealed stack/);
+  // A key file inside the instance's own keys folder is refused, as inside the first server's.
+  const inside = { ...s, knowledge: { ...s.knowledge, callers: [{ name: "example-harness", account: "_example", file: "/var/lib/recursica-knowledge-acme/x.key" }] } };
+  assert.match(knowledgeErrors(inside).join("\n"), /must be outside the knowledge server's folders/);
+  const rc = { ...s, recursicachat: {}, knowledge: { ...s.knowledge, callers: [{ name: "recursicachat", agents: ["designer"], builder: "agent-setup@example.com" }] } };
+  assert.match(knowledgeErrors(rc).join("\n"), /a second server \(knowledge\.instance\) has no recursicachat caller yet/);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "knowledge-site-"));
+  const file = path.join(dir, "site.json");
+  fs.writeFileSync(file, JSON.stringify(s));
+  const o = out();
+  assert.equal(main(["settings", file], { out: o.fn, platform: "darwin" }), 0);
+  assert.equal(o.text, "4011\n_knowledgemcp_acme\n_knowledgeexport\n/var/lib/recursica-knowledge-acme\nknowledge-mcp-acme\ncounts\n");
+});
+
+test("knowledge-mcp.sh as root: a second server only, from files no other account can change, and no first export", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const script = readFileSync(fileURLToPath(new URL("../knowledge-mcp.sh", import.meta.url)), "utf8");
+  assert.match(script, /\[ -n "\$\{SITE_GIVEN:-\}" \] && \[ -n "\$KIT_NODE" \] \|\| \{ echo "As root, knowledge-mcp\.sh sets up a second server only/, "root needs SITE and KIT_NODE given");
+  assert.match(script, /for p in "\$SITE" "\$\(dirname "\$SITE"\)" "\$KIT_NODE"; do\n    roots_alone "\$p" \|\|/, "each read path is root's alone");
+  assert.match(script, /bad="\$\(find "\$HERE" ! -type l \\\( ! -user 0 -o -perm -g\+w -o -perm -o\+w \\\) -print/, "the kit is root's alone");
+  assert.match(script, /if \[ -n "\$AS_ROOT" \] && \{ \[ -z "\$\{STATE:-\}" \] \|\| \[ "\$STATE" = \/var\/lib\/recursica-knowledge \]; \}; then/, "never the first server's, nor its removal");
+  assert.match(script, /if \[ ! -e "\$EXPORTS\/current" \] && \[ -n "\$AS_ROOT" \]; then\n[^\n]*\n  exit 1\nelif/, "root makes no first export");
 });
