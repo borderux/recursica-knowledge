@@ -413,9 +413,11 @@ fi
 # setup going: an agent not yet added on the server fails the sync until the agent is added.
 # A server named by recursicachat.instance is synced as root only (kit/rc-server.sh).
 if [ -n "$(site_get recursicachat.instance)" ]; then
-  sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" KIT_NODE="$(command -v node)" "$HERE/rc-sync.sh" ||
-    echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
-  install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$(command -v node) $HERE/rc-sync.sh" "$CC_DIR" root hourly
+  if root_kit_ready; then
+    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-sync.sh ||
+      echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
+    install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-sync.sh" "$CC_DIR" root hourly
+  else echo "$ROOT_KIT_HELD rc-sync$SUFFIX"; fi
 elif [ -n "$(site_get recursicachat)" ]; then
   CC_DIR="$CC_DIR" SITE="$SITE" "$HERE/rc-sync.sh" || echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
   if root_kit_ready; then install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-sync.sh" "$CC_DIR" root hourly
