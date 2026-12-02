@@ -1848,6 +1848,7 @@ The `recursicachat` block in site.json:
 | `google_client_id`      | none                      | The Google client ID for sign-in. The secret stays in its own file                                                                |
 | `google_domain`         | none                      | The domain whose accounts sign in with Google                                                                                     |
 | `agent_direct_messages` | `true`                    | `false` turns direct messages to agents off, `CIRCLECHAT_AGENT_DIRECT_MESSAGES=off`: people talk to an agent in a channel with it |
+| `work_roles`            | none                      | The work roles people can hold, and the roles each new account gets; see "Work roles on RecursicaChat 2.0"                        |
 
 **The vault key reaches the CLI only through root.** The CLI opens the server's database, which
 needs the vault key. With `vault_key_file`, root reads the file and hands the key to the CLI in
@@ -1897,6 +1898,35 @@ sudo rc-deploy                             # a server with the listener; it star
 
 With the server already at the latest commit, restart it instead: `sudo launchctl kickstart -k system/io.recursica.recursicachat`.
 
+### Work roles on RecursicaChat 2.0
+
+**A work role names the work a person does, such as Designer or Researcher.** An admin gives each person any number of work roles on the server's People page. A program that asks a question on a task can name the roles that may answer it, and the server then takes an answer only from a person who holds one of the roles. A work role is apart from an account's access role (owner, admin, builder or member), which a work role never changes.
+
+**site.json's `recursicachat.work_roles` lists the roles.** For example:
+
+```json
+"work_roles": {
+  "roles": ["Designer", "Researcher", "Engineer"],
+  "new_people": ["Designer"]
+}
+```
+
+- **`roles`:** the work roles people can hold, 1 to 32 names. Each name has 1 to 40 characters, with no space at either end. No two names are the same in any mix of upper and lower case.
+- **`new_people`:** the roles each new account gets when the account is made. Each one is in `roles`, spelled the same way. Left out, a new account gets no role.
+- **No block:** the server shows no roles, and a question takes no roles.
+- **The config check holds the server's own rules.** `kit/render.mjs` checks the block (`workRolesErrors`), and `recursicachat/render.mjs` refuses to render with a bad one. The server turns the roles off when its file breaks a rule, so the check stops the mistake before the file reaches the server.
+- **The server reads the roles from `/etc/recursicachat/work-roles.json`,** `root:_recursicachat`, mode 440. `recursicachat/install.sh` writes the file from site.json (`workRoles` in `kit/render.mjs`) as `{ "roles": [...], "newPeople": [...] }`. With no block, `install.sh` removes an installed copy.
+- **`run.sh` names the file to the server only when site.json sets the block** (`CIRCLECHAT_WORK_ROLES_FILE`). When `run.sh` can't read the file, the server starts with the roles off, and the server's log says why.
+- **A role taken out of `roles` stays on each person who held the role, unused.** The server shows the role nowhere and counts the role for no question. Put the role back in `roles` and each person holds the role again.
+- **`sudo rc-clear` keeps each person's work roles** (`user_work_roles`), as it keeps the person.
+
+**To change the roles,** change site.json, then:
+
+```bash
+sudo circlechat/recursicachat/install.sh   # work-roles.json and run.sh
+sudo launchctl kickstart -k system/io.recursica.recursicachat
+```
+
 ### The RecursicaChat 2.0 server's service, backup and restore test
 
 **`circlechat/recursicachat/` holds the server's own scripts and launchd jobs, for the control Mac.**
@@ -1917,7 +1947,7 @@ This is the start of phase 5: the kit installs the server that rc-sync.sh alread
 
 **Install them from root's kit checkout, with `sudo circlechat/recursicachat/install.sh`.**
 `render.mjs` fills each template from site.json (`recursicachat.public_url`, `google_client_id`,
-`google_domain`, `node` and `services`) and from the installing account (its home folder, this kit and `$CC_DIR`). The
+`google_domain`, `node`, `services` and `work_roles`) and from the installing account (its home folder, this kit and `$CC_DIR`). The
 installer then copies only the files that changed. It loads a changed backup or restore-test job at
 once. It never restarts the server or its VM: it prints the command for that. It never touches the
 data, the vault key, the Google secret or the restic password.
@@ -1982,9 +2012,9 @@ summary line, with the counts of what stays and the path of the copy. Each step'
   `HERMES_HISTORY`. Its settings (`config.yaml`, `.env`, `SOUL.md`), skills, the curator's copies,
   memories, plugins and Hermes's runtime files (`state/`, the gateway's files) stay, in
   `HERMES_KEPT`. An entry on neither list stays too, with a note in the log.
-- **What stays:** people and their profiles, agents and the rest of their folders (an engine's
-  settings), the vault, apps and access, service accounts, triggers, the tool log and the cost
-  totals. `rc-clear.mjs` lists every table. No table is dropped.
+- **What stays:** people with their profiles and work roles, agents and the rest of their folders
+  (an engine's settings), the vault, apps and access, service accounts, triggers, the tool log and
+  the cost totals. `rc-clear.mjs` lists every table. No table is dropped.
 
 1. **Check, before anything changes.** `rc-clear` refuses when a trigger, a bridge or a chat grant
    points at a chat, because each would then point at a deleted chat. It also refuses when the

@@ -31,6 +31,11 @@ PDF_IMAGE=circlechat/pdftext:latest
 TASK_SETTINGS_FILE=/etc/recursicachat/task-settings.json
 GATEWAY_KEY_FILE=/etc/recursicachat/gateway.key
 GATEWAY_PORT=@GATEWAY_PORT@
+# Work roles, on or off (site.json recursicachat.work_roles): the roles an admin gives people on the
+# People page, and the roles each new account gets, from the file install.sh writes. Off, the server
+# shows no roles.
+WORK_ROLES=@WORK_ROLES@
+WORK_ROLES_FILE=/etc/recursicachat/work-roles.json
 HOME_DIR=/opt/recursicachat/home
 # The server's own Colima VM's Docker socket, never the default VM's.
 SOCK="$HOME_DIR/.colima/recursicachat/docker.sock"
@@ -54,6 +59,7 @@ cd /
 [ -r "$KEY_FILE" ] || fail "can't read $KEY_FILE"
 [ "$(stat -f %Lp "$KEY_FILE")" = 400 ] || fail "$KEY_FILE must be mode 400"
 [[ "$AGENT_DMS" =~ ^(on|off)$ ]] || fail "AGENT_DMS must be on or off"
+[[ "$WORK_ROLES" =~ ^(on|off)$ ]] || fail "WORK_ROLES must be on or off"
 [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || fail "GOOGLE_CLIENT_ID isn't a Google client ID"
 [ -f "$GOOGLE_SECRET_FILE" ] && [ ! -L "$GOOGLE_SECRET_FILE" ] && [ -r "$GOOGLE_SECRET_FILE" ] || fail "can't read $GOOGLE_SECRET_FILE"
 [ "$(stat -f %Su:%Sg:%Lp "$GOOGLE_SECRET_FILE")" = root:_recursicachat:440 ] || fail "$GOOGLE_SECRET_FILE must be root:_recursicachat, mode 440"
@@ -65,6 +71,13 @@ if [ -e "$GATEWAY_KEY_FILE" ]; then
   [ -f "$TASK_SETTINGS_FILE" ] && [ ! -L "$TASK_SETTINGS_FILE" ] && [ -r "$TASK_SETTINGS_FILE" ] || fail "can't read $TASK_SETTINGS_FILE; run the kit's recursicachat/install.sh"
   [[ "$GATEWAY_PORT" =~ ^[0-9]{4,5}$ ]] || fail "GATEWAY_PORT isn't a port"
   task_settings=1
+fi
+
+# The work roles are not needed to start: with no file to read, the server starts with them off, and
+# says why in its log.
+if [ "$WORK_ROLES" = on ] && ! { [ -f "$WORK_ROLES_FILE" ] && [ ! -L "$WORK_ROLES_FILE" ] && [ -r "$WORK_ROLES_FILE" ]; }; then
+  echo "run.sh: can't read $WORK_ROLES_FILE, so the work roles are off; run the kit's recursicachat/install.sh" >&2
+  WORK_ROLES=off
 fi
 
 # Wait up to 3 minutes for its Colima VM's Docker, such as right after boot.
@@ -132,4 +145,6 @@ if [ -n "$task_settings" ]; then
   export CIRCLECHAT_TASK_SETTINGS_FILE="$TASK_SETTINGS_FILE"
   export CIRCLECHAT_GATEWAY_PORT="$GATEWAY_PORT" CIRCLECHAT_GATEWAY_HOST=127.0.0.1 CIRCLECHAT_GATEWAY_KEY_FILE="$GATEWAY_KEY_FILE"
 fi
+# The work roles, only when site.json sets them. The server turns them off when the file is wrong.
+[ "$WORK_ROLES" = off ] || export CIRCLECHAT_WORK_ROLES_FILE="$WORK_ROLES_FILE"
 exec "$NODE" server/src/index.ts

@@ -6,6 +6,8 @@
 //   PUBLIC_URL        site.json recursicachat.public_url         run.sh
 //   AGENT_DMS         site.json recursicachat.agent_direct_messages: run.sh
 //                     on (true, or left out) or off (false)
+//   WORK_ROLES        site.json recursicachat.work_roles: run.sh
+//                     on (set) or off (left out)
 //   OWNER_HOME        the owner's home folder                     backup.sh, restore-test.sh, stack-*.sh
 //   KIT               the kit's circlechat folder                 backup.sh, restore-test.sh, stack-*.sh
 //   CC_DIR            the stack's folder                          backup.sh, restore-test.sh, stack-*.sh
@@ -19,13 +21,16 @@
 // (CIRCLECHAT_TASK_SETTINGS_FILE): the kit's "Model use" setting and the stall, from site.json's
 // site.cloud_models.stall_minutes (kit/render.mjs taskSettings).
 //
+// With recursicachat.work_roles, it also writes work-roles.json, the work roles an admin gives people
+// and the roles each new account gets (CIRCLECHAT_WORK_ROLES_FILE, kit/render.mjs workRoles).
+//
 // Every value is checked against a strict shape, because it lands in a root script.
 //
 //   node render.mjs --site <site.json> --out <dir> --owner-home <dir> --kit <dir> --cc-dir <dir> --ws <dir>
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RC_GATEWAY_LISTENER_PORT, rcServiceErrors, taskSettings } from "../kit/render.mjs";
+import { RC_GATEWAY_LISTENER_PORT, rcServiceErrors, taskSettings, workRoles, workRolesErrors } from "../kit/render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -64,6 +69,7 @@ const SHAPES = {
   CC_DIR: [PATH, "the stack's folder must be an absolute path"],
   WS: [PATH, "the agents' workspace must be an absolute path"],
   AGENT_DMS: [/^(on|off)$/, "recursicachat.agent_direct_messages must be true or false"],
+  WORK_ROLES: [/^(on|off)$/, "recursicachat.work_roles must be an object or left out"],
   BUILD_NODE: [PATH, "recursicachat.node must be the owner's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy builds the server with it"],
 };
 
@@ -96,6 +102,8 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     PUBLIC_URL: typeof rc.public_url === "string" ? rc.public_url.replace(/\/+$/, "") : rc.public_url,
     // direct messages to agents: off only for false; anything but a boolean fails the shape
     AGENT_DMS: rc.agent_direct_messages === undefined || rc.agent_direct_messages === true ? "on" : rc.agent_direct_messages === false ? "off" : "",
+    // the work roles: on when site.json sets the block, whose shape the check below holds
+    WORK_ROLES: rc.work_roles === undefined ? "off" : "on",
     OWNER_HOME: ownerHome,
     KIT: kit,
     CC_DIR: ccDir,
@@ -111,6 +119,8 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
   const p = programs(site);
   v.PROGRAMS = p.value;
   errs.push(...p.errs);
+  // The work roles land in work-roles.json, which the server turns off whole when a value is wrong.
+  errs.push(...workRolesErrors(rc));
   return { values: v, errs };
 }
 
@@ -130,6 +140,8 @@ export function render(site, dirs) {
   for (const name of TEMPLATES) files[name] = fill(readFileSync(join(here, name), "utf8"), v);
   for (const [name, from] of Object.entries(COPIED)) files[name] = readFileSync(from, "utf8");
   files["task-settings.json"] = JSON.stringify(taskSettings(site), null, 2) + "\n";
+  const roles = workRoles(site);
+  if (roles) files["work-roles.json"] = JSON.stringify(roles, null, 2) + "\n";
   return files;
 }
 

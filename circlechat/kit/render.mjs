@@ -253,6 +253,55 @@ export const stallMinutes = (site = {}) => site.site?.cloud_models?.stall_minute
 export function taskSettings(site = {}) {
   return { settings: [structuredClone(MODEL_USE_SETTING)], stall_minutes: stallMinutes(site) };
 }
+// Work roles on the RecursicaChat 2.0 server, such as Designer or Researcher: an admin gives each
+// person any number of them on the People page, and a service's question can name the roles that
+// may answer it. They are apart from an account's access role (owner, admin, builder or member).
+// site.json's recursicachat.work_roles lists them: roles, and new_people, the roles each new account
+// gets. The kit writes them to the server's work-roles file (workRoles, which recursicachat/install.sh
+// installs as /etc/recursicachat/work-roles.json, CIRCLECHAT_WORK_ROLES_FILE). With no block, the
+// server shows no roles. The checks are the server's own: the server turns the roles off on a bad file.
+export const WORK_ROLES_MAX = 32;
+export const WORK_ROLE_MAX_LENGTH = 40;
+export function workRolesErrors(rc = {}) {
+  const w = rc.work_roles;
+  if (w === undefined) return [];
+  const at = "recursicachat.work_roles";
+  if (!isPlainObject(w)) return [`${at} must be an object: roles, the work roles people can hold, and new_people, the roles each new account gets`];
+  const errs = [];
+  for (const k of Object.keys(w)) if (!["roles", "new_people"].includes(k)) errs.push(`${at}.${k} is not a setting: roles and new_people`);
+  if (!Array.isArray(w.roles) || w.roles.length < 1 || w.roles.length > WORK_ROLES_MAX) {
+    errs.push(`${at}.roles must list 1 to ${WORK_ROLES_MAX} work roles, such as ["Designer", "Researcher"]`);
+    return errs;
+  }
+  const seen = new Map();
+  w.roles.forEach((r, i) => {
+    if (typeof r !== "string" || r.length < 1 || r.length > WORK_ROLE_MAX_LENGTH || r.trim() !== r || /[\u0000-\u001f\u007f]/.test(r)) {
+      return void errs.push(`${at}.roles[${i}] must be a role's name of 1 to ${WORK_ROLE_MAX_LENGTH} characters, with no space at either end, such as "Designer"`);
+    }
+    const key = r.toLowerCase();
+    if (seen.has(key)) errs.push(`${at}.roles[${i}] ${JSON.stringify(r)} repeats roles[${seen.get(key)}]: list each role once, in any case`);
+    else seen.set(key, i);
+  });
+  if (w.new_people !== undefined) {
+    if (!Array.isArray(w.new_people)) errs.push(`${at}.new_people must list roles from roles, such as ["Designer"], or be left out for none`);
+    else {
+      const given = new Set();
+      w.new_people.forEach((r, i) => {
+        if (typeof r !== "string" || !w.roles.includes(r)) errs.push(`${at}.new_people[${i}] ${JSON.stringify(r)} is not in roles: each role a new account gets is one of roles, spelled the same way`);
+        else if (given.has(r)) errs.push(`${at}.new_people[${i}] ${JSON.stringify(r)} is listed twice`);
+        else given.add(r);
+      });
+    }
+  }
+  return errs;
+}
+// The work-roles file's text, exactly as the server reads it, or null with no block: run.sh then
+// starts the server with the roles off.
+export function workRoles(site = {}) {
+  const w = site.recursicachat?.work_roles;
+  if (w === undefined) return null;
+  return { roles: [...w.roles], newPeople: [...(w.new_people ?? [])] };
+}
 // The gateway's side: the server's gateway listener, on the Mac's 127.0.0.1, as the gateway's
 // container reaches it (host.docker.internal, as LiteLLM reaches the Mac's Ollama), the key file in
 // the gateway's state folder, the stall, and each agent's gateway name and handle on the server.
@@ -858,6 +907,7 @@ export function recursicachatErrors(site = {}) {
   if (synced.length && site.site?.gateway_local_port === undefined) errs.push("recursicachat needs site.gateway_local_port: the server reaches each agent's gateway handle there");
   errs.push(...rcSessionErrors(rc));
   errs.push(...rcServiceErrors(rc, site));
+  errs.push(...workRolesErrors(rc));
   for (const [h, a] of synced) {
     const s = a.recursicachat;
     const at = `agents.${h}.recursicachat`;
