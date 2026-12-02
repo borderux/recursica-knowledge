@@ -2075,6 +2075,8 @@ One Mac can run a second server beside the first, for a stack whose data must st
 - `url` and `gateway_listener_port` are the server's own ports, on 127.0.0.1. Neither may be 3100 or 3101, the first server's ports, and the two must differ.
 - `app` and `data` may be left out. If set, they must be the named server's folders.
 
+A client or demo stack (one with `site.tenant`) may have a RecursicaChat 2.0 server only if it names its own this way, since the first server serves the cluster's own stack. Such a stack may then set `site.gateway_local_port`, the port on the Mac's 127.0.0.1 where its server reaches its own gateway. Pick a port no other stack's gateway uses.
+
 Every name then carries the instance. For `acme`, those names are:
 
 | What                        | The first server                        | The `acme` server                                 |

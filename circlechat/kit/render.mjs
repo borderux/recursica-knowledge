@@ -676,14 +676,15 @@ export function placeStack(site) {
 
 // site.gateway_local_port: the gateway's agents' port (4000), published on 127.0.0.1 of the control
 // computer for a RecursicaChat 2.0 server that runs on the computer itself, outside Docker. The port
-// takes only an agent's gateway key, as port 4000 does for the agents. Only the cluster's own stack
-// sets the port: the RecursicaChat 2.0 server serves only the cluster's own stack.
+// takes only an agent's gateway key, as port 4000 does for the agents. Only a stack with a server of
+// its own sets the port: the cluster's own stack, which the first server serves, or a client or demo
+// stack whose recursicachat block names a server of its own (recursicachat.instance).
 export function gatewayLocalPortErrors(site = {}) {
   const t = site.site ?? {};
   const p = t.gateway_local_port;
   if (p === undefined) return [];
   if (!(Number.isInteger(p) && p >= 1024 && p <= 65535)) return ["site.gateway_local_port must be a port number from 1024 to 65535"];
-  if (t.tenant !== undefined) return ["site.gateway_local_port is for the cluster's own stack only. The RecursicaChat 2.0 server serves only the cluster's own stack"];
+  if (t.tenant !== undefined && site.recursicachat?.instance === undefined) return ["site.gateway_local_port is for the cluster's own stack only, or for a client or demo stack whose recursicachat block names a server of its own (recursicachat.instance)"];
   const gw = t.gateway_port ?? 4000;
   const used = [
     ["site.port", t.port ?? 8080],
@@ -941,7 +942,8 @@ export function recursicachatErrors(site = {}) {
     return errs;
   }
   if (!rc || typeof rc !== "object" || Array.isArray(rc)) return ["recursicachat must be an object"];
-  if (site.site?.tenant !== undefined) errs.push("recursicachat is for the cluster's own stack only");
+  // The first server serves the cluster's own stack; a client or demo stack names a server of its own.
+  if (site.site?.tenant !== undefined && rc.instance === undefined) errs.push("recursicachat without recursicachat.instance is for the cluster's own stack only: a client or demo stack names a server of its own");
   if (rc.url !== undefined && !/^https?:\/\/[^\s/]+\/?$/.test(String(rc.url))) errs.push("recursicachat.url must be the server's address, such as http://127.0.0.1:3100");
   for (const k of ["app", "data", "vault_key_file", "node"]) {
     if (rc[k] !== undefined && (typeof rc[k] !== "string" || !/^\/\S+$/.test(rc[k]))) errs.push(`recursicachat.${k} must be an absolute path`);

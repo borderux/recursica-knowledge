@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, render, stackName, validate, warnings } from "./render.mjs";
+import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, gatewayLocalPortErrors, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, recursicachatErrors, render, stackName, validate, warnings } from "./render.mjs";
 import { repoOf } from "./kev-data.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
@@ -896,6 +896,16 @@ test("site.gateway_local_port is refused when it is not a port, clashes with ano
   assert.match(errs({ gateway_local_port: modelPort }), /model server/);
   assert.match(errs({ gateway_local_port: 7500 }, (s) => { s.nodes[0].jobs.port = 7500; }), /is already node \S+'s job runner/);
   assert.match(errs({ gateway_local_port: 4002, tenant: "acme", kind: "demo" }), /for the cluster's own stack only/);
+});
+
+test("a client or demo stack may have a RecursicaChat 2.0 server and site.gateway_local_port only when it names the server", () => {
+  const named = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  const tenant = (rc) => ({ site: { tenant: "acme", kind: "demo", gateway_local_port: 4002 }, ...(rc ? { recursicachat: rc } : {}) });
+  assert.deepEqual(gatewayLocalPortErrors(tenant(named)), []);
+  assert.deepEqual(recursicachatErrors(tenant(named)).filter((e) => /cluster's own stack/.test(e)), []);
+  assert.match(gatewayLocalPortErrors(tenant()).join("\n"), /for the cluster's own stack only/);
+  assert.match(gatewayLocalPortErrors(tenant({ url: "http://127.0.0.1:3100" })).join("\n"), /for the cluster's own stack only/);
+  assert.match(recursicachatErrors(tenant({ url: "http://127.0.0.1:3100" })).join("\n"), /without recursicachat\.instance is for the cluster's own stack only/);
 });
 
 test("site.stack_name names the cluster's own stack, \"cluster\" by default; a client stack takes site.tenant", () => {
