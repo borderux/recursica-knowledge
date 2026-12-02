@@ -733,6 +733,10 @@ export function rcInstance(rc = {}) {
     account: name ? `_recursicachat_${name}` : "_recursicachat",
     label: `io.recursica.recursicachat${suffix}`,
     profile: `recursicachat${suffix}`,
+    // The server account's home, which holds its Colima VM, and the Docker socket of that VM: the
+    // skills step of circlechat/rc-sync.sh runs its containers there.
+    home: `${base}/home`,
+    socket: `${base}/home/.colima/recursicachat${suffix}/docker.sock`,
     url: rc?.url ?? RC_DEFAULTS.url,
     app: name ? `${base}/app` : RC_DEFAULTS.app,
     data: name ? `${base}/data` : RC_DEFAULTS.data,
@@ -756,6 +760,9 @@ function rcInstanceErrors(rc) {
   else if (glp === RC_GATEWAY_LISTENER_PORT) errs.push(`recursicachat.instance: recursicachat.gateway_listener_port ${glp} is the first server's port`);
   else if (typeof rc.url === "string" && /:[0-9]+/.test(rc.url) && glp === rcPort(rc)) errs.push("recursicachat.instance: the gateway listener needs a port of its own, not the server's");
   for (const k of ["app", "data"]) if (rc[k] !== undefined && rc[k] !== rcInstance(rc)[k]) errs.push(`recursicachat.${k} must be ${rcInstance(rc)[k]} for the server named ${rc.instance}, or left out`);
+  // The first server's vault key would open the first server's secrets, never this server's.
+  const first = rcInstance({});
+  if (typeof rc.vault_key_file === "string" && [first.base, first.etc].some((d) => rc.vault_key_file.startsWith(`${d}/`))) errs.push(`recursicachat.vault_key_file is in the first server's folders. The server named ${rc.instance} keeps its vault key in ${rcInstance(rc).etc}/ or its data folder`);
   return errs;
 }
 // recursicachat.sessions: a program outside the server that uses the server's API as a member account

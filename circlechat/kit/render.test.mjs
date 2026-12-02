@@ -1148,3 +1148,17 @@ test("recursicachat.instance: no name keeps today's names; a name puts itself in
   assert.match(errs({ ...named, app: "/opt/recursicachat/app" }).join("\n"), /recursicachat\.app must be \/opt\/recursicachat-acme\/app for the server named acme/);
   assert.deepEqual(errs({ ...named, app: "/opt/recursicachat-acme/app", data: "/opt/recursicachat-acme/data" }), []);
 });
+
+test("recursicachat.instance: the server account's home and Docker socket, and a vault key of its own", async () => {
+  const { rcInstance, recursicachatErrors } = await import("./render.mjs");
+  const first = rcInstance({});
+  assert.equal(first.home, "/opt/recursicachat/home");
+  assert.equal(first.socket, "/opt/recursicachat/home/.colima/recursicachat/docker.sock", "the socket rc-sync.sh named before");
+  const named = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  assert.equal(rcInstance(named).home, "/opt/recursicachat-acme/home");
+  assert.equal(rcInstance(named).socket, "/opt/recursicachat-acme/home/.colima/recursicachat-acme/docker.sock");
+  const vault = (rc) => recursicachatErrors({ recursicachat: rc }).filter((e) => /vault_key_file/.test(e));
+  for (const f of ["/etc/recursicachat/master.key", "/opt/recursicachat/data/master.key"]) assert.match(vault({ ...named, vault_key_file: f }).join("\n"), /in the first server's folders\. The server named acme keeps its vault key in \/etc\/recursicachat-acme\//, f);
+  assert.deepEqual(vault({ ...named, vault_key_file: "/etc/recursicachat-acme/master.key" }), []);
+  assert.deepEqual(vault({ vault_key_file: "/etc/recursicachat/master.key" }), [], "the first server keeps its own");
+});

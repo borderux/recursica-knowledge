@@ -2108,6 +2108,24 @@ Every name then carries the instance. For `acme`, those names are:
 
 The install makes neither the account nor the folder. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. `install.sh` renders with the first server's Node, which only root can change.
 
+**The agents, services and sessions of a named server.** `rc-sync.sh`, `rc-service.sh`, `rc-session.sh` and `rc-check-agent.sh` take the stack's site.json in `SITE`. They read the server's names from it: its folders, its Colima VM's Docker socket, its address and its own knowledge record (`kit/rc-server.sh`). For a named server, each script runs as root only. It reads site.json and the kit's files as `OWNER`, and nothing else as the owner. So the owner's account never touches the server's data, its keys, or its agents' and programs' gateway keys. A named server may belong to a sealed stack whose data the owner must never read. Run as the owner, each script stops and prints the command to run instead.
+
+```sh
+sudo OWNER=$(id -un) SITE="$HOME/tenants/acme/stack/site.json" circlechat/rc-sync.sh
+sudo OWNER=$(id -un) SITE="$HOME/tenants/acme/stack/site.json" circlechat/rc-service.sh
+sudo OWNER=$(id -un) SITE="$HOME/tenants/acme/stack/site.json" circlechat/rc-session.sh --once
+sudo OWNER=$(id -un) SITE="$HOME/tenants/acme/stack/site.json" RC_CHECK_EMAIL=agent-check@example.com circlechat/rc-check-agent.sh <handle>
+```
+
+- **`setup-host.sh` runs them the same way.** For the stack, it runs the sync with sudo, installs the hourly sync and the session job as root, and sets up the services, each with the stack's own `CC_DIR` and `SITE`.
+- **The gateway keys go to the stack's own gateway.** `GW_STATE`, the gateway's state folder, is the caller's `GW_STATE` when set, then `$CC_DIR/gateway-state` when the caller sets `CC_DIR`, and otherwise the `gateway-state` folder beside the stack's site.json. It is never the cluster's own stack's folder by default. A stack whose gateway state is somewhere else, such as one whose files the owner doesn't own, passes `GW_STATE`. The gateway's address comes from the stack's `site.gateway_local_port`, as for the first server.
+- **The skills step uses the named server's own Colima VM**, at `/opt/recursicachat-acme/home/.colima/recursicachat-acme/docker.sock`.
+- **The knowledge MCP server is the stack's own.** With a `recursicachat` caller in the stack's `knowledge` block, the sync registers the server at that block's port. It keeps its record of what it registered in `/var/lib/recursica-knowledge/rc-registered-acme.json`, apart from the first server's.
+- **The vault key is the server's own.** The config check refuses a `recursicachat.vault_key_file` in the first server's folders. Use one such as `/etc/recursicachat-acme/master.key`.
+- **The agent check runs as root too,** so no process of the owner's account holds its session. It prints the agent's replies to whoever runs it. On a sealed stack, run it only where the stack's data may be shown.
+
+Without `instance`, each script runs as before: as the owner or as root, with the first server's names and `$CC_DIR/gateway-state`. `rc-check-agent.sh` without `SITE` takes `RC_URL`, `RC_APP` and `RC_DATA` from the environment, or their defaults, as before.
+
 ### The stack's own files: site.json and the workspace
 
 **`stack-backup.sh` backs up the stack's `site.json` and the agents' shared workspace each night.**

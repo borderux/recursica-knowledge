@@ -24,6 +24,7 @@
 // an agent missing on the server is a failure, and the other agents still sync.
 //
 //   node rc-sync.mjs settings <site.json>        the wrapper's settings, one per line
+//   node rc-sync.mjs server <site.json>          the server's own names, one per line (serverSettings)
 //   node rc-sync.mjs agents <site.json>          for the key step: handle, gateway handle, provider,
 //                                                model and routes, tab-separated, one agent per line
 //   node rc-sync.mjs want <site.json> <handle> [--no-starters]
@@ -37,6 +38,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { rcInstance, rcAgents, rcHandle, rcProvider, recursicachatErrors, svcHandle, svcKeyFile } from "./render.mjs";
+import { KNOWLEDGE_STATE, RC_KEY_FILE } from "./knowledge.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // The server's CLI refuses longer instructions (MAX_INSTRUCTIONS in the server's managed.ts).
@@ -56,6 +58,19 @@ export function wrapperSettings(site) {
   if (rc === undefined) return ["", "", "", "", "", ""];
   const port = site.site?.gateway_local_port;
   return [rc.app ?? rcInstance(rc).app, rc.data ?? rcInstance(rc).data, rc.vault_key_file ?? "", rc.node ?? "", port ? `http://127.0.0.1:${port}/v1` : "", rc.account !== undefined ? "account" : ""].map(String);
+}
+
+// The server's own names, for the wrappers, one per line (kit/render.mjs rcInstance): the instance's
+// name, empty for the first server; the server account's home and its Colima VM's Docker socket, for
+// rc-sync.sh's skills step; the server's address, for rc-check-agent.sh; and the knowledge MCP
+// server's key for RecursicaChat and the record of what the sync registered on this server, for
+// rc-sync.sh's knowledge step. Each server keeps a record of its own: rc-registered.json for the
+// first, rc-registered-<instance>.json for a named one. Empty lines without a recursicachat block.
+export function serverSettings(site) {
+  const rc = site.recursicachat;
+  if (rc === undefined) return ["", "", "", "", "", ""];
+  const i = rcInstance(rc);
+  return [i.name, i.home, i.socket, i.url, RC_KEY_FILE, `${KNOWLEDGE_STATE}/rc-registered${i.suffix}.json`];
 }
 
 // Each member session circlechat/rc-session.sh keeps fresh: the email, the account and the file.
@@ -153,6 +168,10 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
       out(wrapperSettings(readSite(file)).join("\n") + "\n");
       return 0;
     }
+    if (cmd === "server") {
+      out(serverSettings(readSite(file)).join("\n") + "\n");
+      return 0;
+    }
     if (cmd === "sessions") {
       for (const row of rcSessions(readSite(file))) out(row.join("\t") + "\n");
       return 0;
@@ -182,7 +201,7 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
       for (const w of warnings(await readAll(stdin))) out(w + "\n");
       return 0;
     }
-    throw new SetupError("usage: rc-sync.mjs settings <site.json> | sessions <site.json> | services <site.json> | agents <site.json> | want <site.json> <handle> [--no-starters] | warn <site.json> < models");
+    throw new SetupError("usage: rc-sync.mjs settings <site.json> | server <site.json> | sessions <site.json> | services <site.json> | agents <site.json> | want <site.json> <handle> [--no-starters] | warn <site.json> < models");
   } catch (e) {
     log(e instanceof SetupError ? e.message : `The sync stopped: ${e.message}`);
     return 2;

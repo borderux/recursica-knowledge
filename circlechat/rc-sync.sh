@@ -37,6 +37,13 @@
 #
 # As root (the hourly job), the script runs only the server's CLI and the key step as root. The read
 # of site.json and the kit's files run as OWNER, the account that owns the stacks.
+#
+# A second server on the same Mac, named by recursicachat.instance in its stack's site.json, gets
+# its own folders, Docker socket and knowledge record (kit/rc-server.sh). Its sync runs as root
+# only, so the owner's account never holds an answer of its CLI:
+#   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-sync.sh
+# Its gateway keys go to GW_STATE when the caller sets it, else to $CC_DIR/gateway-state when the
+# caller sets CC_DIR, else to the gateway-state folder beside its site.json.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CHECK=""
@@ -45,6 +52,9 @@ CHECK=""
 # person moved it (kit/stack-paths.sh).
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/kit/stack-paths.sh"
+# What the caller set, for rc_gateway_state (kit/rc-server.sh).
+# shellcheck disable=SC2034
+GW_STATE_GIVEN="${GW_STATE:-}" CC_DIR_GIVEN="${CC_DIR:-}"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
 GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 SITE="${SITE:-$CC_DIR/site.json}"
@@ -69,6 +79,13 @@ RC_APP="" RC_DATA="" RC_VAULT_KEY_FILE="" RC_NODE="" GW_URL="" OLD_ACCOUNT=""
 RC_NODE="${RC_NODE:-$KIT_NODE}"
 export RC_APP RC_DATA RC_VAULT_KEY_FILE RC_NODE
 [ -z "$OLD_ACCOUNT" ] || echo "note: recursicachat.account is no longer used. Remove it from site.json, and remove the account in RecursicaChat."
+# The server's own names (kit/rc-server.sh): a named server's sync runs as root only.
+SERVER="$(kit server "$SITE")" || { echo "$SERVER"; exit 2; }
+# shellcheck source=circlechat/kit/rc-server.sh
+. "$HERE/kit/rc-server.sh"
+rc_server_names "$SERVER"
+rc_named_needs_root rc-sync.sh "sudo OWNER=\$(id -un) SITE=$SITE $HERE/rc-sync.sh"
+rc_gateway_state
 
 # The server's CLI needs Node 24 or newer, outside the server's folder: the server's own Node is the
 # server account's alone.
@@ -144,7 +161,9 @@ done 3<<<"$AGENTS"
 # network: one reads the agent's skills folder, read-only, and one removes the folders rc-skills.mjs
 # names. Each folder is ./<names>/ inside the skills folder, which rc-skills.mjs checks.
 HERMES_IMAGE=circlechat/engine-hermes:latest
-dk() { as_root env HOME=/opt/recursicachat/home DOCKER_HOST=unix:///opt/recursicachat/home/.colima/recursicachat/docker.sock /opt/homebrew/bin/docker "$@"; }
+# The server's own Colima VM: /opt/recursicachat/home/.colima/recursicachat/docker.sock for the first
+# server, and the named server's own for a named one (kit/render.mjs rcInstance).
+dk() { as_root env HOME="$RC_HOME" DOCKER_HOST="unix://$RC_SOCK" /opt/homebrew/bin/docker "$@"; }
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out
@@ -180,7 +199,9 @@ knowledge_step() {
   line="$(as_owner "$KIT_NODE" "$HERE/kit/knowledge.mjs" recursicachat "$SITE")" || { echo "knowledge: FAILED: $line"; FAILED=1; return; }
   [ -n "$line" ] || return 0
   IFS=$'\t' read -r url builder agents api <<<"$line"
-  local key=/var/lib/recursica-knowledge/recursicachat.key record=/var/lib/recursica-knowledge/rc-registered.json
+  # The knowledge server's key for RecursicaChat, and this server's own record (kit/rc-sync.mjs
+  # serverSettings): /var/lib/recursica-knowledge/rc-registered.json for the first server.
+  local key="$RC_KNOWLEDGE_KEY" record="$RC_KNOWLEDGE_RECORD"
   # The check reads the database only, as root, and never signs in.
   out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" check "$RC_DATA/circlechat.db" "$url" "$agents" "$key" "$record" </dev/null)" && code=0 || code=$?
   printf '%s\n' "$out"

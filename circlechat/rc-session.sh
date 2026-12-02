@@ -16,6 +16,9 @@
 #     never half of one.
 #   - A failure keeps the old file, says why, and the job tries again after RC_SESSION_RETRY
 #     seconds (60). The old session lasts at most 60 minutes.
+# A second server on the same Mac, named by recursicachat.instance in its stack's site.json, runs
+# this as root only (kit/rc-server.sh), with the stack's own site.json:
+#   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-session.sh --once
 # RC_SESSION_ROOT_OWNER is for the tests: the account a folder must belong to (root).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -49,6 +52,12 @@ RC_APP="" RC_DATA="" RC_VAULT_KEY_FILE="" RC_NODE=""
 [ -n "$RC_APP" ] || { echo "site.json has no recursicachat block: no sessions to make."; exit 0; }
 RC_NODE="${RC_NODE:-$KIT_NODE}"
 export RC_APP RC_DATA RC_VAULT_KEY_FILE RC_NODE
+# The server's own names (kit/rc-server.sh): a named server's sessions are made as root only.
+SERVER="$(kit server "$SITE")" || { echo "$SERVER"; exit 2; }
+# shellcheck source=circlechat/kit/rc-server.sh
+. "$HERE/kit/rc-server.sh"
+rc_server_names "$SERVER"
+rc_named_needs_root rc-session.sh "sudo OWNER=\$(id -un) SITE=$SITE $HERE/rc-session.sh"
 SESSIONS="$(kit sessions "$SITE")" || { echo "$SESSIONS"; exit 2; }
 [ -n "$SESSIONS" ] || { echo "site.json lists no recursicachat.sessions: no sessions to make."; exit 0; }
 . "$HERE/kit/rc-cli.sh"

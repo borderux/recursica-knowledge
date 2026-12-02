@@ -282,7 +282,7 @@ test("main: a bad handle, bad settings or no token is a setup error (2), and the
 
 // rc-check-agent.sh with stand-ins: sudo runs the command it is given; the server's CLI prints a
 // token for `session` and records `end-sessions`; the check's Node records what reached it.
-function wrapper({ checkExit = 0, sessionFails = false } = {}) {
+function wrapper({ checkExit = 0, sessionFails = false, site = null, extraEnv = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-check-"));
   const log = path.join(dir, "calls.log");
   const bin = path.join(dir, "bin");
@@ -292,7 +292,14 @@ function wrapper({ checkExit = 0, sessionFails = false } = {}) {
   // The server's CLI: argv is <cli.ts> <command> <email> [...].
   script("server-node", `echo "cli $2 $3 $4 $5 data=$CIRCLECHAT_DATA" >> "${log}"; if [ "$2" = session ]; then ${sessionFails ? "exit 2" : "echo tok_from_cli_0123456789"}; fi; exit 0`);
   script("check-node", `t="$(cat)"; echo "check $2 url=$RC_URL stdin=$t args=$*" >> "${log}"; exit ${checkExit}`);
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, RC_CHECK_EMAIL: "agent-check@example.com", RC_NODE: path.join(bin, "server-node"), CHECK_NODE: path.join(bin, "check-node"), RC_APP: path.join(dir, "srv", "app"), RC_DATA: path.join(dir, "srv", "data") };
+  // With a site.json, the server's folders and address come from it, and only the CLI's Node from here.
+  let env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, RC_CHECK_EMAIL: "agent-check@example.com", RC_NODE: path.join(bin, "server-node"), CHECK_NODE: path.join(bin, "check-node"), RC_APP: path.join(dir, "srv", "app"), RC_DATA: path.join(dir, "srv", "data") };
+  if (site) {
+    const siteFile = path.join(dir, "site.json");
+    fs.writeFileSync(siteFile, JSON.stringify(site));
+    env = { ...env, SITE: siteFile, KIT_NODE: process.execPath, RC_APP: undefined, RC_DATA: undefined, RC_URL: undefined };
+  }
+  env = { ...env, ...extraEnv };
   const r = spawnSync("bash", [path.join(here, "../rc-check-agent.sh"), HANDLE], { env, encoding: "utf8" });
   return { r, calls: fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "" };
 }
@@ -323,4 +330,23 @@ test("rc-check-agent.sh refuses a Node inside the server's folder, and needs the
   const none = spawnSync("bash", [path.join(here, "../rc-check-agent.sh"), HANDLE], { env: { ...process.env, RC_CHECK_EMAIL: "" }, encoding: "utf8" });
   assert.notEqual(none.status, 0);
   assert.match(none.stderr, /RC_CHECK_EMAIL/);
+});
+
+test("rc-check-agent.sh with SITE: the server's address and folders from site.json; a named server is checked as root only", () => {
+  const first = wrapper({ site: { site: { public_host: "chat.example.ts.net" }, recursicachat: {} } });
+  assert.equal(first.r.status, 0, first.r.stdout + first.r.stderr);
+  assert.match(first.calls, /^cli session agent-check@example\.com --minutes 60 data=\/opt\/recursicachat\/data$/m, "the first server's folders, as before");
+  assert.match(first.calls, /^check standin url=http:\/\/127\.0\.0\.1:3100 /m);
+
+  const acme = { site: { public_host: "chat.example.ts.net", tenant: "acme" }, recursicachat: { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 } };
+  const owner = wrapper({ site: acme });
+  assert.equal(owner.r.status, 2, owner.r.stdout + owner.r.stderr);
+  assert.match(owner.r.stdout, /rc-check-agent\.sh: the RecursicaChat 2\.0 server named acme keeps a stack's data that the owner's account never reads, so this runs as root only\. Run: sudo OWNER=\$\(id -un\) SITE=\S+site\.json RC_CHECK_EMAIL=agent-check@example\.com \S+rc-check-agent\.sh standin/);
+  assert.equal(owner.calls, "", "no session is made");
+
+  const asRoot = wrapper({ site: acme, extraEnv: { RC_ROOT_UID: String(process.getuid()) } });
+  assert.equal(asRoot.r.status, 0, asRoot.r.stdout + asRoot.r.stderr);
+  assert.match(asRoot.calls, /^cli session agent-check@example\.com --minutes 60 data=\/opt\/recursicachat-acme\/data$/m, "the named server's own data folder");
+  assert.match(asRoot.calls, /^check standin url=http:\/\/127\.0\.0\.1:3200 stdin=tok_from_cli_0123456789 /m, "the named server's own address");
+  assert.match(asRoot.calls, /cli end-sessions agent-check@example\.com/);
 });

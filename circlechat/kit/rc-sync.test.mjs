@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
-import { MAX_INSTRUCTIONS, MAX_STARTERS, main, rootAgents, startersIn, wanted, warnings, wrapperSettings } from "./rc-sync.mjs";
+import { MAX_INSTRUCTIONS, MAX_STARTERS, main, rootAgents, serverSettings, startersIn, wanted, warnings, wrapperSettings } from "./rc-sync.mjs";
 import { recursicachatErrors, validate } from "./render.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -138,7 +138,9 @@ test("site.json: the recursicachat block and each agent's settings are checked, 
 // whether the agent is managed, and the settings agent-set received. The key step's stand-in issues
 // NEW_KEY. Every CLI call is recorded, with what reached its stdin.
 const NEW_KEY = "ccg_" + "ab".repeat(24);
-function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, args = [], liveRun = false } = {}) {
+// A second server, named acme, for a client stack (recursicachat.instance).
+const NAMED = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, args = [], liveRun = false, named = false, asRoot = false, extraEnv = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-"));
   const log = path.join(dir, "calls.log");
   const bin = path.join(dir, "bin");
@@ -162,7 +164,7 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
   ].join("\n"));
   script("kit-node", [
     `case "$(basename "$1") $2" in`,
-    `  "rc-gateway-key.mjs hash") echo "gwkey hash $4" >> "${log}"; ${recorded ? `echo ${recorded}` : "true"} ;;`,
+    `  "rc-gateway-key.mjs hash") echo "gwkey hash $4 state=$3" >> "${log}"; ${recorded ? `echo ${recorded}` : "true"} ;;`,
     `  "rc-gateway-key.mjs issue") echo "gwkey issue $4 $5 $6 $7" >> "${log}"; ${issueFails ? `echo "rc-standin's new key failed the check, and is revoked" >&2; exit 1` : `echo ${NEW_KEY}`} ;;`,
     `  *) exec "${process.execPath}" "$@" ;;`,
     `esac`,
@@ -171,7 +173,10 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
   // wrapper uses Loki, whose instructions the real kit builds.
   const key = path.join(dir, "vault.key");
   fs.writeFileSync(key, "vault-key-standin\n");
-  const s = site({ recursicachat: { app: path.join(dir, "srv", "app"), data: path.join(dir, "srv", "data"), node: path.join(bin, "server-node"), ...(keyFile ? { vault_key_file: key } : {}), ...(account ? { account: "agent-sync@example.com" } : {}) } });
+  // A named server keeps its own folders, so its site.json names none.
+  const folders = named ? NAMED : { app: path.join(dir, "srv", "app"), data: path.join(dir, "srv", "data") };
+  const s = site({ recursicachat: { ...folders, node: path.join(bin, "server-node"), ...(keyFile ? { vault_key_file: key } : {}), ...(account ? { account: "agent-sync@example.com" } : {}) } });
+  if (named) s.site.tenant = "acme";
   s.agents = { loki: { routes: ["local-large"], cloud: false, recursicachat: { model: "local-large", budget_usd: 5 } } };
   const siteFile = path.join(dir, "site.json");
   fs.writeFileSync(siteFile, JSON.stringify(s));
@@ -181,10 +186,10 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
     fs.mkdirSync(runs);
     fs.writeFileSync(path.join(runs, "example-review.live"), JSON.stringify({ service: "example-review", pid: process.pid, startedAt: "2026-11-28T20:00:00Z", what: "a review of one screen", host: os.hostname() }));
   }
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), GW_STATE: path.join(dir, "gateway-state"), RECURSICA_RUNS_DIR: runs };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), GW_STATE: path.join(dir, "gateway-state"), RECURSICA_RUNS_DIR: runs, CC_DIR: undefined, ...(asRoot ? { RC_ROOT_UID: String(process.getuid()) } : {}), ...extraEnv };
   const r = spawnSync("bash", [path.join(here, "../rc-sync.sh"), ...args], { env, encoding: "utf8" });
   const set = fs.existsSync(path.join(dir, "set.json")) ? fs.readFileSync(path.join(dir, "set.json"), "utf8") : "";
-  return { r, calls: fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", set };
+  return { r, calls: fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", set, dir, siteFile };
 }
 
 test("rc-sync.sh marks the agent managed and sets the five settings through the CLI, with JSON on stdin, and no session", () => {
@@ -309,4 +314,47 @@ test("rc-sync.sh changes nothing while a model run is live, and --check still re
   const check = wrapper({ liveRun: true, args: ["--check"] });
   assert.equal(check.r.status, 0, check.r.stdout + check.r.stderr);
   assert.doesNotMatch(check.r.stderr, /model run is live/);
+});
+
+test("serverSettings: the first server's names as before, and a named server's own", async () => {
+  // The values rc-sync.sh named itself before: the first server's home, socket and knowledge files.
+  assert.deepEqual(serverSettings(site()), ["", "/opt/recursicachat/home", "/opt/recursicachat/home/.colima/recursicachat/docker.sock", "http://127.0.0.1:3100", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered.json"]);
+  assert.deepEqual(serverSettings(site({ recursicachat: NAMED })), ["acme", "/opt/recursicachat-acme/home", "/opt/recursicachat-acme/home/.colima/recursicachat-acme/docker.sock", "http://127.0.0.1:3200", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered-acme.json"]);
+  assert.deepEqual(serverSettings({}), ["", "", "", "", "", ""]);
+  assert.deepEqual(wrapperSettings(site({ recursicachat: NAMED })), ["/opt/recursicachat-acme/app", "/opt/recursicachat-acme/data", "", "", "http://127.0.0.1:4005/v1", ""], "the named server's own folders");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-server-"));
+  const file = path.join(dir, "site.json");
+  fs.writeFileSync(file, JSON.stringify({ ...site({ recursicachat: NAMED }), site: { gateway_local_port: 4005, tenant: "acme" } }));
+  const out = sink();
+  assert.equal(await main(["server", file], { out: out.write, log: () => {} }), 0);
+  assert.equal(out.text, serverSettings(site({ recursicachat: NAMED })).join("\n") + "\n");
+});
+
+test("rc-sync.sh: a named server's sync runs as root only, and changes nothing for the owner's account", () => {
+  const { r, calls } = wrapper({ named: true });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /^rc-sync\.sh: the RecursicaChat 2\.0 server named acme keeps a stack's data that the owner's account never reads, so this runs as root only\. Run: sudo OWNER=\$\(id -un\) SITE=\S+site\.json \S+rc-sync\.sh$/m);
+  assert.equal(calls, "", "no CLI call and no key step");
+});
+
+test("rc-sync.sh: as root, a named server syncs with its own folders, and its gateway keys beside its site.json unless the caller says", () => {
+  const asRoot = wrapper({ named: true, asRoot: true, extraEnv: { GW_STATE: undefined } });
+  assert.equal(asRoot.r.status, 0, asRoot.r.stdout + asRoot.r.stderr);
+  assert.match(asRoot.r.stdout, /^loki: set model$/m);
+  assert.match(asRoot.calls, new RegExp(`^gwkey hash rc-loki state=${asRoot.dir}/gateway-state$`, "m"), "the gateway-state folder beside its site.json");
+  const given = wrapper({ named: true, asRoot: true, extraEnv: { GW_STATE: "/srv/acme-gateway/state" } });
+  assert.match(given.calls, /^gwkey hash rc-loki state=\/srv\/acme-gateway\/state$/m, "the caller's GW_STATE wins");
+  const ccDir = wrapper({ named: true, asRoot: true, extraEnv: { GW_STATE: undefined, CC_DIR: "/srv/acme-stack" } });
+  assert.match(ccDir.calls, /^gwkey hash rc-loki state=\/srv\/acme-stack\/gateway-state$/m, "and then the caller's CC_DIR");
+  // The first server keeps $CC_DIR/gateway-state, from the owner's home, whatever folder its site.json is in.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-home-"));
+  const first = wrapper({ extraEnv: { GW_STATE: undefined, HOME: home } });
+  assert.match(first.calls, new RegExp(`^gwkey hash rc-loki state=${home}/recursica-stack/gateway-state$`, "m"));
+});
+
+test("rc-sync.sh takes the Docker socket and the knowledge record from the server's own names", () => {
+  const script = fs.readFileSync(path.join(here, "../rc-sync.sh"), "utf8");
+  assert.match(script, /^dk\(\) \{ as_root env HOME="\$RC_HOME" DOCKER_HOST="unix:\/\/\$RC_SOCK" \/opt\/homebrew\/bin\/docker "\$@"; \}$/m);
+  assert.match(script, /local key="\$RC_KNOWLEDGE_KEY" record="\$RC_KNOWLEDGE_RECORD"/);
+  assert.doesNotMatch(script.split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n"), /\/opt\/recursicachat|\/var\/lib\/recursica-knowledge/, "no server path is written into the script");
 });
