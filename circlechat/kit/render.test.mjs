@@ -1162,3 +1162,48 @@ test("recursicachat.instance: the server account's home and Docker socket, and a
   assert.deepEqual(vault({ ...named, vault_key_file: "/etc/recursicachat-acme/master.key" }), []);
   assert.deepEqual(vault({ vault_key_file: "/etc/recursicachat/master.key" }), [], "the first server keeps its own");
 });
+
+// site.sealed: a stack whose material stays on the cluster and reaches no other stack.
+const sealedSite = () => {
+  const s = clone();
+  Object.assign(s.site, { tenant: "acme", kind: "client", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100, sealed: true });
+  s.site.cloud_models = { allowed: false };
+  delete s.data;
+  delete s.model_keys;
+  return s;
+};
+
+test("a sealed stack: counts-only spend log, LiteLLM keeps no message, no cloud key", () => {
+  const s = sealedSite();
+  assert.deepEqual(validate(s), []);
+  const r = render(s);
+  assert.equal(r.gateway.log, "counts");
+  assert.equal(r.gateway.cloud_allowed, false);
+  assert.deepEqual(r.gateway.keys, {});
+  assert.deepEqual(r.litellm.litellm_settings, { turn_off_message_logging: true, redact_messages_in_exceptions: true });
+  assert.deepEqual(r.litellm.general_settings, { disable_spend_logs: true, disable_error_logs: true });
+  assert.ok(!r.litellm.model_list.some((m) => m.model_name.startsWith("key/")), "no cloud key in LiteLLM");
+  // Without sealed, nothing changes.
+  const open = clone();
+  assert.equal(render(open).gateway.log, undefined);
+  assert.equal(render(open).litellm.litellm_settings, undefined);
+});
+
+test("a sealed stack refuses everything that would carry its material out", () => {
+  const errs = (change) => { const s = sealedSite(); change(s); return validate(s).filter((e) => e.startsWith("site.sealed")).join("\n"); };
+  assert.match(errs((s) => { s.site.sealed = "yes"; }), /^site\.sealed must be true or false$/);
+  assert.equal(errs((s) => { s.site.sealed = false; }), "");
+  assert.match(errs((s) => { delete s.site.tenant; delete s.site.kind; }), /a sealed stack is a client or demo stack/);
+  assert.match(errs((s) => { s.site.cloud_models = { allowed: true, granted_by: "Person A, acme.com", granted_on: "2026-10-20", payer: "operator" }; }), /site\.cloud_models\.allowed must not be true/);
+  assert.match(errs((s) => { s.model_keys = example.model_keys; }), /model_keys must be left out/);
+  assert.match(errs((s) => { s.routes.general = ["anthropic/claude-example"]; }), /routes\.general names the cloud model anthropic\/claude-example/);
+  assert.match(errs((s) => { s.backup = { remote: "remote-a:backups" }; }), /backup must be left out/);
+  assert.match(errs((s) => { s.site.slack_channel_id = "C0123ABCD"; }), /site\.slack_channel_id must be left out/);
+  assert.match(errs((s) => { s.notify = { details: false }; }), /notify must be left out/);
+  assert.match(errs((s) => { s.recursicachat = { google_client_id: "123456-abc123.apps.googleusercontent.com" }; }), /recursicachat\.google_domain must be set/);
+  assert.equal(errs((s) => { s.recursicachat = { google_client_id: "123456-abc123.apps.googleusercontent.com", google_domain: "example.com" }; }), "");
+  const svc = (extra) => (s) => { s.recursicachat = { google_domain: "example.com", services: [{ name: "example-app", agents: [], ...extra }] }; };
+  assert.match(errs(svc({ gateway: { routes: ["local-small"], kev: ["machine-1"] } })), /recursicachat\.services\[0\]\.gateway\.kev must be left out/);
+  assert.match(errs(svc({ health_report: true })), /recursicachat\.services\[0\]\.health_report must be left out/);
+  assert.match(errs(svc({ kev_labels: true })), /recursicachat\.services\[0\]\.kev_labels must be left out/);
+});

@@ -968,6 +968,29 @@ The log holds no prompt and no answer.
 
 **A cluster model's reply carries Ollama's own timings.** LiteLLM's Ollama chat transform keeps Ollama's token counts and drops Ollama's timings. `gateway/start-litellm.py` wraps that transform before LiteLLM starts. So the reply's `usage` gets `prompt_eval_duration`, `eval_duration` and `load_duration`, in nanoseconds, from Ollama's reply. A caller can read the server's own time there. Only a model with `context_length` in site.json gets them, because only that model goes to Ollama's own chat API, `/api/chat`. A streamed reply carries no timings. When LiteLLM's code differs from what the wrap expects, the script writes one line to stderr, such as `start-litellm: replies carry no Ollama timings: ...`, and LiteLLM starts as before.
 
+### A sealed stack
+
+`"sealed": true` in a client or demo stack's `site` block marks a stack whose material must stay on the cluster and reach no other stack. The site check then refuses each of these settings:
+
+- a cloud model: `site.cloud_models.allowed: true`, `model_keys`, or a route that names a cloud model
+- `privacy.mask_pii`, which applies only to cloud calls
+- `backup`
+- Slack: `site.slack_channel_id` and `notify`
+- Kev and the usage export: a service's `gateway.kev`, `health_report` and `kev_labels`
+
+A sealed stack with a RecursicaChat 2.0 server must also set `recursicachat.google_domain`. The kit's `run.sh` turns password sign-in off on every server it installs. So only Google accounts of that domain get in.
+
+The gateway's spend log then keeps a fixed list of fields, each with a checked shape (`gateway/router.mjs`, `countsOnly`):
+
+- the time, and the task, agent, route, key, server, model and backend, as names from site.json
+- the status, the token counts, the reply cap and whether the reply reached it
+- the waits and times, the tries, and the share of a model's slots
+- the switch count, and how many tasks a request could have been in
+
+Error text and the caller's own words, such as the model name a request asked for, are dropped, since either can quote the request. LiteLLM keeps no message in its logs and no spend or error log of its own.
+
+The cluster's updater and the morning summary read only the cluster stack's own spend log. A sealed stack set up under its own account, with its own Docker VM (`site.docker_context`), shares neither the log nor the VM with the cluster stack.
+
 ### A health report's usage export
 
 **A program that writes a health note on the cluster gets each day's usage in its own folder.** The program's account can't read the spend log or the cluster agent's files, because the stack's folder and `/var/lib/agent-cluster` are closed to it. Set `"health_report": true` on the program's entry in `recursicachat.services`, with `account` and `state`:

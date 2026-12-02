@@ -79,6 +79,10 @@
 // spend log gets one line per request:
 // the time, the task, the agent, the key's name, the route, the server and the model that
 // answered, the status and the token counts. The log holds no prompt and no answer.
+//
+// gateway.json's log "counts" (a sealed stack, kit/render.mjs sealed) keeps only countsOnly's fields:
+// names from site.json, numbers and timings. Error text and the caller's own words, such as the model
+// name a request asked for, are dropped, since either can quote the request.
 import dns from "node:dns/promises";
 import fs from "node:fs";
 import http from "node:http";
@@ -139,6 +143,27 @@ const withoutLengthSettings = (body) => withoutSettings(body, LENGTH_SETTINGS, {
 const AT_LIMIT = new Set(["length", "max_tokens"]);
 
 // Kev-engine's one path, for a program's key with Kev's computers in its gateway block.
+// The fields a sealed stack's spend log keeps, each with a checked shape. Anything else is dropped.
+const LOG_NAME = /^[A-Za-z0-9._:/@+-]{1,160}$/;
+const LOG_NAMES = ["task", "agent", "route", "key", "server", "model", "backend"];
+const LOG_NUMBERS = ["status", "input_tokens", "output_tokens", "reply_cap", "gateway_wait_ms", "upstream_ms", "server_wait_ms", "tries", "ahead"];
+export function countsOnly(line) {
+  const name = (v) => (typeof v === "string" && LOG_NAME.test(v) ? v : null);
+  const out = {};
+  if (typeof line.time === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(line.time)) out.time = line.time;
+  for (const k of LOG_NAMES) if (k in line) out[k] = name(line[k]);
+  for (const k of LOG_NUMBERS) if (Number.isFinite(line[k])) out[k] = line[k];
+  if (line.at_reply_cap === true) out.at_reply_cap = true;
+  // a request the router could not place in one task: how many tasks it could have been
+  if (Array.isArray(line.tasks)) out.task_count = line.tasks.length;
+  if (line.slots && typeof line.slots === "object") {
+    out.slots = { agent: name(line.slots.agent) };
+    for (const k of ["cap", "wait_ms", "ahead"]) if (Number.isFinite(line.slots[k])) out.slots[k] = line.slots[k];
+  }
+  if (Number.isInteger(line.switch?.n)) out.switch = { n: line.switch.n };
+  return out;
+}
+
 export const KEV_PATH = "/v1/systemone";
 export const KEV_KEY_FILE = "kev-engine.key";
 
@@ -335,7 +360,8 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
 
   function log(entry) {
     if (!spendLog) return;
-    fs.appendFile(spendLog, JSON.stringify({ time: new Date(now()).toISOString(), ...entry }) + "\n", () => {});
+    const line = { time: new Date(now()).toISOString(), ...entry };
+    fs.appendFile(spendLog, JSON.stringify(config.log === "counts" ? countsOnly(line) : line) + "\n", () => {});
   }
 
   // Send one request to LiteLLM. Resolves once LiteLLM answers with headers, or rejects.
