@@ -16,7 +16,8 @@ cat >"$dir/site.json" <<'EOF'
   "google_domain": "example.com", "admins": ["person-a@example.com"] } }
 EOF
 node "$HERE/forgejo/render.mjs" --site "$dir/site.json" --out "$dir/out"
-image="$(node --input-type=module -e 'const { IMAGE } = await import(process.argv[1]); process.stdout.write(IMAGE)' "$HERE/forgejo/render.mjs")"
+# The path goes in through the environment: as argv[1], render.mjs would take itself to be the script run.
+image="$(RENDER="$HERE/forgejo/render.mjs" node --input-type=module -e 'const { IMAGE } = await import(process.env.RENDER); process.stdout.write(IMAGE)')"
 docker pull -q "$image" >/dev/null
 
 # start <name> <port> <app.ini>: a Forgejo with its own volume, its secrets made the way install.sh makes them.
