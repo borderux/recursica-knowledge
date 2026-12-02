@@ -62,8 +62,11 @@ token="$(sudo pfctl -E 2>&1 | sed -n 's/^Token : //p')"
 [ -n "$token" ] || fail "pfctl -E gave no token"
 sudo pfctl -a "$ANCHOR" -f "$dir/anchor.conf"
 sudo pfctl -f "$dir/main.conf" 2>/dev/null
-sudo pfctl -sr | grep -qx "anchor \"$ANCHOR\" all" || fail "the main rules don't use the anchor"
-sudo pfctl -a "$ANCHOR" -sr | grep -q "user" || fail "loading the main rules emptied the anchor"
+# Read each whole output first: grep -q on a pipe can end the pipe early, which pipefail counts.
+main_rules="$(sudo pfctl -sr 2>/dev/null)"
+anchor_rules="$(sudo pfctl -a "$ANCHOR" -sr 2>/dev/null)"
+grep -qx "anchor \"$ANCHOR\" all" <<<"$main_rules" || fail "the main rules don't use the anchor"
+grep -q "user" <<<"$anchor_rules" || fail "loading the main rules emptied the anchor"
 
 # 5, part two.
 echo after >&3

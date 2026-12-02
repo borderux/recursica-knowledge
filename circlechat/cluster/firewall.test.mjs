@@ -114,7 +114,7 @@ test("rules.sh fills the loopback rules from the folder, and a bad rule stops th
   const render = (folder) => spawnSync("bash", ["-c", `. "${here}/firewall/rules.sh" "${site}" && pf_rules base && pf_rules lockdown`], { env: { ...process.env, LOOPBACK_DIR: folder, LOOPBACK_CHECK: "off" }, encoding: "utf8" });
   const none = render(path.join(dir, "missing"));
   assert.equal(none.status, 0, none.stderr);
-  assert.ok(!none.stdout.includes("@LOOPBACK@"));
+  assert.ok(!none.stdout.split("\n").some((l) => l === "@LOOPBACK@"), "the placeholder line goes; a comment may still name it");
   assert.doesNotMatch(none.stdout, /user/, "no folder, no loopback rules");
   const folder = path.join(dir, "loopback.d");
   fs.mkdirSync(folder);
@@ -153,7 +153,7 @@ test("pf refuses a Tailscale source on a physical interface, then passes Tailsca
     assert.ok(spoof4 < v4 && spoof6 < v4 && v4 < v6, `${f}: the refusals come before the Tailscale passes`);
     for (const l of r.filter((x) => /^pass .*(100\.64\.0\.0\/10|fd7a:115c:a1e0::\/48)/.test(x))) assert.doesNotMatch(l, /\son\s/, `${f}: ${l}`);
     const blocked = r.indexOf("block in log quick from <blocked>");
-    assert.equal(blocked, r.findIndex((l) => /^(pass|block) /.test(l)), `${f}: the blocked table comes first`);
+    assert.equal(blocked, r.findIndex((l) => /^(pass|block) /.test(l) && !/\blo0\b/.test(l)), `${f}: the blocked table comes first, after loopback`);
     assert.ok(blocked < spoof4 && blocked < spoof6, `${f}: the refusals come after the blocked table`);
     const lastIn = r.findLastIndex((l) => /^(pass|block) in /.test(l)), firstOut = r.findIndex((l) => /^(pass|block) out /.test(l));
     assert.equal(r[lastIn], "block in log all", `${f}: block in log all is the last incoming rule`);
