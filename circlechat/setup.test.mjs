@@ -177,6 +177,42 @@ test("a client stack with cloud models runs the masking services and passes them
   assert.equal(fs.existsSync(path.join(s.cc, "compose.privacy.yml")), false);
 });
 
+// A sealed stack (site.sealed): its gateway runs under its own account, in its own VM
+// (gateway/install-sealed.sh), so setup-host.sh starts none in the owner's Docker context.
+const sealedStack = () => {
+  const site = structuredClone(example);
+  Object.assign(site.site, { tenant: "acme", kind: "client", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100, gateway_local_port: 4110, sealed: true });
+  site.site.cloud_models = { allowed: false };
+  delete site.data; delete site.porter; delete site.model_keys;
+  return site;
+};
+
+test("setup-host starts no gateway for a sealed stack, keeps no gateway file in the stack's folder, and names the installer", () => {
+  for (const mode of ["--secrets-only", "--upgrade"]) {
+    const s = sandbox(sealedStack(), { tenant: "acme" });
+    const r = s.run("setup-host.sh", mode);
+    assert.equal(r.status, 0, `${mode}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /Sealed stack: the gateway runs under its own account and is installed with: sudo SITE=\S+\/tenants\/acme\/stack\/site\.json \S+\/gateway\/install-sealed\.sh\. This setup starts no gateway\./, mode);
+    assert.match(r.stdout, /\(stack: acme\): no gateway here \(sealed stack\)\./, mode);
+    const calls = s.calls();
+    assert.doesNotMatch(calls, /cc-litellm|cc-gateway|cc-presidio|docker network create|gateway-models/, `${mode}: nothing of the gateway in the owner's Docker`);
+    assert.doesNotMatch(calls, /gateway-state|model-keys\.env|chown/, `${mode}: no gateway file in the stack's folder`);
+    for (const f of ["gateway-state", "gateway-app", "gateway-logs", "model-keys.env"]) assert.equal(fs.existsSync(path.join(s.cc, f)), false, `${mode}: ${f}`);
+    // The kit's render still runs, so a broken site.json stops here as for any stack.
+    assert.ok(fs.existsSync(path.join(s.cc, "kit-out", "tenant.env")), mode);
+  }
+});
+
+test("setup-host passes a sealed stack's own state folder to the RecursicaChat steps, and nothing new for any other stack", () => {
+  const text = fs.readFileSync(path.join(here, "setup-host.sh"), "utf8");
+  assert.match(text, /if \[ "\$\{SEALED:-off\}" = on \]; then\n  GW_STATE="\$GATEWAY_STATE"\n  SEALED_ENVS=" GW_STATE=\$GW_STATE"\nfi/);
+  assert.match(text, /^ENVS=".*OWNER_HOME=\$HOME\$SEALED_ENVS"$/m);
+  assert.match(text, /CC_DIR="\$CC_DIR" SITE="\$SITE" GW_STATE="\$GW_STATE" "\$HERE\/rc-sync\.sh"/);
+  assert.match(text, /GW_STATE="\$GW_STATE" KIT_NODE="\$ROOT_NODE" \/bin\/bash "\$KIT_RUN_SH" \/bin\/bash circlechat\/rc-service\.sh/);
+  // Any other stack keeps the state folder in the stack's folder, as before.
+  assert.match(text, /^GW_STATE="\$CC_DIR\/gateway-state"$/m);
+});
+
 test("setup-host moves an old ANTHROPIC_API_KEY out of .env, and stops on another cloud key there", () => {
   const s = sandbox(example);
   fs.writeFileSync(path.join(s.cc, ".env"), "ANTHROPIC_API_KEY=sk-ant-old\n");

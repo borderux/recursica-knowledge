@@ -513,6 +513,40 @@ export const NEEDS_PERMISSION = ["client", "demo"];
 // a usage export, Slack notices and backups. The gateway's spend log keeps a fixed list of count and
 // timing fields, and LiteLLM logs no message (gatewayConfig, render).
 export const sealed = (site) => site.site?.sealed === true;
+// A sealed stack's model gateway runs under an account of its own, in a Colima VM of its own, with
+// every file of it in a folder of its own (gateway/install-sealed.sh), so the owner's account reads
+// none of its traffic, keys or logs. setup-host.sh starts no gateway for a sealed stack. The names,
+// from site.tenant, such as "acme" (a dash in the tenant becomes an underscore in the account):
+//   account  _gateway_acme
+//   folder   /opt/gateway-acme                     root:wheel 755: bin/ and home/
+//   home     /opt/gateway-acme/home                the account's own, mode 700: the VM and every file below
+//   state    /opt/gateway-acme/home/state          the router's keys: the GW_STATE a caller passes to
+//                                                  rc-sync.sh and rc-service.sh
+//   logs     /opt/gateway-acme/home/logs           the spend log in gateway/, and the VM's colima.log
+//   label    io.recursica.gateway-acme             the VM's launchd job is <label>-colima
+//   profile  gateway-acme                          the Colima VM
+// The router's agents' port is site.gateway_local_port, on the Mac's 127.0.0.1 only. Null for a stack
+// that is not sealed.
+export const SEALED_TENANT_MAX = 16;
+export function sealedGateway(site = {}) {
+  const tenant = site.site?.tenant;
+  if (!sealed(site) || typeof tenant !== "string" || !tenant) return null;
+  const base = `/opt/gateway-${tenant}`;
+  const home = `${base}/home`;
+  return {
+    tenant,
+    base,
+    bin: `${base}/bin`,
+    home,
+    state: `${home}/state`,
+    logs: `${home}/logs`,
+    app: `${home}/app`,
+    account: `_gateway_${tenant.replace(/-/g, "_")}`,
+    label: `io.recursica.gateway-${tenant}`,
+    profile: `gateway-${tenant}`,
+    port: site.site?.gateway_local_port ?? null,
+  };
+}
 export function sealedErrors(site = {}) {
   const t = site.site ?? {};
   if (t.sealed === undefined) return [];
@@ -521,6 +555,9 @@ export function sealedErrors(site = {}) {
   const errs = [];
   const no = (what, why) => errs.push(`site.sealed: ${what} ${why}`);
   if (!t.tenant || !NEEDS_PERMISSION.includes(t.kind)) no("a sealed stack", "is a client or demo stack: set site.tenant and site.kind");
+  // The gateway's account, folder and VM carry the tenant, and the VM's socket paths have a length limit.
+  if (typeof t.tenant === "string" && t.tenant.length > SEALED_TENANT_MAX) no("site.tenant", `must be at most ${SEALED_TENANT_MAX} characters: the gateway's account, folder and Colima VM carry it`);
+  if (t.gateway_local_port === undefined) no("site.gateway_local_port", "must be set: a sealed stack's gateway listens there, on 127.0.0.1 only (gateway/install-sealed.sh)");
   if (t.cloud_models?.allowed === true) no("site.cloud_models.allowed", "must not be true: a sealed stack uses the cluster's models only");
   if (site.model_keys !== undefined) no("model_keys", "must be left out: a sealed stack has no cloud key");
   for (const [r, bs] of Object.entries(site.routes ?? {})) for (const b of Array.isArray(bs) ? bs : []) if (CLOUD_PREFIXES.some((p) => String(b).startsWith(p))) no(`routes.${r}`, `names the cloud model ${b}`);
@@ -715,13 +752,14 @@ export function placeStack(site) {
 // computer for a RecursicaChat 2.0 server that runs on the computer itself, outside Docker. The port
 // takes only an agent's gateway key, as port 4000 does for the agents. Only a stack with a server of
 // its own sets the port: the cluster's own stack, which the first server serves, or a client or demo
-// stack whose recursicachat block names a server of its own (recursicachat.instance).
+// stack whose recursicachat block names a server of its own (recursicachat.instance). A sealed stack
+// sets it too: its gateway, under an account of its own, listens there (sealedGateway).
 export function gatewayLocalPortErrors(site = {}) {
   const t = site.site ?? {};
   const p = t.gateway_local_port;
   if (p === undefined) return [];
   if (!(Number.isInteger(p) && p >= 1024 && p <= 65535)) return ["site.gateway_local_port must be a port number from 1024 to 65535"];
-  if (t.tenant !== undefined && site.recursicachat?.instance === undefined) return ["site.gateway_local_port is for the cluster's own stack only, or for a client or demo stack whose recursicachat block names a server of its own (recursicachat.instance)"];
+  if (t.tenant !== undefined && site.recursicachat?.instance === undefined && !sealed(site)) return ["site.gateway_local_port is for the cluster's own stack only, for a client or demo stack whose recursicachat block names a server of its own (recursicachat.instance), or for a sealed stack"];
   const gw = t.gateway_port ?? 4000;
   const used = [
     ["site.port", t.port ?? 8080],
@@ -1353,6 +1391,10 @@ export function render(site) {
     `APP_PREVIEW=${st.app_preview === "retired" ? "retired" : "on"}`,
     `GATEWAY_PORT=${st.gateway_port ?? 4000}`,
     `GATEWAY_LOCAL_PORT=${st.gateway_local_port ?? ""}`,
+    // A sealed stack: setup-host.sh starts no gateway, and the gateway's state folder is its own
+    // (sealedGateway, gateway/install-sealed.sh).
+    `SEALED=${sealed(site) ? "on" : "off"}`,
+    `GATEWAY_STATE=${sealedGateway(site)?.state ?? ""}`,
     // The knowledge MCP server's port on 127.0.0.1, with a knowledge block (kit/knowledge.mjs).
     `KNOWLEDGE_PORT=${site.knowledge?.port ?? ""}`,
     `DOCKER_CONTEXT=${st.docker_context ?? ""}`,

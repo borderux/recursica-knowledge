@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, gatewayLocalPortErrors, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, recursicachatErrors, render, stackName, validate, warnings } from "./render.mjs";
+import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, gatewayLocalPortErrors, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, recursicachatErrors, render, sealedGateway, stackName, validate, warnings } from "./render.mjs";
 import { repoOf } from "./kev-data.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
@@ -1206,7 +1206,7 @@ test("recursicachat.instance: the server account's home and Docker socket, and a
 // site.sealed: a stack whose material stays on the cluster and reaches no other stack.
 const sealedSite = () => {
   const s = clone();
-  Object.assign(s.site, { tenant: "acme", kind: "client", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100, sealed: true });
+  Object.assign(s.site, { tenant: "acme", kind: "client", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100, gateway_local_port: 4110, sealed: true });
   s.site.cloud_models = { allowed: false };
   delete s.data;
   delete s.model_keys;
@@ -1246,4 +1246,58 @@ test("a sealed stack refuses everything that would carry its material out", () =
   assert.match(errs(svc({ gateway: { routes: ["local-small"], kev: ["machine-1"] } })), /recursicachat\.services\[0\]\.gateway\.kev must be left out/);
   assert.match(errs(svc({ health_report: true })), /recursicachat\.services\[0\]\.health_report must be left out/);
   assert.match(errs(svc({ kev_labels: true })), /recursicachat\.services\[0\]\.kev_labels must be left out/);
+});
+
+test("a sealed stack's gateway: its own account, folder, job and VM, named from the tenant", () => {
+  assert.deepEqual(sealedGateway(sealedSite()), {
+    tenant: "acme",
+    base: "/opt/gateway-acme",
+    bin: "/opt/gateway-acme/bin",
+    home: "/opt/gateway-acme/home",
+    state: "/opt/gateway-acme/home/state",
+    logs: "/opt/gateway-acme/home/logs",
+    app: "/opt/gateway-acme/home/app",
+    account: "_gateway_acme",
+    label: "io.recursica.gateway-acme",
+    profile: "gateway-acme",
+    port: 4110,
+  });
+  // A dash in the tenant becomes an underscore in the account, and stays in every other name.
+  const dashed = sealedSite();
+  dashed.site.tenant = "acme-2";
+  assert.equal(sealedGateway(dashed).account, "_gateway_acme_2");
+  assert.equal(sealedGateway(dashed).base, "/opt/gateway-acme-2");
+  assert.equal(sealedGateway(dashed).profile, "gateway-acme-2");
+  // A stack that is not sealed has no gateway of its own.
+  assert.equal(sealedGateway(clone()), null);
+  const open = sealedSite();
+  open.site.sealed = false;
+  assert.equal(sealedGateway(open), null);
+});
+
+test("tenant.env tells setup-host.sh a sealed stack's gateway is its own, and where its state folder is", () => {
+  const r = render(sealedSite());
+  assert.match(r.tenantEnv, /^SEALED=on$/m);
+  assert.match(r.tenantEnv, /^GATEWAY_STATE=\/opt\/gateway-acme\/home\/state$/m);
+  assert.match(r.tenantEnv, /^GATEWAY_LOCAL_PORT=4110$/m);
+  const open = render(clone());
+  assert.match(open.tenantEnv, /^SEALED=off$/m);
+  assert.match(open.tenantEnv, /^GATEWAY_STATE=$/m);
+});
+
+test("a sealed stack sets site.gateway_local_port, and a tenant short enough for its gateway's names", () => {
+  const s = sealedSite();
+  delete s.site.gateway_local_port;
+  assert.ok(validate(s).includes("site.sealed: site.gateway_local_port must be set: a sealed stack's gateway listens there, on 127.0.0.1 only (gateway/install-sealed.sh)"));
+  const long = sealedSite();
+  long.site.tenant = "abcdefghijklmnopq";
+  assert.match(validate(long).join("\n"), /site\.sealed: site\.tenant must be at most 16 characters/);
+  // A client stack that is not sealed still may not set the port.
+  const open = sealedSite();
+  open.site.sealed = false;
+  assert.match(validate(open).join("\n"), /site\.gateway_local_port is for the cluster's own stack only/);
+  // The port must still be free of the stack's other ports.
+  const clash = sealedSite();
+  clash.site.gateway_local_port = 4100;
+  assert.match(validate(clash).join("\n"), /site\.gateway_local_port \(4100\) is already site\.gateway_port/);
 });
