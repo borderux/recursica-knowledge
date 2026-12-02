@@ -67,7 +67,7 @@ export const SETUPS = {
   ],
   "setup-node.sh": [
     "circlechat/setup-node.sh", "circlechat/kit/lib.sh", "circlechat/kit/render.mjs", "circlechat/egress/", "circlechat/jobd/porter-job/",
-    "circlechat/rustdesk/",
+    "circlechat/rustdesk/", "circlechat/kit/kev-engine.sh", "circlechat/kit/kev-engine.mjs", "circlechat/kit/kev-hub.py",
   ],
   "install-cluster.sh": ["circlechat/cluster/install-cluster.sh", "circlechat/kit/lib.sh", "circlechat/cluster/firewall/", "circlechat/cluster/canary-keys.sh"],
 };

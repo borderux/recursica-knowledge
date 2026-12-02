@@ -246,14 +246,14 @@ changed_any() { local n; for n in ${2//,/ }; do [[ "$1" == *" $n "* ]] && return
 # rotation knows the new key when the rotation starts the run, and the hash shows nothing of the
 # key. The run restarts kev-engine only when KEV_API_KEY changed, so a second run of the same
 # rotation restarts nothing.
-# The engine's address is the --host in the kev-engine service's command in site.json, as the
-# engine listens there only. No --host is the engine's own default, 127.0.0.1. An engine on every
+# The engine's address is the --host in the kev-engine service's args in site.json (or in the
+# command of a service from before the kev block), as the engine listens there only. No --host is the engine's own default, 127.0.0.1. An engine on every
 # address (0.0.0.0 or ::) answers on 127.0.0.1 or ::1.
 read -r KEV_HOST KEV_PORT < <("$NODE_BIN" -e '
   const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   const n = (s.nodes ?? []).find((x) => x.name === process.argv[2]);
   const sv = (n?.services ?? []).find((v) => /^kev-engine(-|$)/.test(v.name));
-  const m = /(?:^|\s)--host(?:=|\s+)(\S+)/.exec(sv?.command ?? "");
+  const m = /(?:^|\s)--host(?:=|\s+)(\S+)/.exec(sv?.args ?? sv?.command ?? "");
   const host = { "0.0.0.0": "127.0.0.1", "::": "::1", "[::]": "::1" }[m?.[1]] ?? m?.[1]?.replace(/^\[|\]$/g, "") ?? "127.0.0.1";
   console.log(`${host} ${n?.kev?.port ?? 8009}`);
 ' "$SITE" "$COMPUTER")

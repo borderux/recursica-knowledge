@@ -15,8 +15,8 @@
 //     The cluster agent runs the network check, so the network check restarts with the agent.
 //   - kev-engine, the model gateway and LiteLLM wait until RecursicaChat on the computer is quiet
 //     (quiet.mjs): no agent turn running or queued, and no service run open. kev-engine runs from
-//     the kev-engine's own checkout, so no kit file is kev-engine's code, and a kit change never
-//     restarts kev-engine.
+//     the kit's copy of the Kev code in /opt/recursica-kev/<commit>, so no kit file is kev-engine's
+//     code, and a kit change never restarts kev-engine.
 //
 // The step never restarts RecursicaChat or a RecursicaChat job, the firewall's start-up job, the
 // decoys, Ollama or the update job, and never runs a setup. A service that isn't installed, isn't

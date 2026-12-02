@@ -156,8 +156,23 @@
       "services": [
         {
           "name": "kev-engine",
-          "dir": "/home/you/kev-engine",
-          "command": "uv run --no-sync --extra serve python -m kev.serve --run jaredpalmer/kev-4b --port 8009 --host 0.0.0.0",
+          "kev": {
+            "code": {
+              "repo": "https://github.com/example/kev",
+              "commit": "0123456789abcdef0123456789abcdef01234567"
+            },
+            "model": "example/kev-small@1111111111111111111111111111111111111111",
+            "weights": {
+              "example/kev-small@1111111111111111111111111111111111111111": {
+                "adapter_model.safetensors": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "head.pt": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "example/base@2222222222222222222222222222222222222222": {
+                "model.safetensors": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            }
+          },
+          "args": "--port 8009 --host 0.0.0.0",
           "env": {
             "KEV_FUSED": "0",
             "KEV_CUDA_GRAPHS": "0"

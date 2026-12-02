@@ -52,6 +52,52 @@ KIT_RESTART_KEV=1 ~/recursica-knowledge/circlechat/setup-node.sh <node name>
 - An engine with no unit yet, or an engine that doesn't run, installs and starts as any other service.
 - The cluster's channel hears once about each held change, as "Kit services after an update" describes.
 
+### Kev engines
+
+**A Kev engine runs from a copy of the Kev code that root owns, at a pinned commit, never from a person's checkout.** The engine's `kev` block in `site.json` pins the code, the model and the SHA-256 of each model file. The kit picks the folder and builds the command:
+
+```json
+{
+  "name": "kev-engine",
+  "kev": {
+    "code": { "repo": "https://github.com/example/kev", "commit": "<40 hex>" },
+    "model": "example/kev-small@<40 hex>",
+    "weights": {
+      "example/kev-small@<40 hex>": { "adapter_model.safetensors": "<64 hex>", "head.pt": "<64 hex>" },
+      "example/base@<40 hex>": { "model.safetensors": "<64 hex>" }
+    }
+  },
+  "args": "--port 8009 --host 127.0.0.1",
+  "env": { "KEV_FUSED": "0", "KEV_CUDA_GRAPHS": "0" },
+  "secret_env": ["KEV_API_KEY"]
+}
+```
+
+- `kev.code`: the Kev code's repo and a full commit id. A branch or a tag is refused.
+- `kev.model`: the model the engine serves, as `org/name@<commit>`, which must be one of `kev.weights`.
+- `kev.weights`: each model the engine loads, the engine's model and the base model, each with the SHA-256 of each file in the model's snapshot. `tools/kev/ENGINE.md` says how to read the values.
+- `args`: the engine's other arguments, with `--port`. The kit adds `--run <kev.model>`. A `kev-engine` service's port is the node's `kev.port`.
+- `env`: may set `HF_HOME`, the Hugging Face folder of the account that runs the engine. The kit sets `HF_HUB_CACHE`, `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE`, so `env` may not.
+- A Kev engine has no `dir` and no `command`. The config check refuses either, and refuses an engine with no `kev` block.
+
+**`setup-node.sh` gets each Kev engine ready before the engine's unit is installed, on macOS and on Linux alike:**
+
+1. **The copy.** The copy lives in `/opt/recursica-kev/<commit>`: the checkout in `src/`, uv's own Python in `python/` and the packages from the repo's `uv.lock` in `venv/`. A good copy is left alone: the copy belongs to root, no group or other account can write in the copy, the checkout's HEAD is the commit, and `git status --porcelain` is empty. Otherwise the setup builds the copy again, as the person, at the copy's final path: `git clone`, the commit checked out, `uv sync --frozen --extra serve`, then `sudo chown -R root` and no group or other write. The build needs `uv` on the person's PATH, or in `~/.local/bin` or `/opt/homebrew/bin`. The engine runs `venv/bin/python -m kev.serve`, never uv.
+2. **The model files.** The setup checks each file in `kev.weights` in the Hugging Face cache of the account that runs the engine, `$HF_HOME/hub` or `~/.cache/huggingface/hub`. Missing files are downloaded first, with the copy's Python. A missing file or a wrong SHA-256 refuses the engine: one line per file, with the SHA-256 expected and found.
+3. **Offline.** The setup checks that each model resolves from the cache with `HF_HUB_OFFLINE=1`, with no model loaded. The engine's unit always runs with `HF_HUB_OFFLINE=1`, so the engine never contacts Hugging Face.
+
+A refused engine's unit stays as it was, and the setup exits nonzero after the other services. Hashing the files reads about 9 GB for kev-4b and its base model, about a minute on a fast disk. The update job runs `setup-node.sh` only after a kit change to a file the setup reads, so the hashing runs then, and at each run by hand. The same check runs alone, as the account that runs the engine, and changes nothing:
+
+```bash
+node ~/recursica-knowledge/circlechat/kit/kev-engine.mjs check ~/recursica-stack/site.json machine-2
+```
+
+The check prints `ok`, `mismatch` or `missing` for each file, and exits nonzero on any problem.
+
+- **The update job builds nothing and downloads nothing.** The job runs the setup with `KIT_HOLD_NETWORK=1`. A missing copy or missing model files then print `Held for a person: ...` with the command to run by hand, the engine's unit stays as it was, and the run passes. The job still checks the copy and the SHA-256 of each file, and a wrong file fails the run.
+- **A new commit is a new copy and a new command.** A running engine's restart then waits for a person, as for any other change to the unit. The copy of the old commit stays in `/opt/recursica-kev`. Remove an old copy by hand once no engine runs from it: `sudo rm -rf /opt/recursica-kev/<old commit>`.
+- **The setup never changes a person's own checkout of Kev,** such as `~/kev`.
+
 ### Model servers
 
 **A computer can run more than one model server.** List each server under the node's `servers`, with the models the server serves. The kit supports two kinds of server:
@@ -775,7 +821,7 @@ Leave every other permission at "No access". Delete the token after the rotation
 **kev-engine stops only for a key rotation, and only while Barb isn't running and the engine handles no request.** The rotation is the only program that restarts kev-engine. A rotation's run passes `kev_rotation` to the secrets helper, with the SHA-256 of the new key as proof. The helper restarts kev-engine only when the proof matches the new key and the key changed. The helper checks two things before writing anything:
 
 - **Barb isn't running.** The control computer's cluster agent reads Barb's state from the RecursicaChat server's database, and reports the state in `/status`. No agent named Barb passes. A Barb with no message queued or in a turn, and no service request open, passes too. A database the agent can't read fails the check.
-- **The engine is idle.** The helper reads the engine at the `--host` in the kev-engine service's command in site.json. With no `--host`, or with 0.0.0.0, the helper reads the engine at 127.0.0.1. The helper takes three readings over 10 seconds. No connection is open to the engine's port at any reading. The engine's `GET /v1/models` shows nothing queued, and the same count of answered requests at the first and last readings.
+- **The engine is idle.** The helper reads the engine at the `--host` in the kev-engine service's `args` in site.json. With no `--host`, or with 0.0.0.0, the helper reads the engine at 127.0.0.1. The helper takes three readings over 10 seconds. No connection is open to the engine's port at any reading. The engine's `GET /v1/models` shows nothing queued, and the same count of answered requests at the first and last readings.
 
 When a check fails, the run writes nothing and fails. The engine keeps running with the key in the engine's file. A connection that opens between the checks and the restart puts the old key back and fails the run.
 
@@ -1518,7 +1564,7 @@ The job never runs `rc-deploy`. A new RecursicaChat 2.0 server still waits for `
 | The GitHub token service | `github/token-service.mjs` and the service's imports                                       | At once                     |
 | The model gateway        | The copy of `gateway/*.mjs` and `gateway/package.json` in the stack's `gateway-app` folder | When RecursicaChat is quiet |
 | LiteLLM                  | `gateway/start-litellm.py`                                                                 | When RecursicaChat is quiet |
-| kev-engine               | None in the kit: kev-engine runs from the engine's own checkout                            | Never for a kit change      |
+| kev-engine               | None in the kit: kev-engine runs from the kit's copy of the Kev code, `/opt/recursica-kev` | Never for a kit change      |
 
 - The model gateway runs a copy of the router's files. When the copy differs from the kit's files, the job copies the kit's files into `gateway-app` and restarts the gateway.
 - Quiet means no agent turn running or queued and no service run open, as "Updates that interrupt work" describes. The channel hears once that the heavy services wait, then again every 24 hours.

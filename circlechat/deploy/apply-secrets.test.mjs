@@ -615,8 +615,9 @@ test("a service that is missing or fails to restart is never reported as restart
 // The engine takes the key in the node secrets file at each restart that the systemctl or launchctl
 // stand-in records, as kev-engine reads KEV_API_KEY at its start.
 // listen is the address the stand-in engine listens on, and hostArg the --host in each kev-engine
-// service's command in site.json. With no hostArg, the command keeps no --host.
-async function rotationWorld({ system = "Linux", barb = "none", oldKit = false, connections = 0, answering = false, listen = "127.0.0.1", hostArg } = {}) {
+// service's args in site.json. With no hostArg, the args keep no --host. legacy puts the --host in
+// a command, as a service from before the kev block did.
+async function rotationWorld({ system = "Linux", barb = "none", oldKit = false, connections = 0, answering = false, listen = "127.0.0.1", hostArg, legacy = false } = {}) {
   const w = await restartWorld({ system, installed: ["kev-engine", "jobd", "cluster-agent"] });
   const nodeEnv = path.join(w.home, ".recursica-node.env");
   fs.writeFileSync(nodeEnv, "KEV_API_KEY=old-kev-key\n", { mode: 0o600 });
@@ -642,9 +643,10 @@ async function rotationWorld({ system = "Linux", barb = "none", oldKit = false, 
   const siteFile = path.join(w.home, "circlechat", "site.json");
   const site = JSON.parse(fs.readFileSync(siteFile, "utf8"));
   for (const n of site.nodes) { if (n.kev) n.kev.port = kev.address().port; if (n.control) n.tailnet_address = "127.0.0.1"; }
-  const command = hostArg ? `uv run python -m kev.serve --port 8009 --host ${hostArg}` : "kev";
-  site.nodes.find((n) => !n.control).services = [{ name: "kev-engine", command, dir: "/k", secret_env: ["KEV_API_KEY"] }];
-  for (const v of site.nodes.find((n) => n.control).services ?? []) if (v.name === "kev-engine") v.command = command;
+  const args = hostArg ? `--port 8009 --host ${hostArg}` : "--port 8009";
+  const form = legacy ? { command: `uv run python -m kev.serve ${args}`, dir: "/k" } : { args };
+  site.nodes.find((n) => !n.control).services = [{ name: "kev-engine", ...form, secret_env: ["KEV_API_KEY"] }];
+  for (const v of site.nodes.find((n) => n.control).services ?? []) if (v.name === "kev-engine") { delete v.args; delete v.command; Object.assign(v, form); }
   fs.writeFileSync(siteFile, JSON.stringify(site));
   const count = path.join(w.home, "connections");
   fs.writeFileSync(count, String(connections));
@@ -781,9 +783,9 @@ test("a rotation reads kev-engine at the --host in site.json, on every computer"
   }
 });
 
-test("a rotation reads an engine on every address at 127.0.0.1", async () => {
-  for (const hostArg of ["0.0.0.0", "127.0.0.1"]) {
-    const w = await rotationWorld({ listen: "0.0.0.0", hostArg });
+test("a rotation reads an engine on every address at 127.0.0.1, from args or from an older service's command", async () => {
+  for (const legacy of [false, true]) for (const hostArg of ["0.0.0.0", "127.0.0.1"]) {
+    const w = await rotationWorld({ listen: "0.0.0.0", hostArg, legacy });
     try {
       const r = await w.rotate(helperName, "KEV_API_KEY=new-kev-key\n", ["check"]);
       assert.equal(r.status, 0, r.stdout + r.stderr);

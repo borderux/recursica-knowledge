@@ -17,10 +17,27 @@
 # The update job runs the setup with KIT_HOLD_NETWORK=1, which ignores KIT_RESTART_KEV, so the job
 # never restarts a Kev engine. A Kev engine with no unit yet, or one that doesn't run, installs and
 # starts as any other service.
+#
+# A Kev engine runs from a copy of the Kev code that root owns, at the commit in the engine's kev
+# block, in /opt/recursica-kev/<commit>, never from a person's checkout (kit/kev-engine.sh). The
+# engine runs the copy's own Python, with HF_HUB_OFFLINE=1. Before the engine's unit is installed:
+#   - a missing or changed copy is built: git clone, the commit checked out, uv sync --frozen from
+#     the repo's uv.lock, then root takes the copy. A good copy is left alone.
+#   - each model file in the kev block's weights is checked against its SHA-256 in the Hugging Face
+#     cache of the account that runs the engine. Missing files are downloaded first.
+#   - each model resolves from the cache with HF_HUB_OFFLINE=1.
+# A wrong or missing file refuses the engine: one line per file, the engine's unit stays as it
+# was, and the setup exits nonzero after the other services. The update job's run builds and
+# downloads nothing: the run prints "Held for a person: ..." with the command to run by hand. The
+# same check runs alone, and changes nothing:
+#
+#   node ./circlechat/kit/kev-engine.mjs check "$SITE" <node name>
 set -euo pipefail
 NODE="${1:?usage: setup-node.sh <node name from site.json>}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/kit/lib.sh"
+# shellcheck source=circlechat/kit/kev-engine.sh
+. "$HERE/kit/kev-engine.sh"
 # The stack's site.json: ~/recursica-stack/site.json, or ~/circlechat/site.json on a computer that
 # keeps CircleChat 1.x's folder name (kit/stack-paths.sh). With TENANT=<name>, the stack's own
 # site.json and secrets file: ~/tenants/<name>/stack/site.json and ~/tenants/<name>/node.env, both
@@ -97,14 +114,23 @@ kev_held() {
   mkdir -p "$dir" && printf 'want=%s\nwhat=%s\n' "$UNIT_HELD_WANT" "$UNIT_HELD" > "$dir/$1"
 }
 
-# One line per service: name<TAB>dir<TAB>command-with-env
-node -e '
-  const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+# One line per service: name<TAB>dir<TAB>command-with-env. A Kev engine's folder and command come
+# from the engine's kev block (kit/kev-engine.mjs engineUnit).
+node --input-type=module -e '
+  import fs from "node:fs";
+  const { isKevEngine, engineUnit } = await import(process.argv[3]);
+  const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
   for (const v of s.services) {
-    const env = Object.entries(v.env ?? {}).map(([k, x]) => `${k}=${JSON.stringify(String(x))}`).join(" ");
+    const u = isKevEngine(v.name) ? engineUnit(v, { home: process.env.HOME, root: process.env.KEV_CODE_ROOT || undefined }) : v;
+    const env = Object.entries(u.env ?? {}).map(([k, x]) => `${k}=${JSON.stringify(String(x))}`).join(" ");
     const secrets = (v.secret_env ?? []).length ? `set -a; . "${process.argv[2]}"; set +a; ` : "";
-    console.log([v.name, v.dir, `${secrets}${env ? env + " " : ""}${v.command}`].join("\t"));
-  }' "$SPEC" "$SECRETS" | while IFS=$'\t' read -r name dir cmd; do
+    console.log([v.name, u.dir, `${secrets}${env ? env + " " : ""}${u.command}`].join("\t"));
+  }' "$SPEC" "$SECRETS" "$HERE/kit/kev-engine.mjs" | while IFS=$'\t' read -r name dir cmd; do
+  # A Kev engine installs only from a good copy of the Kev code, with checked model files. A refused
+  # engine is listed in $OUT/kev-refused, and the setup exits nonzero after the other services.
+  if is_kev "$name"; then
+    kev_engine "$name" </dev/null || { [ $? = 2 ] || echo "$name" >> "$OUT/kev-refused"; continue; }
+  fi
   [ -d "$dir" ] || { echo "$name: $dir does not exist on this machine; install it first."; continue; }
   # A service that reads the secrets file restarts when the file changes.
   settings=""; case "$cmd" in *"$SECRETS"*) settings="$SECRETS" ;; esac
@@ -175,4 +201,8 @@ if [ -n "$JOBS" ]; then
   UNIT_SETTINGS="$SECRETS $ROOT/package.json" install_unit "jobd$SUFFIX" "set -a; . \"$SECRETS\"; set +a; ${DCTX}${JOBS_NET_ARGS}JOBD_HOST=$JOBD_HOST JOBD_PORT=$(jget port) JOBD_SLOTS=$(jget slots) JOBD_MEMORY_GB=$(jget memory_gb) JOBD_CPUS=$(jget cpus) JOBD_NODE_NAME=$NODE JOBD_GATEWAY_URL=$GATEWAY_URL JOBD_GITHUB_TOKEN_URL=$(jget github_token_url) JOBD_ALLOWED_REPOS=${JOBD_ALLOWED_REPOS:-} JOBD_DIR=$JOBS_DIR node $HERE/jobd/jobd.mjs" "$HOME" "$(id -un)"
 fi
 network_applied setup-node.sh
+if [ -s "$OUT/kev-refused" ]; then
+  echo "Refused: $(tr '\n' ' ' < "$OUT/kev-refused")on $NODE. The lines above say why. The other services are installed."
+  exit 1
+fi
 echo "$NODE: services installed. Check reachability from the control machine with the addresses in site.json."

@@ -21,6 +21,7 @@ test("each setup runs again only for a change to a file the setup reads, and a h
   assert.deepEqual(touchedSetups(["circlechat/gateway/key-check.mjs"], { control: true }), ["setup-host.sh"]);
   assert.deepEqual(touchedSetups(["circlechat/gateway/key-check.mjs"], { control: false }), []);
   assert.deepEqual(touchedSetups(["circlechat/rustdesk/setup-rustdesk.sh"], { control: false }), ["setup-node.sh"]);
+  for (const f of ["kev-engine.sh", "kev-engine.mjs", "kev-hub.py"]) assert.deepEqual(touchedSetups([`circlechat/kit/${f}`], { control: false }), ["setup-node.sh"], f);
   assert.deepEqual(touchedSetups(["circlechat/kit/lib.shx"], { control: false }), [], "a file name must match the whole name");
   assert.deepEqual(touchedSetups(["README.md"], { control: false, carried: ["install-cluster.sh"] }), ["install-cluster.sh"], "a setup an earlier update left runs again");
 });
