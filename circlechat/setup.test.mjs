@@ -241,7 +241,7 @@ test("setup-host stops when TENANT and site.tenant disagree", () => {
 });
 
 test("setup-node gives a client stack its own job runner, filter, job folder and secrets file", () => {
-  const site = structuredClone(example);
+  const site = noKev(example);
   Object.assign(site.site, { tenant: "acme", kind: "client", docker_context: "colima-acme" });
   site.site.cloud_models = { allowed: true, granted_by: "Person A", granted_on: "2026-10-20", payer: "client-byok" };
   delete site.data;
@@ -532,7 +532,7 @@ test("setup-node holds a running Kev engine's restart for a person, records the 
   w.kev.kev.code.commit = "d".repeat(40);
   w.writeSite();
   r = run();
-  assert.match(r.out, /^Held for a person: kev-engine runs, and the unit of kev-engine would change \(the command\)\./m);
+  assert.match(r.out, /^Held for a person: kev-engine runs, and the unit of kev-engine would change \(the command; the unit's other lines\)\./m);
   assert.ok(fs.existsSync(path.join(old, "venv/bin/python")), "the copy of the old commit stays");
   assert.ok(fs.existsSync(path.join(path.dirname(old), "d".repeat(40), "venv/bin/python")));
 });
@@ -886,7 +886,7 @@ test("the job runner listens on loopback and the computer's Tailscale addresses,
     [`[ "$1 $2" = "ip -4" ] && echo 100.64.0.2; [ "$1 $2" = "ip -6" ] && echo fd7a:115c:a1e0::2; exit 0`, "127.0.0.1,100.64.0.2,fd7a:115c:a1e0::2"],
     ["exit 1", "127.0.0.1"],
   ]) {
-    const site = structuredClone(example);
+    const site = noKev(example);
     Object.assign(site.site, { tenant: "acme", kind: "client", docker_context: "colima-acme" });
     site.site.cloud_models = { allowed: true, granted_by: "Person A", granted_on: "2026-10-20", payer: "client-byok" };
     delete site.data;
