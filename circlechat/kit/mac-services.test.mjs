@@ -36,6 +36,7 @@ function ollamaMac(s) {
   // The script reads the pin with node, which sits outside /usr/bin on CI's runners.
   s.env.PATH = `${s.bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`;
   s.stub("id", `[ "$1 $2" = "-u ${ACCOUNT}" ] && { echo 450; exit 0; }; exec /usr/bin/id "$@"`);
+  s.stub("uname", `echo Darwin`);
   return { root, state, release, old: s.env.OLLAMA_OLD_MODELS };
 }
 const ollamaSudo = (s) => `case "$1" in tee) cat > "${s.units}/$(basename "$2")"; exit 0 ;; test|stat|mv) exec "$@" ;; launchctl) [ "$2" = print ] && exit 1; exit 0 ;; esac; exit 0`;

@@ -520,7 +520,7 @@ test("on a Mac, the full setup runs Colima and Ollama as the kit's services, wit
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(fs.existsSync(path.join(s.units, "io.recursica.colima.plist")));
   assert.match(fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8"),
-    / OLLAMA_HOST=127\.0\.0\.1:11434 OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec \S*\/ollama serve/);
+    / OLLAMA_HOST=127\.0\.0\.1:11434 OLLAMA_MODELS=\S+\/ollama-state\/models OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec \S+\/opt-ollama\/[0-9.]+\/ollama serve/);
 });
 
 test("on a Mac whose Colima VM is stopped, with only the default Docker context, the full setup installs the kit's Colima service for the VM in ~/.colima", () => {
