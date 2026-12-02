@@ -1175,7 +1175,7 @@ test("recursicachat.instance: no name keeps today's names; a name puts itself in
   const errs = (rc) => recursicachatErrors({ recursicachat: rc }).filter((e) => /instance|backups|gateway_listener_port|\.app |\.data /.test(e));
   assert.deepEqual(errs(named), []);
   assert.deepEqual(errs({}), [], "no name, no new settings: nothing changes");
-  for (const bad of ["A", "a", "1acme", "acme-b", "colima", "backup", "abcdefghijklmnopq", 7]) assert.match(errs({ ...named, instance: bad }).join("\n"), /recursicachat\.instance must be 2 to 16 lowercase letters/, String(bad));
+  for (const bad of ["A", "a", "1acme", "acme-b", "colima", "backup", "build", "abcdefghijklmnopq", 7]) assert.match(errs({ ...named, instance: bad }).join("\n"), /recursicachat\.instance must be 2 to 16 lowercase letters/, String(bad));
   assert.match(errs({ ...named, backups: undefined }).join("\n"), /runs no backups yet, so set recursicachat\.backups to false/);
   assert.match(errs({ ...named, backups: "no" }).join("\n"), /recursicachat\.backups must be true or false/);
   assert.match(errs({ ...named, url: undefined }).join("\n"), /needs its own recursicachat\.url/);

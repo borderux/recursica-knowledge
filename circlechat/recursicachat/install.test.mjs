@@ -61,7 +61,7 @@ test("current(): the text, owner, group and mode must all match", { skip: proces
 
 test("the server's names come from instance.env, read as checked text and never run", () => {
   assert.match(install, /^while IFS= read -r l; do$/m);
-  assert.match(install, /\(RC_BASE\|RC_ETC\|RC_LOG\|RC_ACCOUNT\|RC_LABEL\|RC_PROFILE\|RC_SUFFIX\)=\(\[A-Za-z0-9\._\/-\]\*\)\$ \]\] \|\| fail/);
+  assert.match(install, /\(RC_BASE\|RC_ETC\|RC_LOG\|RC_ACCOUNT\|RC_LABEL\|RC_PROFILE\|RC_SUFFIX\|RC_BUILD_ACCOUNT\|RC_BUILD_HOME\)=\(\[A-Za-z0-9\._\/-\]\*\)\$ \]\] \|\| fail/);
   assert.match(install, /^done < "\$OUT\/instance\.env"$/m);
   assert.doesNotMatch(install, /^\s*(\.|source) [^\n]*instance\.env/m, "never sourced");
   assert.match(install, /^BIN="\$RC_BASE\/bin"$/m);
@@ -103,4 +103,21 @@ test("the gateway listener's key comes from GW_STATE, $CC_DIR/gateway-state unle
   assert.match(install, /^elif \[ ! -d "\$GW_STATE" \] \|\| \[ -L "\$GW_STATE" \] \|\| \[ ! -f "\$GW_KEY_SRC" \] \|\| \[ -L "\$GW_KEY_SRC" \]; then$/m, "never through a link");
   const code = install.split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n");
   assert.equal(code.match(/gateway-state/g).length, 1, "the default is the one place the folder is named");
+});
+
+// rc-deploy builds as the server's build account, never as the person who ran sudo. install.sh makes
+// the account once and its home, the account's own, mode 700, and refuses an account in a group that
+// would let it act for a person or for root.
+test("install.sh makes the build account, hidden and with no shell or password, and its home, its own at mode 700", () => {
+  assert.match(install, /^if ! id -u "\$RC_BUILD_ACCOUNT" >\/dev\/null 2>&1; then$/m);
+  for (const [k, v] of [["UserShell", "/usr/bin/false"], ["NFSHomeDirectory", '"$RC_BUILD_HOME"'], ["IsHidden", "1"], ["Password", "'*'"]]) {
+    assert.ok(install.includes(`dscl . -create "/Users/$RC_BUILD_ACCOUNT" ${k} ${v}`), k);
+  }
+  assert.match(install, /^for g in admin staff wheel docker; do$/m);
+  assert.match(install, /dseditgroup -o checkmember -m "\$RC_BUILD_ACCOUNT" "\$g"[^\n]*fail "the build account/);
+  assert.match(install, /^\[ ! -L "\$RC_BUILD_HOME" \] \|\| fail /m, "never through a link");
+  assert.match(install, /^mkdir -p "\$RC_BUILD_HOME" && chown "\$RC_BUILD_ACCOUNT:\$RC_BUILD_ACCOUNT" "\$RC_BUILD_HOME" && chmod 700 "\$RC_BUILD_HOME"$/m);
+  assert.match(install, /&&\n  \[ -n "\$RC_BUILD_ACCOUNT" \] && \[ -n "\$RC_BUILD_HOME" \] \|\| fail "instance\.env is missing a name"/);
+  // the account and its home come before rc-deploy is installed, so a new rc-deploy finds them
+  assert.ok(install.indexOf('chmod 700 "$RC_BUILD_HOME"') < install.indexOf("for f in run.sh backup.sh"));
 });

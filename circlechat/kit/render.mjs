@@ -753,8 +753,9 @@ export const RC_DEFAULTS = { url: "http://127.0.0.1:3100", app: "/opt/recursicac
 // is today's. A named server sets its own url and gateway_listener_port, and runs no backups yet:
 // the backup jobs would write to the same repository as the first server's.
 export const RC_INSTANCE = /^[a-z][a-z0-9]{1,15}$/;
-// Names that would give a server's own job the label of the first server's other jobs.
-const RC_INSTANCE_RESERVED = ["colima", "backup"];
+// Names that would give a server's own job the label of the first server's other jobs, or its folder
+// and account the names of the first server's build account (rcInstance buildHome, buildAccount).
+const RC_INSTANCE_RESERVED = ["colima", "backup", "build"];
 export function rcInstance(rc = {}) {
   const name = typeof rc?.instance === "string" ? rc.instance : "";
   const suffix = name ? `-${name}` : "";
@@ -772,6 +773,10 @@ export function rcInstance(rc = {}) {
     // skills step of circlechat/rc-sync.sh runs its containers there.
     home: `${base}/home`,
     socket: `${base}/home/.colima/recursicachat${suffix}/docker.sock`,
+    // The server's build account, which rc-deploy builds as, and its home, where it builds: never
+    // root, never a person, and in no folder a person's account can write (recursicachat/install.sh).
+    buildAccount: `${name ? `_recursicachat_${name}` : "_recursicachat"}_build`,
+    buildHome: `${base}-build`,
     url: rc?.url ?? RC_DEFAULTS.url,
     app: name ? `${base}/app` : RC_DEFAULTS.app,
     data: name ? `${base}/data` : RC_DEFAULTS.data,
@@ -996,7 +1001,7 @@ export function recursicachatErrors(site = {}) {
   if (rc.agent_direct_messages !== undefined && typeof rc.agent_direct_messages !== "boolean") errs.push("recursicachat.agent_direct_messages must be true or false: false turns direct messages to agents off");
   if (rc.archive_only !== undefined && typeof rc.archive_only !== "boolean") errs.push("recursicachat.archive_only must be true or false: true makes the server refuse every delete, so nothing is ever deleted, only archived");
   const serverDir = String(rc.app ?? rcInstance(rc).app).replace(/\/[^/]*\/?$/, "");
-  if (typeof rc.node === "string" && serverDir && (rc.node + "/").startsWith(serverDir + "/")) errs.push(`recursicachat.node must be a Node outside the server's folder (${serverDir}), such as the owner's Node 24`);
+  if (typeof rc.node === "string" && serverDir && (rc.node + "/").startsWith(serverDir + "/")) errs.push(`recursicachat.node must be a Node outside the server's folder (${serverDir}), such as root's Node 24 in /opt/node`);
   if (synced.length && site.site?.gateway_local_port === undefined) errs.push("recursicachat needs site.gateway_local_port: the server reaches each agent's gateway handle there");
   errs.push(...rcSessionErrors(rc));
   errs.push(...rcServiceErrors(rc, site));

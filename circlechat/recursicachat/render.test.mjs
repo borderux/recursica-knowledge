@@ -37,7 +37,9 @@ test("every template renders with no token left", () => {
     assert.match(files[name], /^CC_DIR=\/Users\/owner\/recursica-stack$/m, name);
   }
   for (const name of ["stack-backup.sh", "stack-restore-test.sh"]) assert.match(files[name], /^WS=\/Users\/owner\/recursica-workspace$/m, name);
-  assert.match(files["rc-deploy.sh"], /^BUILD_NODE=\/opt\/node\/v24\.0\.0\/bin\/node$/m, "rc-deploy builds with the owner's Node");
+  assert.match(files["rc-deploy.sh"], /^BUILD_NODE=\/opt\/node\/v24\.0\.0\/bin\/node$/m, "rc-deploy builds with root's Node");
+  assert.match(files["rc-deploy.sh"], /^BUILD_ACCOUNT=_recursicachat_build$/m, "rc-deploy builds as the server's build account");
+  assert.match(files["rc-deploy.sh"], /^BUILD_HOME=\/opt\/recursicachat-build$/m, "in the build account's own home");
   assert.match(files["rc-clear.sh"], /^PROGRAMS=""$/m, "no service has a job: rc-clear stops and starts the server alone");
   assert.equal(files["rc-clear.mjs"], readFileSync(join(here, "rc-clear.mjs"), "utf8"), "copied as it is");
 });
@@ -391,12 +393,12 @@ test("the backups and restore tests log each post's result, log a success line, 
 const NAMED = { recursicachat: { ...SITE.recursicachat, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 } };
 
 test("instance.env holds today's names when no instance is set", () => {
-  assert.equal(render(SITE, DIRS)["instance.env"], "RC_BASE=/opt/recursicachat\nRC_ETC=/etc/recursicachat\nRC_LOG=/var/log/recursicachat\nRC_ACCOUNT=_recursicachat\nRC_LABEL=io.recursica.recursicachat\nRC_PROFILE=recursicachat\nRC_SUFFIX=\n");
+  assert.equal(render(SITE, DIRS)["instance.env"], "RC_BASE=/opt/recursicachat\nRC_ETC=/etc/recursicachat\nRC_LOG=/var/log/recursicachat\nRC_ACCOUNT=_recursicachat\nRC_LABEL=io.recursica.recursicachat\nRC_PROFILE=recursicachat\nRC_SUFFIX=\nRC_BUILD_ACCOUNT=_recursicachat_build\nRC_BUILD_HOME=/opt/recursicachat-build\n");
 });
 
 test("a named server: its own names in every file, its own port, and no backup jobs", () => {
   const files = render(NAMED, DIRS);
-  assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=recursicachat-acme\nRC_SUFFIX=-acme\n");
+  assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=recursicachat-acme\nRC_SUFFIX=-acme\nRC_BUILD_ACCOUNT=_recursicachat_acme_build\nRC_BUILD_HOME=/opt/recursicachat-acme-build\n");
   assert.deepEqual(Object.keys(files).sort(), ["build-pdftext.sh", "colima-service.sh", "instance.env", "io.recursica.recursicachat-acme-colima.plist", "io.recursica.recursicachat-acme.plist", "lima-override.yaml", "rc-clear.mjs", "rc-clear.sh", "rc-deploy.sh", "run.sh", "task-settings.json"]);
   for (const t of BACKUP_TEMPLATES) assert.ok(TEMPLATES.includes(t), t);
   for (const [name, text] of Object.entries(files)) {
@@ -410,6 +412,8 @@ test("a named server: its own names in every file, its own port, and no backup j
   assert.match(files["io.recursica.recursicachat-acme.plist"], /<key>Label<\/key><string>io\.recursica\.recursicachat-acme<\/string>/);
   assert.match(files["io.recursica.recursicachat-acme-colima.plist"], /<key>UserName<\/key><string>_recursicachat_acme<\/string>/);
   assert.match(files["rc-deploy.sh"], /^BASE=\/opt\/recursicachat-acme$/m);
+  assert.match(files["rc-deploy.sh"], /^BUILD_ACCOUNT=_recursicachat_acme_build$/m, "a build account of its own, apart from the first server's");
+  assert.match(files["rc-deploy.sh"], /^BUILD_HOME=\/opt\/recursicachat-acme-build$/m);
 });
 
 test("a named server's settings are checked before any name is made", () => {

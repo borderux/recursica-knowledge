@@ -14,7 +14,7 @@
 //   KIT               the kit's circlechat folder                 backup.sh, restore-test.sh, stack-*.sh
 //   CC_DIR            the stack's folder                          backup.sh, restore-test.sh, stack-*.sh
 //   WS                the agents' workspace                       stack-*.sh
-//   BUILD_NODE        site.json recursicachat.node                rc-deploy.sh: the owner's Node, which builds
+//   BUILD_NODE        site.json recursicachat.node                rc-deploy.sh: root's Node, which builds
 //   PROGRAMS          site.json recursicachat.services            rc-clear.sh: each entry with a "job"
 //   GATEWAY_PORT      site.json recursicachat.gateway_listener_port, run.sh
 //                     or kit/render.mjs RC_GATEWAY_LISTENER_PORT
@@ -30,6 +30,8 @@
 //   RC_PROFILE   recursicachat[-<instance>]                the server's Colima profile
 //   RC_PORT      the port of site.json recursicachat.url, or 3100
 //   RC_SUFFIX    "" or -<instance>                          rc-deploy's and rc-clear's command names
+//   RC_BUILD_ACCOUNT  _recursicachat[_<instance>]_build      the account rc-deploy builds as
+//   RC_BUILD_HOME     /opt/recursicachat[-<instance>]-build  its home, where it builds
 // A named server runs no backups (recursicachat.backups false), so its backup jobs aren't rendered.
 // instance.env holds the same names for install.sh.
 //
@@ -89,7 +91,7 @@ const SHAPES = {
   AGENT_DMS: [/^(on|off)$/, "recursicachat.agent_direct_messages must be true or false"],
   WORK_ROLES: [/^(on|off)$/, "recursicachat.work_roles must be an object or left out"],
   ARCHIVE_ONLY: [/^[01]$/, "recursicachat.archive_only must be true or false"],
-  BUILD_NODE: [PATH, "recursicachat.node must be the owner's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy builds the server with it"],
+  BUILD_NODE: [PATH, "recursicachat.node must be root's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy's build account builds the server with it"],
 };
 
 /**
@@ -138,7 +140,7 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
   Object.assign(v, {
     GATEWAY_PORT: String(i.gatewayListenerPort),
     RC_BASE: i.base, RC_ETC: i.etc, RC_LOG: i.log, RC_ACCOUNT: i.account, RC_LABEL: i.label, RC_PROFILE: i.profile,
-    RC_PORT: String(rcPort(rc)), RC_SUFFIX: i.suffix,
+    RC_PORT: String(rcPort(rc)), RC_SUFFIX: i.suffix, RC_BUILD_ACCOUNT: i.buildAccount, RC_BUILD_HOME: i.buildHome,
   });
   for (const [k, [shape, msg]] of Object.entries(SHAPES)) if (typeof v[k] !== "string" || !shape.test(v[k])) errs.push(msg);
   // The stall lands in task-settings.json, which the server refuses whole when a value is wrong.
@@ -174,7 +176,7 @@ export function render(site, dirs) {
     files[outName(name, v)] = fill(readFileSync(join(here, name), "utf8"), v);
   }
   // install.sh reads the server's names from here, with bash's source: each value has a checked shape.
-  files["instance.env"] = ["RC_BASE", "RC_ETC", "RC_LOG", "RC_ACCOUNT", "RC_LABEL", "RC_PROFILE", "RC_SUFFIX"].map((k) => `${k}=${v[k]}`).join("\n") + "\n";
+  files["instance.env"] = ["RC_BASE", "RC_ETC", "RC_LOG", "RC_ACCOUNT", "RC_LABEL", "RC_PROFILE", "RC_SUFFIX", "RC_BUILD_ACCOUNT", "RC_BUILD_HOME"].map((k) => `${k}=${v[k]}`).join("\n") + "\n";
   for (const [name, from] of Object.entries(COPIED)) files[name] = readFileSync(from, "utf8");
   files["task-settings.json"] = JSON.stringify(taskSettings(site), null, 2) + "\n";
   const roles = workRoles(site);

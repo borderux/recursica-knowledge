@@ -1,7 +1,7 @@
 #!/bin/bash
 # rc-deploy: puts the latest commit of the RecursicaChat 2.0 server's branch into service, and puts
 # the previous one back on any failure. install.sh installs it as @RC_BASE@/bin/rc-deploy.sh,
-# root:wheel 755, linked as /usr/local/bin/rc-deploy@RC_SUFFIX@. Run it from the owner's account:
+# root:wheel 755, linked as /usr/local/bin/rc-deploy@RC_SUFFIX@. Run it with sudo, from any account:
 #
 #   sudo rc-deploy@RC_SUFFIX@
 #   sudo rc-deploy@RC_SUFFIX@ --from <another server's app>/REVISION
@@ -14,15 +14,25 @@
 #
 # It prints one summary line; every step's output goes to @RC_LOG@/rc-deploy.log.
 #
-# 1. Build, as the owner, never as root: a fresh clone of the branch and repository the running app's
-#    REVISION names; npm ci --ignore-scripts, so no dependency's install script runs; both type
+# 1. Build, as the server's build account, never as root and never as the person who ran sudo:
+#    @RC_BUILD_ACCOUNT@, a hidden account with no shell, no password and no admin, staff, wheel or
+#    docker group, which recursicachat/install.sh makes. It builds in its own home, @RC_BUILD_HOME@,
+#    mode 700, which no person's account can write, with its own npm cache there, and with root's
+#    Node (recursicachat.node, which must be root's with no write for others). Each build step runs
+#    through as_build: as that account, with a clean environment, behind a guard that stops the
+#    deploy when the step runs as any other account. The build is a fresh clone of the branch and
+#    repository the running app's REVISION names, at the commit it was given (--from) or the
+#    branch's latest; npm ci --ignore-scripts, so no dependency's install script runs; both type
 #    checks; the web build; npm prune --omit=dev. The stage is the commit's files, the web bundle,
 #    node_modules and a new REVISION, with a SHA-256 manifest of every file. The branch's own tests
-#    ran in its pull requests' checks. A stage with an absolute link is refused.
+#    ran in its pull requests' checks. Before root takes the build, every file in the build folder
+#    must be the build account's, and REVISION must say the build account built it.
 #    The same commit as the running one changes nothing.
-# 2. Swap: stop the server; the running app becomes app.prev (replacing an older app.prev); the stage
-#    is copied in, root-owned, with no write for the group or others.
-# 3. Check the copy file by file against the manifest, and that nothing in it is writable by others.
+# 2. Swap: stop the server; the running app becomes app.prev (replacing an older app.prev); root
+#    unpacks the stage, which the build account packs, and makes it root-owned, with no write for the
+#    group or others and no setuid or setgid bit. Root writes nothing in the build account's folder.
+# 3. Check the copy file by file against the manifest, that nothing in it is writable by others, and
+#    that it holds no absolute link.
 #    Before the swap, a warning when the build creates a table rc-clear.mjs doesn't list: sudo rc-clear@RC_SUFFIX@
 #    would refuse the database (rc-clear.mjs schema).
 # 4. Start the server; /healthz must answer ok within 3 minutes; the new start must print the same
@@ -40,23 +50,45 @@ LOG=@RC_LOG@/rc-deploy.log
 URL=http://127.0.0.1:@RC_PORT@
 CLEAR_CMD=rc-clear@RC_SUFFIX@
 BUILD_NODE=@BUILD_NODE@
+BUILD_ACCOUNT=@RC_BUILD_ACCOUNT@
+BUILD_HOME=@RC_BUILD_HOME@
 APP_OWNER=root:wheel
 HEALTH_WAIT=180
 LINES_WAIT=60
 if [ "$(id -u)" = 0 ]; then
-  OWNER="${SUDO_USER:-}"
-  [ -n "$OWNER" ] && [ "$OWNER" != root ] || { echo "rc-deploy: run it with sudo from the owner's account"; exit 2; }
-  as_owner() { sudo -u "$OWNER" -H "$@"; }
+  # as_account <command…>: the command as the build account. The one place rc-deploy runs anything
+  # as another account.
+  as_account() { sudo -u "$BUILD_ACCOUNT" -H "$@"; }
+  ROOT_TMP_PARENT=/var/tmp
   mkdir -p "$(dirname "$LOG")"
 else
-  # Only the kit's tests run it without root, with stand-ins for launchctl and curl.
+  # Only the kit's tests run it without root, with stand-ins for launchctl and curl. The build
+  # account is then the test's own account, unless RC_DEPLOY_BUILD_ACCOUNT names another one, as the
+  # test of the guard does.
   [ -n "${RC_DEPLOY_TEST:-}" ] || { echo "rc-deploy: run it with sudo"; exit 2; }
   # never the real server's job or port, even if a stand-in is missing
   BASE="$RC_DEPLOY_BASE" PLIST="$RC_DEPLOY_BASE/server.plist" SERVER_LOG="$RC_DEPLOY_BASE/server.log" LOG="$RC_DEPLOY_BASE/rc-deploy.log"
   LABEL=test.rc-deploy URL=http://127.0.0.1:9 CLEAR_CMD=rc-clear
   BUILD_NODE="$RC_DEPLOY_NODE" APP_OWNER="$(id -un):$(id -gn)" HEALTH_WAIT="${RC_DEPLOY_HEALTH_WAIT:-5}" LINES_WAIT="${RC_DEPLOY_LINES_WAIT:-3}"
-  as_owner() { "$@"; }
+  BUILD_ACCOUNT="${RC_DEPLOY_BUILD_ACCOUNT:-$(id -un)}" BUILD_HOME="$RC_DEPLOY_BASE/build"
+  mkdir -p "$BUILD_HOME" && chmod 700 "$BUILD_HOME"
+  as_account() { "$@"; }
+  ROOT_TMP_PARENT="${TMPDIR:-/tmp}"
 fi
+# The exit code of a build step that ran as an account other than the build account.
+WRONG_ACCOUNT=97
+# as_build <command…>: one build step, as the build account, from its home, with a clean environment:
+# HOME is the build's home, PATH is root's Node's folder and the system's, npm's cache is the build's
+# own, and no variable of root's or a person's comes along. The guard in front of the command stops
+# the step, with WRONG_ACCOUNT, when it runs as any other account.
+# shellcheck disable=SC2016 # the guard's own shell expands them
+BUILD_GUARD='[ "$(id -un)" = "$1" ] || { echo "rc-deploy: a build step ran as $(id -un), not as the build account $1" >&2; exit '"$WRONG_ACCOUNT"'; }; shift; cd "$HOME" && exec "$@"'
+as_build() {
+  (cd / && as_account env -i HOME="$BUILD_HOME" PATH="$(dirname "$BUILD_NODE"):/usr/bin:/bin:/usr/sbin:/sbin" LANG=C \
+    TMPDIR="$BUILD_HOME/tmp" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+    npm_config_cache="$BUILD_HOME/npm-cache" npm_config_userconfig=/dev/null npm_config_update_notifier=false \
+    /bin/sh -c "$BUILD_GUARD" sh "$BUILD_ACCOUNT" "$@")
+}
 FROM=""
 case "${1:-}" in
   "") ;;
@@ -71,8 +103,14 @@ short() { printf '%s' "${1:0:7}"; }
 
 LOCK="$BASE/.rc-deploy.lock"
 mkdir "$LOCK" 2>/dev/null || { echo "rc-deploy: another rc-deploy is running (or $LOCK was left behind: remove it if not)"; exit 1; }
-WORK=""
-cleanup() { rmdir "$LOCK" 2>/dev/null; [ -z "$WORK" ] || rm -rf "$WORK"; }
+# WORK is the build's folder, the build account's, which only the build account changes or removes.
+# ROOT_TMP is root's own, for what root writes: the installed files' list and the new start's lines.
+WORK="" ROOT_TMP=""
+cleanup() {
+  rmdir "$LOCK" 2>/dev/null
+  [ -z "$WORK" ] || as_build /bin/rm -rf "$WORK" 2>/dev/null
+  [ -z "$ROOT_TMP" ] || rm -rf "$ROOT_TMP"
+}
 trap cleanup EXIT
 
 # Before anything changes.
@@ -112,14 +150,50 @@ if [ -n "$FROM" ]; then
   TARGET="$REV_COMMIT" BRANCH="$REV_BRANCH" REPO="$REV_REPO"
 fi
 [ -x "$BUILD_NODE" ] || before "start" "no Node at $BUILD_NODE"
+
+# The build account, its home and root's Node, before anything runs as the build account.
+# root_alone <path>: the path and every folder above it are root's, with no write for the group or others.
+root_alone() {
+  local p="$1"
+  while :; do
+    [ "$(stat -f '%u' "$p" 2>/dev/null)" = 0 ] && [ $((8#$(stat -f '%Lp' "$p") & 8#022)) = 0 ] || return 1
+    [ "$p" = / ] && return 0
+    p="$(dirname "$p")"
+  done
+}
+if [ "$(id -u)" = 0 ]; then
+  BUILD_UID="$(id -u "$BUILD_ACCOUNT" 2>/dev/null)" || before "start" "there is no build account $BUILD_ACCOUNT: run recursicachat/install.sh, which makes it"
+  [ "$BUILD_UID" != 0 ] || before "start" "the build account $BUILD_ACCOUNT is root"
+  [ "$BUILD_ACCOUNT" != "${SUDO_USER:-}" ] || before "start" "the build account $BUILD_ACCOUNT is the account that ran sudo"
+  for g in admin staff wheel docker; do
+    if dseditgroup -o checkmember -m "$BUILD_ACCOUNT" "$g" >/dev/null 2>&1; then before "start" "the build account $BUILD_ACCOUNT is in the group $g"; fi
+  done
+  [ -d "$BUILD_HOME" ] && [ ! -L "$BUILD_HOME" ] && [ "$(stat -f '%Su:%Lp' "$BUILD_HOME")" = "$BUILD_ACCOUNT:700" ] ||
+    before "start" "$BUILD_HOME must be a folder of $BUILD_ACCOUNT's, mode 700: run recursicachat/install.sh"
+  root_alone "$(dirname "$BUILD_HOME")" || before "start" "$(dirname "$BUILD_HOME") and every folder above it must be root's, with no write for others"
+  # root's Node: what builds, so nothing but root may change it, its npm included
+  NODE_TREE="$(dirname "$(dirname "$BUILD_NODE")")"
+  root_alone "$BUILD_NODE" && [ -z "$(find "$NODE_TREE" ! -type l \( ! -user root -o -perm -g+w -o -perm -o+w \) -print 2>/dev/null | head -1)" ] ||
+    before "start" "$NODE_TREE must be root's, every file in it and every folder above it, with no write for others (recursicachat.node)"
+fi
+ROOT_TMP="$(mktemp -d "$ROOT_TMP_PARENT/rc-deploy.XXXXXX")" || before "start" "could not make root's own folder"
 if [ -n "$FIRST" ]; then log "rc-deploy: no app yet, building $(short "$TARGET") of $BRANCH of $REPO, from $FROM"
 elif [ -n "$TARGET" ]; then log "rc-deploy: running $(short "$OLD"), building $(short "$TARGET") of $BRANCH of $REPO, from $FROM"
 else log "rc-deploy: running $(short "$OLD"), building the latest $BRANCH of $REPO"; fi
 
-# 1. Build, as the owner.
-WORK="$(as_owner mktemp -d "${TMPDIR:-/tmp}/rc-deploy.XXXXXX")" || before "build" "could not make a build folder"
-if ! as_owner env PATH="$(dirname "$BUILD_NODE"):/usr/bin:/bin:/usr/sbin:/sbin" \
-  bash -s -- "$WORK" "$REPO" "$BRANCH" "$OLD" "$TARGET" >> "$LOG" 2>&1 <<'BUILD'; then
+# A build step that failed: says why, and names a step that ran as another account.
+build_failed() {
+  if [ "$1" = "$WRONG_ACCOUNT" ]; then before "build" "a build step ran as an account other than the build account $BUILD_ACCOUNT (the log names it)"; fi
+  before "build" "$2"
+}
+
+# 1. Build, as the build account, in a new folder of its own home.
+log "building as $BUILD_ACCOUNT in $BUILD_HOME"
+WORK="$BUILD_HOME/work"
+# shellcheck disable=SC2016 # the build's own shell expands them
+as_build /bin/sh -c 'rm -rf "$1" && mkdir -m 700 "$1" && mkdir -p -m 700 "$2" "$3"' sh "$WORK" "$BUILD_HOME/npm-cache" "$BUILD_HOME/tmp" >> "$LOG" 2>&1 ||
+  build_failed $? "could not make a build folder in $BUILD_HOME"
+as_build bash -s -- "$WORK" "$REPO" "$BRANCH" "$OLD" "$TARGET" >> "$LOG" 2>&1 <<'BUILD' || build_failed $? "the build failed (the log says where)"
 set -euo pipefail
 W="$1" REPO="$2" BRANCH="$3" RUNNING="$4" TARGET="$5"
 if [ -z "$TARGET" ]; then
@@ -151,9 +225,8 @@ links="$(find . -type l -exec readlink {} \;)"
 if grep -q '^/' <<<"$links"; then echo "the stage holds an absolute link"; exit 1; fi
 find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 > "$W/manifest"
 BUILD
-  before "build" "the build failed (the log says where)"
-fi
-NEW="$(cat "$WORK/commit" 2>/dev/null)"
+# What root takes from the build, read by the build account, so root opens nothing in its folder.
+NEW="$(as_build /bin/cat "$WORK/commit" 2>/dev/null)"
 [[ "$NEW" =~ ^[0-9a-f]{40}$ ]] || before "build" "the clone named no commit"
 [ -z "$TARGET" ] || [ "$NEW" = "$TARGET" ] || before "build" "the build is of $(short "$NEW"), not $(short "$TARGET")"
 if [ "$NEW" = "$OLD" ]; then
@@ -161,22 +234,30 @@ if [ "$NEW" = "$OLD" ]; then
   echo "rc-deploy: already at $(short "$NEW") ($BRANCH). Nothing to do."
   exit 0
 fi
-[ -f "$WORK/manifest" ] && [ -f "$WORK/stage/REVISION" ] || before "build" "the build made no stage"
-log "built $(short "$NEW"): $(wc -l < "$WORK/manifest" | tr -d ' ') files"
+as_build /bin/cat "$WORK/manifest" > "$ROOT_TMP/manifest" 2>/dev/null && [ -s "$ROOT_TMP/manifest" ] &&
+  as_build /bin/cat "$WORK/stage/REVISION" > "$ROOT_TMP/REVISION" 2>/dev/null || before "build" "the build made no stage"
+# The check that no build step ran as another account: every file and folder the build made is the
+# build account's, and the build's REVISION says the build account built it.
+other="$(find "$WORK" ! -user "$BUILD_ACCOUNT" -print 2>/dev/null | head -1)"
+[ -z "$other" ] || before "build" "the build folder holds something that isn't $BUILD_ACCOUNT's: ${other#"$WORK"/}"
+grep -qE "^built [^ ]+ by $BUILD_ACCOUNT with " "$ROOT_TMP/REVISION" || before "build" "the build's REVISION doesn't say $BUILD_ACCOUNT built it"
+log "built $(short "$NEW") as $BUILD_ACCOUNT: $(wc -l < "$ROOT_TMP/manifest" | tr -d ' ') files"
 
 # rc-clear lists every table this build creates (rc-clear.mjs schema), or sudo rc-clear@RC_SUFFIX@ refuses the
 # server's database after the deploy. A warning only: the deploy goes on. The check reads the build's
-# source as the owner. The owner can't open $BASE, which only root and the server's group read, so
-# root hands the owner a copy of rc-clear.mjs in the build folder. Without the copy, Node couldn't
-# load the script and exited 1, the same code as unlisted tables, and the warning listed no table.
+# source as the build account. The build account can't open $BASE, which only root and the server's
+# group read, so root hands it a copy of rc-clear.mjs in the build folder. Without the copy, Node
+# couldn't load the script and exited 1, the same code as unlisted tables, and the warning listed no
+# table. The check's errors go to root's own folder.
 CLEAR_MJS="${RC_DEPLOY_CLEAR_MJS:-$BASE/bin/rc-clear.mjs}"
-if [ -f "$CLEAR_MJS" ] && [ -d "$WORK/stage/server/src" ]; then
+if [ -f "$CLEAR_MJS" ] && as_build /bin/test -d "$WORK/stage/server/src"; then
   # The real folder: Node runs a script as its main module only under the script's real path.
-  check="$(cd "$WORK" && pwd -P)/rc-clear-check.mjs"
-  err="$WORK/rc-clear-check.err"
+  # shellcheck disable=SC2016 # the build's own shell expands it
+  check="$(as_build /bin/sh -c 'cd "$1" && pwd -P' sh "$WORK")/rc-clear-check.mjs"
+  err="$ROOT_TMP/rc-clear-check.err"
   tables=""
-  if cat "$CLEAR_MJS" 2>"$err" | as_owner tee "$check" >/dev/null 2>>"$err"; then
-    tables="$(as_owner "$BUILD_NODE" "$check" schema "$WORK/stage/server/src" 2>>"$err")"
+  if cat "$CLEAR_MJS" 2>"$err" | as_build tee "$check" >/dev/null 2>>"$err"; then
+    tables="$(as_build "$BUILD_NODE" "$check" schema "$WORK/stage/server/src" 2>>"$err")"
     code=$?
   else
     code=2
@@ -218,7 +299,7 @@ start_and_check() {
   [ "$(curl -fsS -m 2 "$URL/healthz" 2>/dev/null)" = ok ] || { echo "/healthz did not answer ok within ${HEALTH_WAIT}s"; return 1; }
   [ "${1:-}" = health-only ] && return 0
   for ((i = 0; i <= LINES_WAIT; i += 2)); do
-    got="$(tail -c "+$from" "$SERVER_LOG" 2>/dev/null > "$WORK/new.log"; want_lines "$WORK/new.log")"
+    got="$(tail -c "+$from" "$SERVER_LOG" 2>/dev/null > "$ROOT_TMP/new.log"; want_lines "$ROOT_TMP/new.log")"
     [ "$(comm -23 <(printf '%s\n' "$WANT") <(printf '%s\n' "$got") | grep -c .)" = 0 ] && return 0
     sleep 2
   done
@@ -261,13 +342,18 @@ if [ -z "$FIRST" ]; then
   rm -rf "$PREV" || after "swap" "could not remove the older app.prev"
   mv "$APP" "$PREV" || after "swap" "could not move the running app aside"
 fi
-install -d -m 755 "$APP" && cp -R "$WORK/stage/." "$APP/" || after "swap" "could not copy the stage in"
-chown -R -h "$APP_OWNER" "$APP" && chmod -R go-w "$APP" || after "swap" "could not make the app root-owned and read-only"
+# The build account packs the stage and root unpacks it: root reads nothing in the build account's
+# folder itself. tar refuses an entry with an absolute path or "..", and one that goes through a link.
+install -d -m 755 "$APP" &&
+  as_build /usr/bin/tar -C "$WORK/stage" -cf - . 2>>"$LOG" | /usr/bin/tar -C "$APP" -xf - --no-same-owner 2>>"$LOG" ||
+  after "swap" "could not unpack the stage"
+chown -R -h "$APP_OWNER" "$APP" && chmod -R go-w,u-s,g-s "$APP" || after "swap" "could not make the app root-owned and read-only"
 
 # 3. Check, file by file.
-(cd "$APP" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) > "$WORK/installed" || after "check" "could not read the app"
-cmp -s "$WORK/installed" "$WORK/manifest" || after "check" "the app doesn't match the build file by file"
-[ -z "$(find "$APP" \( ! -user "${APP_OWNER%%:*}" -o -perm -g+w -o -perm -o+w \) -print | head -1)" ] || after "check" "something in the app isn't root-owned, or others can write it"
+(cd "$APP" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) > "$ROOT_TMP/installed" || after "check" "could not read the app"
+cmp -s "$ROOT_TMP/installed" "$ROOT_TMP/manifest" || after "check" "the app doesn't match the build file by file"
+[ -z "$(find "$APP" \( ! -user "${APP_OWNER%%:*}" -o -perm -g+w -o -perm -o+w -o -perm -u+s -o -perm -g+s \) -print | head -1)" ] || after "check" "something in the app isn't root-owned, or others can write it, or it has a setuid or setgid bit"
+[ -z "$(find "$APP" -type l -exec readlink {} \; | grep '^/' | head -1)" ] || after "check" "the app holds an absolute link"
 [ "$(sed -n 's/^commit //p' "$APP/REVISION")" = "$NEW" ] || after "check" "the app's REVISION doesn't name the built commit"
 
 # 4. Start and check.
