@@ -37,6 +37,17 @@
 #
 # As root (the hourly job), the script runs only the server's CLI and the key step as root. The read
 # of site.json and the kit's files run as OWNER, the account that owns the stacks.
+#
+# A second server on the same Mac, named by recursicachat.instance in its stack's site.json, gets
+# its own folders, Docker socket and knowledge record (kit/rc-server.sh). Its sync runs as root
+# only, so the owner's account never holds an answer of its CLI:
+#   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-sync.sh
+# Its gateway keys go to GW_STATE when the caller sets it, else to $CC_DIR/gateway-state when the
+# caller sets CC_DIR, else to the gateway-state folder beside its site.json.
+# On a named server the sync adds no agent and signs in as no one, not even the knowledge block's
+# builder: an admin adds each agent on the server's Add an agent form. For an agent not on the
+# server yet, the sync prints what the admin enters on the form (rc-sync.mjs form) and skips the
+# agent. Step 5 prints the steps an admin takes in Settings > MCP servers (rc-knowledge.mjs form).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CHECK=""
@@ -45,16 +56,21 @@ CHECK=""
 # person moved it (kit/stack-paths.sh).
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/kit/stack-paths.sh"
+# What the caller set, for rc_gateway_state (kit/rc-server.sh).
+# shellcheck disable=SC2034
+GW_STATE_GIVEN="${GW_STATE:-}" CC_DIR_GIVEN="${CC_DIR:-}"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
 GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 SITE="${SITE:-$CC_DIR/site.json}"
 KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
 [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to run the sync. Set KIT_NODE."; exit 2; }
 
-# The kit's own steps run as the owner, never as root.
+# The kit's own steps run as the owner, or as root for a stack whose files are root's alone.
 if [ "$(id -u)" = 0 ]; then
-  [ -n "${OWNER:-}" ] && [ "$OWNER" != root ] || { echo "As root, set OWNER to the account that owns the stacks."; exit 2; }
-  as_owner() { sudo -u "$OWNER" -H "$@"; }
+  # OWNER, or root alone for a stack whose files are root's alone (kit/rc-server.sh rc_reader)
+  # shellcheck source=circlechat/kit/rc-server.sh
+  . "$HERE/kit/rc-server.sh"
+  rc_reader "$HERE"
 else
   as_owner() { "$@"; }
 fi
@@ -69,6 +85,13 @@ RC_APP="" RC_DATA="" RC_VAULT_KEY_FILE="" RC_NODE="" GW_URL="" OLD_ACCOUNT=""
 RC_NODE="${RC_NODE:-$KIT_NODE}"
 export RC_APP RC_DATA RC_VAULT_KEY_FILE RC_NODE
 [ -z "$OLD_ACCOUNT" ] || echo "note: recursicachat.account is no longer used. Remove it from site.json, and remove the account in RecursicaChat."
+# The server's own names (kit/rc-server.sh): a named server's sync runs as root only.
+SERVER="$(kit server "$SITE")" || { echo "$SERVER"; exit 2; }
+# shellcheck source=circlechat/kit/rc-server.sh
+. "$HERE/kit/rc-server.sh"
+rc_server_names "$SERVER"
+rc_named_needs_root rc-sync.sh "sudo OWNER=\$(id -un) SITE=$SITE $HERE/rc-sync.sh"
+rc_gateway_state
 
 # The server's CLI needs Node 24 or newer, outside the server's folder: the server's own Node is the
 # server account's alone.
@@ -95,6 +118,19 @@ FAILED=0
 # The list comes in on descriptor 3, so no command in the loop can read the list's next lines.
 while IFS=$'\t' read -r -u 3 h gw provider model routes; do
   [ -n "$h" ] || continue
+
+  # 0. A named server: agents are added only by an admin, on the server's Add an agent form. An
+  # agent not on the server yet gets no provider, no key and no setting: the sync prints what the
+  # admin enters on the form, and skips the agent. That is no failure: the next sync tries again.
+  if [ -n "$RC_NAME" ] && ! state="$(rc_cli agent-get "$h" </dev/null 2>&1)"; then
+    case "$state" in
+      *"no agent @$h"*)
+        form="$(kit form "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $form"; FAILED=1; continue; }
+        printf '%s\n' "$form"
+        continue ;;
+      *) echo "$h: FAILED: $state"; FAILED=1; continue ;;
+    esac
+  fi
 
   # 1. The model key.
   stored="$(rc_cli provider-key-hash "$provider" </dev/null)" || { echo "$h: FAILED: the server's CLI could not read $provider."; FAILED=1; continue; }
@@ -144,7 +180,9 @@ done 3<<<"$AGENTS"
 # network: one reads the agent's skills folder, read-only, and one removes the folders rc-skills.mjs
 # names. Each folder is ./<names>/ inside the skills folder, which rc-skills.mjs checks.
 HERMES_IMAGE=circlechat/engine-hermes:latest
-dk() { as_root env HOME=/opt/recursicachat/home DOCKER_HOST=unix:///opt/recursicachat/home/.colima/recursicachat/docker.sock /opt/homebrew/bin/docker "$@"; }
+# The server's own Colima VM: /opt/recursicachat/home/.colima/recursicachat/docker.sock for the first
+# server, and the named server's own for a named one (kit/render.mjs rcInstance).
+dk() { as_root env HOME="$RC_HOME" DOCKER_HOST="unix://$RC_SOCK" /opt/homebrew/bin/docker "$@"; }
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out
@@ -180,7 +218,18 @@ knowledge_step() {
   line="$(as_owner "$KIT_NODE" "$HERE/kit/knowledge.mjs" recursicachat "$SITE")" || { echo "knowledge: FAILED: $line"; FAILED=1; return; }
   [ -n "$line" ] || return 0
   IFS=$'\t' read -r url builder agents api <<<"$line"
-  local key=/var/lib/recursica-knowledge/recursicachat.key record=/var/lib/recursica-knowledge/rc-registered.json
+  # The knowledge server's key for RecursicaChat, and this server's own record (kit/rc-sync.mjs
+  # serverSettings): /var/lib/recursica-knowledge/rc-registered.json for the first server.
+  local key="$RC_KNOWLEDGE_KEY" record="$RC_KNOWLEDGE_RECORD"
+  # A named server: the kit signs in as no one, so an admin registers and grants the knowledge
+  # server in Settings > MCP servers. The step reads the database, as root, and prints each step
+  # the admin takes. A step left is no failure: the admin's work waits, and the next sync says so.
+  if [ -n "$RC_NAME" ]; then
+    out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" form "$RC_DATA/circlechat.db" "$url" "$agents" "$key" </dev/null)" && code=0 || code=$?
+    printf '%s\n' "$out"
+    [ "$code" = 0 ] || [ "$code" = 10 ] || FAILED=1
+    return
+  fi
   # The check reads the database only, as root, and never signs in.
   out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" check "$RC_DATA/circlechat.db" "$url" "$agents" "$key" "$record" </dev/null)" && code=0 || code=$?
   printf '%s\n' "$out"

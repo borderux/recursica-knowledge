@@ -96,3 +96,11 @@ test("instance.env's reader takes the names and refuses any other line", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the gateway listener's key comes from GW_STATE, $CC_DIR/gateway-state unless the caller sets it", () => {
+  assert.match(install, /^GW_STATE="\$\{GW_STATE:-\$CC_DIR\/gateway-state\}"$/m, "today's folder by default");
+  assert.match(install, /^GW_KEY_SRC="\$GW_STATE\/rc-tasks\.key"$/m);
+  assert.match(install, /^elif \[ ! -d "\$GW_STATE" \] \|\| \[ -L "\$GW_STATE" \] \|\| \[ ! -f "\$GW_KEY_SRC" \] \|\| \[ -L "\$GW_KEY_SRC" \]; then$/m, "never through a link");
+  const code = install.split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n");
+  assert.equal(code.match(/gateway-state/g).length, 1, "the default is the one place the folder is named");
+});

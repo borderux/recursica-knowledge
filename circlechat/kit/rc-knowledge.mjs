@@ -21,6 +21,15 @@
 //
 //   node rc-knowledge.mjs check <database> <knowledge url> <agents,...> <key file> <record file>
 //   node rc-knowledge.mjs apply <server api> <knowledge url> <agents,...> <key file> <record file> < session
+//   node rc-knowledge.mjs form <database> <knowledge url> <agents,...> <key file>
+//
+// A second server, named by recursicachat.instance, gets no sign-in from the kit: an admin sets
+// up the MCP server there, in Settings > MCP servers, as for an agent, which an admin adds on the
+// server's form. form reads the database, read-only, like check, and prints each step the admin
+// takes instead of apply (formSteps). It exits 10 while a step is left. It never reads the key: it
+// names the key file, which only root reads. An admin registered the server, so the kit keeps no
+// record and can't tell whether the stored key is the current one. After a new key, the admin
+// replaces the AUTHORIZATION secret.
 //
 // The key and the session stay in this process: never an argument, an environment variable, a file
 // or an output line. They go only to 127.0.0.1.
@@ -73,6 +82,30 @@ export function compare({ server, grants, agents, policies = {}, want, record })
   if (server.status !== "ok") changes.push(`its status is ${server.status}${server.error ? ` (${server.error})` : ""}: list its tools again`);
   notes.push(...ruleNotes(json(server.tools, []), policies));
   return { changes, notes };
+}
+
+/**
+ * The steps an admin takes in Settings > MCP servers on a named server, where the kit signs in as
+ * no one. Pure, for the tests. Like compare, without the record: an admin registered the server.
+ *   want: { url, handles, keyFile }
+ *   returns { steps: [text], notes: [text] }
+ */
+export function formSteps({ server, grants, agents, policies = {}, want }) {
+  const steps = [], notes = [];
+  for (const h of want.handles.filter((x) => !agents[x])) notes.push(`@${h} is not on the server yet: an admin adds @${h} on the Add an agent form, and grants ${RC_SERVER_NAME} to it after`);
+  const add = `add an MCP server: name ${RC_SERVER_NAME}, transport HTTP, URL ${want.url}, and the secret AUTHORIZATION set to "Bearer " and the key in ${want.keyFile}, which only root reads`;
+  const granted = want.handles.filter((h) => agents[h]).map((h) => `@${h}`);
+  const grant = `grant ${RC_SERVER_NAME} to ${granted.join(", ") || "nobody"} alone, and to no chat or workspace`;
+  if (!server) return { steps: [add, ...(granted.length ? [grant] : [])], notes };
+  if (server.transport !== "http" || server.url !== want.url) steps.push(`its address is ${server.url || server.command}, not ${want.url}: remove ${RC_SERVER_NAME}, then ${add}`);
+  else if (!Object.keys(json(server.env_secrets, {})).includes("AUTHORIZATION")) steps.push(`it has no AUTHORIZATION secret: remove ${RC_SERVER_NAME}, then ${add}`);
+  if (steps.length) return { steps: granted.length ? [...steps, grant] : steps, notes };
+  const wanted = new Set(want.handles.filter((h) => agents[h]).map((h) => agents[h]));
+  const have = new Set(grants);
+  if (wanted.size !== have.size || [...wanted].some((x) => !have.has(x))) steps.push(grant);
+  if (server.status !== "ok") steps.push(`its status is ${server.status}${server.error ? ` (${server.error})` : ""}: list its tools again (Refresh)`);
+  notes.push(...ruleNotes(json(server.tools, []), policies));
+  return { steps, notes };
 }
 
 /** A line for each tool whose rule is not Allow: an admin sets the rule. */
@@ -166,13 +199,22 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
       for (const c of changes) log(`${STORED}: would ${c}`);
       return 10;
     }
+    if (cmd === "form" && where && url && handles.length && keyFile && recordFile === undefined) {
+      const db = await readServer(where);
+      const { steps, notes } = formSteps({ ...db, want: { url, handles, keyFile } });
+      for (const n of notes) log(`${STORED}: ${n}`);
+      if (!steps.length) { log(`${STORED}: registered and granted (an admin keeps its key current)`); return 0; }
+      log(`${STORED}: the kit signs in to this server as no one, so an admin takes each step in Settings > MCP servers:`);
+      for (const st of steps) log(`${STORED}:   ${st}`);
+      return 10;
+    }
     if (cmd === "apply" && where && url && handles.length && keyFile && recordFile) {
       let session = "";
       for await (const c of stdin) session += c;
       await apply({ api: where, url, handles, key: readKey(keyFile), session: session.trim(), recordFile, log });
       return 0;
     }
-    log("usage: rc-knowledge.mjs check <database> <knowledge url> <agents> <key file> <record file> | apply <server api> <knowledge url> <agents> <key file> <record file> < session");
+    log("usage: rc-knowledge.mjs check <database> <knowledge url> <agents> <key file> <record file> | apply <server api> <knowledge url> <agents> <key file> <record file> < session | form <database> <knowledge url> <agents> <key file>");
     return 2;
   } catch (e) {
     log(`${STORED}: FAILED: ${e.message}`);

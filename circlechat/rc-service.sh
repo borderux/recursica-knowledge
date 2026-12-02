@@ -27,6 +27,12 @@
 # An entry whose account doesn't exist yet is skipped with a note: the program's installer makes the
 # account, and a later run sets the entry up. --rotate for such an entry fails.
 # A failure for one entry says why and goes on to the next; the script then exits 1.
+#
+# A second server on the same Mac, named by recursicachat.instance in its stack's site.json, runs
+# this as root only (kit/rc-server.sh), with the stack's own site.json:
+#   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-service.sh
+# Its programs' gateway keys go to GW_STATE when the caller sets it, else to $CC_DIR/gateway-state
+# when the caller sets CC_DIR, else to the gateway-state folder beside its site.json.
 # RC_SERVICE_ROOT_OWNER is for the tests: the account a folder must belong to (root).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -41,6 +47,9 @@ fi
 # person moved it (kit/stack-paths.sh).
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/kit/stack-paths.sh"
+# What the caller set, for rc_gateway_state (kit/rc-server.sh).
+# shellcheck disable=SC2034
+GW_STATE_GIVEN="${GW_STATE:-}" CC_DIR_GIVEN="${CC_DIR:-}"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
 SITE="${SITE:-$CC_DIR/site.json}"
 GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
@@ -48,10 +57,12 @@ ROOT_OWNER="${RC_SERVICE_ROOT_OWNER:-root}"
 KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
 [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to read site.json. Set KIT_NODE."; exit 2; }
 
-# The kit reads site.json as the owner, never as root.
+# The kit reads site.json as the owner, or as root for a stack whose files are root's alone.
 if [ "$(id -u)" = 0 ]; then
-  [ -n "${OWNER:-}" ] && [ "$OWNER" != root ] || { echo "As root, set OWNER to the account that owns the stacks."; exit 2; }
-  as_owner() { sudo -u "$OWNER" -H "$@"; }
+  # OWNER, or root alone for a stack whose files are root's alone (kit/rc-server.sh rc_reader)
+  # shellcheck source=circlechat/kit/rc-server.sh
+  . "$HERE/kit/rc-server.sh"
+  rc_reader "$HERE"
 else
   as_owner() { "$@"; }
 fi
@@ -64,6 +75,13 @@ RC_APP="" RC_DATA="" RC_VAULT_KEY_FILE="" RC_NODE="" GW_URL=""
 [ -n "$RC_APP" ] || { echo "site.json has no recursicachat block: no services to set up."; exit 0; }
 RC_NODE="${RC_NODE:-$KIT_NODE}"
 export RC_APP RC_DATA RC_VAULT_KEY_FILE RC_NODE
+# The server's own names (kit/rc-server.sh): a named server's services are set up as root only.
+SERVER="$(kit server "$SITE")" || { echo "$SERVER"; exit 2; }
+# shellcheck source=circlechat/kit/rc-server.sh
+. "$HERE/kit/rc-server.sh"
+rc_server_names "$SERVER"
+rc_named_needs_root rc-service.sh "sudo OWNER=\$(id -un) SITE=$SITE $HERE/rc-service.sh"
+rc_gateway_state
 SERVICES="$(kit services "$SITE")" || { echo "$SERVICES"; exit 2; }
 [ -n "$SERVICES" ] || { echo "site.json lists no recursicachat.services: no services to set up."; exit 0; }
 . "$HERE/kit/rc-cli.sh"
@@ -151,7 +169,11 @@ one() {
     case " $(sed -n 's/.*agents: \(.*\)  made:.*/\1/p' <<<"$line") " in
       *" @$a "*) ;;
       *)
-        err="$(rc_cli service-drive "$name" "$a" 2>&1 >/dev/null)" || { say "$name: could not drive @$a: $err"; return 1; }
+        if ! err="$(rc_cli service-drive "$name" "$a" 2>&1 >/dev/null)"; then
+          # A named server gets no agent from the kit: an admin adds it on the server's form.
+          case "$RC_NAME:$err" in ?*:*"no agent @"*) err="$err. An admin adds @$a on the server's Add an agent form first (rc-sync.sh prints what to enter)" ;; esac
+          say "$name: could not drive @$a: $err"; return 1
+        fi
         say "$name: drives @$a"
         ;;
     esac

@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { STORED, apply, compare, ruleNotes, toolKey } from "./rc-knowledge.mjs";
+import { STORED, apply, compare, formSteps, ruleNotes, toolKey } from "./rc-knowledge.mjs";
 
 const KEY = `ckm_${"5".repeat(48)}`;
 const SESSION = `sess_${"x".repeat(30)}`;
@@ -94,4 +94,23 @@ test("apply registers again a server with an old key, and refuses an account tha
     await assert.rejects(apply({ api: "http://127.0.0.1:3100", url: URL_, handles: ["designer"], key: KEY, session: SESSION, recordFile, fetchImpl: api({ role: "member" }).fetchImpl, log: () => {}, writeRecord: () => {} }), /must be a builder/);
     await assert.rejects(apply({ api: "x", url: URL_, handles: ["designer"], key: KEY, session: "", recordFile, log: () => {} }), /no session came/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// A named server (recursicachat.instance): the kit signs in as no one, so each change is a step for
+// an admin in Settings > MCP servers.
+test("formSteps: an admin's steps for a named server, with no record and never the key", () => {
+  const keyFile = "/var/lib/recursica-knowledge/recursicachat.key";
+  const w = { url: URL_, handles: ["designer", "reviewer"], keyFile };
+  const add = `add an MCP server: name recursica-knowledge, transport HTTP, URL ${URL_}, and the secret AUTHORIZATION set to "Bearer " and the key in ${keyFile}, which only root reads`;
+  const grant = "grant recursica-knowledge to @designer, @reviewer alone, and to no chat or workspace";
+  assert.deepEqual(formSteps({ server: null, grants: [], agents, want: w }), { steps: [add, grant], notes: [] });
+  // An admin registered it: no record, and still nothing to do once it is granted.
+  assert.deepEqual(formSteps({ server: server(), grants: ["ag_1", "ag_2"], agents, policies: { [toolKey("router")]: "allow" }, want: w }), { steps: [], notes: [] });
+  assert.deepEqual(formSteps({ server: server(), grants: ["ag_1"], agents, policies: { [toolKey("router")]: "allow" }, want: w }).steps, [grant]);
+  assert.match(formSteps({ server: server({ url: "http://127.0.0.1:9999/mcp" }), grants: [], agents, want: w }).steps[0], /^its address is http:\/\/127\.0\.0\.1:9999\/mcp, not .*: remove recursica-knowledge, then add an MCP server/);
+  assert.match(formSteps({ server: server({ env_secrets: "{}" }), grants: ["ag_1", "ag_2"], agents, want: w }).steps[0], /^it has no AUTHORIZATION secret: remove recursica-knowledge, then add/);
+  assert.match(formSteps({ server: server({ status: "error", error: "refused" }), grants: ["ag_1", "ag_2"], agents, want: w }).steps.join("\n"), /its status is error \(refused\): list its tools again/);
+  const one = formSteps({ server: null, grants: [], agents: { designer: "ag_1" }, want: w });
+  assert.deepEqual(one.notes, ["@reviewer is not on the server yet: an admin adds @reviewer on the Add an agent form, and grants recursica-knowledge to it after"]);
+  assert.ok(!JSON.stringify(formSteps({ server: null, grants: [], agents, want: w })).includes(KEY), "the key is never read or printed");
 });

@@ -115,7 +115,7 @@ if (cmd === "service-list") {
 } else fail("unknown " + cmd);
 `;
 
-function setup({ account = ME, folderMode = 0o755, folderOwner = ME, services, oldToken = true, state, gateway, gwPort, only = false } = {}) {
+function setup({ account = ME, folderMode = 0o755, folderOwner = ME, services, oldToken = true, state, gateway, gwPort, only = false, named = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-service-"));
   const bin = path.join(dir, "bin");
   fs.mkdirSync(bin);
@@ -142,12 +142,12 @@ function setup({ account = ME, folderMode = 0o755, folderOwner = ME, services, o
   const key = path.join(dir, "vault.key");
   fs.writeFileSync(key, "vault-key-standin\n");
   const site = {
-    site: { public_host: "chat.example.ts.net", ...(gwPort ? { gateway_local_port: gwPort } : {}) },
+    site: { public_host: "chat.example.ts.net", ...(gwPort ? { gateway_local_port: gwPort } : {}), ...(named ? { tenant: "acme" } : {}) },
     nodes: [{ name: "m1", control: true, os: "macos", address: "host.docker.internal", servers: [{ id: "ollama", kind: "ollama", port: 11434, models: [{ id: "large", model: "example-model" }] }] }],
     routes: { judge: ["m1/ollama/large"] },
     recursicachat: {
-      app: path.join(dir, "srv", "app"),
-      data: path.join(dir, "srv", "data"),
+      // A named server keeps its own folders, so its site.json names none.
+      ...(named ? { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 } : { app: path.join(dir, "srv", "app"), data: path.join(dir, "srv", "data") }),
       node: path.join(bin, "server-node"),
       vault_key_file: key,
       ...(services === null ? {} : { services: services ?? (only ? [{ name: ENTRY.name, account, file: path.join(run, "example-service.gateway-key"), gateway }] : [{ ...ENTRY, account, file, ...(gateway ? { gateway } : {}) }]) }),
@@ -179,7 +179,7 @@ function setup({ account = ME, folderMode = 0o755, folderOwner = ME, services, o
     c.on("close", (status) => resolve(result({ status, stdout, stderr })));
   });
   const go = (args = [], extra = {}) => result(spawnSync("bash", [path.join(here, "../rc-service.sh"), ...args], { env: { ...env, ...extra }, encoding: "utf8" }));
-  return { go, goAsync, file, log, gwState, keyFile };
+  return { go, goAsync, file, log, gwState, keyFile, dir };
 }
 
 test("rc-service.sh makes the service, drives its agents, and writes its token, mode 400, never printing it", () => {
@@ -429,4 +429,30 @@ test("rc-service.sh revokes the key and removes its file once the gateway block 
   assert.equal(loadKeys(gwState).designer.sha256, sha("other"), "another handle's key stays");
   const again = go();
   assert.doesNotMatch(again.out, /revoked|removed/, "nothing to do the second time");
+});
+
+test("rc-service.sh: a named server's services are set up as root only, with its gateway keys beside its site.json unless the caller says", () => {
+  const { go, dir } = setup({ named: true });
+  const owner = go();
+  assert.equal(owner.r.status, 2, owner.out);
+  assert.match(owner.out, /rc-service\.sh: the RecursicaChat 2\.0 server named acme keeps a stack's data that the owner's account never reads, so this runs as root only\. Run: sudo OWNER=\$\(id -un\) SITE=\S+site\.json \S+rc-service\.sh/);
+  assert.equal(owner.calls, "", "no CLI call");
+  assert.equal(owner.text, "old-token\n");
+
+  const root = { RC_ROOT_UID: String(process.getuid()), GW_STATE: undefined, CC_DIR: undefined };
+  const asRoot = go([], root);
+  assert.equal(asRoot.r.status, 0, asRoot.out);
+  assert.equal(asRoot.text, `${TOKEN}\n`);
+  // No gateway block: the step only looks for an old key, in the gateway-state folder beside site.json.
+  assert.match(asRoot.argv, new RegExp(`rc-gateway-key\\.mjs hash ${dir}/gateway-state svc-example-service$`, "m"));
+  const given = go([], { ...root, GW_STATE: path.join(dir, "acme-gateway") });
+  assert.match(given.argv, new RegExp(`rc-gateway-key\\.mjs hash ${dir}/acme-gateway svc-example-service$`, "m"), "the caller's GW_STATE wins");
+});
+
+test("rc-service.sh: the first server keeps $CC_DIR/gateway-state, whatever folder its site.json is in", () => {
+  const { go } = setup();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "rc-service-home-"));
+  const r = go([], { GW_STATE: undefined, CC_DIR: undefined, HOME: home });
+  assert.equal(r.r.status, 0, r.out);
+  assert.match(r.argv, new RegExp(`rc-gateway-key\\.mjs hash ${home}/recursica-stack/gateway-state svc-example-service$`, "m"));
 });

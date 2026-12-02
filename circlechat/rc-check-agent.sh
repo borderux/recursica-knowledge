@@ -17,6 +17,16 @@
 #                   as /etc/recursicachat/master.key (kit/rc-cli.sh). Unset: the CLI reads
 #                   <data>/master.key.
 #   CHECK_*         the check's settings, in kit/rc-agent-check.mjs
+#   SITE            the stack's site.json, to take RC_URL, RC_APP, RC_DATA, RC_NODE and
+#                   RC_VAULT_KEY_FILE from its recursicachat block (kit/rc-sync.mjs settings and
+#                   server). Each one set in the environment still wins. Without SITE, each takes
+#                   the default above, as before.
+#
+# A second server on the same Mac, named by recursicachat.instance in its stack's site.json, is
+# checked with SITE, as root only (kit/rc-server.sh): the check then runs as root too, so no process
+# of the owner's account holds the session or reads the server's data. Root reads site.json as OWNER:
+#   sudo OWNER=$(id -un) SITE=<the stack's site.json> RC_CHECK_EMAIL=<email> circlechat/rc-check-agent.sh <handle>
+# There RC_CHECK_EMAIL must be a member account: the check stops for a builder, an admin or an owner.
 #
 # The session: the server's CLI, run as root, gives the account a session of at most an hour and
 # prints only its token. The token goes straight from the CLI into the check through a pipe: no
@@ -27,6 +37,31 @@ set -euo pipefail
 HANDLE="${1:?usage: rc-check-agent.sh <handle>}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 : "${RC_CHECK_EMAIL:?Set RC_CHECK_EMAIL to the account the check signs in as, a member or a builder.}"
+if [ -n "${SITE:-}" ]; then
+  KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
+  [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to read site.json. Set KIT_NODE."; exit 2; }
+  # The kit reads site.json as the owner, or as root for a stack whose files are root's alone.
+  if [ "$(id -u)" = 0 ]; then
+    # OWNER, or root alone for a stack whose files are root's alone (kit/rc-server.sh rc_reader)
+    # shellcheck source=circlechat/kit/rc-server.sh
+    . "$HERE/kit/rc-server.sh"
+    rc_reader "$HERE"
+  else
+    as_owner() { "$@"; }
+  fi
+  kit() { as_owner "$KIT_NODE" "$HERE/kit/rc-sync.mjs" "$@"; }
+  SETTINGS="$(kit settings "$SITE")" || { echo "$SETTINGS"; exit 2; }
+  site_app="" site_data="" site_vault="" site_node=""
+  { IFS= read -r site_app || true; IFS= read -r site_data || true; IFS= read -r site_vault || true; IFS= read -r site_node || true; } <<<"$SETTINGS"
+  [ -n "$site_app" ] || { echo "$SITE has no recursicachat block: no RecursicaChat 2.0 server to check."; exit 2; }
+  SERVER="$(kit server "$SITE")" || { echo "$SERVER"; exit 2; }
+  # shellcheck source=circlechat/kit/rc-server.sh
+  . "$HERE/kit/rc-server.sh"
+  rc_server_names "$SERVER"
+  rc_named_needs_root rc-check-agent.sh "sudo OWNER=\$(id -un) SITE=$SITE RC_CHECK_EMAIL=$RC_CHECK_EMAIL $HERE/rc-check-agent.sh $HANDLE"
+  RC_URL="${RC_URL:-$RC_SITE_URL}" RC_APP="${RC_APP:-$site_app}" RC_DATA="${RC_DATA:-$site_data}"
+  RC_VAULT_KEY_FILE="${RC_VAULT_KEY_FILE:-$site_vault}" RC_NODE="${RC_NODE:-$site_node}"
+fi
 RC_URL="${RC_URL:-http://127.0.0.1:3100}"
 RC_APP="${RC_APP:-/opt/recursicachat/app}"
 RC_DATA="${RC_DATA:-/opt/recursicachat/data}"
@@ -34,6 +69,12 @@ RC_NODE="${RC_NODE:-$(command -v node || true)}"
 CHECK_NODE="${CHECK_NODE:-node}"
 case "$RC_NODE" in "$(dirname "$RC_APP")"/*) echo "RC_NODE is inside the server's folder. Use a Node the owner's account can run."; exit 2 ;; esac
 [ -n "$RC_NODE" ] && [ -x "$RC_NODE" ] || { echo "RC_NODE is not a Node this account can run. Set RC_NODE to one."; exit 2; }
+# A named server: the check signs in as a member account only, never as a builder or an account that
+# sets up agents. Root reads the account's role from the server's database (kit/rc-member.mjs).
+if [ -n "${RC_NAME:-}" ]; then
+  role="$("$KIT_NODE" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$RC_CHECK_EMAIL" 2>&1)" || { echo "$role"; exit 2; }
+  [ "$role" = member ] || { echo "The server named $RC_NAME gets a check only from a member account, and the role of $RC_CHECK_EMAIL is: $role"; exit 2; }
+fi
 
 # The server's CLI, as root (kit/rc-cli.sh). It switches to the data folder's owner itself.
 . "$HERE/kit/rc-cli.sh"

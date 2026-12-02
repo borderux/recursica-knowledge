@@ -143,7 +143,8 @@ test("install.sh installs work-roles.json only for the server's account, and rem
 
 test("install.sh copies the gateway's key into the server's key file only from a plain file with a key's shape", () => {
   const install = readFileSync(join(here, "install.sh"), "utf8");
-  assert.match(install, /GW_KEY_SRC="\$CC_DIR\/gateway-state\/rc-tasks\.key"/);
+  assert.match(install, /GW_KEY_SRC="\$GW_STATE\/rc-tasks\.key"/);
+  assert.match(install, /GW_STATE="\$\{GW_STATE:-\$CC_DIR\/gateway-state\}"/, "the gateway's state folder, $CC_DIR/gateway-state unless the caller sets GW_STATE");
   assert.match(install, /\[ -L "\$GW_KEY_SRC" \]/, "never through a link");
   assert.match(install, /\^rct_\[0-9a-f\]\{48\}\$/, "only a gateway key's shape");
   assert.match(install, /install -m 440 -o root -g "\$RC_ACCOUNT" "\$OUT\/gateway\.key" "\$ETC\/gateway\.key"/);

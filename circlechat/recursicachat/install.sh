@@ -8,6 +8,8 @@
 # before sudo's command, such as sudo CC_DIR=/path circlechat/recursicachat/install.sh. Without
 # them, kit/stack-paths.sh picks each folder: ~/recursica-stack and ~/recursica-workspace, or
 # CircleChat 1.x's old names, ~/circlechat and ~/circlechat-workspace, before a person moved them.
+# GW_STATE, the gateway's state folder, can be set the same way, for a stack whose gateway keeps its
+# state somewhere else, as rc-sync.sh and rc-service.sh take it. Without it, $CC_DIR/gateway-state.
 #
 # render.mjs fills each template with values from site.json. Then this script installs:
 #   /opt/recursicachat/bin/   run.sh, backup.sh, restore-test.sh, colima-service.sh,  root:wheel 755
@@ -24,7 +26,7 @@
 #                             taskSettings)
 #                             gateway.key, the key of the server's gateway listener,   root:_recursicachat 440
 #                             copied from the gateway's own copy, which setup-host.sh
-#                             makes in $CC_DIR/gateway-state/rc-tasks.key. Until that
+#                             makes in $GW_STATE/rc-tasks.key. Until that
 #                             copy exists, the script says so and installs neither
 #                             file, and the server runs with no task settings.
 #                             work-roles.json, the work roles from site.json's         root:_recursicachat 440
@@ -71,6 +73,7 @@ bash "$KIT/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
 CC_DIR="${CC_DIR:-$(stack_dir "$OWNER_HOME")}"
 WS="${WS:-$(workspace_dir "$OWNER_HOME")}"
 SITE="${SITE:-$CC_DIR/site.json}"
+GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 [ -f "$SITE" ] || fail "no site.json at $SITE"
 [ -x "$NODE" ] || fail "no Node at $NODE"
 
@@ -113,14 +116,14 @@ for f in run.sh backup.sh restore-test.sh stack-backup.sh stack-restore-test.sh 
   echo "$f installed"
 done
 # The task settings and the key of the server's gateway listener (run.sh). The gateway's copy of the
-# key is in the owner's folder, so root reads it only from a plain file, never through a link, and
-# copies it only when it has a gateway key's shape: nothing else in a file root can read reaches
-# the server's account. The key is never printed or passed as an argument.
+# key is in the gateway's state folder (GW_STATE), which root doesn't own, so root reads it only from
+# a plain file, never through a link, and copies it only when it has a gateway key's shape: nothing
+# else in a file root can read reaches the server's account. The key is never printed or passed as an argument.
 ETC="$RC_ETC"
-GW_KEY_SRC="$CC_DIR/gateway-state/rc-tasks.key"
+GW_KEY_SRC="$GW_STATE/rc-tasks.key"
 if [ ! -d "$ETC" ] || [ -L "$ETC" ]; then
   echo "No $ETC folder yet: the server runs with no task settings. Set up the server's keys first, then run this script again."
-elif [ ! -d "$CC_DIR/gateway-state" ] || [ -L "$CC_DIR/gateway-state" ] || [ ! -f "$GW_KEY_SRC" ] || [ -L "$GW_KEY_SRC" ]; then
+elif [ ! -d "$GW_STATE" ] || [ -L "$GW_STATE" ] || [ ! -f "$GW_KEY_SRC" ] || [ -L "$GW_KEY_SRC" ]; then
   echo "No gateway key for the task settings in $GW_KEY_SRC yet: the server runs with no task settings. Run setup-host.sh, then this script again."
 else
   gw_key="$(head -c 200 "$GW_KEY_SRC" | tr -d '\n')"

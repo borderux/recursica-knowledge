@@ -181,7 +181,7 @@ export function main(argv = process.argv.slice(2), { out = (t) => process.stdout
     }
     if (cmd === "recursicachat") {
       const c = knowledgeCallers(site).find((x) => x.name === RC_CALLER);
-      if (c) out(`${knowledgeUrl(site)}\t${c.builder}\t${c.agents.join(",")}\t${site.recursicachat.url ?? RC_DEFAULTS.url}\n`);
+      if (c) out(`${knowledgeUrl(site)}\t${c.builder}\t${c.agents.join(",")}\t${rcInstance(site.recursicachat).url}\n`);
       return 0;
     }
     log("usage: knowledge.mjs settings|callers|recursicachat <site.json>");
