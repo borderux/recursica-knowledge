@@ -13,6 +13,10 @@
 #   4. A key for each caller (kit/knowledge-keys.mjs).
 #   5. The service, as the server account, serving /opt/recursica-knowledge/current on 127.0.0.1 at
 #      knowledge.port, read-only. Then a check: a request with no key gets 401.
+# A block with knowledge.instance is a second server: its own server account, keys folder
+# (/var/lib/recursica-knowledge-<instance>) and service (knowledge-mcp-<instance>), and the same
+# exports and export account. Run it with SITE set to that stack's site.json. On a sealed stack the
+# server's log keeps no error text (KNOWLEDGE_MCP_LOG=counts).
 # Without a knowledge block, the service is removed. The accounts, exports and key files stay.
 #
 #   knowledge-mcp.sh                 make what is missing
@@ -29,15 +33,17 @@ SITE="${SITE:-$CC_DIR/site.json}"
 # shellcheck source=circlechat/kit/lib.sh
 . "$HERE/kit/lib.sh"
 EXPORTS=/opt/recursica-knowledge
-STATE=/var/lib/recursica-knowledge
-UNIT=knowledge-mcp
+# The export account's work folder, the same for every server.
+SHARED_STATE=/var/lib/recursica-knowledge
 
 [ "$(id -u)" != 0 ] || { echo "Run knowledge-mcp.sh as the account that owns the stacks, not as root."; exit 2; }
 # The service restarts when its unit changes, which cuts a live model run short (kit/lib.sh).
 live_runs_check knowledge-mcp.sh
 SETTINGS="$(node "$HERE/kit/knowledge.mjs" settings "$SITE")" || { echo "$SETTINGS"; exit 2; }
-PORT="" SERVER="" EXPORTER=""
-{ IFS= read -r PORT || true; IFS= read -r SERVER || true; IFS= read -r EXPORTER || true; } <<<"$SETTINGS"
+PORT="" SERVER="" EXPORTER="" LOG=""
+{ IFS= read -r PORT || true; IFS= read -r SERVER || true; IFS= read -r EXPORTER || true; IFS= read -r STATE || true; IFS= read -r UNIT || true; IFS= read -r LOG || true; } <<<"$SETTINGS"
+# With no block the settings name no keys folder or service: the first server's are removed.
+STATE="${STATE:-/var/lib/recursica-knowledge}" UNIT="${UNIT:-knowledge-mcp}"
 if [ -z "$PORT" ]; then
   uninstall_unit "$UNIT" >/dev/null
   echo "site.json has no knowledge block: no knowledge MCP server."
@@ -78,8 +84,8 @@ make_account "$EXPORTER" "Recursica knowledge export"
 
 # 2. The folders.
 ROOT_GROUP=root; [ "$OS" = Darwin ] && ROOT_GROUP=wheel
-sudo install -d -m 755 -o root -g "$ROOT_GROUP" "$EXPORTS" "$STATE"
-sudo install -d -m 700 -o "$EXPORTER" -g "$EXPORTER" "$STATE/export-home"
+sudo install -d -m 755 -o root -g "$ROOT_GROUP" "$EXPORTS" "$SHARED_STATE" "$STATE"
+sudo install -d -m 700 -o "$EXPORTER" -g "$EXPORTER" "$SHARED_STATE/export-home"
 
 # 3. The first export.
 # Every account can read the exports, so the checks need no sudo.
@@ -90,7 +96,7 @@ if [ ! -e "$EXPORTS/current" ]; then
 fi
 
 # 4. The keys.
-node "$HERE/kit/knowledge.mjs" callers "$SITE" | sudo "$NODE" "$HERE/kit/knowledge-keys.mjs" --group "$SERVER" ${ROTATE[@]+"${ROTATE[@]}"} ||
+node "$HERE/kit/knowledge.mjs" callers "$SITE" | sudo env KNOWLEDGE_STATE_DIR="$STATE" "$NODE" "$HERE/kit/knowledge-keys.mjs" --group "$SERVER" ${ROTATE[@]+"${ROTATE[@]}"} ||
   echo "A key for the knowledge MCP server is missing (the lines above say why). Fix it, then run setup-host.sh again."
 
 # 5. The service.
@@ -99,7 +105,9 @@ if [ ! -f "$SERVED" ]; then
   echo "The knowledge MCP server waits for the first export of the knowledge repo. The hourly update job makes it; then run setup-host.sh again."
   exit 0
 fi
-install_unit "$UNIT" "KNOWLEDGE_ROOT=$EXPORTS/current KNOWLEDGE_MCP_PORT=$PORT KNOWLEDGE_MCP_KEYS=$STATE/keys.json exec $NODE $SERVED --http" "$EXPORTS" "$SERVER"
+# A sealed stack's server keeps no error text in its log: an error can quote a lookup.
+LOG_ENV=""; [ "$LOG" = counts ] && LOG_ENV="KNOWLEDGE_MCP_LOG=counts "
+install_unit "$UNIT" "${LOG_ENV}KNOWLEDGE_ROOT=$EXPORTS/current KNOWLEDGE_MCP_PORT=$PORT KNOWLEDGE_MCP_KEYS=$STATE/keys.json exec $NODE $SERVED --http" "$EXPORTS" "$SERVER"
 code=""
 for _ in $(seq 15); do
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'content-type: application/json' -d '{}' "http://127.0.0.1:$PORT/mcp" || true)"
