@@ -2009,6 +2009,15 @@ one back on any failure.** It prints one summary line; each step's output goes t
 A failure after the server stopped moves the new copy to `app.bad`, puts `app.prev` back, starts it and
 checks `/healthz`. It makes no backup first: run the backup job before it when the data matters.
 
+**`sudo rc-deploy --from <another server's app>/REVISION` builds the commit another server runs,**
+instead of the branch's latest. A second server then runs exactly the version the first one runs,
+such as `sudo rc-deploy-acme --from /opt/recursicachat/app/REVISION`. The commit must be on the
+branch that `REVISION` names, and that branch and repository must be the running app's: a server
+changes branch or repository only by hand. A server with no app yet gets its first one this way. It
+is built and checked file by file the same way, then started with `/healthz` checked alone, since
+there are no earlier start lines to compare. A first app that fails is stopped and kept as
+`app.bad`, with nothing to put back.
+
 **`sudo rc-clear` empties the server's work, for a fresh start while agents are built.** It prints one
 summary line, with the counts of what stays and the path of the copy. Each step's output goes to
 `/var/log/recursicachat/rc-clear.log`.
@@ -2106,7 +2115,7 @@ Every name then carries the instance. For `acme`, those names are:
 
 `recursicachat/render.mjs` writes the names to `instance.env`. `install.sh` reads that file line by line, takes only the names it expects, and refuses any other line, so nothing in the file runs. Without `instance`, every file renders as before, and each server works as before.
 
-The install makes neither the account nor the folder. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. `install.sh` renders with the first server's Node, which only root can change.
+The install makes neither the account nor the folder. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. Its first app comes from `sudo rc-deploy-acme --from /opt/recursicachat/app/REVISION` after the first `install.sh`: the version the first server runs. `install.sh` renders with the first server's Node, which only root can change.
 
 **The agents, services and sessions of a named server.** `rc-sync.sh`, `rc-service.sh`, `rc-session.sh` and `rc-check-agent.sh` take the stack's site.json in `SITE`. They read the server's names from it: its folders, its Colima VM's Docker socket and its address (`kit/rc-server.sh`). For a named server, each script runs as root only. It reads site.json and the kit's files as `OWNER`, and nothing else as the owner. So the owner's account never touches the server's data, its keys, or its agents' and programs' gateway keys. A named server may belong to a sealed stack whose data the owner must never read. Run as the owner, each script stops and prints the command to run instead.
 

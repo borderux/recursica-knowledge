@@ -73,8 +73,8 @@ function setup({ sameCommit = false, tables = "" } = {}) {
   script(bin, "curl", [`[ -z "\${FAKE_ALL_UNHEALTHY:-}" ] || exit 7`, `rev="$(sed -n 's/^commit //p' "${base}/app/REVISION")"`, `[ "$rev" = "\${FAKE_UNHEALTHY_FOR:-none}" ] && exit 7`, "echo ok"].join("\n"));
   script(bin, "sleep", "exit 0");
 
-  const run = (extra = {}) => {
-    const r = spawnSync("bash", [path.join(here, "rc-deploy.sh")], {
+  const run = (extra = {}, args = []) => {
+    const r = spawnSync("bash", [path.join(here, "rc-deploy.sh"), ...args], {
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RC_DEPLOY_TEST: "1", RC_DEPLOY_BASE: base, RC_DEPLOY_NODE: path.join(nodeDir, "node"), ...extra },
       encoding: "utf8",
     });
@@ -89,7 +89,7 @@ function setup({ sameCommit = false, tables = "" } = {}) {
       log: fs.existsSync(path.join(base, "rc-deploy.log")) ? fs.readFileSync(path.join(base, "rc-deploy.log"), "utf8") : "",
     };
   };
-  return { run, base, old, next, short: (c) => c.slice(0, 7) };
+  return { run, base, dir, repo, old, next, short: (c) => c.slice(0, 7) };
 }
 
 test("rc-deploy builds the branch's latest commit, swaps it in, checks it and starts it, in one summary line", () => {
@@ -228,4 +228,70 @@ test("rc-clear.mjs the check can't read: the warning says so, and the deploy goe
   assert.equal(r.app, s.next);
   assert.match(r.out, /could not run on [0-9a-f]{7} \(exit 2\): .*[Pp]ermission denied/);
   assert.doesNotMatch(r.out, /doesn't list/);
+});
+
+/** Another server's REVISION, for --from. */
+function fromFile(s, commit, branch = "example-main") {
+  const f = path.join(s.dir, "other-REVISION");
+  fs.writeFileSync(f, `commit ${commit}\nbranch ${branch}\nrepo ${s.repo}\nnode v24.0.0\n`);
+  return f;
+}
+
+test("rc-deploy --from gives a server with no app its first one: that commit, not the branch's latest, checked by /healthz", () => {
+  const s = setup();
+  fs.rmSync(path.join(s.base, "app"), { recursive: true });
+  const r = s.run({}, ["--from", fromFile(s, s.old)]);
+  assert.equal(r.r.status, 0, r.out + r.log);
+  assert.match(r.out, new RegExp(`^rc-deploy: the first app, ${s.short(s.old)} \\(example-main\\), deployed and checked: file by file and /healthz, in \\d+s\\.$`, "m"));
+  assert.equal(r.app, s.old, "the commit --from names, not the branch's latest");
+  assert.equal(r.prev, undefined, "no previous app");
+  assert.deepEqual(r.calls, ["bootout", "bootstrap"]);
+});
+
+test("rc-deploy --from on a running server builds the commit the other server runs, and nothing else", () => {
+  const same = setup();
+  const r = same.run({}, ["--from", fromFile(same, same.old)]);
+  assert.equal(r.r.status, 0, r.out);
+  assert.match(r.out, /already at [0-9a-f]{7} \(example-main\)\. Nothing to do\./, "the running commit: nothing to do");
+  assert.deepEqual(r.calls, []);
+
+  const t = setup();
+  const up = t.run({}, ["--from", fromFile(t, t.next)]);
+  assert.equal(up.r.status, 0, up.out + up.log);
+  assert.equal(up.app, t.next);
+  assert.equal(up.prev, t.old);
+});
+
+test("rc-deploy --from refuses a commit that isn't on the branch, and another branch or repository", () => {
+  const s = setup();
+  git(s.repo, "checkout", "-q", "-b", "example-side");
+  fs.writeFileSync(path.join(s.repo, "side.ts"), "// side\n");
+  git(s.repo, "add", ".");
+  git(s.repo, "commit", "-q", "-m", "side");
+  const side = git(s.repo, "rev-parse", "HEAD");
+  git(s.repo, "checkout", "-q", "example-main");
+  const off = s.run({}, ["--from", fromFile(s, side)]);
+  assert.equal(off.r.status, 1, off.out);
+  assert.match(off.out, /FAILED at build: the build failed/);
+  assert.match(off.log, new RegExp(`${side} is not on example-main`));
+  assert.equal(off.app, s.old);
+  assert.deepEqual(off.calls, []);
+
+  const other = s.run({}, ["--from", fromFile(s, side, "example-side")]);
+  assert.equal(other.r.status, 1);
+  assert.match(other.out, /FAILED at start: --from names example-side of \S+, and this server runs example-main of \S+; a server changes branch or repository only by hand\. Nothing changed\./);
+
+  const usage = s.run({}, ["--from"]);
+  assert.equal(usage.r.status, 2);
+  assert.match(usage.out, /^usage: rc-deploy \[--from <another server's app>\/REVISION\]$/m);
+});
+
+test("rc-deploy --from: a first app that fails its start is stopped and kept as app.bad, with nothing to put back", () => {
+  const s = setup();
+  fs.rmSync(path.join(s.base, "app"), { recursive: true });
+  const r = s.run({ FAKE_UNHEALTHY_FOR: s.old }, ["--from", fromFile(s, s.old)]);
+  assert.equal(r.r.status, 1, r.out + r.log);
+  assert.match(r.out, /FAILED at start: \/healthz did not answer ok within \d+s\. This was the server's first app, so there is none to put back: the server is stopped, and the failed copy is app\.bad\./);
+  assert.equal(r.app, undefined);
+  assert.equal(r.bad, s.old);
 });
