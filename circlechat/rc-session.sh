@@ -19,6 +19,8 @@
 # A second server on the same Mac, named by recursicachat.instance in its stack's site.json, runs
 # this as root only (kit/rc-server.sh), with the stack's own site.json:
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-session.sh --once
+# There it makes a session only for a member account, never for a builder or an account that sets
+# up agents: root reads the account's role from the server's database first (kit/rc-member.mjs).
 # RC_SESSION_ROOT_OWNER is for the tests: the account a folder must belong to (root).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -68,13 +70,18 @@ stat_owner_mode() { if [ "$(uname -s)" = Darwin ]; then stat -f '%Su %Lp' "$1"; 
 
 # Makes one session into its file. Returns 1, with a line that says why, and keeps the old file.
 one() {
-  local email="$1" account="$2" file="$3" dir tmp owner mode
+  local email="$1" account="$2" file="$3" dir tmp owner mode role
   id -u "$account" >/dev/null 2>&1 || { say "$email: there is no account $account"; return 1; }
   dir="$(dirname "$file")"
   [ -d "$dir" ] && [ ! -L "$dir" ] || { say "$email: the folder $dir is missing"; return 1; }
   read -r owner mode <<<"$(stat_owner_mode "$dir")"
   # Only the folder's owner may change it: no write bit for the group or for others.
   [ "$owner" = "$ROOT_OWNER" ] && [ $((8#$mode & 8#022)) = 0 ] || { say "$email: $dir must belong to $ROOT_OWNER, with no write for the group or others"; return 1; }
+  # A named server: a member account only (kit/rc-member.mjs), read as root.
+  if [ -n "$RC_NAME" ]; then
+    role="$("$KIT_NODE" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$email" 2>&1)" || { say "$email: $role"; return 1; }
+    [ "$role" = member ] || { say "$email: the server named $RC_NAME gets sessions for member accounts only, and the role of this account is: $role"; return 1; }
+  fi
   tmp="$(mktemp "$dir/.session.XXXXXX")"
   if ! rc_cli session "$email" --minutes 60 > "$tmp" 2>/dev/null || ! grep -qE '^[A-Za-z0-9_-]{20,}$' "$tmp"; then
     rm -f "$tmp"

@@ -44,6 +44,10 @@
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-sync.sh
 # Its gateway keys go to GW_STATE when the caller sets it, else to $CC_DIR/gateway-state when the
 # caller sets CC_DIR, else to the gateway-state folder beside its site.json.
+# On a named server the sync adds no agent and signs in as no one, not even the knowledge block's
+# builder: an admin adds each agent on the server's Add an agent form. For an agent not on the
+# server yet, the sync prints what the admin enters on the form (rc-sync.mjs form) and skips the
+# agent. Step 5 prints the steps an admin takes in Settings > MCP servers (rc-knowledge.mjs form).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CHECK=""
@@ -112,6 +116,19 @@ FAILED=0
 # The list comes in on descriptor 3, so no command in the loop can read the list's next lines.
 while IFS=$'\t' read -r -u 3 h gw provider model routes; do
   [ -n "$h" ] || continue
+
+  # 0. A named server: agents are added only by an admin, on the server's Add an agent form. An
+  # agent not on the server yet gets no provider, no key and no setting: the sync prints what the
+  # admin enters on the form, and skips the agent. That is no failure: the next sync tries again.
+  if [ -n "$RC_NAME" ] && ! state="$(rc_cli agent-get "$h" </dev/null 2>&1)"; then
+    case "$state" in
+      *"no agent @$h"*)
+        form="$(kit form "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $form"; FAILED=1; continue; }
+        printf '%s\n' "$form"
+        continue ;;
+      *) echo "$h: FAILED: $state"; FAILED=1; continue ;;
+    esac
+  fi
 
   # 1. The model key.
   stored="$(rc_cli provider-key-hash "$provider" </dev/null)" || { echo "$h: FAILED: the server's CLI could not read $provider."; FAILED=1; continue; }
@@ -202,6 +219,15 @@ knowledge_step() {
   # The knowledge server's key for RecursicaChat, and this server's own record (kit/rc-sync.mjs
   # serverSettings): /var/lib/recursica-knowledge/rc-registered.json for the first server.
   local key="$RC_KNOWLEDGE_KEY" record="$RC_KNOWLEDGE_RECORD"
+  # A named server: the kit signs in as no one, so an admin registers and grants the knowledge
+  # server in Settings > MCP servers. The step reads the database, as root, and prints each step
+  # the admin takes. A step left is no failure: the admin's work waits, and the next sync says so.
+  if [ -n "$RC_NAME" ]; then
+    out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" form "$RC_DATA/circlechat.db" "$url" "$agents" "$key" </dev/null)" && code=0 || code=$?
+    printf '%s\n' "$out"
+    [ "$code" = 0 ] || [ "$code" = 10 ] || FAILED=1
+    return
+  fi
   # The check reads the database only, as root, and never signs in.
   out="$(as_root "$KIT_NODE" "$HERE/kit/rc-knowledge.mjs" check "$RC_DATA/circlechat.db" "$url" "$agents" "$key" "$record" </dev/null)" && code=0 || code=$?
   printf '%s\n' "$out"

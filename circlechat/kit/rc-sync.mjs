@@ -30,6 +30,8 @@
 //   node rc-sync.mjs want <site.json> <handle> [--no-starters]
 //                                                the agent's settings as JSON, for cli.ts agent-set;
 //                                                --no-starters leaves the starters out
+//   node rc-sync.mjs form <site.json> <handle>   for a named server: what an admin enters on the server's
+//                                                Add an agent form, for an agent not on the server yet
 //   node rc-sync.mjs warn <site.json>            reads cli.ts agent-models on stdin; prints a warning
 //                                                for each agent whose model can use another's key
 // Exit 1 when the agent's settings could not be made, 2 on a usage or setup error.
@@ -132,6 +134,33 @@ export function startersIn(list, at) {
   return out;
 }
 
+// The labels of the server's Add an agent form (web/src/screens/Agent.tsx in the server).
+const AUTONOMY_LABELS = { ask: "Asks first", act: "Does it, then tells me", auto: "Fully on its own" };
+const SANDBOX_LABELS = { docker: "docker, its own container", local: "local, a process on the server" };
+
+// For a server named by recursicachat.instance, the sync adds no agent and signs in as no one:
+// agents are added only by an admin, on the server's Add an agent form. For an agent not on the
+// server yet, rc-sync.sh prints these lines, skips the agent, and keeps the rest. Once the agent is
+// on the server, the next sync gives it its gateway provider and key, marks it managed, and sets
+// the five settings and the starters, as for every agent. Throws as wanted does.
+export function formLines(site, handle, instance, kitRoot = KIT_ROOT) {
+  const w = wanted(site, handle, kitRoot);
+  const [, , provider, , routes] = rootAgents(site).find((r) => r[0] === handle);
+  const name = handle.charAt(0).toUpperCase() + handle.slice(1);
+  const dollars = (w.budgetCents / 100).toFixed(2);
+  return [
+    `skipped: @${handle} is not on the server named ${instance}. The sync adds no agent and signs in as no one: an admin adds @${handle} on the server's Add an agent form first, with:`,
+    `  Name: ${name}, with the handle ${handle} (select the handle under the name to change it)`,
+    "  Engine: Hermes Agent",
+    `  Model: ${w.model} (the provider ${provider}, with the models ${routes})`,
+    `  Sandbox: ${SANDBOX_LABELS[w.sandbox]}`,
+    `  How much it does on its own: ${AUTONOMY_LABELS[w.autonomy]}`,
+    `  Instructions: leave them empty. The sync sets them from portable/recursicachat/agents/${handle}/INSTRUCTIONS.md`,
+    `  Then, on the agent's page: Monthly budget $${dollars}`,
+    `then the next sync gives @${handle} the provider ${provider} with its own gateway key, marks @${handle} managed, and sets its instructions, model, autonomy, sandbox, monthly budget and starters`,
+  ];
+}
+
 // Warnings about agents whose model can use another agent's key, from cli.ts agent-models: an agent
 // whose model names no provider takes the server's first provider of its kind, which can be an
 // agent's gateway provider; and one whose model names another agent's gw- provider uses that key.
@@ -196,12 +225,24 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
         return 1;
       }
     }
+    if (cmd === "form" && handle && flag === undefined) {
+      const site = readSite(file);
+      const name = site.recursicachat?.instance;
+      if (typeof name !== "string") throw new SetupError("form is for a server named by recursicachat.instance");
+      try {
+        for (const l of formLines(site, handle, name, kitRoot)) out(`${handle}: ${l}\n`);
+        return 0;
+      } catch (e) {
+        log(e.message);
+        return 1;
+      }
+    }
     if (cmd === "warn") {
       readSite(file);
       for (const w of warnings(await readAll(stdin))) out(w + "\n");
       return 0;
     }
-    throw new SetupError("usage: rc-sync.mjs settings <site.json> | server <site.json> | sessions <site.json> | services <site.json> | agents <site.json> | want <site.json> <handle> [--no-starters] | warn <site.json> < models");
+    throw new SetupError("usage: rc-sync.mjs settings <site.json> | server <site.json> | sessions <site.json> | services <site.json> | agents <site.json> | want <site.json> <handle> [--no-starters] | form <site.json> <handle> | warn <site.json> < models");
   } catch (e) {
     log(e instanceof SetupError ? e.message : `The sync stopped: ${e.message}`);
     return 2;

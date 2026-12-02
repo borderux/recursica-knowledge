@@ -167,7 +167,11 @@ one() {
     case " $(sed -n 's/.*agents: \(.*\)  made:.*/\1/p' <<<"$line") " in
       *" @$a "*) ;;
       *)
-        err="$(rc_cli service-drive "$name" "$a" 2>&1 >/dev/null)" || { say "$name: could not drive @$a: $err"; return 1; }
+        if ! err="$(rc_cli service-drive "$name" "$a" 2>&1 >/dev/null)"; then
+          # A named server gets no agent from the kit: an admin adds it on the server's form.
+          case "$RC_NAME:$err" in ?*:*"no agent @"*) err="$err. An admin adds @$a on the server's Add an agent form first (rc-sync.sh prints what to enter)" ;; esac
+          say "$name: could not drive @$a: $err"; return 1
+        fi
         say "$name: drives @$a"
         ;;
     esac

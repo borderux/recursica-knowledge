@@ -26,6 +26,7 @@
 # checked with SITE, as root only (kit/rc-server.sh): the check then runs as root too, so no process
 # of the owner's account holds the session or reads the server's data. Root reads site.json as OWNER:
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> RC_CHECK_EMAIL=<email> circlechat/rc-check-agent.sh <handle>
+# There RC_CHECK_EMAIL must be a member account: the check stops for a builder, an admin or an owner.
 #
 # The session: the server's CLI, run as root, gives the account a session of at most an hour and
 # prints only its token. The token goes straight from the CLI into the check through a pipe: no
@@ -66,6 +67,12 @@ RC_NODE="${RC_NODE:-$(command -v node || true)}"
 CHECK_NODE="${CHECK_NODE:-node}"
 case "$RC_NODE" in "$(dirname "$RC_APP")"/*) echo "RC_NODE is inside the server's folder. Use a Node the owner's account can run."; exit 2 ;; esac
 [ -n "$RC_NODE" ] && [ -x "$RC_NODE" ] || { echo "RC_NODE is not a Node this account can run. Set RC_NODE to one."; exit 2; }
+# A named server: the check signs in as a member account only, never as a builder or an account that
+# sets up agents. Root reads the account's role from the server's database (kit/rc-member.mjs).
+if [ -n "${RC_NAME:-}" ]; then
+  role="$("$KIT_NODE" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$RC_CHECK_EMAIL" 2>&1)" || { echo "$role"; exit 2; }
+  [ "$role" = member ] || { echo "The server named $RC_NAME gets a check only from a member account, and the role of $RC_CHECK_EMAIL is: $role"; exit 2; }
+fi
 
 # The server's CLI, as root (kit/rc-cli.sh). It switches to the data folder's owner itself.
 . "$HERE/kit/rc-cli.sh"

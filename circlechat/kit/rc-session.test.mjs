@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { rcSessionErrors, recursicachatErrors } from "./render.mjs";
 import { main, rcSessions } from "./rc-sync.mjs";
+import { accountRole, main as member } from "./rc-member.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ME = os.userInfo().username;
@@ -46,7 +47,7 @@ test("rc-sync.mjs sessions prints one tab-separated line for each entry", async 
 // The script with stand-ins: sudo runs its command; the server's Node answers `session` with a
 // token, or fails. Every CLI call is logged with whether the vault key reached it in its environment.
 const TOKEN = "Ab_" + "c".repeat(40);
-function run({ cliFails = false, account = ME, folderMode = 0o755, folderOwner = ME, sessions, args = ["--once"], named = false, extraEnv = {} } = {}) {
+function run({ cliFails = false, account = ME, folderMode = 0o755, folderOwner = ME, sessions, args = ["--once"], named = false, extraEnv = {}, role = "member" } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-session-"));
   const bin = path.join(dir, "bin");
   fs.mkdirSync(bin);
@@ -60,6 +61,11 @@ function run({ cliFails = false, account = ME, folderMode = 0o755, folderOwner =
     `[ "$1" = -p ] && { echo 24; exit 0; }`,
     `echo "cli $2 $3 $4 $5 key=\${CIRCLECHAT_MASTER_KEY:+set}" >> "${log}"`,
     cliFails ? `echo "an owner or an admin gets no session" >&2; exit 1` : `echo ${TOKEN}`,
+  ].join("\n"));
+  // The kit's Node, with a stand-in for the role read (kit/rc-member.mjs), which a named server needs.
+  script("kit-node", [
+    `if [ "$(basename "$1")" = rc-member.mjs ]; then echo "role $2 $3" >> "${log}"; echo ${role}; exit 0; fi`,
+    `exec "${process.execPath}" "$@"`,
   ].join("\n"));
   const run = path.join(dir, "run");
   fs.mkdirSync(run);
@@ -80,7 +86,7 @@ function run({ cliFails = false, account = ME, folderMode = 0o755, folderOwner =
   };
   const siteFile = path.join(dir, "site.json");
   fs.writeFileSync(siteFile, JSON.stringify(site));
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: process.execPath, RC_SESSION_ROOT_OWNER: folderOwner, ...extraEnv };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: named ? path.join(bin, "kit-node") : process.execPath, RC_SESSION_ROOT_OWNER: folderOwner, ...extraEnv };
   const r = spawnSync("bash", [path.join(here, "../rc-session.sh"), ...args], { env, encoding: "utf8" });
   const st = fs.statSync(file);
   return { r, out: r.stdout + r.stderr, file, text: fs.readFileSync(file, "utf8"), mode: st.mode & 0o777, calls: fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", run };
@@ -142,5 +148,36 @@ test("rc-session.sh: a named server's sessions are made as root only", () => {
   const asRoot = run({ named: true, extraEnv: { RC_ROOT_UID: String(process.getuid()) } });
   assert.equal(asRoot.r.status, 0, asRoot.out);
   assert.equal(asRoot.text, `${TOKEN}\n`);
-  assert.match(asRoot.calls, /^cli session program@example\.com --minutes 60 key=set$/m);
+  assert.match(asRoot.calls, /^role \/opt\/recursicachat-acme\/data\/circlechat\.db program@example\.com\ncli session program@example\.com --minutes 60 key=set$/m, "the role is read first");
+  // A builder, or an account the server doesn't have, gets no session on a named server.
+  for (const role of ["builder", "admin", "none"]) {
+    const refused = run({ named: true, role, extraEnv: { RC_ROOT_UID: String(process.getuid()) } });
+    assert.equal(refused.r.status, 1, refused.out);
+    assert.match(refused.out, new RegExp(`program@example\\.com: the server named acme gets sessions for member accounts only, and the role of this account is: ${role}`));
+    assert.doesNotMatch(refused.calls, /^cli session/m);
+    assert.equal(refused.text, "old-session\n");
+  }
+  // The first server reads no role, as before.
+  assert.doesNotMatch(run().calls, /^role /m);
+});
+
+test("rc-member.mjs reads an account's role from the server's database, read-only", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-member-"));
+  const file = path.join(dir, "circlechat.db");
+  const db = new DatabaseSync(file);
+  db.exec("CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, role TEXT NOT NULL)");
+  db.prepare("INSERT INTO users VALUES (?, ?, ?)").run("u1", "program@example.com", "member");
+  db.prepare("INSERT INTO users VALUES (?, ?, ?)").run("u2", "agent-setup@example.com", "builder");
+  db.close();
+  assert.equal(await accountRole(file, "program@example.com"), "member");
+  assert.equal(await accountRole(file, "Program@Example.com"), "member", "the email in any case");
+  assert.equal(await accountRole(file, "agent-setup@example.com"), "builder");
+  assert.equal(await accountRole(file, "nobody@example.com"), "none");
+  await assert.rejects(accountRole(path.join(dir, "missing.db"), "program@example.com"), /no database at/);
+  let out = "";
+  assert.equal(await member([file, "agent-setup@example.com"], { out: (t) => (out += t), log: () => {} }), 0);
+  assert.equal(out, "builder\n");
+  assert.equal(await member([path.join(dir, "missing.db"), "x@example.com"], { out: () => {}, log: () => {} }), 1);
+  assert.equal(await member([], { out: () => {}, log: () => {} }), 2);
 });

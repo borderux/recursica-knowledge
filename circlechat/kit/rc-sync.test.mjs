@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
-import { MAX_INSTRUCTIONS, MAX_STARTERS, main, rootAgents, serverSettings, startersIn, wanted, warnings, wrapperSettings } from "./rc-sync.mjs";
+import { MAX_INSTRUCTIONS, MAX_STARTERS, formLines, main, rootAgents, serverSettings, startersIn, wanted, warnings, wrapperSettings } from "./rc-sync.mjs";
 import { recursicachatErrors, validate } from "./render.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -140,7 +140,7 @@ test("site.json: the recursicachat block and each agent's settings are checked, 
 const NEW_KEY = "ccg_" + "ab".repeat(24);
 // A second server, named acme, for a client stack (recursicachat.instance).
 const NAMED = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
-function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, args = [], liveRun = false, named = false, asRoot = false, extraEnv = {} } = {}) {
+function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, args = [], liveRun = false, named = false, asRoot = false, extraEnv = {}, missing = false, knowledge = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-"));
   const log = path.join(dir, "calls.log");
   const bin = path.join(dir, "bin");
@@ -155,7 +155,7 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
     `case "$cmd" in`,
     `  provider-key-hash) echo "cli provider-key-hash $* key=\${CIRCLECHAT_MASTER_KEY:-none}" >> "${log}"; ${stored ? `echo ${stored}` : "true"} ;;`,
     `  set-provider) k="$(cat)"; echo "cli set-provider $* stdin=$k" >> "${log}" ;;`,
-    `  agent-get) echo "cli agent-get $*" >> "${log}"; m=false; [ -f "${dir}/managed" ] && m=true; echo "{\\"handle\\":\\"standin\\",\\"managed\\":$m${starters ? ',\\"starters\\":[]' : ""}}" ;;`,
+    `  agent-get) echo "cli agent-get $*" >> "${log}"; ${missing ? `echo "no agent @$1" >&2; exit 3;` : ""} m=false; [ -f "${dir}/managed" ] && m=true; echo "{\\"handle\\":\\"standin\\",\\"managed\\":$m${starters ? ',\\"starters\\":[]' : ""}}" ;;`,
     `  manage) echo "cli manage $*" >> "${log}"; touch "${dir}/managed" ;;`,
     `  agent-set) j="$(cat)"; printf '%s' "$j" > "${dir}/set.json"; echo "cli agent-set $*" >> "${log}"; ${setFails ? `echo "the model gw-standin:local-large names the provider \\"gw-standin\\", which the server does not have" >&2; exit 3` : `echo "\${2:+would }set model"`} ;;`,
     `  agent-models) echo "cli agent-models" >> "${log}"; printf 'standin\\tgw-standin:local-large\\nunpinned\\tlarge\\n' ;;`,
@@ -165,6 +165,8 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
   script("kit-node", [
     `case "$(basename "$1") $2" in`,
     `  "rc-gateway-key.mjs hash") echo "gwkey hash $4 state=$3" >> "${log}"; ${recorded ? `echo ${recorded}` : "true"} ;;`,
+    `  "rc-knowledge.mjs form") echo "knowledge form $3 $4 $5" >> "${log}"; echo "recursica_knowledge:   grant recursica-knowledge to @loki alone"; exit 10 ;;`,
+    `  "rc-knowledge.mjs check"|"rc-knowledge.mjs apply") echo "knowledge $2" >> "${log}"; exit 10 ;;`,
     `  "rc-gateway-key.mjs issue") echo "gwkey issue $4 $5 $6 $7" >> "${log}"; ${issueFails ? `echo "rc-standin's new key failed the check, and is revoked" >&2; exit 1` : `echo ${NEW_KEY}`} ;;`,
     `  *) exec "${process.execPath}" "$@" ;;`,
     `esac`,
@@ -176,7 +178,9 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
   // A named server keeps its own folders, so its site.json names none.
   const folders = named ? NAMED : { app: path.join(dir, "srv", "app"), data: path.join(dir, "srv", "data") };
   const s = site({ recursicachat: { ...folders, node: path.join(bin, "server-node"), ...(keyFile ? { vault_key_file: key } : {}), ...(account ? { account: "agent-sync@example.com" } : {}) } });
-  if (named) s.site.tenant = "acme";
+  // A client stack has no knowledge block of its own yet, so the knowledge case is the cluster's own stack.
+  if (named && !knowledge) s.site.tenant = "acme";
+  if (knowledge) s.knowledge = { port: 4011, callers: [{ name: "recursicachat", agents: ["loki"], builder: "agent-setup@example.com" }] };
   s.agents = { loki: { routes: ["local-large"], cloud: false, recursicachat: { model: "local-large", budget_usd: 5 } } };
   const siteFile = path.join(dir, "site.json");
   fs.writeFileSync(siteFile, JSON.stringify(s));
@@ -357,4 +361,47 @@ test("rc-sync.sh takes the Docker socket and the knowledge record from the serve
   assert.match(script, /^dk\(\) \{ as_root env HOME="\$RC_HOME" DOCKER_HOST="unix:\/\/\$RC_SOCK" \/opt\/homebrew\/bin\/docker "\$@"; \}$/m);
   assert.match(script, /local key="\$RC_KNOWLEDGE_KEY" record="\$RC_KNOWLEDGE_RECORD"/);
   assert.doesNotMatch(script.split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n"), /\/opt\/recursicachat|\/var\/lib\/recursica-knowledge/, "no server path is written into the script");
+});
+
+test("formLines: what an admin enters on the Add an agent form, for an agent not on a named server", () => {
+  const s = site({ recursicachat: NAMED });
+  assert.deepEqual(formLines(s, "standin", "acme", kit()), [
+    "skipped: @standin is not on the server named acme. The sync adds no agent and signs in as no one: an admin adds @standin on the server's Add an agent form first, with:",
+    "  Name: Standin, with the handle standin (select the handle under the name to change it)",
+    "  Engine: Hermes Agent",
+    "  Model: gw-standin:local-large (the provider gw-standin, with the models local-large)",
+    "  Sandbox: docker, its own container",
+    "  How much it does on its own: Asks first",
+    "  Instructions: leave them empty. The sync sets them from portable/recursicachat/agents/standin/INSTRUCTIONS.md",
+    "  Then, on the agent's page: Monthly budget $5.00",
+    "then the next sync gives @standin the provider gw-standin with its own gateway key, marks @standin managed, and sets its instructions, model, autonomy, sandbox, monthly budget and starters",
+  ]);
+  assert.throws(() => formLines(s, "standin", "acme", kit({ instructions: null })), /no RecursicaChat instructions/);
+});
+
+test("rc-sync.sh: on a named server, an agent not on the server gets the form's settings and is skipped, with no provider, key or setting", () => {
+  const { r, calls } = wrapper({ named: true, asRoot: true, missing: true });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^loki: skipped: @loki is not on the server named acme\. The sync adds no agent and signs in as no one: an admin adds @loki on the server's Add an agent form first, with:$/m);
+  assert.match(r.stdout, /^loki: {3}Model: gw-loki:local-large \(the provider gw-loki, with the models local-large\)$/m);
+  assert.match(r.stdout, /^loki: {3}Then, on the agent's page: Monthly budget \$5\.00$/m);
+  assert.doesNotMatch(calls, /^(cli (provider-key-hash|set-provider|manage|agent-set|session)|gwkey)/m, "no provider, no key, no setting and no sign-in");
+  // The first server: an agent missing on the server is a failure, as before, and gets no form.
+  const first = wrapper({ missing: true });
+  assert.equal(first.r.status, 1, first.r.stdout + first.r.stderr);
+  assert.match(first.r.stdout, /^loki: FAILED: no agent @loki$/m);
+  assert.doesNotMatch(first.r.stdout, /Add an agent form/);
+});
+
+test("rc-sync.sh: on a named server, the knowledge step prints an admin's steps and signs in as no one", () => {
+  const named = wrapper({ named: true, asRoot: true, knowledge: true });
+  assert.equal(named.r.status, 0, named.r.stdout + named.r.stderr);
+  assert.match(named.calls, /^knowledge form \/opt\/recursicachat-acme\/data\/circlechat\.db http:\/\/127\.0\.0\.1:4011\/mcp loki$/m);
+  assert.match(named.r.stdout, /grant recursica-knowledge to @loki alone/);
+  assert.doesNotMatch(named.calls, /^cli (session|end-sessions)|^knowledge (check|apply)/m, "no builder session, no check against the kit's record");
+  // The first server keeps its check, and its builder's session for a change, as before.
+  const first = wrapper({ knowledge: true });
+  assert.match(first.calls, /^knowledge check$/m);
+  assert.match(first.calls, /^cli session agent-setup@example\.com/m);
+  assert.match(first.calls, /^cli end-sessions agent-setup@example\.com/m);
 });
