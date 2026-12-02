@@ -4,8 +4,11 @@
 # for a program outside the server"). setup-host.sh installs the job, which runs as root.
 # Usage: rc-session.sh [--once]      --once makes each session once, then stops
 #
-# The server's API has no token for a program. Its root-only CLI makes a session for a member
-# account, at most 60 minutes long, and refuses one for an owner or an admin (cli.ts session). So
+# The server's API has no token for a program. Its root-only CLI makes a session for an account, at
+# most 60 minutes long, and refuses one for an owner or an admin (cli.ts session). The job makes one
+# for a member account only, never for a builder or an account that sets up agents: agents are added
+# only by an admin, on the server's form. Root reads the account's role from the server's database
+# first (kit/rc-member.mjs). So
 # every RC_SESSION_EVERY seconds (2700, 45 minutes, by default) this job makes a 60-minute session
 # for each entry and writes it to the entry's file:
 #   - The file's folder must belong to root, and no other account may change it. The program's
@@ -19,8 +22,6 @@
 # A second server on the same Mac, named by recursicachat.instance in its stack's site.json, runs
 # this as root only (kit/rc-server.sh), with the stack's own site.json:
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-session.sh --once
-# There it makes a session only for a member account, never for a builder or an account that sets
-# up agents: root reads the account's role from the server's database first (kit/rc-member.mjs).
 # RC_SESSION_ROOT_OWNER is for the tests: the account a folder must belong to (root).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -79,15 +80,13 @@ one() {
   read -r owner mode <<<"$(stat_owner_mode "$dir")"
   # Only the folder's owner may change it: no write bit for the group or for others.
   [ "$owner" = "$ROOT_OWNER" ] && [ $((8#$mode & 8#022)) = 0 ] || { say "$email: $dir must belong to $ROOT_OWNER, with no write for the group or others"; return 1; }
-  # A named server: a member account only (kit/rc-member.mjs), read as root.
-  if [ -n "$RC_NAME" ]; then
-    role="$("$KIT_NODE" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$email" 2>&1)" || { say "$email: $role"; return 1; }
-    [ "$role" = member ] || { say "$email: the server named $RC_NAME gets sessions for member accounts only, and the role of this account is: $role"; return 1; }
-  fi
+  # A member account only (kit/rc-member.mjs), read as root.
+  role="$("$KIT_NODE" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$email" 2>&1)" || { say "$email: $role"; return 1; }
+  [ "$role" = member ] || { say "$email: the server${RC_NAME:+ named $RC_NAME} gets sessions for member accounts only, and the role of this account is: $role"; return 1; }
   tmp="$(mktemp "$dir/.session.XXXXXX")"
   if ! rc_cli session "$email" --minutes 60 > "$tmp" 2>/dev/null || ! grep -qE '^[A-Za-z0-9_-]{20,}$' "$tmp"; then
     rm -f "$tmp"
-    say "$email: the server made no session (a member account, not an owner or an admin, that is not deactivated)"
+    say "$email: the server made no session (a member account that is not deactivated)"
     return 1
   fi
   chown -h "$account" "$tmp" && chmod 400 "$tmp" && mv -f "$tmp" "$file" || { rm -f "$tmp"; say "$email: could not hand $file to $account"; return 1; }

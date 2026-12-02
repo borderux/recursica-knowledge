@@ -213,9 +213,9 @@ test("check 4 fails on no file, a short or broken transcript in the file, a long
   }
 });
 
-test("the check refuses an owner or an admin, and runs as a member or a builder", async () => {
-  for (const role of ["owner", "admin"]) await assert.rejects(run({}, { only: [3] }, { role }), /runs as a member or a builder only/);
-  assert.equal(status((await run({}, { only: [3] }, { role: "builder" })).results)[3], "PASS");
+test("the check refuses an owner, an admin or a builder, and runs as a member", async () => {
+  for (const role of ["owner", "admin", "builder"]) await assert.rejects(run({}, { only: [3] }, { role }), /the check's account is \w+, and the check runs as a member only/, role);
+  assert.equal(status((await run({}, { only: [3] }, { role: "member" })).results)[3], "PASS");
 });
 
 test("transcripts: speaker lines, word counts and each problem", () => {
@@ -289,9 +289,10 @@ function wrapper({ checkExit = 0, sessionFails = false, site = null, extraEnv = 
   fs.mkdirSync(bin);
   const script = (name, body) => { fs.writeFileSync(path.join(bin, name), `#!/usr/bin/env bash\n${body}\n`); fs.chmodSync(path.join(bin, name), 0o755); };
   script("sudo", `[ "$1" = -v ] && exit 0; echo "sudo $*" >> "${log}"; exec "$@"`);
-  // The server's CLI: argv is <cli.ts> <command> <email> [...].
-  script("server-node", `echo "cli $2 $3 $4 $5 data=$CIRCLECHAT_DATA" >> "${log}"; if [ "$2" = session ]; then ${sessionFails ? "exit 2" : "echo tok_from_cli_0123456789"}; fi; exit 0`);
-  // The kit's Node, with a stand-in for the role read (kit/rc-member.mjs), which a named server needs.
+  // The server's CLI: argv is <cli.ts> <command> <email> [...]. Without SITE, the same Node reads
+  // the account's role (kit/rc-member.mjs).
+  script("server-node", `if [ "$(basename "$1")" = rc-member.mjs ]; then echo "role $2 $3" >> "${log}"; echo ${role}; exit 0; fi; echo "cli $2 $3 $4 $5 data=$CIRCLECHAT_DATA" >> "${log}"; if [ "$2" = session ]; then ${sessionFails ? "exit 2" : "echo tok_from_cli_0123456789"}; fi; exit 0`);
+  // The kit's Node, with a stand-in for the role read (kit/rc-member.mjs).
   script("kit-node", `if [ "$(basename "$1")" = rc-member.mjs ]; then echo "role $2 $3" >> "${log}"; echo ${role}; exit 0; fi; exec "${process.execPath}" "$@"`);
   script("check-node", `t="$(cat)"; echo "check $2 url=$RC_URL stdin=$t args=$*" >> "${log}"; exit ${checkExit}`);
   // With a site.json, the server's folders and address come from it, and only the CLI's Node from here.
@@ -309,7 +310,8 @@ function wrapper({ checkExit = 0, sessionFails = false, site = null, extraEnv = 
 test("rc-check-agent.sh pipes the CLI's token into the check, and ends the account's sessions on the way out", () => {
   const { r, calls } = wrapper();
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(calls, /^cli session agent-check@example\.com --minutes 60 data=.*\/data$/m);
+  assert.match(calls, /^role \S+\/data\/circlechat\.db agent-check@example\.com\n(.*\n)*cli session agent-check@example\.com --minutes 60 data=.*\/data$/m, "the role is read first, as root");
+  assert.match(calls, /^sudo \S+server-node \S+rc-member\.mjs /m);
   assert.match(calls, /^check standin url=http:\/\/127\.0\.0\.1:3100 stdin=tok_from_cli_0123456789 args=\S+rc-agent-check\.mjs standin$/m, "the token arrives on stdin, never as an argument");
   assert.match(calls, /check (.*\n)*cli end-sessions agent-check@example\.com/, "the sessions end after the check");
   assert.doesNotMatch(r.stdout + r.stderr, /tok_from_cli/);
@@ -352,10 +354,16 @@ test("rc-check-agent.sh with SITE: the server's address and folders from site.js
   assert.match(asRoot.calls, /^check standin url=http:\/\/127\.0\.0\.1:3200 stdin=tok_from_cli_0123456789 /m, "the named server's own address");
   assert.match(asRoot.calls, /cli end-sessions agent-check@example\.com/);
   assert.match(asRoot.calls, /^role \/opt\/recursicachat-acme\/data\/circlechat\.db agent-check@example\.com\n[\s\S]*^cli session/m, "the role is read first");
-  assert.doesNotMatch(first.calls, /^role /m, "the first server reads no role, as before");
+  assert.match(first.calls, /^role \/opt\/recursicachat\/data\/circlechat\.db agent-check@example\.com$/m, "the first server's role read");
   // A builder gets no session on a named server.
   const builder = wrapper({ site: acme, role: "builder", extraEnv: { RC_ROOT_UID: String(process.getuid()) } });
   assert.equal(builder.r.status, 2, builder.r.stdout + builder.r.stderr);
   assert.match(builder.r.stdout, /The server named acme gets a check only from a member account, and the role of agent-check@example\.com is: builder/);
   assert.doesNotMatch(builder.calls, /^cli session/m);
+  // Nor on the first server, with SITE or without.
+  for (const w of [wrapper({ role: "builder" }), wrapper({ role: "admin", site: { site: { public_host: "chat.example.ts.net" }, recursicachat: {} } })]) {
+    assert.equal(w.r.status, 2, w.r.stdout + w.r.stderr);
+    assert.match(w.r.stdout, /^The server gets a check only from a member account, and the role of agent-check@example\.com is: (builder|admin)$/m);
+    assert.doesNotMatch(w.calls, /^cli (session|end-sessions)/m, "no session to make or end");
+  }
 });

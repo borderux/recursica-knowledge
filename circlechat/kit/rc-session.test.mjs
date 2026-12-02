@@ -62,7 +62,7 @@ function run({ cliFails = false, account = ME, folderMode = 0o755, folderOwner =
     `echo "cli $2 $3 $4 $5 key=\${CIRCLECHAT_MASTER_KEY:+set}" >> "${log}"`,
     cliFails ? `echo "an owner or an admin gets no session" >&2; exit 1` : `echo ${TOKEN}`,
   ].join("\n"));
-  // The kit's Node, with a stand-in for the role read (kit/rc-member.mjs), which a named server needs.
+  // The kit's Node, with a stand-in for the role read (kit/rc-member.mjs).
   script("kit-node", [
     `if [ "$(basename "$1")" = rc-member.mjs ]; then echo "role $2 $3" >> "${log}"; echo ${role}; exit 0; fi`,
     `exec "${process.execPath}" "$@"`,
@@ -86,7 +86,7 @@ function run({ cliFails = false, account = ME, folderMode = 0o755, folderOwner =
   };
   const siteFile = path.join(dir, "site.json");
   fs.writeFileSync(siteFile, JSON.stringify(site));
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: named ? path.join(bin, "kit-node") : process.execPath, RC_SESSION_ROOT_OWNER: folderOwner, ...extraEnv };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), RC_SESSION_ROOT_OWNER: folderOwner, ...extraEnv };
   const r = spawnSync("bash", [path.join(here, "../rc-session.sh"), ...args], { env, encoding: "utf8" });
   const st = fs.statSync(file);
   return { r, out: r.stdout + r.stderr, file, text: fs.readFileSync(file, "utf8"), mode: st.mode & 0o777, calls: fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", run };
@@ -100,6 +100,7 @@ test("rc-session.sh writes a 60-minute session into the file, mode 400, and neve
   assert.ok(!out.includes(TOKEN), "the token is never in the output");
   assert.match(out, /a new session in .*session, for 60 minutes/);
   assert.match(calls, /^cli session program@example\.com --minutes 60 key=set$/m, "the vault key reaches the CLI in its environment");
+  assert.match(calls, /^role \S+\/srv\/data\/circlechat\.db program@example\.com\ncli session/m, "the role is read first");
   assert.ok(!calls.includes("vault-key-standin"), "never as an argument");
   assert.deepEqual(fs.readdirSync(folder), ["session"], "no temporary file is left");
 });
@@ -157,8 +158,16 @@ test("rc-session.sh: a named server's sessions are made as root only", () => {
     assert.doesNotMatch(refused.calls, /^cli session/m);
     assert.equal(refused.text, "old-session\n");
   }
-  // The first server reads no role, as before.
-  assert.doesNotMatch(run().calls, /^role /m);
+});
+
+test("rc-session.sh makes no session for a builder, an admin or an unknown account, on the first server too", () => {
+  for (const role of ["builder", "admin", "none"]) {
+    const refused = run({ role });
+    assert.equal(refused.r.status, 1, refused.out);
+    assert.match(refused.out, new RegExp(`program@example\\.com: the server gets sessions for member accounts only, and the role of this account is: ${role}$`, "m"));
+    assert.doesNotMatch(refused.calls, /^cli session/m);
+    assert.equal(refused.text, "old-session\n");
+  }
 });
 
 test("rc-member.mjs reads an account's role from the server's database, read-only", async () => {

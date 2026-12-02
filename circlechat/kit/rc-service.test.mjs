@@ -239,7 +239,7 @@ test("rc-service.sh keeps the old file and says why: no token, an unknown agent,
 
   const noAgent = setup().go([], { FAKE_NO_AGENT: "designer" });
   assert.equal(noAgent.r.status, 1);
-  assert.match(noAgent.out, /could not drive @designer: no agent @designer/);
+  assert.match(noAgent.out, /could not drive @designer: no agent @designer\. An admin adds @designer on the server's Add an agent form first \(rc-sync\.sh prints what to enter\)/, "the kit adds no agent");
   assert.equal(noAgent.text, "old-token\n");
 
   const writable = setup({ folderMode: 0o775 }).go();
