@@ -1,6 +1,7 @@
 // Kev's review data (kev-data.mjs, kev-labels.mjs, push-data.sh, pull-kev-notes.sh): the labels and
 // notes go only to a private repo, on a new branch with a pull request, and Kev's training reads
-// only what is on main. Only real-review labels go: an eval run's labels never feed Kev.
+// only what is on main. Only real-review labels go: an eval run's labels never feed Kev. A label
+// that data.excluded_labels excludes still goes, but never reaches training.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -8,8 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { checkRepo, openPull, repoOf } from "./kev-data.mjs";
-import { filter, labelProblem, merge } from "./kev-labels.mjs";
-import { rcServiceErrors } from "./render.mjs";
+import { excludedLabelsErrors, excludedNote, filter, isoTime, labelProblem, merge } from "./kev-labels.mjs";
+import { rcServiceErrors, validate } from "./render.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 
@@ -69,6 +70,11 @@ test("opens a pull request into main, and closes only the older notes pull reque
   const bodies = [];
   await openPull({ repo: "acme/kev-data", branch: "kev-notes/20260102-000000", token: "t", fetch: (url, init = {}) => { if (init.method === "POST" && url.endsWith("/pulls")) bodies.push(JSON.parse(init.body).body); return f.fetch(url, init); } });
   assert.match(bodies[0], /A label's scope says what its review reviewed: "screen", or "component" for one adapter component's own code\. A label without a scope is a screen's\./);
+  // a note ends the body, after a blank line; no note leaves the body as it was
+  await openPull({ repo: "acme/kev-data", branch: "kev-notes/20260102-000000", token: "t", note: "**Excluded from training:** 2 of the 3 labels\n", fetch: (url, init = {}) => { if (init.method === "POST" && url.endsWith("/pulls")) bodies.push(JSON.parse(init.body).body); return f.fetch(url, init); } });
+  assert.ok(bodies[1].startsWith(bodies[0]), "the note comes after the body");
+  assert.equal(bodies[1].slice(bodies[0].length), "\n\n**Excluded from training:** 2 of the 3 labels");
+  assert.doesNotMatch(bodies[0], /Excluded from training/);
 });
 
 // The scripts, with a stand-in for git and a fake GitHub API in a process of its own.
@@ -76,10 +82,10 @@ function sandbox({ visibility = "private" } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "kev-data-"));
   const cc = path.join(root, "circlechat"), ws = path.join(root, "workspace"), bin = path.join(root, "bin");
   for (const d of [cc, path.join(ws, "reviews"), bin]) fs.mkdirSync(d, { recursive: true });
-  const setServices = (services) => fs.writeFileSync(path.join(cc, "site.json"), JSON.stringify({ repos: { knowledge: KB }, data: { repo: "acme/kev-data" }, ...(services ? { recursicachat: { services } } : {}) }));
+  const setServices = (services, data = {}) => fs.writeFileSync(path.join(cc, "site.json"), JSON.stringify({ repos: { knowledge: KB }, data: { repo: "acme/kev-data", ...data }, ...(services ? { recursicachat: { services } } : {}) }));
   setServices();
   fs.writeFileSync(path.join(ws, "reviews/kev-disagreements.md"), "Barb's notes\n");
-  const answer = path.join(root, "answer.json"), apiLog = path.join(root, "api.log"), gitLog = path.join(root, "git.log");
+  const answer = path.join(root, "answer.json"), apiLog = path.join(root, "api.log"), gitLog = path.join(root, "git.log"), prBody = path.join(root, "pr-body.txt");
   // The labels on the private repo's main branch: none until a test sets them.
   const mainLabels = path.join(root, "main-labels.jsonl");
   const setMainLabels = (text) => (text === null ? fs.rmSync(mainLabels, { force: true }) : fs.writeFileSync(mainLabels, text));
@@ -105,11 +111,16 @@ http.createServer((req, res) => {
   fs.appendFileSync(${JSON.stringify(apiLog)}, req.method + " " + req.url + " " + (req.headers.authorization ?? "") + "\\n");
   res.setHeader("content-type", "application/json");
   if (req.url === "/repos/acme/kev-data") return res.end(fs.readFileSync(${JSON.stringify(answer)}));
-  if (req.method === "POST" && req.url.endsWith("/pulls")) { res.statusCode = 201; return res.end(JSON.stringify({ number: 1, html_url: "https://github.com/acme/kev-data/pull/1" })); }
+  if (req.method === "POST" && req.url.endsWith("/pulls")) {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    return req.on("end", () => { fs.writeFileSync(${JSON.stringify(prBody)}, JSON.parse(body).body); res.statusCode = 201; res.end(JSON.stringify({ number: 1, html_url: "https://github.com/acme/kev-data/pull/1" })); });
+  }
   res.end("[]");
 }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });
 `);
   return { root, cc, ws, bin, gitLog, apiLog, setVisibility, setServices, setMainLabels, server,
+    prBody: () => (fs.existsSync(prBody) ? fs.readFileSync(prBody, "utf8") : ""),
     git: () => (fs.existsSync(gitLog) ? fs.readFileSync(gitLog, "utf8") : ""),
     api: () => (fs.existsSync(apiLog) ? fs.readFileSync(apiLog, "utf8") : "") };
 }
@@ -422,4 +433,120 @@ test("the config check takes kev_labels only as a full path, on the cluster's ow
   bad({ job: "io.example.program", state: "/opt/program/state", kev_labels: "/opt/program/state/labels" }, /apart from state/);
   const two = rcServiceErrors({ services: [entry, { ...entry, name: "other-service", agents: ["writer"], file: "/opt/other/token", kev_labels: "/opt/program/kev-labels/" }] }, site);
   assert.ok(two.some((x) => /another entry's folder/.test(x)), two.join("; "));
+});
+
+// data.excluded_labels: labels kept in the notes repo that never feed Kev's training.
+const CUTOFF = { before: "2026-12-03T08:00:00Z", reason: "answers given before the questions were clear" };
+
+test("data.excluded_labels: a list of a UTC time ending in Z and a one-line reason, and nothing else, refused by name", () => {
+  assert.deepEqual(excludedLabelsErrors([]), []);
+  assert.deepEqual(excludedLabelsErrors([CUTOFF, { before: "2026-12-05T00:00:00.000Z", reason: "a second cutoff" }]), []);
+  const bad = (list, re) => assert.ok(excludedLabelsErrors(list).some((e) => re.test(e)), `${JSON.stringify(list)}: ${excludedLabelsErrors(list).join("; ")}`);
+  bad(CUTOFF, /data\.excluded_labels must be a list/);
+  bad("2026-12-03T08:00:00Z", /data\.excluded_labels must be a list/);
+  bad(["2026-12-03T08:00:00Z"], /data\.excluded_labels\[0\] must be an object with before and reason/);
+  bad([{ ...CUTOFF, by: "person-a" }], /data\.excluded_labels\[0\]\.by is not a setting: an entry takes only before and reason/);
+  for (const before of ["2026-12-03T08:00:00+00:00", "2026-12-03T08:00:00", "2026-12-03", "2026-02-30T00:00:00Z", "2026-12-03T24:00:00Z", "2026-12-03T08:00:00.123456Z", "yesterday", 1796284800000, null]) {
+    bad([{ ...CUTOFF, before }], /data\.excluded_labels\[0\]\.before must be a UTC time ending in Z/);
+  }
+  const { before, ...noBefore } = CUTOFF;
+  bad([noBefore], /\[0\]\.before must be a UTC time/);
+  for (const reason of ["", "   ", "two\nlines", 7, null]) bad([CUTOFF, { ...CUTOFF, reason }], /data\.excluded_labels\[1\]\.reason must be one line of text/);
+  const { reason, ...noReason } = CUTOFF;
+  bad([noReason], /\[0\]\.reason must be one line/);
+  // a label's own time: any ISO time with a zone; a cutoff's: UTC only
+  assert.equal(isoTime("2026-12-03T10:00:00+02:00"), isoTime("2026-12-03T08:00:00Z"));
+  assert.equal(isoTime("2026-12-03T10:00:00+02:00", { utcOnly: true }), null);
+  assert.equal(isoTime("2026-12-03 08:00"), null);
+});
+
+test("the config check takes data.excluded_labels only with data.repo, and refuses a bad entry by name", () => {
+  const example = JSON.parse(fs.readFileSync(path.join(here, "..", "site.example.json"), "utf8"));
+  const check = (data) => validate({ ...structuredClone(example), data }).join("\n");
+  assert.doesNotMatch(check({ repo: "acme/kev-data", excluded_labels: [CUTOFF] }), /excluded_labels/);
+  assert.doesNotMatch(check({ repo: "acme/kev-data" }), /excluded_labels/, "absent: nothing is excluded, and nothing to check");
+  assert.match(check({ repo: "", excluded_labels: [CUTOFF] }), /data\.excluded_labels needs data\.repo/);
+  assert.match(check({ repo: "acme/kev-data", excluded_labels: [{ ...CUTOFF, before: "2026-12-03T08:00:00" }] }), /data\.excluded_labels\[0\]\.before must be a UTC time ending in Z/);
+  assert.match(check({ repo: "acme/kev-data", excluded_labels: [{ ...CUTOFF, reason: "" }] }), /data\.excluded_labels\[0\]\.reason must be one line/);
+  assert.match(check({ repo: "acme/kev-data", excluded_labels: [{ ...CUTOFF, note: "x" }] }), /data\.excluded_labels\[0\]\.note is not a setting/);
+});
+
+test("the filter drops each label from before a cutoff, and with a cutoff a label with no readable time, counting each", () => {
+  const entries = [{ ...CUTOFF, time: isoTime(CUTOFF.before) }, { before: "2026-12-05T00:00:00Z", reason: "a second cutoff", time: isoTime("2026-12-05T00:00:00Z") }];
+  const text = [
+    label(1, { at: "2026-12-01T00:00:00Z" }),
+    label(2, { at: "2026-12-03T07:59:59.999Z" }),
+    label(3, { at: "2026-12-03T08:00:00Z" }), // at the first cutoff: before the second
+    label(4, { at: "yesterday" }),
+    label(5, { at: "2026-12-05T01:00:00+02:00" }), // 2026-12-04T23:00:00Z
+    label(6, { at: "2026-12-05T00:00:00Z" }),
+    label(7, { run: "eval", at: "2026-12-06T00:00:00Z" }),
+  ].join("\n") + "\n";
+  const f = filter(text, entries);
+  assert.deepEqual([f.text, f.kept, f.excluded, f.noTime, f.notReview, f.broken], [`${label(6, { at: "2026-12-05T00:00:00Z" })}\n`, 1, [2, 2], 1, 1, 0]);
+  // without entries: exactly as before, even a label with no readable time
+  const none = filter(text);
+  assert.deepEqual([none.kept, none.excluded, none.noTime], [6, [], 0]);
+});
+
+test("the push's note says how many of the labels are excluded and why, and nothing without the setting", () => {
+  const text = [label(1, { at: "2026-12-01T00:00:00Z" }), label(2, { at: "not a time" }), label(3, { at: "2026-12-04T00:00:00Z" }), label(4, { run: "eval", at: "2026-12-01T00:00:00Z" })].join("\n") + "\n";
+  const note = excludedNote(text, { data: { repo: "acme/kev-data", excluded_labels: [CUTOFF] } });
+  assert.match(note, /^\*\*Excluded from training:\*\* 2 of the 3 labels in kev-labels\.jsonl \(data\.excluded_labels in site\.json\)\. They stay in the file, and the nightly pull leaves them out of Kev's training\./);
+  assert.match(note, /^- 1 label from before 2026-12-03T08:00:00Z: answers given before the questions were clear$/m);
+  assert.match(note, /^- 1 label with no readable time \("at"\)$/m);
+  assert.equal(excludedNote(text, { data: { repo: "acme/kev-data" } }), "");
+  assert.equal(excludedNote(text, { data: { repo: "acme/kev-data", excluded_labels: [] } }), "");
+  assert.match(excludedNote(text, { data: { excluded_labels: [{ before: "soon", reason: "x" }] } }), /data\.excluded_labels in site\.json can't be read \(.*\[0\]\.before must be a UTC time.*\), so this pull request can't say which labels are excluded/);
+});
+
+test("Kev's nightly training leaves out the excluded labels, and says how many for each cutoff, with its reason", async () => {
+  const s = sandbox();
+  tokenFile(s);
+  s.setServices(undefined, { excluded_labels: [CUTOFF, { before: "2026-12-05T00:00:00Z", reason: "a second cutoff" }] });
+  const after = label(4, { at: "2026-12-06T00:00:00Z" });
+  s.setMainLabels([label(1, { at: "2026-12-01T00:00:00Z" }), label(2, { at: "2026-12-04T00:00:00Z" }), label(3, { at: "someday" }), after, label(5, { run: "eval" })].join("\n") + "\n");
+  await withApi(s, async (run) => {
+    const r = await run("pull-kev-notes.sh");
+    assert.equal(r.status, 0, r.out);
+    const out = path.join(s.cc, "kev-reviewed/kev-labels.jsonl");
+    assert.equal(fs.readFileSync(out, "utf8"), `${after}\n`);
+    assert.match(r.out, /kept 1 real-review labels from main, dropped 1 \(1 whose run isn't "review", 0 that aren't Kev labels, version 1\)/);
+    assert.match(r.out, /^kev-labels\.jsonl: excluded from training 1 label from before 2026-12-03T08:00:00Z: answers given before the questions were clear\.$/m);
+    assert.match(r.out, /^kev-labels\.jsonl: excluded from training 1 label from before 2026-12-05T00:00:00Z: a second cutoff\.$/m);
+    assert.match(r.out, /^kev-labels\.jsonl: excluded from training 1 label with no readable time \("at"\)\.$/m);
+    // A setting the config check would refuse: no labels file at all, not last night's, and exit 1.
+    s.setServices(undefined, { excluded_labels: [{ ...CUTOFF, before: "2026-12-03" }] });
+    const bad = await run("pull-kev-notes.sh");
+    assert.equal(bad.status, 1, bad.out);
+    assert.match(bad.out, /data\.excluded_labels\[0\]\.before must be a UTC time ending in Z/);
+    assert.match(bad.out, /kev-labels\.jsonl was removed, so Kev's training reads no label until this is fixed/);
+    assert.ok(!fs.existsSync(out));
+    assert.deepEqual(fs.readdirSync(path.join(s.cc, "kev-reviewed")), ["kev-disagreements.md"], "no temporary file is left");
+  });
+});
+
+test("the push still sends excluded labels, and its pull request says how many are excluded and why", async () => {
+  const s = sandbox();
+  tokenFile(s);
+  const before = label(1, { at: "2026-12-01T00:00:00Z" }), after = label(2, { at: "2026-12-04T00:00:00Z" });
+  const a = labelDir(s, "labels-a", { "r1.jsonl": [before, after] });
+  s.setServices([service("review-a", a)], { excluded_labels: [CUTOFF] });
+  await withApi(s, async (run) => {
+    const r = await run("push-data.sh");
+    assert.equal(r.status, 0, r.out);
+    assert.equal(branchLabels(s), `${before}\n${after}\n`, "every label goes, unchanged");
+    assert.match(s.prBody(), /\n\n\*\*Excluded from training:\*\* 1 of the 2 labels in kev-labels\.jsonl \(data\.excluded_labels in site\.json\)\./);
+    assert.match(s.prBody(), /^- 1 label from before 2026-12-03T08:00:00Z: answers given before the questions were clear$/m);
+  });
+  // Without the setting, the body says nothing about it.
+  const plain = sandbox();
+  tokenFile(plain);
+  plain.setServices([service("review-a", labelDir(plain, "labels-a", { "r1.jsonl": [before] }))]);
+  await withApi(plain, async (run) => {
+    const r = await run("push-data.sh");
+    assert.equal(r.status, 0, r.out);
+    assert.match(plain.prBody(), /Kev labels from the design reviews/);
+    assert.doesNotMatch(plain.prBody(), /Excluded from training/);
+  });
 });

@@ -9,11 +9,14 @@
 #                                                  isn't "review", or that isn't a label, is
 #                                                  dropped and counted (kev-labels.mjs filter), so
 #                                                  an eval label never reaches training, even if a
-#                                                  person merged one
+#                                                  person merged one. A label that
+#                                                  data.excluded_labels excludes is dropped too,
+#                                                  and counted for each entry with its reason
 #   $CC_DIR/kev-reviewed/kev-disagreements.md      CircleChat 1.x Barb's notes
 # Each file is read from origin/main with git show, never from a working tree or another branch, so
 # a notes branch that waits for review never reaches training. A file missing on main gives an
-# empty file.
+# empty file. A data.excluded_labels the config check would refuse writes no labels file and
+# removes the last one, so training reads no label built under another rule; the job then exits 1.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # The stack's folder, by its new name or CircleChat 1.x's old one (stack-paths.sh).
@@ -35,5 +38,9 @@ tmp="$(mktemp "$OUT/.new.XXXXXX")"
 git -C "$REPO" show "origin/main:kev-disagreements.md" > "$tmp" 2>/dev/null || : > "$tmp"
 mv -f "$tmp" "$OUT/kev-disagreements.md"
 tmp="$(mktemp "$OUT/.new.XXXXXX")"
-{ git -C "$REPO" show "origin/main:kev-labels.jsonl" 2>/dev/null || true; } | node "$HERE/kev-labels.mjs" filter > "$tmp" || { rm -f "$tmp"; exit 1; }
+if ! { git -C "$REPO" show "origin/main:kev-labels.jsonl" 2>/dev/null || true; } | node "$HERE/kev-labels.mjs" filter "$SITE" > "$tmp"; then
+  rm -f "$tmp" "$OUT/kev-labels.jsonl"
+  echo "Refused: the labels could not be filtered (the line above says why). $OUT/kev-labels.jsonl was removed, so Kev's training reads no label until this is fixed." >&2
+  exit 1
+fi
 mv -f "$tmp" "$OUT/kev-labels.jsonl"

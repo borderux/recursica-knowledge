@@ -17,9 +17,21 @@
 //       Main's file, then each new label from stdin that isn't on main yet, in order, on stdout.
 //       Lines are compared whole, so a later line with the same id (a person's decision) stays
 //       after the earlier one. With nothing new, main's file comes out unchanged.
-//   node kev-labels.mjs filter
+//   node kev-labels.mjs filter [<site.json>]
 //       Only the real-review labels from stdin, on stdout, and one line on stderr with the count
-//       dropped.
+//       dropped. With site.json, a label that data.excluded_labels excludes is dropped too, with one
+//       line on stderr for each entry and one for labels whose time can't be read. A setting the
+//       config check would refuse is refused here too: exit 1, and nothing on stdout.
+//   node kev-labels.mjs excluded <site.json>
+//       For the push's pull request: how many of the real-review labels from stdin
+//       data.excluded_labels excludes, and why, on stdout. Nothing when the setting has no entry.
+//
+// data.excluded_labels in site.json marks labels that stay in the notes repo but never feed Kev's
+// training, by time: a list of { "before": "<UTC time>", "reason": "<one line>" }. A label is
+// excluded when its "at" is before any entry's "before". With an entry, a label whose "at" isn't a
+// time is excluded too, since it can't be shown to come after the cutoff. Without the setting,
+// nothing is excluded. Only the nightly pull drops excluded labels: the push still sends them, and
+// nothing in the repo is deleted or rewritten.
 //
 // A label folder belongs to the service's own account, and no group or other account can write to
 // it (the harness's installer makes it <account>:staff, 0750, and each file 0640, so this job,
@@ -182,10 +194,106 @@ export function merge(main, incoming) {
   return main + (main && !main.endsWith("\n") ? "\n" : "") + add.join("\n") + "\n";
 }
 
-// Only the real-review labels of <text>, and the counts dropped.
-export function filter(text) {
+// An ISO 8601 time with a time zone, such as 2026-12-03T08:00:00Z, in milliseconds, or null when
+// the text isn't one or names no real time (such as February 30th). utcOnly takes only a time
+// ending in Z, with at most milliseconds.
+const ISO_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
+export function isoTime(text, { utcOnly = false } = {}) {
+  const m = typeof text === "string" ? text.match(ISO_TIME) : null;
+  if (!m || (utcOnly && (m[8] !== "Z" || (m[7] ?? "").length > 3))) return null;
+  const [y, mo, d, h, mi, sec] = m.slice(1, 7).map(Number);
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d || h > 23 || mi > 59 || sec > 59) return null;
+  const ms = Date.parse(text);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+export const EXCLUDE_KEYS = ["before", "reason"];
+
+// Why data.excluded_labels can't be used, one line each, by name. Empty for a good list.
+export function excludedLabelsErrors(list, at = "data.excluded_labels") {
+  if (!Array.isArray(list)) return [`${at} must be a list of { "before": "<UTC time>", "reason": "<one line>" }, such as [{ "before": "2026-12-03T08:00:00Z", "reason": "answers given before the questions were clear" }]`];
+  const errs = [];
+  list.forEach((e, i) => {
+    const here = `${at}[${i}]`;
+    if (!isObject(e)) return void errs.push(`${here} must be an object with before and reason`);
+    for (const k of Object.keys(e)) if (!EXCLUDE_KEYS.includes(k)) errs.push(`${here}.${k} is not a setting: an entry takes only before and reason`);
+    if (isoTime(e.before, { utcOnly: true }) === null) errs.push(`${here}.before must be a UTC time ending in Z, such as 2026-12-03T08:00:00Z`);
+    if (typeof e.reason !== "string" || !e.reason.trim() || /[\r\n]/.test(e.reason)) errs.push(`${here}.reason must be one line of text that says why`);
+  });
+  return errs;
+}
+
+// The entries of site.json's data.excluded_labels: none without the setting. Throws, naming each
+// problem, for a setting the config check would refuse.
+export function excludedEntries(site) {
+  const list = site?.data?.excluded_labels;
+  if (list === undefined) return [];
+  const errs = excludedLabelsErrors(list);
+  if (errs.length) throw new Error(errs.join("; "));
+  return list.map((e) => ({ before: e.before, reason: e.reason.trim(), time: isoTime(e.before, { utcOnly: true }) }));
+}
+
+// Which entry excludes <label>: its index in <entries>, "no-time" for a label whose "at" isn't a
+// time, or -1 for a label that feeds training. A label is counted under the first entry, in the
+// list's order, whose "before" it comes before. With no entries, nothing is excluded.
+export function excludedBy(label, entries) {
+  if (!entries.length) return -1;
+  const t = isoTime(label?.at);
+  if (t === null) return "no-time";
+  return entries.findIndex((e) => t < e.time);
+}
+
+// <lines>, each a label's JSON text, split into the ones that feed training and the counts excluded:
+// one count for each entry, and one for labels whose time can't be read.
+export function exclude(lines, entries) {
+  const kept = [], counts = entries.map(() => 0);
+  let noTime = 0;
+  for (const line of lines) {
+    const by = excludedBy(JSON.parse(line), entries);
+    if (by === -1) kept.push(line);
+    else if (by === "no-time") noTime++;
+    else counts[by]++;
+  }
+  return { kept, counts, noTime };
+}
+
+const labels = (n) => `${n} ${n === 1 ? "label" : "labels"}`;
+
+// Only the real-review labels of <text> that no entry excludes, and the counts dropped.
+export function filter(text, entries = []) {
   const { review, notReview, broken } = sortLines(text);
-  return { text: review.length ? review.join("\n") + "\n" : "", kept: review.length, notReview: notReview.length, broken: broken.length };
+  const { kept, counts, noTime } = exclude(review, entries);
+  return { text: kept.length ? kept.join("\n") + "\n" : "", kept: kept.length, notReview: notReview.length, broken: broken.length, excluded: counts, noTime };
+}
+
+// The pull's lines for the excluded labels: one for each entry, and one for labels whose time can't
+// be read. None without entries.
+export function excludedReport(r, entries) {
+  if (!entries.length) return [];
+  return [
+    ...entries.map((e, i) => `${LABELS_FILE}: excluded from training ${labels(r.excluded[i])} from before ${e.before}: ${e.reason}.`),
+    `${LABELS_FILE}: excluded from training ${labels(r.noTime)} with no readable time ("at").`,
+  ];
+}
+
+// The push's pull request: how many of the real-review labels in <text> are excluded from training,
+// and why. Empty without entries. A setting that can't be read is named, so a reviewer sees it.
+export function excludedNote(text, site) {
+  let entries;
+  try { entries = excludedEntries(site); } catch (e) {
+    return `**Excluded from training:** data.excluded_labels in site.json can't be read (${e.message}), so this pull request can't say which labels are excluded. The nightly pull refuses to run until the setting is fixed.`;
+  }
+  if (!entries.length) return "";
+  const { review } = sortLines(text);
+  const { counts, noTime } = exclude(review, entries);
+  const total = counts.reduce((a, b) => a + b, 0) + noTime;
+  return [
+    `**Excluded from training:** ${total} of the ${labels(review.length)} in ${LABELS_FILE} (data.excluded_labels in site.json). They stay in the file, and the nightly pull leaves them out of Kev's training.`,
+    "",
+    ...entries.map((e, i) => `- ${labels(counts[i])} from before ${e.before}: ${e.reason}`),
+    `- ${labels(noTime)} with no readable time ("at")`,
+  ].join("\n");
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -200,10 +308,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     } else if (cmd === "merge" && arg) {
       process.stdout.write(merge(fs.readFileSync(arg, "utf8"), fs.readFileSync(0, "utf8")));
     } else if (cmd === "filter") {
-      const r = filter(fs.readFileSync(0, "utf8"));
+      const entries = arg ? excludedEntries(JSON.parse(fs.readFileSync(arg, "utf8"))) : [];
+      const r = filter(fs.readFileSync(0, "utf8"), entries);
       process.stdout.write(r.text);
       console.error(`${LABELS_FILE}: kept ${r.kept} real-review labels from main, dropped ${r.notReview + r.broken} (${r.notReview} whose run isn't "review", ${r.broken} that aren't Kev labels, version 1).`);
-    } else { console.error("usage: kev-labels.mjs gather <site.json> | merge <main's file> | filter"); process.exit(2); }
+      for (const line of excludedReport(r, entries)) console.error(line);
+    } else if (cmd === "excluded" && arg) {
+      const site = JSON.parse(fs.readFileSync(arg, "utf8"));
+      try { excludedEntries(site); } catch (e) { console.error(`data.excluded_labels can't be read: ${e.message}. The labels still go, and the nightly pull refuses to run until the setting is fixed.`); }
+      const note = excludedNote(fs.readFileSync(0, "utf8"), site);
+      if (note) process.stdout.write(note + "\n");
+    } else { console.error("usage: kev-labels.mjs gather <site.json> | merge <main's file> | filter [<site.json>] | excluded <site.json>"); process.exit(2); }
   } catch (e) {
     console.error(`kev-labels ${cmd}: ${e.message}`);
     process.exit(1);

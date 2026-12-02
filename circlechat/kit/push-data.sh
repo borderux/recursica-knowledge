@@ -6,6 +6,8 @@
 #     folder (kev_labels of its entry in recursicachat.services; kev-labels.mjs). Only real-review
 #     labels go: a file with any eval label, or any line that isn't a label, is refused whole.
 #   - kev-disagreements.md: the notes CircleChat 1.x's Barb wrote in the shared workspace.
+# A label that data.excluded_labels excludes from training still goes: the pull request's body says
+# how many of the labels are excluded, and why. Only the nightly pull leaves them out.
 #
 # The data names rules and file paths, and can quote the application's code. The job never pushes
 # to the knowledge repo or to any public repo: before each push, kev-data.mjs asks GitHub's API for
@@ -57,6 +59,8 @@ git show "origin/main:$LDEST" > "$TMP/main.jsonl" 2>/dev/null || : > "$TMP/main.
 MAIN_LABELS="$(cat "$TMP/main.jsonl" && echo x)"; MAIN_LABELS="${MAIN_LABELS%x}"
 MERGED="$(printf '%s' "$LABELS" | node "$HERE/kev-labels.mjs" merge "$TMP/main.jsonl" && echo x)" || exit 1
 MERGED="${MERGED%x}"
+# How many of the labels data.excluded_labels excludes from training, and why, for the pull request.
+printf '%s' "$MERGED" | node "$HERE/kev-labels.mjs" excluded "$SITE" > "$TMP/excluded.md" || exit 1
 NEW_LABELS=""; [ "$MERGED" = "$MAIN_LABELS" ] || NEW_LABELS=1
 NSUM=""; NEW_NOTES=""
 if [ -n "$HAVE_NOTES" ]; then
@@ -77,6 +81,6 @@ git commit -q -m "Kev review data: labels from the design reviews, and Barb's no
 # The visibility can change between runs, and during this one. Check again right before the push.
 check || exit 1
 git push -q origin "HEAD:refs/heads/$BR"
-node "$HERE/kev-data.mjs" pr "$DATA_REPO" "$BR"
+node "$HERE/kev-data.mjs" pr "$DATA_REPO" "$BR" "$TMP/excluded.md"
 mkdir -p "$(dirname "$SENT")" && printf '%s\n' "$SUM" > "$SENT"
 finish
