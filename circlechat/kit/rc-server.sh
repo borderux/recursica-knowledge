@@ -15,6 +15,14 @@
 #     answer of the server's CLI lands in the script's own shell, so for a named server the script
 #     runs as root only, and reads site.json and the kit's files as OWNER. Exits 2 otherwise.
 #     RC_ROOT_UID is for the tests: the uid that counts as root (0).
+#   rc_reader <the kit's circlechat folder>
+#     as root, sets as_owner, which reads site.json and runs the kit's own steps. With OWNER set, that
+#     account, as before. With OWNER unset, root itself, and only when no other account can change
+#     what root reads: SITE, a plain file of root's that no group or other account can write, in a
+#     folder of root's that no group or other account can write; KIT_NODE likewise; and every file and
+#     folder in the kit's circlechat folder, such as root's verified copy of the kit. That is a named
+#     server's stack whose site.json root wrote, which the owner's account never reads. Exits 2
+#     otherwise, saying which path another account can change.
 #   rc_gateway_state
 #     the gateway's state folder, GW_STATE, for the agents' and programs' gateway keys. A caller's
 #     GW_STATE always wins, and so does CC_DIR's gateway-state. For the first server, GW_STATE is
@@ -42,4 +50,24 @@ rc_gateway_state() {
   [ -z "$GW_STATE_GIVEN" ] && [ -z "$CC_DIR_GIVEN" ] || return 0
   # shellcheck disable=SC2034 # the script that sources this file reads it
   GW_STATE="$(dirname "$SITE")/gateway-state"
+}
+
+# True when no account but root can change the path: root's, and no write for the group or others.
+rc_roots_alone() {
+  [ -e "$1" ] && [ ! -L "$1" ] && [ -n "$(find "$1" -maxdepth 0 -user 0 ! -perm -g+w ! -perm -o+w 2>/dev/null)" ]
+}
+
+rc_reader() {
+  local kit="$1" p bad
+  if [ -n "${OWNER:-}" ]; then
+    [ "$OWNER" != root ] || { echo "As root, set OWNER to the account that owns the stacks, or leave it unset for a stack whose files are root's alone."; exit 2; }
+    as_owner() { sudo -u "$OWNER" -H "$@"; }
+    return 0
+  fi
+  for p in "$SITE" "$(dirname "$SITE")" "$KIT_NODE"; do
+    rc_roots_alone "$p" || { echo "As root, set OWNER to the account that owns the stacks. Without OWNER, root reads site.json and runs the kit itself, only when no other account can change them, and another account can change $p."; exit 2; }
+  done
+  bad="$(find "$kit" ! -type l \( ! -user 0 -o -perm -g+w -o -perm -o+w \) -print 2>/dev/null | head -1)" || bad="$kit"
+  [ -z "$bad" ] && [ -d "$kit" ] || { echo "As root, set OWNER to the account that owns the stacks. Without OWNER, root runs the kit itself, only a copy no other account can change, and another account can change ${bad:-$kit}."; exit 2; }
+  as_owner() { "$@"; }
 }

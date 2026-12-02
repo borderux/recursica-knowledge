@@ -57,10 +57,12 @@ ROOT_OWNER="${RC_SERVICE_ROOT_OWNER:-root}"
 KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
 [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to read site.json. Set KIT_NODE."; exit 2; }
 
-# The kit reads site.json as the owner, never as root.
+# The kit reads site.json as the owner, or as root for a stack whose files are root's alone.
 if [ "$(id -u)" = 0 ]; then
-  [ -n "${OWNER:-}" ] && [ "$OWNER" != root ] || { echo "As root, set OWNER to the account that owns the stacks."; exit 2; }
-  as_owner() { sudo -u "$OWNER" -H "$@"; }
+  # OWNER, or root alone for a stack whose files are root's alone (kit/rc-server.sh rc_reader)
+  # shellcheck source=circlechat/kit/rc-server.sh
+  . "$HERE/kit/rc-server.sh"
+  rc_reader "$HERE"
 else
   as_owner() { "$@"; }
 fi

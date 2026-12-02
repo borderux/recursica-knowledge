@@ -39,10 +39,12 @@ KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
 [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to read site.json. Set KIT_NODE."; exit 2; }
 [[ "$EVERY" =~ ^[0-9]+$ && "$EVERY" -ge 60 && "$EVERY" -le 3000 ]] || { echo "RC_SESSION_EVERY must be 60 to 3000 seconds: a session lasts 60 minutes."; exit 2; }
 
-# The kit reads site.json as the owner, never as root.
+# The kit reads site.json as the owner, or as root for a stack whose files are root's alone.
 if [ "$(id -u)" = 0 ]; then
-  [ -n "${OWNER:-}" ] && [ "$OWNER" != root ] || { echo "As root, set OWNER to the account that owns the stacks."; exit 2; }
-  as_owner() { sudo -u "$OWNER" -H "$@"; }
+  # OWNER, or root alone for a stack whose files are root's alone (kit/rc-server.sh rc_reader)
+  # shellcheck source=circlechat/kit/rc-server.sh
+  . "$HERE/kit/rc-server.sh"
+  rc_reader "$HERE"
 else
   as_owner() { "$@"; }
 fi
