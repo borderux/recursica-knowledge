@@ -1655,6 +1655,21 @@ Nothing from a refused folder or file is pushed. Every other folder and file sti
 
 **Every real review feeds Kev, and no eval run ever can.** Each label says which it came from, in `run`: `"review"` for a real review, `"eval"` for an eval run. An eval run writes its labels only to its own results folder, never to a label folder. A file with any line whose `run` isn't `"review"`, or any line that isn't a label, is refused whole, with the file's name and the count of such lines. The nightly job filters again: it keeps only the lines on `main` that are labels with `"run": "review"`, and prints the count it dropped. So an eval label can't reach training, even if a person merged one.
 
+**Labels a person marks as excluded stay in the repo, but never feed Kev.** `data.excluded_labels` in `site.json` lists cutoffs, each with a UTC time and a one-line reason:
+
+```json
+"data": {
+  "repo": "your-org/recursica-kev-data",
+  "excluded_labels": [{ "before": "2026-12-03T08:00:00Z", "reason": "answers given before the questions were clear" }]
+}
+```
+
+A label is excluded when its own `at` is before any entry's `before`. With at least one entry, a label whose `at` isn't a time is excluded too, since nothing shows it came after the cutoff. Each excluded label is counted once, under the first entry in the list that excludes it. Without `data.excluded_labels`, or with an empty list, nothing is excluded.
+
+- **The hourly push still sends every label.** Nothing is deleted or rewritten, here or in the repo. The pull request's body ends with how many of the real-review labels in `kev-labels.jsonl` are excluded from training, with a line for each entry and its reason, and one for labels with no readable time.
+- **The nightly job leaves the excluded labels out** of `$CC_DIR/kev-reviewed/kev-labels.jsonl`. After its "kept … dropped …" line, it prints a line for each entry, with the count and the reason, and one with the count of labels with no readable time.
+- **The config check refuses, by name,** a `data.excluded_labels` that isn't a list, an entry with any key but `before` and `reason`, a `before` that isn't a UTC time ending in `Z`, such as `2026-12-03T08:00:00Z`, and a `reason` that is empty or more than one line. It also needs `data.repo`. The nightly job refuses such a setting too: it removes `kev-labels.jsonl` and exits 1, so Kev's training reads no label until the setting is fixed. The push still sends the labels, and its pull request says the setting can't be read.
+
 **Kev labels, version 1.** One JSON object per line, UTF-8, with these fields:
 
 | Field                             | What it holds                                                                                                                                                                                                                                                                                                                                                                   |

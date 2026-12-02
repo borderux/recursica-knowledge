@@ -41,7 +41,7 @@ not enough to be useful. That is why Barb only runs Kev on files under 300 lines
    `kev-disagreements.md` in her reviews folder. A person reviews the labels and notes in a
    private repo first. Training reads only the reviewed ones from that repo's `main` branch:
    `$CC_DIR/kev-reviewed/kev-labels.jsonl`, which holds only real-review labels (an eval run's
-   labels never reach it), and `$CC_DIR/kev-reviewed/kev-disagreements.md`
+   labels never reach it, nor a label that `data.excluded_labels` in site.json excludes), and `$CC_DIR/kev-reviewed/kev-disagreements.md`
    (`circlechat/README.md`, "Kev's review data").
 2. **Thresholds from those labels.** `KEV_FLAG` / `KEV_PASS` are guesses from two screens.
 3. **Fine-tuning Kev-engine on Barb's verdicts** once there are a few hundred labels. Its trainer

@@ -36,6 +36,7 @@ import { peerAddress } from "./peers.mjs";
 export { AGENT_PORT, agentPeers, peerAddress } from "./peers.mjs";
 import path from "node:path";
 import { repoOf } from "./kev-data.mjs";
+import { excludedLabelsErrors } from "./kev-labels.mjs";
 import { DEFAULT_TOKEN_PORT, hasApps, validateApps, validateDataApp } from "../github/apps.mjs";
 import { rustdeskErrors, rustdeskSpec } from "../rustdesk/rustdesk.mjs";
 import { DEFAULT_STALL_MINUTES, MODEL_USE_SETTING } from "../gateway/rc-tasks.mjs";
@@ -1109,6 +1110,11 @@ export function validate(site, { cluster } = {}) {
     if (t.kind === "client") errs.push("a client stack cannot set data.repo: review data from a client's code never leaves the client's stack");
     if (typeof dataRepo !== "string" || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(dataRepo)) errs.push("data.repo must be owner/name, such as acme/recursica-kev-data");
     else if (repoOf(site.repos?.knowledge) === dataRepo.toLowerCase()) errs.push("data.repo cannot be the knowledge repo: Kev's review data goes to a private repo of its own");
+  }
+  // data.excluded_labels: labels kept in data.repo that never feed Kev's training (kev-labels.mjs).
+  if (site.data?.excluded_labels !== undefined) {
+    if (!dataRepo) errs.push("data.excluded_labels needs data.repo: it marks labels in that repo that never feed Kev's training");
+    errs.push(...excludedLabelsErrors(site.data.excluded_labels));
   }
   if (NEEDS_PERMISSION.includes(t.kind) && !cloudAllowed(site)) {
     for (const [route, backends] of Object.entries(site.routes ?? {})) {

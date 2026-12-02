@@ -5,12 +5,16 @@
 //
 //   node kev-data.mjs check <owner/name> <knowledge repo URL>
 //       Passes only for a private repo that is not the knowledge repo. Run before each push.
-//   node kev-data.mjs pr <owner/name> <branch>
+//   node kev-data.mjs pr <owner/name> <branch> [<note file>]
 //       Opens a pull request from the branch into main, for a person to review, and closes each
-//       older open pull request from a notes branch. Prints the new pull request's address.
+//       older open pull request from a notes branch. Prints the new pull request's address. The
+//       note file's text, when there is any, ends the pull request's body: push-data.sh writes there
+//       how many labels data.excluded_labels excludes from training (kev-labels.mjs excluded).
 //
 // The token is KEV_DATA_GITHUB_TOKEN, from the Kev notes push's GitHub App, in the environment
 // (kev-data-auth.sh).
+import fs from "node:fs";
+
 const API = process.env.GITHUB_API ?? "https://api.github.com";
 export const NOTES_BRANCH_PREFIX = "kev-notes/";
 
@@ -42,13 +46,13 @@ export async function checkRepo({ repo, knowledge, token, fetch = globalThis.fet
 }
 
 // Opens the pull request, and closes each older one from a notes branch: each branch holds every
-// label and note, so the newest pull request replaces the older ones.
-export async function openPull({ repo, branch, token, fetch = globalThis.fetch }) {
+// label and note, so the newest pull request replaces the older ones. <note> ends the body.
+export async function openPull({ repo, branch, token, note = "", fetch = globalThis.fetch }) {
   const h = { ...headers(token), "content-type": "application/json" };
   const body = JSON.stringify({
     title: `Kev review data, ${branch.slice(NOTES_BRANCH_PREFIX.length)}`,
     head: branch, base: "main",
-    body: "Kev labels from the design reviews (kev-labels.jsonl) and Barb's Kev disagreement notes, pushed by the kev-data-push job. Read each new label and note before you merge: Kev's training reads only what is on main, and only the labels whose run is \"review\". A label's scope says what its review reviewed: \"screen\", or \"component\" for one adapter component's own code. A label without a scope is a screen's. Keep the two apart when training: Kev's screen data is screens'.",
+    body: "Kev labels from the design reviews (kev-labels.jsonl) and Barb's Kev disagreement notes, pushed by the kev-data-push job. Read each new label and note before you merge: Kev's training reads only what is on main, and only the labels whose run is \"review\". A label's scope says what its review reviewed: \"screen\", or \"component\" for one adapter component's own code. A label without a scope is a screen's. Keep the two apart when training: Kev's screen data is screens'." + (note.trim() ? `\n\n${note.trim()}` : ""),
   });
   const r = await fetch(`${API}/repos/${repo}/pulls`, { method: "POST", headers: h, body });
   if (!r.ok) throw new Error(`GitHub answered ${r.status} to the pull request for ${branch}`);
@@ -66,12 +70,12 @@ export async function openPull({ repo, branch, token, fetch = globalThis.fetch }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [cmd, repo, arg] = process.argv.slice(2);
+  const [cmd, repo, arg, noteFile] = process.argv.slice(2);
   const token = process.env.KEV_DATA_GITHUB_TOKEN ?? "";
   try {
     if (cmd === "check") await checkRepo({ repo, knowledge: arg, token });
-    else if (cmd === "pr") console.log(await openPull({ repo, branch: arg, token }));
-    else throw new Error("usage: kev-data.mjs check <owner/name> <knowledge repo URL> | pr <owner/name> <branch>");
+    else if (cmd === "pr") console.log(await openPull({ repo, branch: arg, token, note: noteFile ? fs.readFileSync(noteFile, "utf8") : "" }));
+    else throw new Error("usage: kev-data.mjs check <owner/name> <knowledge repo URL> | pr <owner/name> <branch> [<note file>]");
   } catch (e) {
     console.error(`Refused: ${e.message}. Nothing was pushed.`);
     process.exit(1);
