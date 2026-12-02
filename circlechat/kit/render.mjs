@@ -387,6 +387,8 @@ export function gatewayConfig(site) {
     // The stack's permission for cloud models. The gateway keeps every request on the cluster
     // without it, whatever a task's setting says.
     cloud_allowed: cloudAllowed(site),
+    // A sealed stack's spend log keeps only the count and timing fields (gateway/router.mjs countsOnly).
+    ...(sealed(site) ? { log: "counts" } : {}),
     agents,
     // The day a service's daily_requests counts: midnight to midnight in the cluster's time zone,
     // site.timezone, or the control computer's own time zone, as for the cluster's reboot times.
@@ -503,6 +505,36 @@ export function maskPii(site) {
 // A cloud key comes with billing, so a demo needs the same record as a client: who granted the
 // permission, the date and who pays.
 export const NEEDS_PERMISSION = ["client", "demo"];
+// site.sealed: true marks a stack whose material must stay on the cluster and reach no other stack.
+// The site check then refuses everything that would carry any of it out: a cloud model or key, Kev,
+// a usage export, Slack notices and backups. The gateway's spend log keeps a fixed list of count and
+// timing fields, and LiteLLM logs no message (gatewayConfig, render).
+export const sealed = (site) => site.site?.sealed === true;
+export function sealedErrors(site = {}) {
+  const t = site.site ?? {};
+  if (t.sealed === undefined) return [];
+  if (typeof t.sealed !== "boolean") return ["site.sealed must be true or false"];
+  if (!t.sealed) return [];
+  const errs = [];
+  const no = (what, why) => errs.push(`site.sealed: ${what} ${why}`);
+  if (!t.tenant || !NEEDS_PERMISSION.includes(t.kind)) no("a sealed stack", "is a client or demo stack: set site.tenant and site.kind");
+  if (t.cloud_models?.allowed === true) no("site.cloud_models.allowed", "must not be true: a sealed stack uses the cluster's models only");
+  if (site.model_keys !== undefined) no("model_keys", "must be left out: a sealed stack has no cloud key");
+  for (const [r, bs] of Object.entries(site.routes ?? {})) for (const b of Array.isArray(bs) ? bs : []) if (CLOUD_PREFIXES.some((p) => String(b).startsWith(p))) no(`routes.${r}`, `names the cloud model ${b}`);
+  if (site.privacy?.mask_pii === true) no("privacy.mask_pii", "must be left out: it masks cloud calls, and a sealed stack has none");
+  if (site.backup !== undefined) no("backup", "must be left out: a sealed stack has no backups");
+  if (t.slack_channel_id !== undefined) no("site.slack_channel_id", "must be left out: a sealed stack posts nothing to Slack");
+  if (site.notify !== undefined) no("notify", "must be left out: a sealed stack posts nothing to Slack");
+  // Its server lets in only Google accounts of one domain: the kit's run.sh turns password sign-in off.
+  if (site.recursicachat && !site.recursicachat.google_domain) no("recursicachat.google_domain", "must be set: a sealed stack's server lets in only that domain's Google accounts, and no password");
+  (site.recursicachat?.services ?? []).forEach((v, i) => {
+    if (v?.gateway?.kev !== undefined) no(`recursicachat.services[${i}].gateway.kev`, "must be left out: nothing of a sealed stack reaches Kev");
+    if (v?.health_report !== undefined) no(`recursicachat.services[${i}].health_report`, "must be left out: a sealed stack exports no usage");
+    if (v?.kev_labels !== undefined) no(`recursicachat.services[${i}].kev_labels`, "must be left out: nothing of a sealed stack reaches Kev");
+  });
+  return errs;
+}
+
 export function cloudAllowed(site) {
   if (!NEEDS_PERMISSION.includes(site.site?.kind)) return true;
   return site.site?.cloud_models?.allowed === true;
@@ -1006,6 +1038,7 @@ export function validate(site, { cluster } = {}) {
   }
   errs.push(...gatewayLocalPortErrors(site));
   errs.push(...recursicachatErrors(site));
+  errs.push(...sealedErrors(site));
   // Each agent's share of a model's slots (slotsAgents).
   errs.push(...slotsErrors(site));
   // The knowledge MCP server on the control computer (kit/knowledge.mjs).
@@ -1254,6 +1287,8 @@ export function render(site) {
     model_list,
     router_settings: { fallbacks, num_retries: 1, timeout: WAIT },
     ...(maskPii(site) ? { guardrails: [{ guardrail_name: "presidio-pii", litellm_params: { guardrail: "presidio", mode: "pre_call", default_on: true } }] } : {}),
+    // A sealed stack: LiteLLM keeps no message in its logs, and no spend or error log of its own.
+    ...(sealed(site) ? { litellm_settings: { turn_off_message_logging: true, redact_messages_in_exceptions: true }, general_settings: { disable_spend_logs: true, disable_error_logs: true } } : {}),
   };
 
   const kev = nodes
