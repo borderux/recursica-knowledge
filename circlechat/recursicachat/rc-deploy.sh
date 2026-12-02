@@ -4,6 +4,13 @@
 # root:wheel 755, linked as /usr/local/bin/rc-deploy@RC_SUFFIX@. Run it from the owner's account:
 #
 #   sudo rc-deploy@RC_SUFFIX@
+#   sudo rc-deploy@RC_SUFFIX@ --from <another server's app>/REVISION
+#
+# --from builds the commit another server runs, from that server's REVISION, instead of the branch's
+# latest: so a second server runs exactly the version the first one runs. The commit must be on the
+# branch REVISION names, which must be the running app's branch and repository. With --from, a
+# server with no app yet gets its first one: built and checked the same way, and started with only
+# /healthz checked, since there are no earlier start lines to compare and no app to put back.
 #
 # It prints one summary line; every step's output goes to @RC_LOG@/rc-deploy.log.
 #
@@ -50,6 +57,12 @@ else
   BUILD_NODE="$RC_DEPLOY_NODE" APP_OWNER="$(id -un):$(id -gn)" HEALTH_WAIT="${RC_DEPLOY_HEALTH_WAIT:-5}" LINES_WAIT="${RC_DEPLOY_LINES_WAIT:-3}"
   as_owner() { "$@"; }
 fi
+FROM=""
+case "${1:-}" in
+  "") ;;
+  --from) FROM="${2:-}"; [ -n "$FROM" ] && [ $# = 2 ] || { echo "usage: rc-deploy [--from <another server's app>/REVISION]"; exit 2; } ;;
+  *) echo "usage: rc-deploy [--from <another server's app>/REVISION]"; exit 2 ;;
+esac
 APP="$BASE/app"
 PREV="$BASE/app.prev"
 START=$(date +%s)
@@ -69,25 +82,56 @@ before() {
   exit 1
 }
 
-# The running app: its commit, branch and repository.
-[ -f "$APP/REVISION" ] || before "start" "no $APP/REVISION"
-OLD="$(sed -n 's/^commit //p' "$APP/REVISION")"
-BRANCH="$(sed -n 's/^branch //p' "$APP/REVISION")"
-REPO="$(sed -n 's/^repo //p' "$APP/REVISION")"
-[[ "$OLD" =~ ^[0-9a-f]{40}$ ]] || before "start" "the running app's REVISION names no commit"
-[[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || before "start" "the running app's REVISION names no branch"
-[[ "$REPO" =~ ^(https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+|/[A-Za-z0-9._/-]+)$ ]] || before "start" "the running app's REVISION names no repository"
+# The running app: its commit, branch and repository. With --from and no app yet, this is the first.
+# revision <file> <what>: sets REV_COMMIT, REV_BRANCH and REV_REPO from a REVISION file, checked.
+revision() {
+  REV_COMMIT="$(sed -n 's/^commit //p' "$1")"
+  REV_BRANCH="$(sed -n 's/^branch //p' "$1")"
+  REV_REPO="$(sed -n 's/^repo //p' "$1")"
+  [[ "$REV_COMMIT" =~ ^[0-9a-f]{40}$ ]] || before "start" "$2 REVISION names no commit"
+  [[ "$REV_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || before "start" "$2 REVISION names no branch"
+  [[ "$REV_REPO" =~ ^(https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+|/[A-Za-z0-9._/-]+)$ ]] || before "start" "$2 REVISION names no repository"
+}
+FIRST="" OLD="" TARGET=""
+if [ -f "$APP/REVISION" ]; then
+  revision "$APP/REVISION" "the running app's"
+  OLD="$REV_COMMIT" BRANCH="$REV_BRANCH" REPO="$REV_REPO"
+elif [ -n "$FROM" ]; then
+  FIRST=1
+  # an empty app folder is fine; anything else in it is left for a person
+  [ ! -e "$APP" ] || rmdir "$APP" 2>/dev/null || before "start" "$APP has no REVISION and isn't empty"
+else
+  before "start" "no $APP/REVISION"
+fi
+if [ -n "$FROM" ]; then
+  [ -f "$FROM" ] && [ ! -L "$FROM" ] || before "start" "--from $FROM is not a plain file"
+  revision "$FROM" "--from's"
+  if [ -z "$FIRST" ] && { [ "$REV_BRANCH" != "$BRANCH" ] || [ "$REV_REPO" != "$REPO" ]; }; then
+    before "start" "--from names $REV_BRANCH of $REV_REPO, and this server runs $BRANCH of $REPO; a server changes branch or repository only by hand"
+  fi
+  TARGET="$REV_COMMIT" BRANCH="$REV_BRANCH" REPO="$REV_REPO"
+fi
 [ -x "$BUILD_NODE" ] || before "start" "no Node at $BUILD_NODE"
-log "rc-deploy: running $(short "$OLD"), building the latest $BRANCH of $REPO"
+if [ -n "$FIRST" ]; then log "rc-deploy: no app yet, building $(short "$TARGET") of $BRANCH of $REPO, from $FROM"
+elif [ -n "$TARGET" ]; then log "rc-deploy: running $(short "$OLD"), building $(short "$TARGET") of $BRANCH of $REPO, from $FROM"
+else log "rc-deploy: running $(short "$OLD"), building the latest $BRANCH of $REPO"; fi
 
 # 1. Build, as the owner.
 WORK="$(as_owner mktemp -d "${TMPDIR:-/tmp}/rc-deploy.XXXXXX")" || before "build" "could not make a build folder"
 if ! as_owner env PATH="$(dirname "$BUILD_NODE"):/usr/bin:/bin:/usr/sbin:/sbin" \
-  bash -s -- "$WORK" "$REPO" "$BRANCH" "$OLD" >> "$LOG" 2>&1 <<'BUILD'; then
+  bash -s -- "$WORK" "$REPO" "$BRANCH" "$OLD" "$TARGET" >> "$LOG" 2>&1 <<'BUILD'; then
 set -euo pipefail
-W="$1" REPO="$2" BRANCH="$3" RUNNING="$4"
-git clone -q --depth 1 --branch "$BRANCH" "$REPO" "$W/src"
-cd "$W/src"
+W="$1" REPO="$2" BRANCH="$3" RUNNING="$4" TARGET="$5"
+if [ -z "$TARGET" ]; then
+  git clone -q --depth 1 --branch "$BRANCH" "$REPO" "$W/src"
+  cd "$W/src"
+else
+  # the given commit, and only one on the branch
+  git clone -q --filter=blob:none --branch "$BRANCH" "$REPO" "$W/src"
+  cd "$W/src"
+  git merge-base --is-ancestor "$TARGET" HEAD || { echo "$TARGET is not on $BRANCH of $REPO"; exit 1; }
+  git checkout -q --detach "$TARGET"
+fi
 git rev-parse HEAD > "$W/commit"
 # the same commit as the running one: nothing to build
 if [ "$(cat "$W/commit")" = "$RUNNING" ]; then exit 0; fi
@@ -111,6 +155,7 @@ BUILD
 fi
 NEW="$(cat "$WORK/commit" 2>/dev/null)"
 [[ "$NEW" =~ ^[0-9a-f]{40}$ ]] || before "build" "the clone named no commit"
+[ -z "$TARGET" ] || [ "$NEW" = "$TARGET" ] || before "build" "the build is of $(short "$NEW"), not $(short "$TARGET")"
 if [ "$NEW" = "$OLD" ]; then
   log "already at $(short "$NEW")"
   echo "rc-deploy: already at $(short "$NEW") ($BRANCH). Nothing to do."
@@ -184,6 +229,14 @@ start_and_check() {
 # After the server stopped: puts the previous app back, starts it, and reports.
 after() {
   local why="$1: $2" up
+  if [ -n "$FIRST" ]; then
+    log "FAILED at $why; no app to put back"
+    launchctl bootout "system/$LABEL" >> "$LOG" 2>&1
+    rm -rf "$BASE/app.bad"
+    [ ! -e "$APP" ] || mv "$APP" "$BASE/app.bad"
+    echo "rc-deploy: FAILED at $why. This was the server's first app, so there is none to put back: the server is stopped, and the failed copy is app.bad. Log: $LOG"
+    exit 1
+  fi
   log "FAILED at $why; rolling back to $(short "$OLD")"
   launchctl bootout "system/$LABEL" >> "$LOG" 2>&1
   if [ -d "$PREV" ]; then
@@ -204,8 +257,10 @@ after() {
 # 2. Swap.
 log "stopping the server"
 launchctl bootout "system/$LABEL" >> "$LOG" 2>&1 || log "the server was not running"
-rm -rf "$PREV" || after "swap" "could not remove the older app.prev"
-mv "$APP" "$PREV" || after "swap" "could not move the running app aside"
+if [ -z "$FIRST" ]; then
+  rm -rf "$PREV" || after "swap" "could not remove the older app.prev"
+  mv "$APP" "$PREV" || after "swap" "could not move the running app aside"
+fi
 install -d -m 755 "$APP" && cp -R "$WORK/stage/." "$APP/" || after "swap" "could not copy the stage in"
 chown -R -h "$APP_OWNER" "$APP" && chmod -R go-w "$APP" || after "swap" "could not make the app root-owned and read-only"
 
@@ -217,6 +272,12 @@ cmp -s "$WORK/installed" "$WORK/manifest" || after "check" "the app doesn't matc
 
 # 4. Start and check.
 log "starting $(short "$NEW")"
+if [ -n "$FIRST" ]; then
+  why="$(start_and_check health-only)" || after "start" "$why"
+  log "deployed the first app, $(short "$NEW"); /healthz ok"
+  echo "rc-deploy: the first app, $(short "$NEW") ($BRANCH), deployed and checked: file by file and /healthz, in $(($(date +%s) - START))s."
+  exit 0
+fi
 why="$(start_and_check)" || after "start" "$why"
 log "deployed $(short "$NEW"); /healthz ok; sign-in and tools lines as before"
 echo "rc-deploy: $(short "$OLD") -> $(short "$NEW") ($BRANCH) deployed and checked: file by file, /healthz, sign-in and tools lines, in $(($(date +%s) - START))s. The previous app is app.prev."
