@@ -599,6 +599,53 @@ After every restart of the computer, the client's image stays closed. Run the "U
 
 Deleting the image and the key makes the client's data unreadable for good.
 
+## The sealed stack check
+
+**A stack that runs under its own accounts, with its own folders, gets a check of its own walls:**
+`circlechat/cluster/sealed-check.mjs`. Root runs it, before the stack takes real data and on a
+schedule after. It prints one PASS or FAIL line per check, then PASS or FAIL for the whole, and exits
+0 or 1. A line names a folder, a file, an account or a port, never what a file holds. The tenant
+isolation check above covers a stack in a disk image; this one covers a stack whose walls are Unix
+accounts, pf and sign-in.
+
+The check reads `/etc/agent-cluster/sealed-check.conf`, or the file given, one check a line:
+
+```
+folder /opt/example-acme              # no outsider may read, write or enter it
+outsider _knowledgemcp                # an account that must not open a sealed folder
+sealed-account _example_acme          # no main-file may name it
+main-file /srv/main/site.json         # a file or folder of the other stacks
+gateway /srv/acme/gateway.json        # the sealed gateway: counts-only log, no cloud, no Kev
+litellm /srv/acme/litellm.yaml        # no message logs, no cloud key
+listen 3300 _example_acme             # pf keeps the port to the account, and the account listens
+anchor agentguard                     # the anchor with the loopback rules (agentguard if absent)
+recursicachat 3400 example.com        # Google only, for the domain, with passwords off
+forgejo 3300                          # no page without signing in, no password form, no sign-up
+```
+
+- **Each kind but `listen`, `anchor` and `forgejo` must appear at least once,** so a file that
+  forgot a kind can't pass. An account the computer doesn't have fails, since an unknown account
+  can open nothing and would pass every folder check.
+- **The check file and its folder must be root's alone:** owned by root, with no write for the group
+  or others. Otherwise the check stops before it runs anything.
+- **A folder is opened as each outsider,** with `sudo -u`, so the account's groups and any ACL count.
+  A missing folder fails.
+- **A main file is read for each sealed account,** as a whole name. A folder is read file by file,
+  without `.git` and `node_modules`.
+- **`listen` needs a Mac:** pf must be on, the anchor must hold a loopback rule that keeps the port to
+  the account (`firewall/loopback.mjs` writes it), and only that account may listen on the port.
+- **`recursicachat`** reads `/api/state` on 127.0.0.1: sign-in with Google on, password sign-in off.
+  Then `/auth/google/start` must send Google the domain as `hd`. The server checks the same claim on
+  the way back.
+- **`forgejo`** asks with no sign-in: a page must send the browser to sign in, the sign-in page must
+  have a Google button, neither the sign-in page nor the sign-up page may have a password field, and
+  the API must refuse a request with no sign-in and one with a username and password.
+
+The script imports nothing from the kit, only node's own modules, so root can run a root-owned copy.
+`ci/sealed-check.sh` runs it on GitHub's macOS runner, as root, with real accounts, folders, pf and
+listeners: it must pass, then fail with the folder open, with a main file that names the sealed
+account, and with the pf rule gone.
+
 ## Addresses on the tailnet
 
 **The app preview listens on `127.0.0.1` only, and `tailscale serve` gives the preview an HTTPS address on the tailnet.** The full setup, `setup-host.sh` with no option, runs the rule when `site.proxy` is `tailscale`, the default:
