@@ -3,7 +3,7 @@
 //
 // The gateway's wait is measured: from the request's arrival to the send of the try that answers it,
 // so it holds every retry, back-off and wait for a busy cluster or for the task's own wait. The model
-// server's wait is estimated, because LiteLLM's answer drops Ollama's own timings: the gateway sees
+// server's wait is estimated, because Ollama's own timings hold its work, not its wait: the gateway sees
 // every request it sends to each cluster model, and a server with `parallel` slots for a model starts
 // them in the order they came, so a request sent while every slot is busy waits until the oldest
 // request ahead of it ends. Requests that reach the server some other way (a bench, a person's curl)
