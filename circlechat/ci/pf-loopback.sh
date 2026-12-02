@@ -47,15 +47,34 @@ cat "$dir/anchor.conf"
 printf 'pass quick on lo0 no state\npass all\n' >>"$dir/anchor.conf"
 { grep -vx 'set skip on lo0' /etc/pf.conf; echo "anchor \"$ANCHOR\""; } >"$dir/main.conf"
 
-# 5, part one: a connection opened before the load.
-nc -lk 127.0.0.1 "$EARLY" >"$dir/early.out" 2>/dev/null &
-pids+=("$!")
-sleep 0.5
-mkfifo "$dir/early.in"
-nc 127.0.0.1 "$EARLY" <"$dir/early.in" >/dev/null 2>&1 &
-pids+=("$!")
-exec 3>"$dir/early.in"
-echo before >&3
+# 5, part one: a connection opened before the load. One Python process listens, connects, sends
+# "before", then waits for the go file and sends "after" on the same connection. Any socket error is
+# printed, so a failure says whether pf or the tool broke the connection.
+cat >"$dir/early.py" <<'PY'
+import os, socket, sys, threading, time
+port, out, go = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind(("127.0.0.1", port)); srv.listen(1)
+def serve():
+    conn, _ = srv.accept()
+    with open(out, "w") as f:
+        while True:
+            data = conn.recv(100)
+            if not data: break
+            f.write(data.decode()); f.flush()
+t = threading.Thread(target=serve, daemon=True); t.start()
+c = socket.create_connection(("127.0.0.1", port)); c.sendall(b"before\n")
+for _ in range(600):
+    if os.path.exists(go): break
+    time.sleep(0.1)
+try:
+    c.sendall(b"after\n"); time.sleep(0.5); c.close(); t.join(5)
+except OSError as e:
+    print(f"early connection: {e}"); sys.exit(1)
+PY
+python3 "$dir/early.py" "$EARLY" "$dir/early.out" "$dir/early.go" &
+early_pid=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do grep -qx before "$dir/early.out" 2>/dev/null && break; sleep 0.3; done
+grep -qx before "$dir/early.out" || fail "the early connection didn't open"
 
 # The load, in the start-up job's order.
 token="$(sudo pfctl -E 2>&1 | sed -n 's/^Token : //p')"
@@ -69,10 +88,9 @@ grep -qx "anchor \"$ANCHOR\" all" <<<"$main_rules" || fail "the main rules don't
 grep -q "user" <<<"$anchor_rules" || fail "loading the main rules emptied the anchor"
 
 # 5, part two.
-echo after >&3
-exec 3>&-
-sleep 1
-grep -qx after "$dir/early.out" || fail "a connection opened before the load stopped: $(tr '\n' ' ' <"$dir/early.out")"
+touch "$dir/early.go"
+wait "$early_pid" || fail "a connection opened before the load broke (the line above says how)"
+grep -qx after "$dir/early.out" || fail "a connection opened before the load lost data: $(tr '\n' ' ' <"$dir/early.out")"
 echo "ok: a loopback connection opened before the load keeps working"
 stop_listeners
 
