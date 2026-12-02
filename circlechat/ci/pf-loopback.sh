@@ -22,7 +22,7 @@ dir="$(mktemp -d)"
 token=""
 pids=()
 cleanup() {
-  for p in "${pids[@]}"; do sudo kill "$p" >/dev/null 2>&1 || true; done
+  for p in ${pids[@]+"${pids[@]}"}; do sudo kill "$p" >/dev/null 2>&1 || true; done
   sudo pfctl -f /etc/pf.conf >/dev/null 2>&1 || true
   sudo pfctl -a "$ANCHOR" -F all >/dev/null 2>&1 || true
   [ -z "$token" ] || sudo pfctl -X "$token" >/dev/null 2>&1 || true
@@ -36,7 +36,7 @@ listen_as() { # account port
   for _ in 1 2 3 4 5 6 7 8 9 10; do sudo lsof -nP -iTCP:"$2" -sTCP:LISTEN >/dev/null 2>&1 && return 0; sleep 0.3; done
   fail "$1's listener on $2 didn't start"
 }
-stop_listeners() { for p in "${pids[@]}"; do sudo kill "$p" >/dev/null 2>&1 || true; done; pids=(); sleep 0.5; }
+stop_listeners() { for p in ${pids[@]+"${pids[@]}"}; do sudo kill "$p" >/dev/null 2>&1 || true; done; pids=(); sleep 0.5; }
 
 # The rules, from a root-owned folder, with the owner and account checks on.
 sudo install -d -m 755 -o root -g wheel "$dir/loopback.d"
