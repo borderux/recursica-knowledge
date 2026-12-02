@@ -2087,7 +2087,7 @@ Every name then carries the instance. For `acme`, those names are:
 | Colima profile              | `recursicachat`                         | `recursicachat-acme`                              |
 | Commands                    | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`       |
 
-`recursicachat/render.mjs` writes the names to `instance.env`. `install.sh` reads that file line by line, takes only the names it expects, and refuses any other line, so nothing in the file runs. Without `instance`, every file renders exactly as before.
+`recursicachat/render.mjs` writes the names to `instance.env`. `install.sh` reads that file line by line, takes only the names it expects, and refuses any other line, so nothing in the file runs. Without `instance`, every file renders as before, and each server works as before.
 
 The install makes neither the account nor the folder. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. `install.sh` renders with the first server's Node, which only root can change.
 
