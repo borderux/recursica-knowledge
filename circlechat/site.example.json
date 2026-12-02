@@ -108,11 +108,12 @@
     "  \"knowledge\": { \"port\": 4011, \"callers\": [",
     "    { \"name\": \"example-harness\", \"account\": \"_example\", \"file\": \"/opt/example/run/knowledge.key\" },",
     "    { \"name\": \"kev\", \"files\": [{ \"account\": \"_example\", \"file\": \"/opt/example/run/knowledge-kev.key\" }] },",
-    "    { \"name\": \"recursicachat\", \"agents\": [\"betty\", \"barb\"], \"builder\": \"agent-setup@example.com\" } ] }",
+    "    { \"name\": \"recursicachat\", \"agents\": [\"betty\", \"barb\"] } ] }",
     "port: the server's port on 127.0.0.1. callers: each program that reads the skills, with its key",
     "file: account and file, or files for a program that runs under several accounts, such as Kev. The",
-    "recursicachat caller's key stays with the kit: the agent sync registers the server on RecursicaChat",
-    "for the agents listed, signed in as the builder. See circlechat/README.md, \"The knowledge MCP server\"."
+    "recursicachat caller's key stays with the kit: an admin registers the server on RecursicaChat for",
+    "the agents listed, from the steps the agent sync prints. The kit signs in as no one. See",
+    "circlechat/README.md, \"The knowledge MCP server\"."
   ],
   "site": {
     "public_host": "stack.example.ts.net",

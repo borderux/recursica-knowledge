@@ -40,7 +40,7 @@ import { DEFAULT_TOKEN_PORT, hasApps, validateApps, validateDataApp } from "../g
 import { rustdeskErrors, rustdeskSpec } from "../rustdesk/rustdesk.mjs";
 import { DEFAULT_STALL_MINUTES, MODEL_USE_SETTING } from "../gateway/rc-tasks.mjs";
 import { replyCapErrors, replyCapWarnings, routeReplyCap } from "../gateway/reply-caps.mjs";
-import { knowledgeErrors } from "./knowledge.mjs";
+import { knowledgeErrors, knowledgeWarnings } from "./knowledge.mjs";
 import { validateKeyInventory } from "./key-inventory-config.mjs";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -460,6 +460,7 @@ export const warnings = (site = {}) => [
   ...replyCapWarnings(site, (b) => !CLOUD_PREFIXES.some((p) => String(b).startsWith(p))),
   ...RETIRED_SETTINGS.filter(([, get]) => get(site) !== undefined)
     .map(([name]) => `${name} is no longer read, since the kit no longer runs CircleChat 1.x. Remove ${name} from site.json`),
+  ...knowledgeWarnings(site),
   ...((site.nodes ?? []).length > 1 ? site.nodes.filter((n) => !peerAddress(n)) : [])
     .map((n) => `node ${n.name}: no other computer's cluster agent can reach ${n.name}, so nothing watches ${n.name}. Set tailnet_address for ${n.name} to the computer's Tailscale address`),
 ];
