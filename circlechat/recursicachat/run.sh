@@ -19,6 +19,9 @@ PUBLIC_URL=@PUBLIC_URL@
 # Direct messages to agents, on or off (site.json recursicachat.agent_direct_messages). Off, people
 # talk to an agent in a channel with it, and the server refuses a new direct message.
 AGENT_DMS=@AGENT_DMS@
+# Archive only, 1 or 0 (site.json recursicachat.archive_only). With 1, the server refuses every delete:
+# no file, comment, person or workspace is ever deleted, only archived.
+ARCHIVE_ONLY=@ARCHIVE_ONLY@
 IMAGE_ID_FILE=@RC_BASE@/hermes.image-id
 HERMES_IMAGE=circlechat/engine-hermes:latest
 # The PDF text reader for people's uploads (build-pdftext.sh), checked like the Hermes image
@@ -129,6 +132,9 @@ export CIRCLECHAT_PUBLIC_URL="$PUBLIC_URL"
 # Off: no new direct message to an agent, and the old ones read-only (CIRCLECHAT_AGENT_DIRECT_MESSAGES).
 # A server too old to know the setting ignores it.
 export CIRCLECHAT_AGENT_DIRECT_MESSAGES="$AGENT_DMS"
+# 1: the server refuses every delete (CIRCLECHAT_ARCHIVE_ONLY). A server too old to know the setting
+# ignores it, so check the server's version before relying on it.
+export CIRCLECHAT_ARCHIVE_ONLY="$ARCHIVE_ONLY"
 # A connected app's tool with no rule is blocked; an admin allows each tool on purpose.
 export CIRCLECHAT_TOOL_DEFAULT=block
 # Nobody signs in with a password (off): everyone here signs in with Google. Google sign-in

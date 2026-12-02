@@ -49,6 +49,14 @@ test("recursicachat.agent_direct_messages: false turns direct messages to agents
   assert.match(on["run.sh"], /^AGENT_DMS=on$/m);
 });
 
+test("recursicachat.archive_only: true makes the server refuse every delete in run.sh; left out or false, it doesn't", () => {
+  const files = render(SITE, DIRS);
+  assert.match(files["run.sh"], /^ARCHIVE_ONLY=0$/m, "off when the setting is left out");
+  assert.match(files["run.sh"], /^export CIRCLECHAT_ARCHIVE_ONLY="\$ARCHIVE_ONLY"$/m);
+  assert.match(render({ recursicachat: { ...SITE.recursicachat, archive_only: true } }, DIRS)["run.sh"], /^ARCHIVE_ONLY=1$/m);
+  assert.match(render({ recursicachat: { ...SITE.recursicachat, archive_only: false } }, DIRS)["run.sh"], /^ARCHIVE_ONLY=0$/m);
+});
+
 // The contract between the kit and the server: the task-settings file's exact shape.
 test("task-settings.json declares the Model use setting, exactly as the server reads it, with the stall", () => {
   const want = {
@@ -229,6 +237,8 @@ test("a missing or badly shaped value is refused", () => {
     [{ ...SITE.recursicachat, node: "node; id" }, "recursicachat.node"],
     [{ ...SITE.recursicachat, agent_direct_messages: "off" }, "agent_direct_messages"],
     [{ ...SITE.recursicachat, agent_direct_messages: 0 }, "agent_direct_messages"],
+    [{ ...SITE.recursicachat, archive_only: "yes" }, "archive_only"],
+    [{ ...SITE.recursicachat, archive_only: 1 }, "archive_only"],
   ];
   for (const [rc, key] of bad) {
     const { errs } = values({ recursicachat: rc }, DIRS);

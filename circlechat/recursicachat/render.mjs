@@ -8,6 +8,8 @@
 //                     on (true, or left out) or off (false)
 //   WORK_ROLES        site.json recursicachat.work_roles: run.sh
 //                     on (set) or off (left out)
+//   ARCHIVE_ONLY      site.json recursicachat.archive_only: run.sh
+//                     1 (true) or 0 (false, or left out)
 //   OWNER_HOME        the owner's home folder                     backup.sh, restore-test.sh, stack-*.sh
 //   KIT               the kit's circlechat folder                 backup.sh, restore-test.sh, stack-*.sh
 //   CC_DIR            the stack's folder                          backup.sh, restore-test.sh, stack-*.sh
@@ -86,6 +88,7 @@ const SHAPES = {
   WS: [PATH, "the agents' workspace must be an absolute path"],
   AGENT_DMS: [/^(on|off)$/, "recursicachat.agent_direct_messages must be true or false"],
   WORK_ROLES: [/^(on|off)$/, "recursicachat.work_roles must be an object or left out"],
+  ARCHIVE_ONLY: [/^[01]$/, "recursicachat.archive_only must be true or false"],
   BUILD_NODE: [PATH, "recursicachat.node must be the owner's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy builds the server with it"],
 };
 
@@ -120,6 +123,8 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     AGENT_DMS: rc.agent_direct_messages === undefined || rc.agent_direct_messages === true ? "on" : rc.agent_direct_messages === false ? "off" : "",
     // the work roles: on when site.json sets the block, whose shape the check below holds
     WORK_ROLES: rc.work_roles === undefined ? "off" : "on",
+    // archive only: on only for true; anything but a boolean fails the shape
+    ARCHIVE_ONLY: rc.archive_only === true ? "1" : rc.archive_only === undefined || rc.archive_only === false ? "0" : "",
     OWNER_HOME: ownerHome,
     KIT: kit,
     CC_DIR: ccDir,
