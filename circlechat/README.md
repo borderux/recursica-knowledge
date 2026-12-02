@@ -129,6 +129,19 @@ Each request that runs at once holds a context of its own in memory. Count the c
 
 A model that sets neither keeps the server's settings, as before. The first request after a model unloads waits while Ollama loads the model.
 
+**A model on an Ollama server can pin its weights with `digest`.** Ollama names a model by name and tag only, and a tag can move to other weights when the model is pulled again. So the kit checks the pin instead: before the gateway starts, `setup-host.sh` asks each Ollama server with a pinned model for its models (`kit/ollama-digests.mjs`, Ollama's `/api/tags`). The setup stops, with the gateway unchanged, when a pinned model is missing, has another digest, or its server doesn't answer. The kit never pulls or deletes a model for the pin.
+
+```json
+{
+  "id": "coder-local",
+  "model": "your-coder-model:24b-q4_K_M",
+  "digest": "sha256:<the model's 64 hex digits>",
+  "memory_gb": 40
+}
+```
+
+- `digest`: `sha256:` and the model's 64 hex digits. `ollama list` shows the first 12; Ollama's `/api/tags` lists all 64. Name the model by its most exact tag.
+
 **Ollama takes these settings with each request, so the gateway sends them with every request for the model.** The gateway's LiteLLM sends a model with `keep_alive` alone to Ollama's OpenAI-compatible API, `/v1`, as before, with `keep_alive` in each request. That API takes no context length. So a model with `context_length` goes to Ollama's own chat API, `/api/chat`, which takes both settings. LiteLLM leaves out any request setting that API lacks, instead of refusing the request. Every other model keeps the OpenAI-compatible API.
 
 **Only site.json loads, unloads or resizes a model.** The gateway drops a caller's own `keep_alive`, `num_ctx` and Ollama's other load options (`gateway/router.mjs`, `LOAD_SETTINGS`). It drops them at the top of the request, inside the request's `options`, and inside its `extra_body`. Then LiteLLM adds site.json's values. So no agent or job can unload the model the cluster keeps loaded, or load a model with another context length. Other settings, such as `temperature`, pass through. The spend log lists what it dropped in `dropped`.
