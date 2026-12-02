@@ -66,6 +66,36 @@ export function ollamaModelErrors(sv, m, where) {
   return errs;
 }
 
+// A model's pinned digest: "digest": "sha256:<64 hex digits>", the digest `ollama list` shows for
+// the model (the first 12 digits) and Ollama's /api/tags lists in full. Ollama names a model by
+// name and tag only, and a tag can move to other weights when it is pulled again, so the kit checks
+// the pin instead: before the gateway starts, setup-host.sh asks each Ollama server for its models
+// (ollama-digests.mjs) and stops when a pinned model is missing or has another digest.
+export const DIGEST = /^sha256:[0-9a-f]{64}$/;
+
+/** The config check's problems with one model's digest pin. */
+export function digestErrors(sv, m, where) {
+  if (m.digest === undefined) return [];
+  if (sv?.kind !== "ollama") return [`${where}: digest pins a model of an Ollama server${sv?.kind ? `, and this server is ${sv.kind}` : ": list the model under an Ollama server in servers"}`];
+  if (typeof m.digest !== "string" || !DIGEST.test(m.digest)) return [`${where}: digest must be "sha256:" and the model's 64 hex digits, as Ollama's /api/tags lists it`];
+  return [];
+}
+
+// The name Ollama lists a model by: a name with no tag means the tag latest.
+const fullName = (model) => (/:[^/]+$/.test(model) ? model : `${model}:latest`);
+
+/**
+ * The pinned models a server's /api/tags answer doesn't match: each { model, want, have }, with
+ * have null for a model the server doesn't have. `tags` is the answer's models list.
+ */
+export function digestMismatches(models, tags) {
+  const have = new Map((tags ?? []).map((t) => [t.name ?? t.model, String(t.digest ?? "").replace(/^sha256:/, "")]));
+  return models
+    .filter((m) => typeof m.digest === "string")
+    .map((m) => ({ model: m.model, want: m.digest.replace(/^sha256:/, ""), have: have.get(fullName(m.model)) ?? null }))
+    .filter((x) => x.have !== x.want);
+}
+
 // A keep_alive as a request's JSON carries it. Ollama reads a number as seconds, and a string as a
 // Go duration, which needs a unit: the string "300" or "-1" would fail the request. So a value
 // without a unit goes as a number.

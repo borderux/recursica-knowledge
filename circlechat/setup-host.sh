@@ -100,6 +100,9 @@ if [ "$MAC_SERVICES" = true ]; then
   # shellcheck disable=SC2046  # one word per setting, each NAME=value with no space
   mac_services "$VM_PROFILE" "$OLLAMA_PORT" $(ollama_service env)
 fi
+# Each model site.json pins by digest is on its Ollama server, at that digest, before the gateway
+# routes a request to it (kit/ollama-digests.mjs). A site.json that pins no model checks nothing.
+node "$HERE/kit/ollama-digests.mjs" "$SITE" || { echo "A pinned model isn't at its digest: the gateway is unchanged."; exit 1; }
 # A client stack runs in its own Docker VM. Every docker command below, and every job installed
 # below, uses that VM.
 if [ -n "$DOCKER_CONTEXT" ]; then

@@ -29,7 +29,7 @@
 // computers, so the stack's agents, jobs, models and Kev's model use only them. kit/stack-site.mjs
 // writes such a site.json from the cluster's. A chosen computer's limits (nodes[].limits) make it
 // act like a smaller computer, and placeStack() leaves out each model that does not fit.
-import { OLLAMA_MODEL_SETTINGS, OLLAMA_SETTINGS, linuxOllamaErrors, linuxOllamaSpec, ollamaEnv, ollamaModelErrors, ollamaModelParams, ollamaSettingErrors, trialServer } from "./ollama.mjs";
+import { OLLAMA_MODEL_SETTINGS, OLLAMA_SETTINGS, digestErrors, linuxOllamaErrors, linuxOllamaSpec, ollamaEnv, ollamaModelErrors, ollamaModelParams, ollamaSettingErrors, trialServer } from "./ollama.mjs";
 import fs from "node:fs";
 import net from "node:net";
 import { peerAddress } from "./peers.mjs";
@@ -544,10 +544,12 @@ function serverErrors(n, { leaveOut = false } = {}) {
       if (!m.model) errs.push(`${where}, model ${m.id}: model is required, the name the server knows the model by`);
       if (!(m.memory_gb > 0)) errs.push(`${where}, model ${m.id}: memory_gb must be the memory the model needs, in GB`);
       errs.push(...ollamaModelErrors(sv, m, `${where}, model ${m.id}`));
+      errs.push(...digestErrors(sv, m, `${where}, model ${m.id}`));
       errs.push(...thinkingErrors(m, `${where}, model ${m.id}`));
     }
   }
   for (const m of n.models ?? []) errs.push(...thinkingErrors(m, `node ${n.name}, model ${m.id}`));
+  for (const m of n.models ?? []) errs.push(...digestErrors(null, m, `node ${n.name}, model ${m.id}`));
   // A model's own context_length and keep_alive need the model under an Ollama server.
   for (const m of n.models ?? []) {
     const set = OLLAMA_MODEL_SETTINGS.filter((k) => m[k] !== undefined);
