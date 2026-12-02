@@ -31,6 +31,7 @@ PLIST="/Library/LaunchDaemons/$LABEL.plist"
 SERVER_LOG="$BASE/home/logs/server.log"
 LOG=@RC_LOG@/rc-deploy.log
 URL=http://127.0.0.1:@RC_PORT@
+CLEAR_CMD=rc-clear@RC_SUFFIX@
 BUILD_NODE=@BUILD_NODE@
 APP_OWNER=root:wheel
 HEALTH_WAIT=180
@@ -45,7 +46,7 @@ else
   [ -n "${RC_DEPLOY_TEST:-}" ] || { echo "rc-deploy: run it with sudo"; exit 2; }
   # never the real server's job or port, even if a stand-in is missing
   BASE="$RC_DEPLOY_BASE" PLIST="$RC_DEPLOY_BASE/server.plist" SERVER_LOG="$RC_DEPLOY_BASE/server.log" LOG="$RC_DEPLOY_BASE/rc-deploy.log"
-  LABEL=test.rc-deploy URL=http://127.0.0.1:9
+  LABEL=test.rc-deploy URL=http://127.0.0.1:9 CLEAR_CMD=rc-clear
   BUILD_NODE="$RC_DEPLOY_NODE" APP_OWNER="$(id -un):$(id -gn)" HEALTH_WAIT="${RC_DEPLOY_HEALTH_WAIT:-5}" LINES_WAIT="${RC_DEPLOY_LINES_WAIT:-3}"
   as_owner() { "$@"; }
 fi
@@ -141,7 +142,7 @@ if [ -f "$CLEAR_MJS" ] && [ -d "$WORK/stage/server/src" ]; then
     log "rc-clear lists every table $(short "$NEW") creates"
   elif [ "$code" = 1 ] && [ -n "$unlisted" ]; then
     log "warning: $(short "$NEW") creates tables rc-clear.mjs doesn't list: $unlisted"
-    echo "rc-deploy: warning: $(short "$NEW") creates tables rc-clear.mjs doesn't list ($unlisted), so sudo rc-clear@RC_SUFFIX@ will refuse the database until the kit lists them. Update the kit, then run its recursicachat/install.sh."
+    echo "rc-deploy: warning: $(short "$NEW") creates tables rc-clear.mjs doesn't list ($unlisted), so sudo $CLEAR_CMD will refuse the database until the kit lists them. Update the kit, then run its recursicachat/install.sh."
   else
     # The check itself failed: say so, with the first line of its error.
     # Node prints the error's source line first, then "Error: ..." on a line of its own.

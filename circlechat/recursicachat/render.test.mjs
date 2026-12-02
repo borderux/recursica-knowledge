@@ -146,8 +146,8 @@ test("install.sh copies the gateway's key into the server's key file only from a
   assert.match(install, /GW_KEY_SRC="\$CC_DIR\/gateway-state\/rc-tasks\.key"/);
   assert.match(install, /\[ -L "\$GW_KEY_SRC" \]/, "never through a link");
   assert.match(install, /\^rct_\[0-9a-f\]\{48\}\$/, "only a gateway key's shape");
-  assert.match(install, /install -m 440 -o root -g _recursicachat "\$OUT\/gateway\.key" "\$ETC\/gateway\.key"/);
-  assert.match(install, /install -m 440 -o root -g _recursicachat "\$OUT\/task-settings\.json" "\$ETC\/task-settings\.json"/);
+  assert.match(install, /install -m 440 -o root -g "\$RC_ACCOUNT" "\$OUT\/gateway\.key" "\$ETC\/gateway\.key"/);
+  assert.match(install, /install -m 440 -o root -g "\$RC_ACCOUNT" "\$OUT\/task-settings\.json" "\$ETC\/task-settings\.json"/);
   assert.doesNotMatch(install, /install -m 644 [^\n]*task-settings\.json/, "only the server's account reads the task settings");
   assert.doesNotMatch(install, /echo "\$gw_key"/, "the key is never printed");
 });
@@ -205,7 +205,8 @@ test("the colima service is the kit's own script, not a second copy", () => {
 test("the PDF text reader: built and recorded by build-pdftext.sh, checked by run.sh and run by its image ID", () => {
   const files = render(SITE, DIRS);
   const build = files["build-pdftext.sh"];
-  assert.equal(build, readFileSync(join(here, "build-pdftext.sh"), "utf8"), "copied as it is");
+  assert.equal(build, fill(readFileSync(join(here, "build-pdftext.sh"), "utf8"), values(SITE, DIRS).values), "the template, with the first server's names");
+  assert.match(build, /^BASE=\/opt\/recursicachat$/m);
   assert.match(build, /has a base image not pinned by digest/, "it refuses an unpinned base");
   assert.match(build, /DOCKER_HOST="unix:\/\/\$SOCK"/, "on the server's own VM");
   assert.match(build, /ID_FILE="\$BASE\/pdftext\.image-id"/);
