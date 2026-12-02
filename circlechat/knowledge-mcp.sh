@@ -17,6 +17,11 @@
 # (/var/lib/recursica-knowledge-<instance>) and service (knowledge-mcp-<instance>), and the same
 # exports and export account. Run it with SITE set to that stack's site.json. On a sealed stack the
 # server's log keeps no error text (KNOWLEDGE_MCP_LOG=counts).
+# A second server can also be set up as root, with nothing run as the owner: sudo SITE=<the stack's
+# site.json> KIT_NODE=<root's Node> knowledge-mcp.sh. Root does so only for a block with
+# knowledge.instance, only when no other account can change the site.json, its folder, the Node or
+# the kit's files, and never makes the first export, which reads the kit's repo as the owner: the
+# exports are the first server's, made by the hourly update job.
 # Without a knowledge block, the service is removed. The accounts, exports and key files stay.
 #
 #   knowledge-mcp.sh                 make what is missing
@@ -28,6 +33,7 @@ if [ "${1:-}" = --rotate ]; then ROTATE=(--rotate "${2:?usage: knowledge-mcp.sh 
 elif [ -n "${1:-}" ]; then echo "usage: knowledge-mcp.sh [--rotate <caller>]"; exit 2; fi
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/kit/stack-paths.sh"
+SITE_GIVEN="${SITE:-}"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
 SITE="${SITE:-$CC_DIR/site.json}"
 # shellcheck source=circlechat/kit/lib.sh
@@ -36,13 +42,30 @@ EXPORTS=/opt/recursica-knowledge
 # The export account's work folder, the same for every server.
 SHARED_STATE=/var/lib/recursica-knowledge
 
-[ "$(id -u)" != 0 ] || { echo "Run knowledge-mcp.sh as the account that owns the stacks, not as root."; exit 2; }
+AS_ROOT=""
+if [ "$(id -u)" = 0 ]; then
+  # Root reads only what no other account can change: root's, with no write for the group or others.
+  roots_alone() { [ -e "$1" ] && [ ! -L "$1" ] && [ -n "$(find "$1" -maxdepth 0 -user 0 ! -perm -g+w ! -perm -o+w 2>/dev/null)" ]; }
+  KIT_NODE="${KIT_NODE:-}"
+  [ -n "${SITE_GIVEN:-}" ] && [ -n "$KIT_NODE" ] || { echo "As root, knowledge-mcp.sh sets up a second server only, with nothing run as the owner: sudo SITE=<the stack's site.json> KIT_NODE=<root's Node> $0. Run it as the account that owns the stacks for the first server."; exit 2; }
+  for p in "$SITE" "$(dirname "$SITE")" "$KIT_NODE"; do
+    roots_alone "$p" || { echo "As root, knowledge-mcp.sh reads only what no other account can change, and another account can change $p."; exit 2; }
+  done
+  bad="$(find "$HERE" ! -type l \( ! -user 0 -o -perm -g+w -o -perm -o+w \) -print 2>/dev/null | head -1)" || bad="$HERE"
+  [ -z "$bad" ] || { echo "As root, knowledge-mcp.sh runs only a kit no other account can change, and another account can change $bad."; exit 2; }
+  AS_ROOT=1
+fi
+NODE_RUN="${KIT_NODE:-node}"
 # The service restarts when its unit changes, which cuts a live model run short (kit/lib.sh).
 live_runs_check knowledge-mcp.sh
-SETTINGS="$(node "$HERE/kit/knowledge.mjs" settings "$SITE")" || { echo "$SETTINGS"; exit 2; }
+SETTINGS="$("$NODE_RUN" "$HERE/kit/knowledge.mjs" settings "$SITE")" || { echo "$SETTINGS"; exit 2; }
 PORT="" SERVER="" EXPORTER="" LOG=""
 { IFS= read -r PORT || true; IFS= read -r SERVER || true; IFS= read -r EXPORTER || true; IFS= read -r STATE || true; IFS= read -r UNIT || true; IFS= read -r LOG || true; } <<<"$SETTINGS"
 # With no block the settings name no keys folder or service: the first server's are removed.
+# Root sets up a second server alone: never the first server's service, keys folder or removal.
+if [ -n "$AS_ROOT" ] && { [ -z "${STATE:-}" ] || [ "$STATE" = /var/lib/recursica-knowledge ]; }; then
+  echo "As root, knowledge-mcp.sh sets up a second server only: $SITE has no knowledge block with knowledge.instance."; exit 2
+fi
 STATE="${STATE:-/var/lib/recursica-knowledge}" UNIT="${UNIT:-knowledge-mcp}"
 if [ -z "$PORT" ]; then
   uninstall_unit "$UNIT" >/dev/null
@@ -51,7 +74,7 @@ if [ -z "$PORT" ]; then
 fi
 
 # The Node the service and the export run with. The server account can't read a home folder.
-NODE="$(command -v node)"
+NODE="$(command -v "$NODE_RUN")"
 NODE="$(cd "$(dirname "$NODE")" && pwd -P)/$(basename "$NODE")"
 case "$NODE" in /Users/*|/home/*|/root/*) echo "node is $NODE, inside a home folder, which the knowledge server's account can't read. Install Node outside the home folders, such as in /opt/node or /usr/local."; exit 1 ;; esac
 
@@ -89,14 +112,17 @@ sudo install -d -m 700 -o "$EXPORTER" -g "$EXPORTER" "$SHARED_STATE/export-home"
 
 # 3. The first export.
 # Every account can read the exports, so the checks need no sudo.
-if [ ! -e "$EXPORTS/current" ]; then
+if [ ! -e "$EXPORTS/current" ] && [ -n "$AS_ROOT" ]; then
+  echo "The knowledge MCP server waits for the first export of the knowledge repo, which the first server's hourly update job makes; then run this again."
+  exit 1
+elif [ ! -e "$EXPORTS/current" ]; then
   sudo env OWNER="$(id -un)" OWNER_HOME="$HOME" KIT="$(cd "$HERE/.." && pwd)" COMPUTER="$(hostname -s)" PATH="$(dirname "$NODE"):/usr/bin:/bin:/usr/sbin:/sbin" \
     "$NODE" "$HERE/cluster/knowledge-export.mjs" once ||
     echo "The first export of the knowledge repo failed (the lines above say why). The hourly update job tries again."
 fi
 
 # 4. The keys.
-node "$HERE/kit/knowledge.mjs" callers "$SITE" | sudo env KNOWLEDGE_STATE_DIR="$STATE" "$NODE" "$HERE/kit/knowledge-keys.mjs" --group "$SERVER" ${ROTATE[@]+"${ROTATE[@]}"} ||
+"$NODE" "$HERE/kit/knowledge.mjs" callers "$SITE" | sudo env KNOWLEDGE_STATE_DIR="$STATE" "$NODE" "$HERE/kit/knowledge-keys.mjs" --group "$SERVER" ${ROTATE[@]+"${ROTATE[@]}"} ||
   echo "A key for the knowledge MCP server is missing (the lines above say why). Fix it, then run setup-host.sh again."
 
 # 5. The service.

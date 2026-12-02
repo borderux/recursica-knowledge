@@ -139,3 +139,14 @@ test("a second server: its own account, keys folder and service; the same export
   assert.equal(main(["settings", file], { out: o.fn, platform: "darwin" }), 0);
   assert.equal(o.text, "4011\n_knowledgemcp_acme\n_knowledgeexport\n/var/lib/recursica-knowledge-acme\nknowledge-mcp-acme\ncounts\n");
 });
+
+test("knowledge-mcp.sh as root: a second server only, from files no other account can change, and no first export", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const script = readFileSync(fileURLToPath(new URL("../knowledge-mcp.sh", import.meta.url)), "utf8");
+  assert.match(script, /\[ -n "\$\{SITE_GIVEN:-\}" \] && \[ -n "\$KIT_NODE" \] \|\| \{ echo "As root, knowledge-mcp\.sh sets up a second server only/, "root needs SITE and KIT_NODE given");
+  assert.match(script, /for p in "\$SITE" "\$\(dirname "\$SITE"\)" "\$KIT_NODE"; do\n    roots_alone "\$p" \|\|/, "each read path is root's alone");
+  assert.match(script, /bad="\$\(find "\$HERE" ! -type l \\\( ! -user 0 -o -perm -g\+w -o -perm -o\+w \\\) -print/, "the kit is root's alone");
+  assert.match(script, /if \[ -n "\$AS_ROOT" \] && \{ \[ -z "\$\{STATE:-\}" \] \|\| \[ "\$STATE" = \/var\/lib\/recursica-knowledge \]; \}; then/, "never the first server's, nor its removal");
+  assert.match(script, /if \[ ! -e "\$EXPORTS\/current" \] && \[ -n "\$AS_ROOT" \]; then\n[^\n]*\n  exit 1\nelif/, "root makes no first export");
+});
