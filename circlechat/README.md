@@ -913,6 +913,21 @@ Keep `site.gateway_port + 1` free on a Mac. The config check refuses `site.port`
 
 **The gateway's Docker network is `gateway-models`,** or `gateway-models-<client>` for a client or demo stack. LiteLLM, the router and the masking services join the network, and nothing else. The router starts on the network and publishes its ports there. A computer set up while CircleChat 1.x ran keeps 1.x's networks, `circlechat_default` and `circlechat_models`, until a person runs `migrate-off-1x.sh` ("Moving a computer off CircleChat 1.x's names"). Every setup uses those networks while they exist, and moves nothing. The gateway reads no database.
 
+### Reply caps
+
+**Every request to a cluster model carries a cap on the reply's length.** Ollama goes on generating after a caller hangs up, so the cap travels with each request. The gateway sets `max_tokens`, and LiteLLM passes it to Ollama as `num_predict`, which Ollama stops at. A model's thinking counts toward the cap.
+
+```json
+"reply_caps": { "judge": 11264, "reasoning": 10240, "general": 11264, "coder": 7168 }
+```
+
+- The cap is the route's `reply_caps` entry, or 16384 tokens for a route without one. The config check warns about each route to a cluster model without a cap.
+- A caller's own lower `max_tokens` stands. A higher one goes down to the cap. A caller's `num_predict` is dropped, at the top, in `options` and in `extra_body`.
+- Size each cap from the route's real replies: `node circlechat/gateway/reply-caps.mjs <CC_DIR>/gateway-logs/spend.jsonl site.json` prints each route's replies and a cap 1.5 times the longest, rounded up to a whole 1024.
+- The config check refuses a cap below 256, a name that is not a route, and a cap at or above the `context_length` of a model on the route.
+- The morning summary lists the day before's replies that stopped at a cap, and the callers that hung up while a cluster model answered (`circlechat/cluster/reply-cap-note.mjs`).
+- The gateway reads the caps from `gateway.json` when the gateway starts. A change takes effect when `setup-host.sh` next recreates the gateway.
+
 ### The spend log
 
 **The gateway writes one line per request to `<CC_DIR>/gateway-logs/spend.jsonl`.** Each line holds these fields:
@@ -930,6 +945,9 @@ Keep `site.gateway_port + 1` free on a Mac. The config check refuses `site.port`
   - `server_wait_ms`, for a cluster model: the request's estimated wait for a free slot at the model server, part of `upstream_ms`. `ahead` is the place in that queue, when the request waited.
   - `tries`: the tries the gateway sent, the cloud's included.
   - `slots`, for an agent with a share of the model's slots ("Model servers"): `{ "agent": "<name>", "cap": <share>, "wait_ms": <ms>, "ahead": <n> }`. `wait_ms` is the wait for one of the agent's slots, part of `gateway_wait_ms`. `ahead` is the request's place in the agent's queue, when the request waited.
+
+- `reply_cap`: the cap the gateway sent, when the cap was the reply's limit, and `at_reply_cap: true` on a reply that stopped there ("Reply caps")
+- status 499: the caller hung up before the answer ended. A cluster model may go on generating to the cap.
 
 The log holds no prompt and no answer.
 
