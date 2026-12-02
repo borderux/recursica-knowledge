@@ -17,7 +17,8 @@ set -euo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "pf-loopback.sh runs on CI only: it loads rules into this computer's pf."; exit 1; }
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 ANCHOR=agentguard-loopback-ci
-OWN=18080 SQUAT=18080 FREE=18081 EARLY=18082
+# Checks 1 and 2 each get a port with a rule for nobody, so neither waits for the other to free one.
+OWN=18080 SQUAT=18083 FREE=18081 EARLY=18082
 dir="$(mktemp -d)"
 token=""
 pids=()
@@ -31,16 +32,16 @@ trap cleanup EXIT
 fail() { echo "FAILED: $*"; exit 1; }
 answers() { nc -z -G 3 127.0.0.1 "$1" >/dev/null 2>&1; }
 listen_as() { # account port
-  sudo -u "$1" nc -lk 127.0.0.1 "$2" >/dev/null 2>&1 &
+  sudo -u "$1" nc -lk 127.0.0.1 "$2" >/dev/null 2>"$dir/listen-$2.err" &
   pids+=("$!")
   for _ in 1 2 3 4 5 6 7 8 9 10; do sudo lsof -nP -iTCP:"$2" -sTCP:LISTEN >/dev/null 2>&1 && return 0; sleep 0.3; done
-  fail "$1's listener on $2 didn't start"
+  fail "$1's listener on $2 didn't start: $(cat "$dir/listen-$2.err" 2>/dev/null)"
 }
 stop_listeners() { for p in ${pids[@]+"${pids[@]}"}; do sudo kill "$p" >/dev/null 2>&1 || true; done; pids=(); sleep 0.5; }
 
 # The rules, from a root-owned folder, with the owner and account checks on.
 sudo install -d -m 755 -o root -g wheel "$dir/loopback.d"
-printf 'listen %s nobody\nlocal nobody\n' "$OWN" | sudo tee "$dir/loopback.d/ci.conf" >/dev/null
+printf 'listen %s nobody\nlisten %s nobody\nlocal nobody\n' "$OWN" "$SQUAT" | sudo tee "$dir/loopback.d/ci.conf" >/dev/null
 sudo chmod 644 "$dir/loopback.d/ci.conf"
 node "$HERE/cluster/firewall/loopback.mjs" pf "$dir/loopback.d" >"$dir/anchor.conf"
 cat "$dir/anchor.conf"
