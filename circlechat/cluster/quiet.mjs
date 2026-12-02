@@ -12,7 +12,7 @@
 // too old to have service requests has no such runs.
 import fs from "node:fs";
 import path from "node:path";
-import { RC_DEFAULTS } from "../kit/render.mjs";
+import { rcInstance } from "../kit/render.mjs";
 
 // Homebrew formulae whose update interrupts work: Tailscale's update restarts tailscaled
 // (updates.mjs afterBrewUpgrade), Ollama's restarts the model server, and Colima's and Lima's
@@ -51,7 +51,7 @@ export async function openWork(file, now = Date.now()) {
 export async function serverQuiet(site, { work = openWork } = {}) {
   const rc = site?.recursicachat;
   if (!rc) return { quiet: true, why: "" };
-  const why = busyReason(await work(path.join(rc.data ?? RC_DEFAULTS.data, "circlechat.db")));
+  const why = busyReason(await work(path.join(rc.data ?? rcInstance(rc).data, "circlechat.db")));
   return { quiet: !why, why };
 }
 
@@ -83,7 +83,7 @@ export async function agentWork(file, handle, now = Date.now()) {
 export async function agentState(site, handle, { work = agentWork } = {}) {
   const rc = site?.recursicachat;
   if (!rc) return "none";
-  const w = await work(path.join(rc.data ?? RC_DEFAULTS.data, "circlechat.db"), handle);
+  const w = await work(path.join(rc.data ?? rcInstance(rc).data, "circlechat.db"), handle);
   if (w === null) return "unknown";
   if (!w.exists) return "none";
   const why = busyReason(w);

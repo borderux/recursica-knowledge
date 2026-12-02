@@ -96,11 +96,18 @@ test("the file never turns off all of Lima's port forwarding", () => {
   for (const r of override) assert.equal(r.guestSocket, undefined, "the file holds no socket rule");
 });
 
-test("render copies the file as it is, and install.sh writes it as the server's account, never as root", () => {
-  assert.equal(render({ recursicachat: { google_client_id: "123456-abc123.apps.googleusercontent.com", google_domain: "example.com", public_url: "https://chat.example.ts.net/", node: "/opt/node/v24.0.0/bin/node" } }, { ownerHome: "/Users/owner", kit: "/Users/owner/kit/circlechat", ccDir: "/Users/owner/recursica-stack", ws: "/Users/owner/recursica-workspace" })["lima-override.yaml"], text);
+test("render fills only the server's folder, in a comment, and install.sh writes it as the server's account, never as root", () => {
+  const rc = { google_client_id: "123456-abc123.apps.googleusercontent.com", google_domain: "example.com", public_url: "https://chat.example.ts.net/", node: "/opt/node/v24.0.0/bin/node" };
+  const dirs = { ownerHome: "/Users/owner", kit: "/Users/owner/kit/circlechat", ccDir: "/Users/owner/recursica-stack", ws: "/Users/owner/recursica-workspace" };
+  assert.deepEqual(text.match(/@[A-Z_]+@/g), ["@RC_BASE@"]);
+  assert.match(text, /^# @RC_BASE@\/home\/\.colima\/_lima\/_config\/override\.yaml\. /m, "the token is in a comment");
+  assert.equal(render({ recursicachat: rc }, dirs)["lima-override.yaml"], text.replace("@RC_BASE@", "/opt/recursicachat"));
+  const named = render({ recursicachat: { ...rc, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201, app: "/opt/recursicachat-acme/app", data: "/opt/recursicachat-acme/data" } }, dirs)["lima-override.yaml"];
+  assert.equal(named, text.replace("@RC_BASE@", "/opt/recursicachat-acme"));
+  assert.deepEqual(parse(named).portForwards, override, "the same rules");
   const install = readFileSync(join(here, "install.sh"), "utf8");
   assert.match(install, /^LIMA_CONFIG="\$RC_HOME\/\.colima\/_lima\/_config"$/m);
-  assert.match(install, /^as_server\(\) \{ \/usr\/bin\/sudo -u _recursicachat -H "\$@"; \}$/m);
+  assert.match(install, /^as_server\(\) \{ \/usr\/bin\/sudo -u "\$RC_ACCOUNT" -H "\$@"; \}$/m);
   assert.match(install, /as_server \/bin\/sh -c 'umask 077 && mkdir -p "\$1" && cat > "\$1\/override\.yaml\.new" && mv -f "\$1\/override\.yaml\.new" "\$1\/override\.yaml"' sh "\$LIMA_CONFIG" < "\$OUT\/lima-override\.yaml"/);
   assert.match(install, /\[ ! -L "\$1" \] && cmp -s - "\$1" && \[ "\$\(stat -f %Lp "\$1"\)" = 600 \]/, "a link, changed text or a wrong mode installs the file again");
   assert.doesNotMatch(install, /install [^\n]*override\.yaml/, "root never writes into the server account's folder");

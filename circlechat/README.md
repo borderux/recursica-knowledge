@@ -903,7 +903,7 @@ With the outgoing filter off, the control computer's own port jobs use `site.gat
 
 - **The port takes an agent's gateway key,** as port 4000 does inside Docker. The key reaches only the agent's routes in site.json, with the agent's cloud switch. `rc-sync.sh` gives the agent's key to RecursicaChat as a provider's key.
 - **The router's address check admits the server.** A connection to a port Docker publishes reaches the router from the gateway address of the router's own Docker network, in Colima's VM or on Linux. That address is in the network's range, which the router allows (`allowedSources` in `gateway/router.mjs`). Every program on the computer can reach `127.0.0.1`, so the key, not the address, decides.
-- **Only the cluster's own stack sets the port.** The config check refuses the setting on a client or demo stack, and refuses a port another setting uses: `site.port`, `site.preview_port`, `site.gateway_port`, `site.gateway_port + 1`, `site.github_token_port`, the filter's ports, and each computer's model servers, job runner and Kev-engine. A new client or demo stack's ports avoid the setting's port.
+- **Only a stack with a RecursicaChat 2.0 server of its own sets the port**: the cluster's own stack, or a client or demo stack that names its server ("A second RecursicaChat 2.0 server on the same Mac"). The config check refuses the setting on any other client or demo stack, and refuses a port another setting uses: `site.port`, `site.preview_port`, `site.gateway_port`, `site.gateway_port + 1`, `site.github_token_port`, the filter's ports, and each computer's model servers, job runner and Kev-engine. A new client or demo stack's ports avoid the setting's port.
 - **`setup-host.sh` stops when a check of the port fails.** The port must answer `/health` on `127.0.0.1`, answer 401 to a model request with no gateway key, and answer on no other address of the computer, Tailscale's included.
 - **Leave the setting out** for a stack with no RecursicaChat 2.0 server. With the filter on, the agents' port then stays inside Docker.
 
@@ -2071,6 +2071,42 @@ running, with its state. Run `install.sh` again after a change to either setting
 - Copy each `state-<name>/` into that program's state folder.
 
 Then start the server and the programs.
+
+### A second RecursicaChat 2.0 server on the same Mac
+
+One Mac can run a second server beside the first, for a stack whose data must stay apart from it. The second server shares no folder, account, key, port, job, Colima VM or command with the first. Name it in its stack's site.json:
+
+```json
+"recursicachat": {
+  "instance": "acme",
+  "backups": false,
+  "url": "http://127.0.0.1:3200",
+  "gateway_listener_port": 3201
+}
+```
+
+- `instance` is 2 to 16 lowercase letters and digits, starting with a letter. `colima` and `backup` are refused, because the first server's jobs already use those labels.
+- `backups` must be `false`. The backup jobs would write to the first server's repository, so a named server has none.
+- `url` and `gateway_listener_port` are the server's own ports, on 127.0.0.1. Neither may be 3100 or 3101, the first server's ports, and the two must differ.
+- `app` and `data` may be left out. If set, they must be the named server's folders.
+
+A client or demo stack (one with `site.tenant`) may have a RecursicaChat 2.0 server only if it names its own this way, since the first server serves the cluster's own stack. Such a stack may then set `site.gateway_local_port`, the port on the Mac's 127.0.0.1 where its server reaches its own gateway. Pick a port no other stack's gateway uses.
+
+Every name then carries the instance. For `acme`, those names are:
+
+| What                        | The first server                        | The `acme` server                                 |
+| --------------------------- | --------------------------------------- | ------------------------------------------------- |
+| Folder                      | `/opt/recursicachat`                    | `/opt/recursicachat-acme`                         |
+| Keys                        | `/etc/recursicachat`                    | `/etc/recursicachat-acme`                         |
+| Logs of rc-deploy, rc-clear | `/var/log/recursicachat`                | `/var/log/recursicachat-acme`                     |
+| Account                     | `_recursicachat`                        | `_recursicachat_acme`                             |
+| launchd jobs                | `io.recursica.recursicachat`, `-colima` | `io.recursica.recursicachat-acme`, `-acme-colima` |
+| Colima profile              | `recursicachat`                         | `recursicachat-acme`                              |
+| Commands                    | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`       |
+
+`recursicachat/render.mjs` writes the names to `instance.env`. `install.sh` reads that file line by line, takes only the names it expects, and refuses any other line, so nothing in the file runs. Without `instance`, every file renders as before, and each server works as before.
+
+The install makes neither the account nor the folder. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. `install.sh` renders with the first server's Node, which only root can change.
 
 ### The stack's own files: site.json and the workspace
 

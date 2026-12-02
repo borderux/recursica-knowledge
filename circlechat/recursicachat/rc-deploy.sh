@@ -1,11 +1,11 @@
 #!/bin/bash
 # rc-deploy: puts the latest commit of the RecursicaChat 2.0 server's branch into service, and puts
-# the previous one back on any failure. install.sh installs it as /opt/recursicachat/bin/rc-deploy.sh,
-# root:wheel 755, linked as /usr/local/bin/rc-deploy. Run it from the owner's account:
+# the previous one back on any failure. install.sh installs it as @RC_BASE@/bin/rc-deploy.sh,
+# root:wheel 755, linked as /usr/local/bin/rc-deploy@RC_SUFFIX@. Run it from the owner's account:
 #
-#   sudo rc-deploy
+#   sudo rc-deploy@RC_SUFFIX@
 #
-# It prints one summary line; every step's output goes to /var/log/recursicachat/rc-deploy.log.
+# It prints one summary line; every step's output goes to @RC_LOG@/rc-deploy.log.
 #
 # 1. Build, as the owner, never as root: a fresh clone of the branch and repository the running app's
 #    REVISION names; npm ci --ignore-scripts, so no dependency's install script runs; both type
@@ -16,7 +16,7 @@
 # 2. Swap: stop the server; the running app becomes app.prev (replacing an older app.prev); the stage
 #    is copied in, root-owned, with no write for the group or others.
 # 3. Check the copy file by file against the manifest, and that nothing in it is writable by others.
-#    Before the swap, a warning when the build creates a table rc-clear.mjs doesn't list: sudo rc-clear
+#    Before the swap, a warning when the build creates a table rc-clear.mjs doesn't list: sudo rc-clear@RC_SUFFIX@
 #    would refuse the database (rc-clear.mjs schema).
 # 4. Start the server; /healthz must answer ok within 3 minutes; the new start must print the same
 #    sign-in and tools lines the previous start printed, within a minute.
@@ -25,12 +25,13 @@
 set -uo pipefail
 umask 022
 
-BASE=/opt/recursicachat
-LABEL=io.recursica.recursicachat
+BASE=@RC_BASE@
+LABEL=@RC_LABEL@
 PLIST="/Library/LaunchDaemons/$LABEL.plist"
 SERVER_LOG="$BASE/home/logs/server.log"
-LOG=/var/log/recursicachat/rc-deploy.log
-URL=http://127.0.0.1:3100
+LOG=@RC_LOG@/rc-deploy.log
+URL=http://127.0.0.1:@RC_PORT@
+CLEAR_CMD=rc-clear@RC_SUFFIX@
 BUILD_NODE=@BUILD_NODE@
 APP_OWNER=root:wheel
 HEALTH_WAIT=180
@@ -45,7 +46,7 @@ else
   [ -n "${RC_DEPLOY_TEST:-}" ] || { echo "rc-deploy: run it with sudo"; exit 2; }
   # never the real server's job or port, even if a stand-in is missing
   BASE="$RC_DEPLOY_BASE" PLIST="$RC_DEPLOY_BASE/server.plist" SERVER_LOG="$RC_DEPLOY_BASE/server.log" LOG="$RC_DEPLOY_BASE/rc-deploy.log"
-  LABEL=test.rc-deploy URL=http://127.0.0.1:9
+  LABEL=test.rc-deploy URL=http://127.0.0.1:9 CLEAR_CMD=rc-clear
   BUILD_NODE="$RC_DEPLOY_NODE" APP_OWNER="$(id -un):$(id -gn)" HEALTH_WAIT="${RC_DEPLOY_HEALTH_WAIT:-5}" LINES_WAIT="${RC_DEPLOY_LINES_WAIT:-3}"
   as_owner() { "$@"; }
 fi
@@ -118,7 +119,7 @@ fi
 [ -f "$WORK/manifest" ] && [ -f "$WORK/stage/REVISION" ] || before "build" "the build made no stage"
 log "built $(short "$NEW"): $(wc -l < "$WORK/manifest" | tr -d ' ') files"
 
-# rc-clear lists every table this build creates (rc-clear.mjs schema), or sudo rc-clear refuses the
+# rc-clear lists every table this build creates (rc-clear.mjs schema), or sudo rc-clear@RC_SUFFIX@ refuses the
 # server's database after the deploy. A warning only: the deploy goes on. The check reads the build's
 # source as the owner. The owner can't open $BASE, which only root and the server's group read, so
 # root hands the owner a copy of rc-clear.mjs in the build folder. Without the copy, Node couldn't
@@ -141,7 +142,7 @@ if [ -f "$CLEAR_MJS" ] && [ -d "$WORK/stage/server/src" ]; then
     log "rc-clear lists every table $(short "$NEW") creates"
   elif [ "$code" = 1 ] && [ -n "$unlisted" ]; then
     log "warning: $(short "$NEW") creates tables rc-clear.mjs doesn't list: $unlisted"
-    echo "rc-deploy: warning: $(short "$NEW") creates tables rc-clear.mjs doesn't list ($unlisted), so sudo rc-clear will refuse the database until the kit lists them. Update the kit, then run its recursicachat/install.sh."
+    echo "rc-deploy: warning: $(short "$NEW") creates tables rc-clear.mjs doesn't list ($unlisted), so sudo $CLEAR_CMD will refuse the database until the kit lists them. Update the kit, then run its recursicachat/install.sh."
   else
     # The check itself failed: say so, with the first line of its error.
     # Node prints the error's source line first, then "Error: ..." on a line of its own.

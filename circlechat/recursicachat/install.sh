@@ -40,13 +40,21 @@
 # A changed task-settings.json, gateway.key or work-roles.json takes effect at the server's next start,
 # as run.sh does.
 # It never touches the data, the vault key, the Google secret or the restic password.
+#
+# A second server on the same Mac sets site.json recursicachat.instance, such as "acme"
+# (kit/render.mjs rcInstance). Its names then carry the instance: /opt/recursicachat-acme,
+# /etc/recursicachat-acme, /var/log/recursicachat-acme, the account _recursicachat_acme, the jobs
+# io.recursica.recursicachat-acme and -acme-colima, and the commands rc-deploy-acme and rc-clear-acme.
+# A named server runs no backups, so it has no backup or restore-test jobs. render.mjs writes the
+# names to instance.env, and this script reads them from there. Without an instance, each name is
+# the one above.
 set -euo pipefail
 umask 022
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIT="$(cd "$HERE/.." && pwd)"
-BIN=/opt/recursicachat/bin
 DAEMONS=/Library/LaunchDaemons
+# The first server's Node renders the files for every server: only root can change it.
 NODE=/opt/recursicachat/node/v24.22.3/bin/node
 
 fail() { echo "install.sh: $1" >&2; exit 1; }
@@ -78,13 +86,25 @@ for f in "$OUT"/*.mjs; do "$NODE" --check "$f" || fail "$(basename "$f") is not 
 "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/task-settings.json" || fail "task-settings.json is not valid JSON"
 [ ! -e "$OUT/work-roles.json" ] || "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/work-roles.json" || fail "work-roles.json is not valid JSON"
 
+# The server's names (render.mjs instance.env). Each line is read as text and checked, never run.
+RC_BASE="" RC_ETC="" RC_LOG="" RC_ACCOUNT="" RC_LABEL="" RC_PROFILE="" RC_SUFFIX=""
+while IFS= read -r l; do
+  [[ "$l" =~ ^(RC_BASE|RC_ETC|RC_LOG|RC_ACCOUNT|RC_LABEL|RC_PROFILE|RC_SUFFIX)=([A-Za-z0-9._/-]*)$ ]] || fail "instance.env has a line it shouldn't: $l"
+  printf -v "${BASH_REMATCH[1]}" '%s' "${BASH_REMATCH[2]}"
+done < "$OUT/instance.env"
+[ -n "$RC_BASE" ] && [ -n "$RC_ETC" ] && [ -n "$RC_LOG" ] && [ -n "$RC_ACCOUNT" ] && [ -n "$RC_LABEL" ] && [ -n "$RC_PROFILE" ] || fail "instance.env is missing a name"
+rm -f "$OUT/instance.env"
+BIN="$RC_BASE/bin"
+
 mkdir -p "$BIN" && chown root:wheel "$BIN" && chmod 755 "$BIN"
-mkdir -p /var/log/recursicachat && chown root:wheel /var/log/recursicachat && chmod 700 /var/log/recursicachat
+mkdir -p "$RC_LOG" && chown root:wheel "$RC_LOG" && chmod 700 "$RC_LOG"
 
 same() { [ -f "$2" ] && cmp -s "$1" "$2"; }
 # current <new> <installed> <owner:group:mode>: the installed copy has the new text, owner, group and mode.
 current() { same "$1" "$2" && [ "$(stat -f %Su:%Sg:%Lp "$2")" = "$3" ]; }
 for f in run.sh backup.sh restore-test.sh stack-backup.sh stack-restore-test.sh colima-service.sh rc-deploy.sh rc-clear.sh rc-clear.mjs build-pdftext.sh; do
+  # A server with no backups has no backup scripts.
+  [ -f "$OUT/$f" ] || continue
   if same "$OUT/$f" "$BIN/$f"; then echo "$f is unchanged"; continue; fi
   # rc-clear.mjs is read by the server's Node, never run as a command.
   mode=755
@@ -96,7 +116,7 @@ done
 # key is in the owner's folder, so root reads it only from a plain file, never through a link, and
 # copies it only when it has a gateway key's shape: nothing else in a file root can read reaches
 # the server's account. The key is never printed or passed as an argument.
-ETC=/etc/recursicachat
+ETC="$RC_ETC"
 GW_KEY_SRC="$CC_DIR/gateway-state/rc-tasks.key"
 if [ ! -d "$ETC" ] || [ -L "$ETC" ]; then
   echo "No $ETC folder yet: the server runs with no task settings. Set up the server's keys first, then run this script again."
@@ -107,17 +127,17 @@ else
   [[ "$gw_key" =~ ^rct_[0-9a-f]{48}$ ]] || fail "$GW_KEY_SRC does not hold a gateway key for the task settings. Remove it, and run setup-host.sh to make a new one"
   printf '%s\n' "$gw_key" > "$OUT/gateway.key"
   gw_key=""
-  if current "$OUT/gateway.key" "$ETC/gateway.key" root:_recursicachat:440; then
+  if current "$OUT/gateway.key" "$ETC/gateway.key" root:"$RC_ACCOUNT":440; then
     echo "gateway.key is unchanged"
   else
-    install -m 440 -o root -g _recursicachat "$OUT/gateway.key" "$ETC/gateway.key"
+    install -m 440 -o root -g "$RC_ACCOUNT" "$OUT/gateway.key" "$ETC/gateway.key"
     echo "gateway.key installed. The server reads it at its next start."
   fi
   # Only the server's account reads the task settings, as it reads the key.
-  if current "$OUT/task-settings.json" "$ETC/task-settings.json" root:_recursicachat:440; then
+  if current "$OUT/task-settings.json" "$ETC/task-settings.json" root:"$RC_ACCOUNT":440; then
     echo "task-settings.json is unchanged"
   else
-    install -m 440 -o root -g _recursicachat "$OUT/task-settings.json" "$ETC/task-settings.json"
+    install -m 440 -o root -g "$RC_ACCOUNT" "$OUT/task-settings.json" "$ETC/task-settings.json"
     echo "task-settings.json installed. The server reads it at its next start."
   fi
 fi
@@ -128,10 +148,10 @@ fi
 if [ ! -d "$ETC" ] || [ -L "$ETC" ]; then
   [ ! -e "$OUT/work-roles.json" ] || echo "No $ETC folder yet: work-roles.json is not installed, and the server starts with the work roles off. Set up the server's keys first, then run this script again."
 elif [ -e "$OUT/work-roles.json" ]; then
-  if current "$OUT/work-roles.json" "$ETC/work-roles.json" root:_recursicachat:440; then
+  if current "$OUT/work-roles.json" "$ETC/work-roles.json" root:"$RC_ACCOUNT":440; then
     echo "work-roles.json is unchanged"
   else
-    install -m 440 -o root -g _recursicachat "$OUT/work-roles.json" "$ETC/work-roles.json"
+    install -m 440 -o root -g "$RC_ACCOUNT" "$OUT/work-roles.json" "$ETC/work-roles.json"
     echo "work-roles.json installed. The server reads it at its next start."
   fi
 elif [ -e "$ETC/work-roles.json" ] || [ -L "$ETC/work-roles.json" ]; then
@@ -144,23 +164,24 @@ fi
 # $LIMA_HOME/_config/override.yaml at each start of the VM. The folder belongs to the server's account,
 # so the server's account writes the file, never root: a link in a folder another account owns could
 # lead root's write to one of root's own files.
-RC_HOME=/opt/recursicachat/home
+RC_HOME="$RC_BASE/home"
 LIMA_CONFIG="$RC_HOME/.colima/_lima/_config"
-as_server() { /usr/bin/sudo -u _recursicachat -H "$@"; }
+as_server() { /usr/bin/sudo -u "$RC_ACCOUNT" -H "$@"; }
 if [ ! -d "$RC_HOME" ] || [ -L "$RC_HOME" ]; then
   echo "No home folder for the server's account at $RC_HOME yet: lima-override.yaml is not installed."
 elif as_server /bin/sh -c '[ -f "$1" ] && [ ! -L "$1" ] && cmp -s - "$1" && [ "$(stat -f %Lp "$1")" = 600 ]' sh "$LIMA_CONFIG/override.yaml" < "$OUT/lima-override.yaml"; then
   echo "lima-override.yaml is unchanged"
 else
   as_server /bin/sh -c 'umask 077 && mkdir -p "$1" && cat > "$1/override.yaml.new" && mv -f "$1/override.yaml.new" "$1/override.yaml"' sh "$LIMA_CONFIG" < "$OUT/lima-override.yaml"
-  echo "lima-override.yaml installed. The server's VM uses it from its next start: sudo launchctl kickstart -k system/io.recursica.recursicachat-colima"
+  echo "lima-override.yaml installed. The server's VM uses it from its next start: sudo launchctl kickstart -k system/$RC_LABEL-colima"
 fi
 
-# sudo rc-deploy and sudo rc-clear: links in /usr/local/bin, only when only root can change that
-# folder, so the name sudo runs always leads to the root-owned script.
+# sudo rc-deploy and sudo rc-clear (rc-deploy-<instance> and rc-clear-<instance> for a named server):
+# links in /usr/local/bin, only when only root can change that folder, so the name sudo runs always
+# leads to the root-owned script.
 if [ "$(stat -f '%Su' /usr/local/bin 2>/dev/null)" = root ] && [ $((8#$(stat -f '%Lp' /usr/local/bin) & 8#022)) = 0 ]; then
   for c in rc-deploy rc-clear; do
-    if [ "$(readlink "/usr/local/bin/$c" 2>/dev/null)" != "$BIN/$c.sh" ]; then ln -sfn "$BIN/$c.sh" "/usr/local/bin/$c" && echo "linked /usr/local/bin/$c"; fi
+    if [ "$(readlink "/usr/local/bin/$c$RC_SUFFIX" 2>/dev/null)" != "$BIN/$c.sh" ]; then ln -sfn "$BIN/$c.sh" "/usr/local/bin/$c$RC_SUFFIX" && echo "linked /usr/local/bin/$c$RC_SUFFIX"; fi
   done
 else
   echo "/usr/local/bin is missing or others can change it: run rc-deploy as sudo $BIN/rc-deploy.sh, and rc-clear as sudo $BIN/rc-clear.sh"

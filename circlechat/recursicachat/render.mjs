@@ -14,8 +14,22 @@
 //   WS                the agents' workspace                       stack-*.sh
 //   BUILD_NODE        site.json recursicachat.node                rc-deploy.sh: the owner's Node, which builds
 //   PROGRAMS          site.json recursicachat.services            rc-clear.sh: each entry with a "job"
-//   GATEWAY_PORT      the server's gateway listener's port         run.sh (kit/render.mjs
-//                     RC_GATEWAY_LISTENER_PORT)
+//   GATEWAY_PORT      site.json recursicachat.gateway_listener_port, run.sh
+//                     or kit/render.mjs RC_GATEWAY_LISTENER_PORT
+//
+// The server's own names, from site.json recursicachat.instance (kit/render.mjs rcInstance). With no
+// instance, each is today's name, so the files render as before:
+//   RC_BASE      /opt/recursicachat[-<instance>]           the server's folder, also in lima-override.yaml
+//   RC_ETC       /etc/recursicachat[-<instance>]           the server's keys
+//   RC_LOG       /var/log/recursicachat[-<instance>]       rc-deploy's and rc-clear's logs
+//   RC_ACCOUNT   _recursicachat[_<instance>]               the server's account
+//   RC_LABEL     io.recursica.recursicachat[-<instance>]   the server's launchd job, and the start of
+//                                                          its other jobs' labels and file names
+//   RC_PROFILE   recursicachat[-<instance>]                the server's Colima profile
+//   RC_PORT      the port of site.json recursicachat.url, or 3100
+//   RC_SUFFIX    "" or -<instance>                          rc-deploy's and rc-clear's command names
+// A named server runs no backups (recursicachat.backups false), so its backup jobs aren't rendered.
+// instance.env holds the same names for install.sh.
 //
 // It also writes task-settings.json, the task settings the server offers on each task
 // (CIRCLECHAT_TASK_SETTINGS_FILE): the kit's "Model use" setting and the stall, from site.json's
@@ -30,7 +44,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RC_GATEWAY_LISTENER_PORT, rcServiceErrors, taskSettings, workRoles, workRolesErrors } from "../kit/render.mjs";
+import { rcInstance, rcPort, rcServiceErrors, recursicachatErrors, taskSettings, workRoles, workRolesErrors } from "../kit/render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +54,9 @@ export const TEMPLATES = [
   "restore-test.sh",
   "rc-deploy.sh",
   "rc-clear.sh",
+  "build-pdftext.sh",
+  // the ports the server's Colima VM forwards to the Mac; only a comment holds a token
+  "lima-override.yaml",
   "io.recursica.recursicachat.plist",
   "io.recursica.recursicachat-colima.plist",
   "io.recursica.recursicachat-backup.plist",
@@ -50,13 +67,12 @@ export const TEMPLATES = [
   "io.recursica.stack-backup.plist",
   "io.recursica.stack-restore-test.plist",
 ];
-// Copied as they are: the kit's own Colima service script, the PDF text reader's build,
-// rc-clear's database work, and the ports the server's Colima VM forwards to the Mac.
+// The templates of the backup jobs, which a server with recursicachat.backups false leaves out.
+export const BACKUP_TEMPLATES = ["backup.sh", "restore-test.sh", "io.recursica.recursicachat-backup.plist", "io.recursica.recursicachat-restore-test.plist", "stack-backup.sh", "stack-restore-test.sh", "io.recursica.stack-backup.plist", "io.recursica.stack-restore-test.plist"];
+// Copied as they are: the kit's own Colima service script and rc-clear's database work.
 export const COPIED = {
   "colima-service.sh": join(here, "..", "kit", "colima-service.sh"),
-  "build-pdftext.sh": join(here, "build-pdftext.sh"),
   "rc-clear.mjs": join(here, "rc-clear.mjs"),
-  "lima-override.yaml": join(here, "lima-override.yaml"),
 };
 
 const PATH = /^\/[A-Za-z0-9._/-]+$/;
@@ -109,9 +125,16 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     CC_DIR: ccDir,
     WS: ws,
     BUILD_NODE: rc.node,
-    GATEWAY_PORT: String(RC_GATEWAY_LISTENER_PORT),
   };
-  const errs = [];
+  // The site check holds the instance's settings: a bad one stops the render before any name is made.
+  const errs = recursicachatErrors(site ?? {}).filter((e) => /^recursicachat\.(instance|backups|gateway_listener_port|url)\b/.test(e));
+  if (errs.length) return { values: v, errs };
+  const i = rcInstance(rc);
+  Object.assign(v, {
+    GATEWAY_PORT: String(i.gatewayListenerPort),
+    RC_BASE: i.base, RC_ETC: i.etc, RC_LOG: i.log, RC_ACCOUNT: i.account, RC_LABEL: i.label, RC_PROFILE: i.profile,
+    RC_PORT: String(rcPort(rc)), RC_SUFFIX: i.suffix,
+  });
   for (const [k, [shape, msg]] of Object.entries(SHAPES)) if (typeof v[k] !== "string" || !shape.test(v[k])) errs.push(msg);
   // The stall lands in task-settings.json, which the server refuses whole when a value is wrong.
   const stall = site?.site?.cloud_models?.stall_minutes;
@@ -133,11 +156,20 @@ export function fill(text, v) {
   return out;
 }
 
+// A template's installed name: a launchd job's file is named by its label, which carries the instance.
+export const outName = (name, v) => name.replace(/^io\.recursica\.recursicachat(?=[-.])/, v.RC_LABEL);
+
 export function render(site, dirs) {
   const { values: v, errs } = values(site, dirs);
   if (errs.length) throw new Error(errs.join("\n"));
   const files = {};
-  for (const name of TEMPLATES) files[name] = fill(readFileSync(join(here, name), "utf8"), v);
+  const backups = rcInstance(site?.recursicachat).backups;
+  for (const name of TEMPLATES) {
+    if (!backups && BACKUP_TEMPLATES.includes(name)) continue;
+    files[outName(name, v)] = fill(readFileSync(join(here, name), "utf8"), v);
+  }
+  // install.sh reads the server's names from here, with bash's source: each value has a checked shape.
+  files["instance.env"] = ["RC_BASE", "RC_ETC", "RC_LOG", "RC_ACCOUNT", "RC_LABEL", "RC_PROFILE", "RC_SUFFIX"].map((k) => `${k}=${v[k]}`).join("\n") + "\n";
   for (const [name, from] of Object.entries(COPIED)) files[name] = readFileSync(from, "utf8");
   files["task-settings.json"] = JSON.stringify(taskSettings(site), null, 2) + "\n";
   const roles = workRoles(site);

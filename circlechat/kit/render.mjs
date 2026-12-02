@@ -308,7 +308,7 @@ export function workRoles(site = {}) {
 export function rcTaskSource(site = {}) {
   if (!site.recursicachat || typeof site.recursicachat !== "object") return null;
   return {
-    url: `http://host.docker.internal:${RC_GATEWAY_LISTENER_PORT}`,
+    url: `http://host.docker.internal:${rcInstance(site.recursicachat).gatewayListenerPort}`,
     key_file: `/state/${RC_GATEWAY_KEY}`,
     stall_minutes: stallMinutes(site),
     handles: Object.fromEntries(rcAgents(site).map((h) => [rcHandle(h), h])),
@@ -678,14 +678,15 @@ export function placeStack(site) {
 
 // site.gateway_local_port: the gateway's agents' port (4000), published on 127.0.0.1 of the control
 // computer for a RecursicaChat 2.0 server that runs on the computer itself, outside Docker. The port
-// takes only an agent's gateway key, as port 4000 does for the agents. Only the cluster's own stack
-// sets the port: the RecursicaChat 2.0 server serves only the cluster's own stack.
+// takes only an agent's gateway key, as port 4000 does for the agents. Only a stack with a server of
+// its own sets the port: the cluster's own stack, which the first server serves, or a client or demo
+// stack whose recursicachat block names a server of its own (recursicachat.instance).
 export function gatewayLocalPortErrors(site = {}) {
   const t = site.site ?? {};
   const p = t.gateway_local_port;
   if (p === undefined) return [];
   if (!(Number.isInteger(p) && p >= 1024 && p <= 65535)) return ["site.gateway_local_port must be a port number from 1024 to 65535"];
-  if (t.tenant !== undefined) return ["site.gateway_local_port is for the cluster's own stack only. The RecursicaChat 2.0 server serves only the cluster's own stack"];
+  if (t.tenant !== undefined && site.recursicachat?.instance === undefined) return ["site.gateway_local_port is for the cluster's own stack only, or for a client or demo stack whose recursicachat block names a server of its own (recursicachat.instance)"];
   const gw = t.gateway_port ?? 4000;
   const used = [
     ["site.port", t.port ?? 8080],
@@ -694,7 +695,7 @@ export function gatewayLocalPortErrors(site = {}) {
     ["site.gateway_port + 1, the gateway's port for port jobs on a Mac", gw + 1],
     ["site.github_token_port", tokenPort(site)],
     ...FILTER_PORTS.map((x) => ["a port of the outgoing filter", x]),
-    ...(site.recursicachat ? [["the RecursicaChat 2.0 server's gateway listener", RC_GATEWAY_LISTENER_PORT]] : []),
+    ...(site.recursicachat ? [["the RecursicaChat 2.0 server's gateway listener", rcInstance(site.recursicachat).gatewayListenerPort]] : []),
   ];
   for (const n of site.nodes ?? []) {
     for (const m of [...(n.servers ?? []), ...(n.models ?? [])]) used.push([`node ${n.name}'s model server`, m.port]);
@@ -712,6 +713,51 @@ export function gatewayLocalPortErrors(site = {}) {
 // US dollars. On the server the agent's model is gw-<handle>:<route>, a provider of the agent's own
 // that holds the gateway key of rc-<handle>. Only the cluster's own stack sets either.
 export const RC_DEFAULTS = { url: "http://127.0.0.1:3100", app: "/opt/recursicachat/app", data: "/opt/recursicachat/data" };
+// A second RecursicaChat 2.0 server on the same Mac: recursicachat.instance names it, and every name
+// the server's install uses carries the name, so two servers share nothing. With no name, each value
+// is today's. A named server sets its own url and gateway_listener_port, and runs no backups yet:
+// the backup jobs would write to the same repository as the first server's.
+export const RC_INSTANCE = /^[a-z][a-z0-9]{1,15}$/;
+// Names that would give a server's own job the label of the first server's other jobs.
+const RC_INSTANCE_RESERVED = ["colima", "backup"];
+export function rcInstance(rc = {}) {
+  const name = typeof rc?.instance === "string" ? rc.instance : "";
+  const suffix = name ? `-${name}` : "";
+  const base = `/opt/recursicachat${suffix}`;
+  return {
+    name,
+    suffix,
+    base,
+    etc: `/etc/recursicachat${suffix}`,
+    log: `/var/log/recursicachat${suffix}`,
+    account: name ? `_recursicachat_${name}` : "_recursicachat",
+    label: `io.recursica.recursicachat${suffix}`,
+    profile: `recursicachat${suffix}`,
+    url: rc?.url ?? RC_DEFAULTS.url,
+    app: name ? `${base}/app` : RC_DEFAULTS.app,
+    data: name ? `${base}/data` : RC_DEFAULTS.data,
+    gatewayListenerPort: rc?.gateway_listener_port ?? RC_GATEWAY_LISTENER_PORT,
+    backups: rc?.backups !== false,
+  };
+}
+// The server's own port, from its url.
+export const rcPort = (rc = {}) => Number(new URL(rcInstance(rc).url).port || 80);
+function rcInstanceErrors(rc) {
+  const errs = [];
+  if (rc.instance !== undefined && (typeof rc.instance !== "string" || !RC_INSTANCE.test(rc.instance) || RC_INSTANCE_RESERVED.includes(rc.instance))) errs.push(`recursicachat.instance must be 2 to 16 lowercase letters and digits, starting with a letter, and not ${RC_INSTANCE_RESERVED.join(" or ")}`);
+  if (rc.backups !== undefined && typeof rc.backups !== "boolean") errs.push("recursicachat.backups must be true or false");
+  const glp = rc.gateway_listener_port;
+  if (glp !== undefined && !(Number.isInteger(glp) && glp >= 1024 && glp <= 65535)) errs.push("recursicachat.gateway_listener_port must be a port from 1024 to 65535");
+  if (rc.instance === undefined) return errs;
+  if (rc.backups !== false) errs.push("recursicachat.instance: a named server runs no backups yet, so set recursicachat.backups to false");
+  if (typeof rc.url !== "string" || !/^http:\/\/127\.0\.0\.1:[0-9]{4,5}\/?$/.test(rc.url)) errs.push("recursicachat.instance: a named server needs its own recursicachat.url, http://127.0.0.1:<port>, a port no other server uses");
+  else if (rcPort(rc) === rcPort({})) errs.push(`recursicachat.instance: recursicachat.url's port ${rcPort(rc)} is the first server's port`);
+  if (glp === undefined) errs.push("recursicachat.instance: a named server needs its own recursicachat.gateway_listener_port, a port no other server uses");
+  else if (glp === RC_GATEWAY_LISTENER_PORT) errs.push(`recursicachat.instance: recursicachat.gateway_listener_port ${glp} is the first server's port`);
+  else if (typeof rc.url === "string" && /:[0-9]+/.test(rc.url) && glp === rcPort(rc)) errs.push("recursicachat.instance: the gateway listener needs a port of its own, not the server's");
+  for (const k of ["app", "data"]) if (rc[k] !== undefined && rc[k] !== rcInstance(rc)[k]) errs.push(`recursicachat.${k} must be ${rcInstance(rc)[k]} for the server named ${rc.instance}, or left out`);
+  return errs;
+}
 // recursicachat.sessions: a program outside the server that uses the server's API as a member account
 // gets that account's session in a file (circlechat/rc-session.sh). Each entry: the account's email,
 // the macOS account that runs the program, and the file. The server refuses a session for an owner
@@ -722,7 +768,7 @@ export function rcSessionErrors(rc) {
   if (!Array.isArray(rc.sessions)) return ["recursicachat.sessions must be a list"];
   const errs = [];
   const seen = new Set();
-  const serverDirs = [rc.app ?? RC_DEFAULTS.app, rc.data ?? RC_DEFAULTS.data].map((d) => String(d).replace(/\/+$/, "") + "/");
+  const serverDirs = [rc.app ?? rcInstance(rc).app, rc.data ?? rcInstance(rc).data].map((d) => String(d).replace(/\/+$/, "") + "/");
   rc.sessions.forEach((s, i) => {
     const at = `recursicachat.sessions[${i}]`;
     if (!s || typeof s !== "object" || Array.isArray(s)) return void errs.push(`${at} must be an object`);
@@ -822,7 +868,7 @@ export function rcServiceErrors(rc, site = {}) {
   const names = new Set();
   const driven = new Map();
   const files = new Set((Array.isArray(rc.sessions) ? rc.sessions : []).map((s) => s?.file));
-  const serverDirs = [rc.app ?? RC_DEFAULTS.app, rc.data ?? RC_DEFAULTS.data].map((d) => String(d).replace(/\/+$/, "") + "/");
+  const serverDirs = [rc.app ?? rcInstance(rc).app, rc.data ?? rcInstance(rc).data].map((d) => String(d).replace(/\/+$/, "") + "/");
   const labelDirs = new Set();
   rc.services.forEach((s, i) => {
     const at = `recursicachat.services[${i}]`;
@@ -898,13 +944,15 @@ export function recursicachatErrors(site = {}) {
     return errs;
   }
   if (!rc || typeof rc !== "object" || Array.isArray(rc)) return ["recursicachat must be an object"];
-  if (site.site?.tenant !== undefined) errs.push("recursicachat is for the cluster's own stack only");
+  // The first server serves the cluster's own stack; a client or demo stack names a server of its own.
+  if (site.site?.tenant !== undefined && rc.instance === undefined) errs.push("recursicachat without recursicachat.instance is for the cluster's own stack only: a client or demo stack names a server of its own");
   if (rc.url !== undefined && !/^https?:\/\/[^\s/]+\/?$/.test(String(rc.url))) errs.push("recursicachat.url must be the server's address, such as http://127.0.0.1:3100");
   for (const k of ["app", "data", "vault_key_file", "node"]) {
     if (rc[k] !== undefined && (typeof rc[k] !== "string" || !/^\/\S+$/.test(rc[k]))) errs.push(`recursicachat.${k} must be an absolute path`);
   }
+  errs.push(...rcInstanceErrors(rc));
   if (rc.agent_direct_messages !== undefined && typeof rc.agent_direct_messages !== "boolean") errs.push("recursicachat.agent_direct_messages must be true or false: false turns direct messages to agents off");
-  const serverDir = String(rc.app ?? RC_DEFAULTS.app).replace(/\/[^/]*\/?$/, "");
+  const serverDir = String(rc.app ?? rcInstance(rc).app).replace(/\/[^/]*\/?$/, "");
   if (typeof rc.node === "string" && serverDir && (rc.node + "/").startsWith(serverDir + "/")) errs.push(`recursicachat.node must be a Node outside the server's folder (${serverDir}), such as the owner's Node 24`);
   if (synced.length && site.site?.gateway_local_port === undefined) errs.push("recursicachat needs site.gateway_local_port: the server reaches each agent's gateway handle there");
   errs.push(...rcSessionErrors(rc));
