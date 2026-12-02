@@ -1153,10 +1153,22 @@ On a Mac, launchd gives a job no `HOME`. Each job that runs as root, such as a b
 
 ### Firewall rules on a Mac and on Windows
 
-**On a Mac, pf never filters loopback (`lo0`).** `install-cluster.sh` adds `set skip on lo0` to the top of `/etc/pf.conf`. A copy of the old file stays in `/etc/pf.conf.agentguard-backup`. pf takes an option such as `set skip` only in the main rules, never in the `agentguard` anchor. The reasons for the choice:
+**On a Mac, pf filters loopback (`lo0`) inside the `agentguard` anchor.** Loopback carries the traffic between programs on the Mac, and the Mac's traffic to its own addresses, such as its Tailscale address. Two kinds of rule guard it:
 
-- pf keeps a record of each connection it lets through. A connection opened before the rules load has no record. pf then misses the connection's opening settings and drops the connection's next packets. Colima's ssh link from the Mac into the VM is one such connection.
-- Only programs on the Mac itself reach loopback. No rule in the anchor needs loopback, so skipping loopback opens nothing to other computers.
+- **A port kept to one account.** Only that account may listen on the port. pf looks up the socket that receives each packet, so a program of another account that takes the port first gets nothing, and its client is refused at once. That stops a program from posing as a service, such as another stack's gateway, to read what the service's clients send.
+- **An account kept to loopback.** The account's TCP and UDP traffic passes only on loopback. A service's own account, kept to loopback, can reach the Mac's other services and the kit's outgoing filter, and nothing outside. pf knows a packet's account only for TCP and UDP, so ICMP stays open.
+
+Every other loopback packet passes, with no state. pf keeps no record of a loopback connection, so a connection opened before the rules load, such as Colima's ssh link from the Mac into the VM, keeps working. An earlier version skipped loopback with `set skip on lo0` in `/etc/pf.conf` for that reason. `install-cluster.sh` now removes the line, and loads the anchor before the main rules, so loopback is never refused in between.
+
+Each service that needs a rule writes one file in `/etc/agent-cluster/loopback.d`, with one rule per line:
+
+```
+# /etc/agent-cluster/loopback.d/models.conf
+listen 11434 _recursicaollama   # only this account listens on port 11434
+local _stackchat                # this account connects only over loopback
+```
+
+The folder and each file must be root's alone: owned by root, with no write bit for the group or other accounts. `install-cluster.sh` makes the folder. `firewall/rules.sh` reads the files with `firewall/loopback.mjs` and puts the rules in place of `@LOOPBACK@` in `pf-base.conf` and `pf-lockdown.conf`, so a lockdown keeps them. A file that isn't root's alone, a rule that doesn't parse, an account the Mac doesn't have, or one port with two accounts stops the setup, and nothing loads. The rules load with the firewall step, so a new file takes effect when a person runs `install-cluster.sh`. The update job holds that step. Linux and Windows have no such rules: nftables can't match the account that listens.
 
 **On a Mac, a Tailscale address passes from Tailscale's interface, whatever its number.** Tailscale takes the first free `utun` number at each start, and macOS has no interface groups. A rule that names `utun` interfaces can miss Tailscale's interface after a restart, and pf then refuses every connection over Tailscale, remote access too. So `pf-base.conf` and `pf-lockdown.conf` work the other way round, in two steps:
 

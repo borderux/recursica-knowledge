@@ -125,24 +125,29 @@ elif [ "$OS" = Linux ]; then
     echo "  With the RustDesk server on this computer, add -RustDeskServer. With remote_access.direct_ip false, add -BlockRustDeskDirect."
   fi
 else
+  # The loopback rules' folder: each service that needs a port to itself, or an account kept to
+  # loopback, writes one file here (firewall/loopback.mjs). Root's alone.
+  sudo install -d -m 755 -o root -g wheel /etc/agent-cluster /etc/agent-cluster/loopback.d
   for f in base lockdown; do
     pf_rules "$f" | sudo tee "/var/lib/agent-cluster/pf-$f.conf" >/dev/null
   done
   sudo install -m 644 -o root "$HERE/firewall/pf-main.sh" /var/lib/agent-cluster/pf-main.sh
   sudo install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs
   bash "$HERE/firewall/pf-main.sh" < /etc/pf.conf | sudo tee /var/lib/agent-cluster/pf-main.conf >/dev/null
-  # The main rules skip loopback and load the agentguard anchor (firewall/pf-main.sh). A backup of
-  # macOS's own rules stays in /etc/pf.conf.agentguard-backup.
+  # The main rules load the agentguard anchor, and no longer skip loopback (firewall/pf-main.sh). A
+  # backup of macOS's own rules stays in /etc/pf.conf.agentguard-backup.
   PF_MAIN="$(bash "$HERE/firewall/pf-main.sh" < /etc/pf.conf)"
   if [ "$PF_MAIN" != "$(cat /etc/pf.conf)" ]; then
     [ -f /etc/pf.conf.agentguard-backup ] || sudo cp /etc/pf.conf /etc/pf.conf.agentguard-backup
     printf '%s\n' "$PF_MAIN" | sudo tee /etc/pf.conf >/dev/null
   fi
-  # At each start-up the main rules are built again from /etc/pf.conf, with the two lines the cluster
-  # needs. A macOS update replaces /etc/pf.conf with Apple's own, which has neither, and the
+  # At each start-up the main rules are built again from /etc/pf.conf, with the anchor line the
+  # cluster needs. A macOS update replaces /etc/pf.conf with Apple's own, which lacks it, and the
   # agentguard anchor's rules then never apply. The guard alerts each minute it finds them unused.
+  # The anchor loads first: main rules without the loopback skip, beside an anchor from before this
+  # change, would refuse loopback until the new anchor loaded.
   PF_BOOT=/var/lib/agent-cluster/pf-main.conf
-  install_unit agentguard-firewall "bash /var/lib/agent-cluster/pf-main.sh < /etc/pf.conf > $PF_BOOT.new && mv $PF_BOOT.new $PF_BOOT; pfctl -E -f $PF_BOOT; pfctl -a agentguard -f /var/lib/agent-cluster/pf-base.conf; $ROOT_NODE /var/lib/agent-cluster/lists.mjs load" / root boot
+  install_unit agentguard-firewall "bash /var/lib/agent-cluster/pf-main.sh < /etc/pf.conf > $PF_BOOT.new && mv $PF_BOOT.new $PF_BOOT; pfctl -a agentguard -f /var/lib/agent-cluster/pf-base.conf; pfctl -E -f $PF_BOOT; $ROOT_NODE /var/lib/agent-cluster/lists.mjs load" / root boot
   sudo "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load
 fi
 # network-step end

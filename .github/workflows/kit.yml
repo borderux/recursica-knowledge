@@ -77,18 +77,24 @@ jobs:
           # physical_if names interfaces the runner lacks, so pfctl -n below also proves that pf takes
           # a rule for an interface the computer doesn't have.
           if ifconfig en31 >/dev/null 2>&1 || ifconfig bridge107 >/dev/null 2>&1; then echo "the runner has en31 or bridge107"; exit 1; fi
+          # The loopback rules (firewall/loopback.mjs) from a root-owned folder, for nobody, in the
+          # second pass; the first pass has no folder, so @LOOPBACK@ is empty.
+          sudo install -d -m 755 -o root -g wheel /tmp/loopback.d
+          printf 'listen 11434 nobody\nlocal nobody\n' | sudo tee /tmp/loopback.d/ci.conf >/dev/null
           for direct in true false; do
             echo "{\"remote_access\":{\"direct_ip\":$direct}}" > /tmp/site.json
+            if [ "$direct" = true ]; then export LOOPBACK_DIR=/tmp/no-loopback.d; else export LOOPBACK_DIR=/tmp/loopback.d; fi
             for f in base lockdown; do
               ( . circlechat/cluster/firewall/rules.sh /tmp/site.json && pf_rules "$f" ) > "/tmp/pf-$f.conf"
               if grep -v '^#' "/tmp/pf-$f.conf" | grep '@' >/dev/null; then echo "a placeholder is left in pf-$f.conf"; exit 1; fi
               sudo pfctl -a agentguard-ci -nf "/tmp/pf-$f.conf"
             done
             [ "$direct" = true ] || grep -qx 'block in quick proto { tcp udp } to port { 21118 21119 }' /tmp/pf-base.conf
+            [ "$direct" = true ] || grep -qx 'block return out log quick on ! lo0 proto { tcp udp } user nobody' /tmp/pf-lockdown.conf
           done
-          # macOS's main rules with the loopback skip and the agentguard anchor.
+          # macOS's main rules with the agentguard anchor, and no loopback skip.
           bash circlechat/cluster/firewall/pf-main.sh < /etc/pf.conf > /tmp/pf-main.conf
-          grep -qx 'set skip on lo0' /tmp/pf-main.conf
+          if grep -q 'set skip' /tmp/pf-main.conf; then echo "the main rules still skip an interface"; exit 1; fi
           sudo pfctl -nf /tmp/pf-main.conf
       # The apply script with stand-ins for pfctl and launchctl, under macOS's own bash 3.2.
       - name: pf-apply-tailnet.sh, with macOS's own bash
@@ -103,6 +109,10 @@ jobs:
       # The sealed stack check, as root, with real accounts, folders, pf and listeners.
       - name: The sealed stack check passes a sealed stack and fails a broken one
         run: bash circlechat/ci/sealed-check.sh
+      # The loopback rules in the runner's real pf: a port kept to its account, an account kept to
+      # loopback, and a connection that outlives the load.
+      - name: The loopback rules, in real pf
+        run: bash circlechat/ci/pf-loopback.sh
       - name: A client disk image is created, opened and closed
         run: |
           printf 'ci-test-key-0123456789abcdefgh' | bash circlechat/tenant/disk-image.sh create citest 1g

@@ -184,6 +184,8 @@ test("the firewall read back: the lockdown rules by their outgoing block, and th
   const base = ["block drop in log quick from <blocked> to any", "pass in quick inet from 100.64.0.0/10 to any flags S/SA keep state", "block drop in log all", "pass out all flags S/SA keep state"].join("\n");
   const lockdown = ["block drop in log quick from <blocked> to any", "block drop in log all", "pass out quick proto tcp from any to any port = 443 flags S/SA keep state", "pass out quick proto udp from any to any port = 53 keep state", "block drop out log all"].join("\n");
   assert.equal(pfLockdownLoaded(base), false, "the base rules, as in the real case");
+  // An account kept to loopback refuses outgoing traffic in the base rules too, but names a user.
+  assert.equal(pfLockdownLoaded(`${base}\nblock return out log quick on ! lo0 proto tcp all user = 450`), false, "a loopback-only account isn't a lockdown");
   assert.equal(pfLockdownLoaded(lockdown), true);
   assert.equal(pfLockdownLoaded(""), false);
   assert.deepEqual(listedAddresses("   203.0.113.10\n   2001:db8::7\n"), ["203.0.113.10", "2001:db8::7"]);
