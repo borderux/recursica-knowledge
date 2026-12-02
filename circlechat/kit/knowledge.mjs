@@ -37,7 +37,7 @@
 // Exit 2 for a site.json with problems.
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { FILTER_PORTS, RC_DEFAULTS, RC_GATEWAY_LISTENER_PORT, tokenPort } from "./render.mjs";
+import { FILTER_PORTS, RC_DEFAULTS, rcInstance, tokenPort } from "./render.mjs";
 
 export const KNOWLEDGE_EXPORTS = "/opt/recursica-knowledge";
 export const KNOWLEDGE_STATE = "/var/lib/recursica-knowledge";
@@ -87,7 +87,7 @@ function usedPorts(site) {
   ];
   if (site.recursicachat) {
     const api = Number(new URL(site.recursicachat.url ?? RC_DEFAULTS.url).port || 80);
-    used.push(["the RecursicaChat 2.0 server's port", api], ["the RecursicaChat 2.0 server's gateway listener", RC_GATEWAY_LISTENER_PORT]);
+    used.push(["the RecursicaChat 2.0 server's port", api], ["the RecursicaChat 2.0 server's gateway listener", rcInstance(site.recursicachat).gatewayListenerPort]);
   }
   for (const n of site.nodes ?? []) {
     if (!n?.control) continue;

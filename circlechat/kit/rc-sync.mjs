@@ -36,7 +36,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { RC_DEFAULTS, rcAgents, rcHandle, rcProvider, recursicachatErrors, svcHandle, svcKeyFile } from "./render.mjs";
+import { rcInstance, rcAgents, rcHandle, rcProvider, recursicachatErrors, svcHandle, svcKeyFile } from "./render.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // The server's CLI refuses longer instructions (MAX_INSTRUCTIONS in the server's managed.ts).
@@ -55,7 +55,7 @@ export function wrapperSettings(site) {
   const rc = site.recursicachat;
   if (rc === undefined) return ["", "", "", "", "", ""];
   const port = site.site?.gateway_local_port;
-  return [rc.app ?? RC_DEFAULTS.app, rc.data ?? RC_DEFAULTS.data, rc.vault_key_file ?? "", rc.node ?? "", port ? `http://127.0.0.1:${port}/v1` : "", rc.account !== undefined ? "account" : ""].map(String);
+  return [rc.app ?? rcInstance(rc).app, rc.data ?? rcInstance(rc).data, rc.vault_key_file ?? "", rc.node ?? "", port ? `http://127.0.0.1:${port}/v1` : "", rc.account !== undefined ? "account" : ""].map(String);
 }
 
 // Each member session circlechat/rc-session.sh keeps fresh: the email, the account and the file.

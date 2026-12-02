@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, values, fill, programs, TEMPLATES } from "./render.mjs";
+import { render, values, fill, programs, TEMPLATES, BACKUP_TEMPLATES } from "./render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = {
@@ -134,7 +134,7 @@ test("run.sh starts the server with the work roles off when it can't read the fi
 
 test("install.sh installs work-roles.json only for the server's account, and removes it when site.json has no block", () => {
   const install = readFileSync(join(here, "install.sh"), "utf8");
-  assert.match(install, /install -m 440 -o root -g _recursicachat "\$OUT\/work-roles\.json" "\$ETC\/work-roles\.json"/);
+  assert.match(install, /install -m 440 -o root -g "\$RC_ACCOUNT" "\$OUT\/work-roles\.json" "\$ETC\/work-roles\.json"/);
   assert.doesNotMatch(install, /install -m 644 [^\n]*work-roles\.json/, "only the server's account reads the work roles");
   assert.match(install, /^elif \[ -e "\$OUT\/work-roles\.json" \]; then$/m);
   assert.match(install, /^  rm -f "\$ETC\/work-roles\.json"$/m);
@@ -374,4 +374,43 @@ test("the backups and restore tests log each post's result, log a success line, 
   for (const file of ["restore-test.sh", "stack-restore-test.sh"]) assert.match(readFileSync(join(here, file), "utf8"), /^fail\(\) \{ say "[^\n]*"; status failed "\$1"; exit 1; \}$/m, file);
   const rustdesk = readFileSync(join(here, "..", "rustdesk", "backup-rustdesk.sh"), "utf8");
   assert.doesNotMatch(rustdesk, /post\.mjs[^\n]*>\/dev\/null/);
+});
+
+const NAMED = { recursicachat: { ...SITE.recursicachat, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 } };
+
+test("instance.env holds today's names when no instance is set", () => {
+  assert.equal(render(SITE, DIRS)["instance.env"], "RC_BASE=/opt/recursicachat\nRC_ETC=/etc/recursicachat\nRC_LOG=/var/log/recursicachat\nRC_ACCOUNT=_recursicachat\nRC_LABEL=io.recursica.recursicachat\nRC_PROFILE=recursicachat\nRC_SUFFIX=\n");
+});
+
+test("a named server: its own names in every file, its own port, and no backup jobs", () => {
+  const files = render(NAMED, DIRS);
+  assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=recursicachat-acme\nRC_SUFFIX=-acme\n");
+  assert.deepEqual(Object.keys(files).sort(), ["build-pdftext.sh", "colima-service.sh", "instance.env", "io.recursica.recursicachat-acme-colima.plist", "io.recursica.recursicachat-acme.plist", "lima-override.yaml", "rc-clear.mjs", "rc-clear.sh", "rc-deploy.sh", "run.sh", "task-settings.json"]);
+  for (const t of BACKUP_TEMPLATES) assert.ok(TEMPLATES.includes(t), t);
+  for (const [name, text] of Object.entries(files)) {
+    assert.doesNotMatch(text, /@[A-Z_]+@/, name);
+    if (name === "colima-service.sh" || name === "rc-clear.mjs") continue;
+    // No name of the first server is left: each one carries the instance.
+    assert.doesNotMatch(text, /\/opt\/recursicachat(?!-acme)\b|\/etc\/recursicachat(?!-acme)\b|\/var\/log\/recursicachat(?!-acme)\b|\b_recursicachat(?!_acme)\b|io\.recursica\.recursicachat(?!-acme)\b|127\.0\.0\.1:3100\b/, name);
+  }
+  assert.match(files["run.sh"], /^export CIRCLECHAT_DATA="\$DATA" CIRCLECHAT_HOST=127\.0\.0\.1 CIRCLECHAT_PORT=3200$/m);
+  assert.match(files["run.sh"], /^SOCK="\$HOME_DIR\/\.colima\/recursicachat-acme\/docker\.sock"$/m);
+  assert.match(files["io.recursica.recursicachat-acme.plist"], /<key>Label<\/key><string>io\.recursica\.recursicachat-acme<\/string>/);
+  assert.match(files["io.recursica.recursicachat-acme-colima.plist"], /<key>UserName<\/key><string>_recursicachat_acme<\/string>/);
+  assert.match(files["rc-deploy.sh"], /^BASE=\/opt\/recursicachat-acme$/m);
+});
+
+test("a named server's settings are checked before any name is made", () => {
+  const bad = { recursicachat: { ...NAMED.recursicachat, backups: true } };
+  assert.match(values(bad, DIRS).errs.join("\n"), /runs no backups yet/);
+  assert.throws(() => render(bad, DIRS), /runs no backups yet/);
+  assert.throws(() => render({ recursicachat: { ...NAMED.recursicachat, instance: "Acme;x" } }, DIRS), /recursicachat\.instance must be/);
+});
+
+test("with no instance the files render as they did: the first server's names and port", () => {
+  const files = render(SITE, DIRS);
+  assert.ok(files["io.recursica.recursicachat.plist"] && files["io.recursica.recursicachat-colima.plist"] && files["io.recursica.recursicachat-backup.plist"]);
+  assert.match(files["run.sh"], /^APP=\/opt\/recursicachat\/app$/m);
+  assert.match(files["run.sh"], /CIRCLECHAT_PORT=3100$/m);
+  assert.match(files["rc-clear.sh"], /\/usr\/local\/bin\/rc-clear\b|sudo rc-clear\b/);
 });

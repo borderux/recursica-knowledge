@@ -18,11 +18,11 @@ const line = (name) => {
   return m[0];
 };
 
-test("each file in /etc/recursicachat is checked and installed as root:_recursicachat 440", () => {
+test("each file in /etc/recursicachat is checked and installed as root and the server's account, 440", () => {
   for (const f of ["gateway.key", "task-settings.json", "work-roles.json"]) {
     const esc = f.replace(".", "\\.");
-    assert.match(install, new RegExp(`if current "\\$OUT/${esc}" "\\$ETC/${esc}" root:_recursicachat:440; then`), f);
-    assert.match(install, new RegExp(`install -m 440 -o root -g _recursicachat "\\$OUT/${esc}" "\\$ETC/${esc}"`), f);
+    assert.match(install, new RegExp(`if current "\\$OUT/${esc}" "\\$ETC/${esc}" root:"\\$RC_ACCOUNT":440; then`), f);
+    assert.match(install, new RegExp(`install -m 440 -o root -g "\\$RC_ACCOUNT" "\\$OUT/${esc}" "\\$ETC/${esc}"`), f);
   }
   assert.match(install, /task-settings\.json, the task settings the server offers +root:_recursicachat 440$/m, "the header comment matches");
   assert.match(install, /work-roles\.json, the work roles from site\.json's +root:_recursicachat 440$/m, "the header comment matches");
@@ -54,6 +54,44 @@ test("current(): the text, owner, group and mode must all match", { skip: proces
 
     writeFileSync(fresh, '{"settings":[{"id":"example"}]}\n');
     if (process.getuid() !== 0) assert.equal(check("root:wheel:440"), false, "another owner");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the server's names come from instance.env, read as checked text and never run", () => {
+  assert.match(install, /^while IFS= read -r l; do$/m);
+  assert.match(install, /\(RC_BASE\|RC_ETC\|RC_LOG\|RC_ACCOUNT\|RC_LABEL\|RC_PROFILE\|RC_SUFFIX\)=\(\[A-Za-z0-9\._\/-\]\*\)\$ \]\] \|\| fail/);
+  assert.match(install, /^done < "\$OUT\/instance\.env"$/m);
+  assert.doesNotMatch(install, /^\s*(\.|source) [^\n]*instance\.env/m, "never sourced");
+  assert.match(install, /^BIN="\$RC_BASE\/bin"$/m);
+  assert.match(install, /^ETC="\$RC_ETC"$/m);
+  assert.match(install, /^RC_HOME="\$RC_BASE\/home"$/m);
+  assert.match(install, /^mkdir -p "\$RC_LOG" && chown root:wheel "\$RC_LOG" && chmod 700 "\$RC_LOG"$/m);
+  assert.match(install, /\/usr\/local\/bin\/\$c\$RC_SUFFIX/, "rc-deploy and rc-clear carry the instance in their names");
+  assert.match(install, /^  \[ -f "\$OUT\/\$f" \] \|\| continue$/m, "a server with no backups installs no backup scripts");
+  // Past the line that sets them, no fixed name of the first server is left.
+  const after = install.slice(install.indexOf('BIN="$RC_BASE/bin"'));
+  assert.doesNotMatch(after, /\/opt\/recursicachat\b|\/etc\/recursicachat\b|\/var\/log\/recursicachat\b|[^_]_recursicachat\b|system\/io\.recursica/);
+});
+
+test("instance.env's reader takes the names and refuses any other line", () => {
+  const m = install.match(/^RC_BASE="" [^\n]*\nwhile IFS= read -r l; do\n[\s\S]*?\ndone < "\$OUT\/instance\.env"$/m);
+  assert.ok(m, "the reader");
+  const dir = mkdtempSync(join(tmpdir(), "install-env-"));
+  try {
+    const run = (text) => {
+      writeFileSync(join(dir, "instance.env"), text);
+      return spawnSync("bash", ["-c", `set -euo pipefail\nfail() { echo "FAIL $1"; exit 1; }\nOUT="$1"\n${m[0]}\necho "$RC_BASE|$RC_ACCOUNT|$RC_SUFFIX"`, "check", dir], { encoding: "utf8" });
+    };
+    const ok = run("RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=recursicachat-acme\nRC_SUFFIX=-acme\n");
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.equal(ok.stdout.trim(), "/opt/recursicachat-acme|_recursicachat_acme|-acme");
+    for (const bad of ["RC_BASE=/opt/x; touch /tmp/owned\n", "PATH=/tmp\n", "RC_BASE=$(id)\n", "RC_ACCOUNT=a b\n"]) {
+      const r = run(bad);
+      assert.notEqual(r.status, 0, bad);
+      assert.match(r.stdout, /^FAIL instance\.env has a line it shouldn't/, bad);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

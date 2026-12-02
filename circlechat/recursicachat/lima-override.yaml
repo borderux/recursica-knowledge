@@ -1,7 +1,7 @@
 # The RecursicaChat 2.0 server's Colima VM: the ports Lima forwards from the VM to the Mac.
 #
 # recursicachat/install.sh installs this file, as the server's account, at
-# /opt/recursicachat/home/.colima/_lima/_config/override.yaml. Lima reads the file at each start of
+# @RC_BASE@/home/.colima/_lima/_config/override.yaml. Lima reads the file at each start of
 # the VM and puts these rules before the rules Colima writes. Lima uses the first rule that matches,
 # so these rules win.
 #

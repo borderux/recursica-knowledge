@@ -1,11 +1,11 @@
 #!/bin/bash
 # rc-clear: empties the RecursicaChat 2.0 server's work, for a fresh start while agents are built.
-# install.sh installs it as /opt/recursicachat/bin/rc-clear.sh, root:wheel 755, linked as
-# /usr/local/bin/rc-clear, with rc-clear.mjs beside it for the database work. Run it as root:
+# install.sh installs it as @RC_BASE@/bin/rc-clear.sh, root:wheel 755, linked as
+# /usr/local/bin/rc-clear@RC_SUFFIX@, with rc-clear.mjs beside it for the database work. Run it as root:
 #
-#   sudo rc-clear
+#   sudo rc-clear@RC_SUFFIX@
 #
-# It prints one summary line; every step's output goes to /var/log/recursicachat/rc-clear.log.
+# It prints one summary line; every step's output goes to @RC_LOG@/rc-clear.log.
 #
 # The work is every chat with its members and read marks, messages, tasks and plans, files and the
 # text read from them, deliveries, service requests, approvals, engine sessions, chat memories and
@@ -39,14 +39,14 @@
 set -uo pipefail
 umask 077
 
-BASE=/opt/recursicachat
-ACCOUNT=_recursicachat
-NODE=/opt/recursicachat/node/v24.22.3/bin/node
-LABEL=io.recursica.recursicachat
+BASE=@RC_BASE@
+ACCOUNT=@RC_ACCOUNT@
+NODE=@RC_BASE@/node/v24.22.3/bin/node
+LABEL=@RC_LABEL@
 DAEMONS=/Library/LaunchDaemons
 COPIES=/var/root
-LOG=/var/log/recursicachat/rc-clear.log
-URL=http://127.0.0.1:3100
+LOG=@RC_LOG@/rc-clear.log
+URL=http://127.0.0.1:@RC_PORT@
 # One "<name>:<launchd job>:<account>:<state folder>" for each program, with a space between two.
 PROGRAMS="@PROGRAMS@"
 KEEP_DAYS=7
@@ -55,12 +55,12 @@ HEALTH_WAIT=180
 # The server's own Docker, where each agent's engine runs, and Hermes's own image, for the short
 # containers that read and empty a Hermes home. Root uses the socket, as build-pdftext.sh does.
 DOCKER=/opt/homebrew/bin/docker
-DOCKER_ENV=(HOME=/opt/recursicachat/home DOCKER_HOST=unix:///opt/recursicachat/home/.colima/recursicachat/docker.sock)
+DOCKER_ENV=(HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock)
 HERMES_IMAGE=circlechat/engine-hermes:latest
 if [ -n "${RC_CLEAR_TEST:-}" ]; then
   # The kit's tests, as any account, with stand-ins for launchctl and curl: never the real server's
   # job, port or folders, even if a stand-in is missing. sudo hands a command none of the caller's
-  # settings, so sudo rc-clear never takes this branch.
+  # settings, so sudo rc-clear@RC_SUFFIX@ never takes this branch.
   BASE="$RC_CLEAR_BASE" NODE="$RC_CLEAR_NODE" TOOL="$RC_CLEAR_TOOL" LABEL=test.rc-clear URL=http://127.0.0.1:9
   DAEMONS="$RC_CLEAR_BASE/daemons" COPIES="$RC_CLEAR_BASE/copies" LOG="$RC_CLEAR_BASE/rc-clear.log"
   PROGRAMS="${RC_CLEAR_PROGRAMS:-}" STOP_WAIT="${RC_CLEAR_STOP_WAIT:-3}" HEALTH_WAIT="${RC_CLEAR_HEALTH_WAIT:-4}"

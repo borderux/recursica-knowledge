@@ -2057,6 +2057,40 @@ running, with its state. Run `install.sh` again after a change to either setting
 
 Then start the server and the programs.
 
+### A second RecursicaChat 2.0 server on the same Mac
+
+One Mac can run a second server beside the first, for a stack whose data must stay apart from it. The second server shares no folder, account, key, port, job, Colima VM or command with the first. Name it in its stack's site.json:
+
+```json
+"recursicachat": {
+  "instance": "acme",
+  "backups": false,
+  "url": "http://127.0.0.1:3200",
+  "gateway_listener_port": 3201
+}
+```
+
+- `instance` is 2 to 16 lowercase letters and digits, starting with a letter. `colima` and `backup` are refused, because the first server's jobs already use those labels.
+- `backups` must be `false`. The backup jobs would write to the first server's repository, so a named server has none.
+- `url` and `gateway_listener_port` are the server's own ports, on 127.0.0.1. Neither may be 3100 or 3101, the first server's ports, and the two must differ.
+- `app` and `data` may be left out. If set, they must be the named server's folders.
+
+Every name then carries the instance. For `acme`, those names are:
+
+| What                        | The first server                        | The `acme` server                                 |
+| --------------------------- | --------------------------------------- | ------------------------------------------------- |
+| Folder                      | `/opt/recursicachat`                    | `/opt/recursicachat-acme`                         |
+| Keys                        | `/etc/recursicachat`                    | `/etc/recursicachat-acme`                         |
+| Logs of rc-deploy, rc-clear | `/var/log/recursicachat`                | `/var/log/recursicachat-acme`                     |
+| Account                     | `_recursicachat`                        | `_recursicachat_acme`                             |
+| launchd jobs                | `io.recursica.recursicachat`, `-colima` | `io.recursica.recursicachat-acme`, `-acme-colima` |
+| Colima profile              | `recursicachat`                         | `recursicachat-acme`                              |
+| Commands                    | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`       |
+
+`recursicachat/render.mjs` writes the names to `instance.env`. `install.sh` reads that file line by line, takes only the names it expects, and refuses any other line, so nothing in the file runs. Without `instance`, every file renders exactly as before.
+
+The install makes neither the account nor the folder. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. `install.sh` renders with the first server's Node, which only root can change.
+
 ### The stack's own files: site.json and the workspace
 
 **`stack-backup.sh` backs up the stack's `site.json` and the agents' shared workspace each night.**

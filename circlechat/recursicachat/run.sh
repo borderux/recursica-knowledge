@@ -1,44 +1,44 @@
 #!/bin/bash
 # Starts the RecursicaChat 2.0 server. install.sh renders it from site.json and installs it as
-# /opt/recursicachat/bin/run.sh, root:wheel 755.
-# launchd runs it as _recursicachat (io.recursica.recursicachat). It checks its setup, then replaces
+# @RC_BASE@/bin/run.sh, root:wheel 755.
+# launchd runs it as @RC_ACCOUNT@ (@RC_LABEL@). It checks its setup, then replaces
 # itself with the server, which gets a clean environment: only the variables listed below.
 set -euo pipefail
 umask 077
 
-APP=/opt/recursicachat/app
-NODE=/opt/recursicachat/node/v24.22.3/bin/node
-DATA=/opt/recursicachat/data
-KEY_FILE=/etc/recursicachat/master.key
+APP=@RC_BASE@/app
+NODE=@RC_BASE@/node/v24.22.3/bin/node
+DATA=@RC_BASE@/data
+KEY_FILE=@RC_ETC@/master.key
 # Sign in with Google (site.json recursicachat.google_client_id and google_domain). The client ID
 # isn't secret; the secret stays in its file, which the server reads at each sign-in.
 GOOGLE_CLIENT_ID=@GOOGLE_CLIENT_ID@
-GOOGLE_SECRET_FILE=/etc/recursicachat/google-client-secret
+GOOGLE_SECRET_FILE=@RC_ETC@/google-client-secret
 GOOGLE_DOMAIN=@GOOGLE_DOMAIN@
 PUBLIC_URL=@PUBLIC_URL@
 # Direct messages to agents, on or off (site.json recursicachat.agent_direct_messages). Off, people
 # talk to an agent in a channel with it, and the server refuses a new direct message.
 AGENT_DMS=@AGENT_DMS@
-IMAGE_ID_FILE=/opt/recursicachat/hermes.image-id
+IMAGE_ID_FILE=@RC_BASE@/hermes.image-id
 HERMES_IMAGE=circlechat/engine-hermes:latest
 # The PDF text reader for people's uploads (build-pdftext.sh), checked like the Hermes image
-PDF_ID_FILE=/opt/recursicachat/pdftext.image-id
+PDF_ID_FILE=@RC_BASE@/pdftext.image-id
 PDF_IMAGE=circlechat/pdftext:latest
 # Task settings (install.sh): the settings the server offers on each task, and the server's gateway
 # listener, which the model gateway asks for each task's settings and tells about each move to the
 # cloud. The listener is on 127.0.0.1 only, at GATEWAY_PORT, and takes only the key in its file.
 # With no key file, the server runs with neither.
-TASK_SETTINGS_FILE=/etc/recursicachat/task-settings.json
-GATEWAY_KEY_FILE=/etc/recursicachat/gateway.key
+TASK_SETTINGS_FILE=@RC_ETC@/task-settings.json
+GATEWAY_KEY_FILE=@RC_ETC@/gateway.key
 GATEWAY_PORT=@GATEWAY_PORT@
 # Work roles, on or off (site.json recursicachat.work_roles): the roles an admin gives people on the
 # People page, and the roles each new account gets, from the file install.sh writes. Off, the server
 # shows no roles.
 WORK_ROLES=@WORK_ROLES@
-WORK_ROLES_FILE=/etc/recursicachat/work-roles.json
-HOME_DIR=/opt/recursicachat/home
+WORK_ROLES_FILE=@RC_ETC@/work-roles.json
+HOME_DIR=@RC_BASE@/home
 # The server's own Colima VM's Docker socket, never the default VM's.
-SOCK="$HOME_DIR/.colima/recursicachat/docker.sock"
+SOCK="$HOME_DIR/.colima/@RC_PROFILE@/docker.sock"
 PATH_SAFE=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
 
 fail() { echo "run.sh: $1" >&2; exit 1; }
@@ -48,13 +48,13 @@ fail() { echo "run.sh: $1" >&2; exit 1; }
 export HOME="$HOME_DIR"
 cd /
 
-[ "$(id -un)" = _recursicachat ] || fail "must run as _recursicachat, not $(id -un)"
+[ "$(id -un)" = @RC_ACCOUNT@ ] || fail "must run as @RC_ACCOUNT@, not $(id -un)"
 [ -x "$NODE" ] || fail "no Node at $NODE"
 [ "$("$NODE" -v)" = v24.22.3 ] || fail "Node at $NODE is not v24.22.3"
 [ -f "$APP/REVISION" ] || fail "no app at $APP"
-[ -d "$DATA" ] && [ -O "$DATA" ] || fail "$DATA is missing or not owned by _recursicachat"
+[ -d "$DATA" ] && [ -O "$DATA" ] || fail "$DATA is missing or not owned by @RC_ACCOUNT@"
 [ "$(stat -f %Lp "$DATA")" = 700 ] || fail "$DATA must be mode 700"
-# The key lives only in /etc/recursicachat. A master.key in the data folder means something wrote one.
+# The key lives only in @RC_ETC@. A master.key in the data folder means something wrote one.
 [ ! -e "$DATA/master.key" ] || fail "$DATA/master.key exists; the key must not be next to the database"
 [ -r "$KEY_FILE" ] || fail "can't read $KEY_FILE"
 [ "$(stat -f %Lp "$KEY_FILE")" = 400 ] || fail "$KEY_FILE must be mode 400"
@@ -62,12 +62,12 @@ cd /
 [[ "$WORK_ROLES" =~ ^(on|off)$ ]] || fail "WORK_ROLES must be on or off"
 [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || fail "GOOGLE_CLIENT_ID isn't a Google client ID"
 [ -f "$GOOGLE_SECRET_FILE" ] && [ ! -L "$GOOGLE_SECRET_FILE" ] && [ -r "$GOOGLE_SECRET_FILE" ] || fail "can't read $GOOGLE_SECRET_FILE"
-[ "$(stat -f %Su:%Sg:%Lp "$GOOGLE_SECRET_FILE")" = root:_recursicachat:440 ] || fail "$GOOGLE_SECRET_FILE must be root:_recursicachat, mode 440"
+[ "$(stat -f %Su:%Sg:%Lp "$GOOGLE_SECRET_FILE")" = root:@RC_ACCOUNT@:440 ] || fail "$GOOGLE_SECRET_FILE must be root:@RC_ACCOUNT@, mode 440"
 
 task_settings=""
 if [ -e "$GATEWAY_KEY_FILE" ]; then
   [ -f "$GATEWAY_KEY_FILE" ] && [ ! -L "$GATEWAY_KEY_FILE" ] && [ -r "$GATEWAY_KEY_FILE" ] || fail "can't read $GATEWAY_KEY_FILE"
-  [ "$(stat -f %Su:%Sg:%Lp "$GATEWAY_KEY_FILE")" = root:_recursicachat:440 ] || fail "$GATEWAY_KEY_FILE must be root:_recursicachat, mode 440"
+  [ "$(stat -f %Su:%Sg:%Lp "$GATEWAY_KEY_FILE")" = root:@RC_ACCOUNT@:440 ] || fail "$GATEWAY_KEY_FILE must be root:@RC_ACCOUNT@, mode 440"
   [ -f "$TASK_SETTINGS_FILE" ] && [ ! -L "$TASK_SETTINGS_FILE" ] && [ -r "$TASK_SETTINGS_FILE" ] || fail "can't read $TASK_SETTINGS_FILE; run the kit's recursicachat/install.sh"
   [[ "$GATEWAY_PORT" =~ ^[0-9]{4,5}$ ]] || fail "GATEWAY_PORT isn't a port"
   task_settings=1
@@ -98,18 +98,18 @@ pdf_id=""
 if [ -e "$PDF_ID_FILE" ]; then
   pdf_id="$(cat "$PDF_ID_FILE")"
   pdf_have="$(DOCKER_HOST="unix://$SOCK" PATH="$PATH_SAFE" docker image ls --no-trunc --format '{{.ID}}' "$PDF_IMAGE")"
-  [[ "$pdf_id" =~ ^sha256:[0-9a-f]{64}$ ]] && [ "$pdf_have" = "$pdf_id" ] || fail "$PDF_IMAGE is not the recorded image (have: ${pdf_have:-none}); run sudo /opt/recursicachat/bin/build-pdftext.sh"
+  [[ "$pdf_id" =~ ^sha256:[0-9a-f]{64}$ ]] && [ "$pdf_have" = "$pdf_id" ] || fail "$PDF_IMAGE is not the recorded image (have: ${pdf_have:-none}); run sudo @RC_BASE@/bin/build-pdftext.sh"
 fi
 
 key="$(cat "$KEY_FILE")"
 [ -n "$key" ] || fail "$KEY_FILE is empty"
 
 # First start only: a seed file in the data folder creates the owner before the server listens, so
-# nothing that reaches 127.0.0.1:3100 first can claim the workspace. The server deletes the file.
+# nothing that reaches 127.0.0.1:@RC_PORT@ first can claim the workspace. The server deletes the file.
 SEED="$DATA/seed.json"
 use_seed=""
 if [ -e "$SEED" ]; then
-  [ -f "$SEED" ] && [ ! -L "$SEED" ] && [ -O "$SEED" ] || fail "$SEED must be a plain file owned by _recursicachat"
+  [ -f "$SEED" ] && [ ! -L "$SEED" ] && [ -O "$SEED" ] || fail "$SEED must be a plain file owned by @RC_ACCOUNT@"
   use_seed=1
 fi
 
@@ -119,7 +119,7 @@ cd "$APP"
 # must never be one, even for the moment an env -i would take to start the server.
 for v in $(compgen -e); do unset "$v" 2>/dev/null || true; done
 export HOME="$HOME_DIR" PATH="$PATH_SAFE" DOCKER_HOST="unix://$SOCK"
-export CIRCLECHAT_DATA="$DATA" CIRCLECHAT_HOST=127.0.0.1 CIRCLECHAT_PORT=3100
+export CIRCLECHAT_DATA="$DATA" CIRCLECHAT_HOST=127.0.0.1 CIRCLECHAT_PORT=@RC_PORT@
 export CIRCLECHAT_AGENT_EGRESS=none CIRCLECHAT_WARM_ON_BOOT=0
 # docker only: no agent runs as a process on the server (CIRCLECHAT_SANDBOXES).
 export CIRCLECHAT_SANDBOXES=docker

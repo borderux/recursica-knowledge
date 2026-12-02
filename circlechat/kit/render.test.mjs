@@ -1106,3 +1106,35 @@ test("each cluster agent watches the other computers at their Tailscale addresse
   assert.equal(agentPeers(s, "machine-2")["machine-1"], undefined, "no address the other computers reach");
   assert.ok(warnings(s).includes("node machine-1: no other computer's cluster agent can reach machine-1, so nothing watches machine-1. Set tailnet_address for machine-1 to the computer's Tailscale address"));
 });
+
+test("recursicachat.instance: no name keeps today's names; a name puts itself in every name", async () => {
+  const { rcInstance, rcPort, recursicachatErrors, RC_DEFAULTS } = await import("./render.mjs");
+  const first = rcInstance({});
+  assert.deepEqual(
+    { base: first.base, etc: first.etc, log: first.log, account: first.account, label: first.label, profile: first.profile, suffix: first.suffix, app: first.app, data: first.data, backups: first.backups, gatewayListenerPort: first.gatewayListenerPort },
+    { base: "/opt/recursicachat", etc: "/etc/recursicachat", log: "/var/log/recursicachat", account: "_recursicachat", label: "io.recursica.recursicachat", profile: "recursicachat", suffix: "", app: RC_DEFAULTS.app, data: RC_DEFAULTS.data, backups: true, gatewayListenerPort: 3101 },
+  );
+  assert.equal(rcPort({}), 3100);
+  const named = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  const i = rcInstance(named);
+  assert.deepEqual(
+    { base: i.base, etc: i.etc, log: i.log, account: i.account, label: i.label, profile: i.profile, suffix: i.suffix, app: i.app, data: i.data, backups: i.backups, gatewayListenerPort: i.gatewayListenerPort },
+    { base: "/opt/recursicachat-acme", etc: "/etc/recursicachat-acme", log: "/var/log/recursicachat-acme", account: "_recursicachat_acme", label: "io.recursica.recursicachat-acme", profile: "recursicachat-acme", suffix: "-acme", app: "/opt/recursicachat-acme/app", data: "/opt/recursicachat-acme/data", backups: false, gatewayListenerPort: 3201 },
+  );
+  assert.equal(rcPort(named), 3200);
+  const errs = (rc) => recursicachatErrors({ recursicachat: rc }).filter((e) => /instance|backups|gateway_listener_port|\.app |\.data /.test(e));
+  assert.deepEqual(errs(named), []);
+  assert.deepEqual(errs({}), [], "no name, no new settings: nothing changes");
+  for (const bad of ["A", "a", "1acme", "acme-b", "colima", "backup", "abcdefghijklmnopq", 7]) assert.match(errs({ ...named, instance: bad }).join("\n"), /recursicachat\.instance must be 2 to 16 lowercase letters/, String(bad));
+  assert.match(errs({ ...named, backups: undefined }).join("\n"), /runs no backups yet, so set recursicachat\.backups to false/);
+  assert.match(errs({ ...named, backups: "no" }).join("\n"), /recursicachat\.backups must be true or false/);
+  assert.match(errs({ ...named, url: undefined }).join("\n"), /needs its own recursicachat\.url/);
+  assert.match(errs({ ...named, url: "http://0.0.0.0:3200" }).join("\n"), /needs its own recursicachat\.url/);
+  assert.match(errs({ ...named, url: "http://127.0.0.1:3100" }).join("\n"), /port 3100 is the first server's port/);
+  assert.match(errs({ ...named, gateway_listener_port: undefined }).join("\n"), /needs its own recursicachat\.gateway_listener_port/);
+  assert.match(errs({ ...named, gateway_listener_port: 3101 }).join("\n"), /gateway_listener_port 3101 is the first server's port/);
+  assert.match(errs({ ...named, gateway_listener_port: 3200 }).join("\n"), /a port of its own, not the server's/);
+  assert.match(errs({ ...named, gateway_listener_port: 80 }).join("\n"), /a port from 1024 to 65535/);
+  assert.match(errs({ ...named, app: "/opt/recursicachat/app" }).join("\n"), /recursicachat\.app must be \/opt\/recursicachat-acme\/app for the server named acme/);
+  assert.deepEqual(errs({ ...named, app: "/opt/recursicachat-acme/app", data: "/opt/recursicachat-acme/data" }), []);
+});
