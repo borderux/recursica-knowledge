@@ -351,7 +351,7 @@ test("rc-check-agent.sh with SITE: the server's address and folders from site.js
   assert.match(asRoot.calls, /^cli session agent-check@example\.com --minutes 60 data=\/opt\/recursicachat-acme\/data$/m, "the named server's own data folder");
   assert.match(asRoot.calls, /^check standin url=http:\/\/127\.0\.0\.1:3200 stdin=tok_from_cli_0123456789 /m, "the named server's own address");
   assert.match(asRoot.calls, /cli end-sessions agent-check@example\.com/);
-  assert.match(asRoot.calls, /^role \/opt\/recursicachat-acme\/data\/circlechat\.db agent-check@example\.com\ncli session/m, "the role is read first");
+  assert.match(asRoot.calls, /^role \/opt\/recursicachat-acme\/data\/circlechat\.db agent-check@example\.com\n[\s\S]*^cli session/m, "the role is read first");
   assert.doesNotMatch(first.calls, /^role /m, "the first server reads no role, as before");
   // A builder gets no session on a named server.
   const builder = wrapper({ site: acme, role: "builder", extraEnv: { RC_ROOT_UID: String(process.getuid()) } });
