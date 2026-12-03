@@ -1,6 +1,6 @@
 # The kit's checks that need real tools or real computers: ShellCheck, the firewall and filter
-# tools, a whole install on a fresh machine, macOS's firewall and disk images, Linux disk images, and the Windows
-# scripts. The tests themselves run in checks.yml.
+# tools, a whole install on a fresh machine, Forgejo's settings in its pinned image, macOS's firewall and
+# disk images, Linux disk images, and the Windows scripts. The tests themselves run in checks.yml.
 name: Kit
 
 on:
@@ -54,6 +54,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: bash circlechat/ci/smoke-install.sh
+
+  forgejo:
+    name: Forgejo's sign-in settings, in the pinned image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      # The rendered app.ini in the pinned image: Google only, nothing visible without signing in, and a
+      # Forgejo with passwords turned back on fails the same check.
+      - run: bash circlechat/ci/forgejo-settings.sh
 
   macos:
     name: macOS firewall rules and encrypted disk images

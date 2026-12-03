@@ -2602,6 +2602,53 @@ How the gateway key works:
   which renders `gateway.json` and restarts the gateway, and `setup-host.sh` then runs
   `rc-service.sh`. Run `rc-service.sh` alone only when the running gateway already lists the handle.
 
+## Forgejo: a git server on the control Mac
+
+A stack whose repositories must stay on the cluster can have its own Forgejo, set up by `circlechat/forgejo/install.sh`. Forgejo runs from a pinned image (`forgejo/render.mjs`, `IMAGE`), in its own Colima VM, under its own hidden account. Its data stays in the account's home folder, mode 700.
+
+**Sign-in is Google only, for one Google Workspace domain.** The rendered `app.ini` turns off the password form and password sign-in (`ENABLE_INTERNAL_SIGNIN`), passwords over the API (`ENABLE_BASIC_AUTHENTICATION`) and OpenID. A new account comes only through Google. `install.sh` adds the Google sign-in source with the `hd` claim required to be the domain, so a Google account from any other domain is refused. Nothing is visible without signing in, and every repository is private.
+
+**Nothing leaves the computer but the sign-in itself.** Offline mode is on. Gravatar, mail, SSH, mirrors, migrations, federation, packages and the update check are off. Webhooks reach only the container's own loopback, and Actions take their actions from this server.
+
+Set it up in site.json:
+
+```json
+"forgejo": {
+  "instance": "acme",
+  "url": "https://git-acme.example.ts.net",
+  "port": 3300,
+  "google_client_id": "123456-abc.apps.googleusercontent.com",
+  "google_domain": "example.com",
+  "admins": ["person-a@example.com"],
+  "vm": { "cpu": 2, "memory": 4, "disk": 40 }
+}
+```
+
+- `instance` is optional. Every name carries it: `/opt/forgejo-acme`, `/etc/forgejo-acme`, the account `_forgejo_acme`, the VM `forgejo-acme`, and the job `io.recursica.forgejo-acme-colima`.
+- `port` is Forgejo's port on the Mac's 127.0.0.1. Point the Tailscale Service for `url` at it.
+- `admins` are made before their first sign-in, with a random 64-character password that is never shown and can't sign in. Each admin's Google account links to the admin by address on the first sign-in. Each address must be in `google_domain`.
+- `vm` is the VM's size: cores, then GiB of memory and of disk. Each is read only when the VM is first made.
+
+Then, as the owner:
+
+1. Make an OAuth client of type "Web application" in Google Cloud, with `<url>/user/oauth2/google/callback` as its redirect address.
+2. Put its secret in `<keys>/google-client-secret`, such as `/etc/forgejo-acme/google-client-secret`, owned by root, mode 400.
+3. Run `sudo SITE=<the stack's site.json> circlechat/forgejo/install.sh`.
+
+The script makes the account, the folders and Forgejo's own secrets. It makes the VM on the first run, then installs the VM's launchd job and starts Forgejo's container. Then it adds the Google sign-in source and the admins. It ends with `circlechat/forgejo/check.sh <port>`, which prints pass or fail. The check confirms that:
+
+- Forgejo answers on 127.0.0.1;
+- the explore pages and the API refuse a visitor;
+- the sign-in and sign-up pages have no password field, and the sign-in page offers Google;
+- the API refuses a password;
+- no other address of the Mac answers.
+
+Rerun the script after a change to the block or to the kit. A new image or a changed `app.ini` starts a new container. The data stays.
+
+**The pf rules.** Forgejo's port is held by Lima's process, which runs as Forgejo's account. So a loopback rules file can say `listen <port> <account>`. Forgejo itself needs Google's sign-in hosts, so its account can't have a `local <account>` rule yet.
+
+`ci/forgejo-settings.sh` runs the rendered `app.ini` in the pinned image on CI and runs the same check. It then turns password sign-in back on and opens the pages in a second Forgejo, which must fail the check.
+
 ## CircleChat 1.x is gone
 
 **The kit no longer runs CircleChat 1.x, the chat server the agents once ran on.** The agents run on RecursicaChat 2.0. The kit runs none of 1.x's parts:
