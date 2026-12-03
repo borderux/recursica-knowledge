@@ -1102,6 +1102,48 @@ Error text and the caller's own words, such as the model name a request asked fo
 
 The cluster's updater and the morning summary read only the cluster stack's own spend log. A sealed stack set up under its own account, with its own Docker VM (`site.docker_context`), shares neither the log nor the VM with the cluster stack.
 
+### A sealed stack's gateway
+
+**A sealed stack's model gateway runs under an account of its own, in a Colima VM of its own.** `setup-host.sh` starts no gateway for a sealed stack. It says so, and names the command. Every other stack is set up as before.
+
+A sealed stack sets `site.gateway_local_port`. The gateway's agents' port listens there, on the Mac's 127.0.0.1 only. The site check refuses a sealed stack without it, and a tenant longer than 16 characters, because each name below carries the tenant.
+
+The names, from `site.tenant` (`kit/render.mjs`, `sealedGateway`). A dash in the tenant becomes an underscore in the account.
+
+| What               | For the tenant `acme`                        |
+| ------------------ | -------------------------------------------- |
+| account            | `_gateway_acme`, hidden, no shell            |
+| folder             | `/opt/gateway-acme`, root's, 755             |
+| home               | `/opt/gateway-acme/home`, the account's, 700 |
+| state (`GW_STATE`) | `/opt/gateway-acme/home/state`               |
+| logs               | `/opt/gateway-acme/home/logs`                |
+| VM's launchd job   | `io.recursica.gateway-acme-colima`           |
+| Colima profile     | `gateway-acme`                               |
+| containers         | `cc-litellm-acme` and `cc-gateway-acme`      |
+
+Install or update it from root's kit checkout, from the owner's account:
+
+```bash
+sudo SITE=/path/to/site.json circlechat/gateway/install-sealed.sh
+```
+
+The script refuses a site.json that isn't sealed, before it changes anything. It then makes the account and the folders, writes the kit's own `litellm.yaml` and `gateway.json` and the router's code into the home folder, starts the VM and its launchd job, and starts LiteLLM and the router. At the end it runs `gateway/check.sh`, which checks that:
+
+- the router answers `/health` on `127.0.0.1:<port>`, and refuses a request with no gateway key;
+- the router answers on no other address of the Mac, Tailscale's included;
+- the owner can list neither the home folder, the logs nor the state folder, and can't read the spend log;
+- each line of the spend log holds only the count and timing fields.
+
+**What the owner's account can't see.** Every file of the gateway sits in the home folder, which only the gateway's account and root can open: the requests in flight, the keys, the settings and the spend log. The VM is the gateway account's, so the owner's Docker can't reach its containers. Nothing of the gateway is in the owner's home. The stack's folder keeps only what the kit renders from site.json, as for any stack.
+
+**The running gateway needs no network.** The router imports only Node's own modules, so `gateway/package.json` lists no package, and the container starts with `node router.mjs` alone. LiteLLM reads its model price list from its image. The first install pulls both images from their registries, so it needs the network once. The script records each image's digest in `/opt/gateway-<tenant>/images.lock`, and every later install uses the same digest. There is no port on Tailscale: a sealed stack runs no port jobs on other computers. LiteLLM reaches the Mac's Ollama at `host.docker.internal`, as every stack's gateway does.
+
+**The agents' gateway keys go in the gateway's own state folder.** `rc-sync.sh` and `rc-service.sh` write each agent's and each program's gateway key in the folder `GW_STATE` names. For a sealed stack, `setup-host.sh` passes the state folder from the table. A person who runs either script by hand passes it too:
+
+```bash
+sudo OWNER=$(id -un) GW_STATE=/opt/gateway-acme/home/state CC_DIR=... SITE=... circlechat/rc-service.sh
+```
+
 ### A health report's usage export
 
 **A program that writes a health note on the cluster gets each day's usage in its own folder.** The program's account can't read the spend log or the cluster agent's files, because the stack's folder and `/var/lib/agent-cluster` are closed to it. Set `"health_report": true` on the program's entry in `recursicachat.services`, with `account` and `state`:

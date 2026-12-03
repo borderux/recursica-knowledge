@@ -137,7 +137,10 @@ if [ -n "$SLACK_CHANNEL_ID" ]; then set_env SLACK_CHANNEL "$SLACK_CHANNEL_ID"; e
 MODEL_NET="gateway-models$SUFFIX"
 OLD_NET="${COMPOSE_PROJECT_NAME}_default"
 OLD_MODEL_NET="${COMPOSE_PROJECT_NAME}_models"
-if ! docker network inspect "$MODEL_NET" >/dev/null 2>&1 && docker network inspect "$OLD_MODEL_NET" >/dev/null 2>&1; then
+# A sealed stack's gateway has its own VM (gateway/install-sealed.sh), so no network here.
+if [ "${SEALED:-off}" = on ]; then
+  NET="$MODEL_NET"
+elif ! docker network inspect "$MODEL_NET" >/dev/null 2>&1 && docker network inspect "$OLD_MODEL_NET" >/dev/null 2>&1; then
   MODEL_NET="$OLD_MODEL_NET"
   NET="$OLD_NET"
   docker network inspect "$NET" >/dev/null 2>&1 || NET="$MODEL_NET"
@@ -156,8 +159,17 @@ JOBS_NET="jobs-egress$SUFFIX"
 # MODEL_KEY_DEFAULT, the default key's secret, and leaves .env.
 MODEL_KEYS="$CC_DIR/model-keys.env"
 GW_STATE="$CC_DIR/gateway-state"
+# A sealed stack (site.sealed): its gateway runs under an account of its own, in a Colima VM of its
+# own, with its keys, settings and logs in a folder of its own (gateway/install-sealed.sh). So this
+# setup starts no gateway for the stack, and keeps no gateway file in the stack's folder. The
+# RecursicaChat steps below write the agents' gateway keys in the gateway's own state folder.
+SEALED_ENVS=""
+if [ "${SEALED:-off}" = on ]; then
+  GW_STATE="$GATEWAY_STATE"
+  SEALED_ENVS=" GW_STATE=$GW_STATE"
+fi
 # With the secrets helper, the helper made the secrets file and the state folder as root.
-if [ "$HELPER" = false ]; then
+if [ "$HELPER" = false ] && [ "${SEALED:-off}" != on ]; then
   sudo test -f "$MODEL_KEYS" || sudo install -m 600 /dev/null "$MODEL_KEYS"
   sudo mkdir -p "$GW_STATE" && sudo chmod 700 "$GW_STATE"
   # LiteLLM's master key: only the router uses the key, so the key lives in the gateway's state
@@ -276,6 +288,10 @@ start_masking() {
 }
 
 start_gateway() {
+  if [ "${SEALED:-off}" = on ]; then
+    echo "Sealed stack: the gateway runs under its own account and is installed with: sudo SITE=$SITE $HERE/gateway/install-sealed.sh. This setup starts no gateway."
+    return 0
+  fi
   start_masking
   # The model gateway, in two containers.
   # LiteLLM (cc-litellm): one address for every cluster model, with fallbacks in route order, and
@@ -331,7 +347,8 @@ if [ "$SECRETS_ONLY" = true ]; then
   start_gateway
   [ "$UPGRADE_ONLY" = true ] && refresh_job_filter
   if [ "$UPGRADE_ONLY" = true ]; then what="Upgrade applied"; else what="Secrets applied"; fi
-  echo "$what${TENANT:+ (stack: $TENANT)}: gateway recreated."
+  if [ "${SEALED:-off}" = on ]; then echo "$what${TENANT:+ (stack: $TENANT)}: no gateway here (sealed stack)."
+  else echo "$what${TENANT:+ (stack: $TENANT)}: gateway recreated."; fi
   exit 0
 fi
 
@@ -366,7 +383,7 @@ start_gateway
 refresh_job_filter
 
 # Background jobs, the native way for this OS (systemd on Linux, launchd on macOS).
-ENVS="CC_DIR=$CC_DIR WS=$WS SITE=$SITE OWNER=$(id -un) OWNER_HOME=$HOME"
+ENVS="CC_DIR=$CC_DIR WS=$WS SITE=$SITE OWNER=$(id -un) OWNER_HOME=$HOME$SEALED_ENVS"
 # Root's jobs below run from root's own copy of the kit, /opt/recursica-kit/current, through
 # cluster/kit-run.sh, with a Node only root can change (kit/lib.sh root_node, kit_export_once). The
 # owner's account can change this checkout and Homebrew's files, so root runs neither. The copy is
@@ -414,12 +431,12 @@ fi
 # A server named by recursicachat.instance is synced as root only (kit/rc-server.sh).
 if [ -n "$(site_get recursicachat.instance)" ]; then
   if root_kit_ready; then
-    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-sync.sh ||
+    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-sync.sh ||
       echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
     install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-sync.sh" "$CC_DIR" root hourly
   else echo "$ROOT_KIT_HELD rc-sync$SUFFIX"; fi
 elif [ -n "$(site_get recursicachat)" ]; then
-  CC_DIR="$CC_DIR" SITE="$SITE" "$HERE/rc-sync.sh" || echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
+  CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" "$HERE/rc-sync.sh" || echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
   if root_kit_ready; then install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-sync.sh" "$CC_DIR" root hourly
   else echo "$ROOT_KIT_HELD rc-sync$SUFFIX"; fi
 else
@@ -440,7 +457,7 @@ fi
 # the server's CLI and write the program's file.
 if [ "$(site_get recursicachat.services)" != "" ] && [ "$(site_get recursicachat.services)" != "[]" ]; then
   if root_kit_ready; then
-    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-service.sh ||
+    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-service.sh ||
       echo "Setting up a RecursicaChat service failed (the lines above say why). Fix it, then run setup-host.sh again."
   else echo "$ROOT_KIT_HELD the RecursicaChat services (rc-service.sh)"; fi
 fi

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- A sealed stack's model gateway: its own Colima VM (profile @GW_PROFILE@), as @GW_ACCOUNT@. Runs the
+     kit's colima-service.sh (a root-owned copy in @GW_BASE@/bin), which stops the VM cleanly when
+     launchd stops this job. The gateway's two containers restart with the VM (docker run restart
+     unless-stopped). All Colima and Lima state, and every file of the gateway, are under @GW_HOME@. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>@GW_LABEL@-colima</string>
+  <key>UserName</key><string>@GW_ACCOUNT@</string>
+  <key>GroupName</key><string>@GW_ACCOUNT@</string>
+  <key>WorkingDirectory</key><string>@GW_HOME@</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/bash</string>
+    <string>@GW_BASE@/bin/colima-service.sh</string>
+    <string>@GW_PROFILE@</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>HOME</key><string>@GW_HOME@</string>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <!-- colima stop can take a minute, and launchd's default wait is 20 seconds -->
+  <key>ExitTimeOut</key><integer>150</integer>
+  <key>StandardOutPath</key><string>@GW_HOME@/logs/colima.log</string>
+  <key>StandardErrorPath</key><string>@GW_HOME@/logs/colima.log</string>
+</dict></plist>
