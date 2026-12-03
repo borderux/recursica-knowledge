@@ -346,7 +346,7 @@ test("the stack's files: their own repository, the server's restic password, and
   for (const t of [backup, restore]) for (const f of ["$KEY_FILE", "$PW_FILE"]) assert.ok(t.includes(`for secret in "${"$"}KEY_FILE" "${"$"}PW_FILE"`), f);
   // the restore test: every file back, the kit's site check and the app; Kev no longer lives in the workspace
   assert.match(restore, /restic restore --tag "\$TAG" latest --target "\$OUT"/);
-  assert.match(restore, /node "\$KIT\/kit\/render\.mjs" "\$R_SITE"/);
+  assert.match(restore, /^"\$NODE" "\$KIT\/kit\/render\.mjs" "\$R_SITE"/m);
   assert.doesNotMatch(restore, /\$R_WS\/kev/);
 });
 
@@ -374,9 +374,9 @@ test("the backups and restore tests log each post's result, log a success line, 
   const jobs = { "backup.sh": "recursicachat-backup", "stack-backup.sh": "stack-backup", "restore-test.sh": "recursicachat-restore-test", "stack-restore-test.sh": "stack-restore-test" };
   for (const [file, job] of Object.entries(jobs)) {
     const t = readFileSync(join(here, file), "utf8");
-    assert.match(t, /^  CC_DIR="\$CC_DIR" node "\$KIT\/kit\/slack\.mjs" "\$1" \|\| true$/m, file);
+    assert.match(t, /^  CC_DIR="\$CC_DIR" "\$NODE" "\$KIT\/kit\/slack\.mjs" "\$1" \|\| true$/m, file);
     assert.doesNotMatch(t, /slack\.mjs[^\n]*\/dev\/null/, file);
-    assert.ok(t.includes(`status() { node "$KIT/kit/job-status.mjs" ${job} "$1" "$2" || true; }`), file);
+    assert.ok(t.includes(`status() { "$NODE" "$KIT/kit/job-status.mjs" ${job} "$1" "$2" || true; }`), file);
     assert.match(t, /^trap '\[ "\$BASH_SUBSHELL" -gt 0 \] \|\| \{ say "[^\n]*"; status failed "at step: \$STEP"; \}' ERR$/m, `${file}: a failure is recorded`);
     assert.match(t, /^status ok "/m, `${file}: a success is recorded`);
   }
@@ -429,4 +429,25 @@ test("with no instance the files render as they did: the first server's names an
   assert.match(files["run.sh"], /^APP=\/opt\/recursicachat\/app$/m);
   assert.match(files["run.sh"], /CIRCLECHAT_PORT=3100$/m);
   assert.match(files["rc-clear.sh"], /\/usr\/local\/bin\/rc-clear\b|sudo rc-clear\b/);
+});
+
+// The backups and restore tests run as root, so they run nothing the owner's account can change: the
+// kit from root's own copy (install.sh renders KIT as /opt/recursica-kit/current/circlechat), Node from
+// the server's root-only folder, and the system's tools before Homebrew's, whose folder the owner owns.
+test("the backups and restore tests run the kit from root's copy, on the server's Node, with Homebrew last on PATH", () => {
+  for (const file of ["backup.sh", "stack-backup.sh", "restore-test.sh", "stack-restore-test.sh"]) {
+    const t = readFileSync(join(here, file), "utf8");
+    assert.match(t, /^NODE=\/opt\/recursicachat\/node\/v[0-9.]+\/bin\/node$/m, `${file}: NODE is the server's Node`);
+    assert.match(t, /^export PATH=\/usr\/bin:\/bin:\/usr\/sbin:\/sbin:\/opt\/homebrew\/bin$/m, `${file}: Homebrew comes last`);
+    assert.ok(t.indexOf("NODE=") < t.indexOf("say() {"), `${file}: NODE is set before say() uses it`);
+    // every Node call names $NODE or the full path; none finds `node` on PATH
+    const code = t.split("\n").filter((l) => !/^\s*(#|\/\/)/.test(l)).join("\n");
+    assert.doesNotMatch(code, /(^|[\s;&|(])node\s+("|-)/m, `${file}: no bare node`);
+  }
+  const install = readFileSync(join(here, "install.sh"), "utf8");
+  assert.match(install, /^KIT_COPY="\$KIT_RUN\/circlechat"$/m);
+  assert.match(install, /--kit "\$KIT_COPY"/);
+  assert.doesNotMatch(install, /--kit "\$KIT"/);
+  for (const f of ["kit/slack.mjs", "kit/job-status.mjs", "kit/env-file.sh", "kit/render.mjs"]) assert.ok(install.includes(f), `install.sh checks ${f} in root's copy`);
+  assert.match(install, /root_only_path "\$KIT_COPY\/\$f" \|\| fail/);
 });

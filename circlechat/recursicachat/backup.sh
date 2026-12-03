@@ -29,20 +29,23 @@ KEY_FILE=/etc/recursicachat/master.key
 PW_FILE=/etc/recursicachat/restic.password
 WORK=/var/tmp/recursicachat-backup
 TAG=recursicachat-trial  # the restic repository and tag the backups already have
-# The cluster's kit and stack, read only: the backup remote, its rclone config, and Slack.
+# The cluster's kit and stack, read only: the backup remote, its rclone config, and Slack. KIT is
+# root's own copy of the kit (/opt/recursica-kit/current), never the owner's checkout.
 OWNER_HOME=@OWNER_HOME@
 KIT=@KIT@
 CC_DIR=@CC_DIR@
-export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+# The system's own tools come first. Homebrew's folder belongs to the account that installed it,
+# so it comes last, only for restic and rclone. Node is always $NODE, which only root can change.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin
 HOST="$(hostname -s)"
 
 say() {
   echo "$(date -u +%FT%TZ) $1"
   # the post's result, Slack's error included, goes to this job's log
-  CC_DIR="$CC_DIR" node "$KIT/kit/slack.mjs" "$1" || true
+  CC_DIR="$CC_DIR" "$NODE" "$KIT/kit/slack.mjs" "$1" || true
 }
 # This run's result, for the morning summary (kit/job-status.mjs, cluster/daily-summary.mjs).
-status() { node "$KIT/kit/job-status.mjs" recursicachat-backup "$1" "$2" || true; }
+status() { "$NODE" "$KIT/kit/job-status.mjs" recursicachat-backup "$1" "$2" || true; }
 STEP="start"
 trap '[ "$BASH_SUBSHELL" -gt 0 ] || { say ":warning: Backup of the RecursicaChat server failed on $HOST, at step: $STEP."; status failed "at step: $STEP"; }' ERR
 trap 'rm -rf "$WORK"' EXIT
