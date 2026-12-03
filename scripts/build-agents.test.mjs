@@ -809,12 +809,12 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these six (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these eighteen (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's, four of her subagents' and porter-adapter's, with name and description only and no tool", () => {
+test("the harness prompts are Claire's, four of her subagents', porter-adapter's and Betty's twelve specialists', with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -833,6 +833,29 @@ test("the harness prompts are Claire's, four of her subagents' and porter-adapte
   );
   assert.ok(!fs.existsSync(path.join(dir, "scribe.md")), "Scribe has no harness pass");
   assert.ok(!fs.existsSync(path.join(dir, "porter.md")), "Porter has no harness pass: code dispatches the ports");
+});
+
+/**
+ * Betty's specialists are harness-only: each is built for the harness and for nothing else, so no
+ * session, plugin or per-client template gets a specialist by default. betty-frame is written in
+ * full. Each of the other eleven says the method is a scaffold, and every one ends its turn with open
+ * questions for the Designer rather than a guess.
+ */
+test("Betty's twelve specialists are built for the harness only, and only betty-frame is more than a scaffold", () => {
+  const subs = path.join(agentsDir, "betty", "subagents");
+  const names = fs.readdirSync(subs).filter((d) => fs.statSync(path.join(subs, d)).isDirectory()).sort();
+  assert.deepEqual(names, ["betty-accessibility", "betty-copy", "betty-data-display", "betty-dialogs", "betty-flows", "betty-forms", "betty-frame", "betty-mock-data", "betty-objects", "betty-responsive", "betty-screens", "betty-states"]);
+  const scaffold = "This method is a scaffold: its steps are filled in when its harness pass is built.";
+  for (const name of names) {
+    const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8");
+    for (const other of ["claude-code", "grok", "opencode"])
+      assert.ok(!fs.existsSync(path.join(repoRoot, "portable", other, "agents", `${name}.md`)), `${name} is harness-only, not ${other}`);
+    assert.match(built, new RegExp(`^You are ${name}, the specialist that proposes `, "m"), name);
+    assert.match(built, /open question/i, `${name}: reports what it cannot settle`);
+    assert.match(built, /Never approve the (frame|proposal)\./, `${name}: never approves its own proposal`);
+    if (name === "betty-frame") assert.ok(!built.includes(scaffold), "betty-frame is written in full");
+    else assert.ok(built.includes(scaffold), `${name} says it is a scaffold`);
+  }
 });
 
 /**

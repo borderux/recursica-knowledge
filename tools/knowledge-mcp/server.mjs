@@ -77,8 +77,8 @@ const SHA = /^[0-9a-f]{40}$/
 // data's fences: Claire's and her subagents' claude-code prompts name the stores, tools and tokens
 // of the client's data.
 //
-// The harness target serves the harness prompts of Claire and four of her subagents, and of
-// Porter's porter-adapter, portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
+// The harness target serves the harness prompts of Claire and four of her subagents, of Porter's
+// porter-adapter, and of Betty's twelve specialists, portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
 // with no tools, given the material in the message, replying in the format the message states.
 // Those prompts name no store, tool, path, token or client (agents:terms:check reads them), so
 // serving them publishes nothing the public repo does not already hold. Claire's harness runs each
@@ -86,8 +86,33 @@ const SHA = /^[0-9a-f]{40}$/
 // not served: the harness has no ingest pass. Porter's harness runs each port with porter-adapter's
 // words: code gives the reference package and the porting documents in the message, applies the
 // reply's edits, runs the checks and commits. Porter is not served: code dispatches.
+//
+// The harness target also serves Betty's twelve specialists, each named betty-<part> because this
+// list is flat: betty-frame, the app's shell, in full, and eleven scaffolds whose steps are filled
+// in when each harness pass is built. Code gives each one a slice of the brief, map and research in
+// the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
+// her stages.
 export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty']
-export const HARNESS_PROMPTS = ['analyst', 'claire', 'lexicon', 'persona', 'porter-adapter', 'tagger']
+export const HARNESS_PROMPTS = [
+  'analyst',
+  'betty-accessibility',
+  'betty-copy',
+  'betty-data-display',
+  'betty-dialogs',
+  'betty-flows',
+  'betty-forms',
+  'betty-frame',
+  'betty-mock-data',
+  'betty-objects',
+  'betty-responsive',
+  'betty-screens',
+  'betty-states',
+  'claire',
+  'lexicon',
+  'persona',
+  'porter-adapter',
+  'tagger',
+]
 export const PROMPT_TARGETS = {
   'claude-code': { names: AGENT_PROMPTS, dir: path.posix.join('portable', 'claude-code', 'agents') },
   harness: { names: HARNESS_PROMPTS, dir: path.posix.join('portable', 'harness', 'agents') },
