@@ -16,6 +16,7 @@ and Angular Material adapters, and opens one pull request per adapter for a pers
 | Rulesets | `main` on each target adapter needs a pull request and an approval, with an empty bypass list. A token acts as the person who made the token. |
 | A trigger | A person naming a release tag, or the release watcher (`circlechat/kit/release-watch.mjs`). |
 | A harness, if one runs the ports | `portable/harness/agents/porter-adapter.md`, which the knowledge MCP server serves with `agent_prompt` and the target `harness`. Code gives the reference package and each document's text in the message, applies the reply's edits, runs the checks, commits and writes the report. Porter's own prompt has no harness build: code dispatches. |
+| A harness, if one makes a new prototype starter | `portable/harness/agents/porter-starter.md`, served the same way. It has no other build. Code gives the starter package and the target adapter's usage documents in the message, copies the golden starter, sets the dependencies, writes the reply's files, runs the checks, commits on a local branch and writes the report. The new starter is never published: a person decides where it lives. |
 
 ## Differences from the manual process
 
