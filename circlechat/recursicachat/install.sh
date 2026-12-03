@@ -32,6 +32,9 @@
 #                             work-roles.json, the work roles from site.json's         root:_recursicachat 440
 #                             recursicachat.work_roles (kit/render.mjs workRoles).
 #                             With no block, an installed copy is removed.
+#   /opt/recursicachat-build/ the build account _recursicachat_build's home, where       _recursicachat_build 700
+#                             rc-deploy builds the server as that account. The script
+#                             makes the hidden account once, and the folder.
 #   /opt/recursicachat/home/  .colima/_lima/_config/override.yaml, from                 _recursicachat 600
 #                             lima-override.yaml: the ports the server's Colima VM
 #                             forwards to the Mac. The server's account writes it.
@@ -46,7 +49,8 @@
 # A second server on the same Mac sets site.json recursicachat.instance, such as "acme"
 # (kit/render.mjs rcInstance). Its names then carry the instance: /opt/recursicachat-acme,
 # /etc/recursicachat-acme, /var/log/recursicachat-acme, the account _recursicachat_acme, the jobs
-# io.recursica.recursicachat-acme and -acme-colima, and the commands rc-deploy-acme and rc-clear-acme.
+# io.recursica.recursicachat-acme and -acme-colima, the commands rc-deploy-acme and rc-clear-acme, and
+# the build account _recursicachat_acme_build with its home /opt/recursicachat-acme-build.
 # A named server runs no backups, so it has no backup or restore-test jobs. render.mjs writes the
 # names to instance.env, and this script reads them from there. Without an instance, each name is
 # the one above.
@@ -90,17 +94,46 @@ for f in "$OUT"/*.mjs; do "$NODE" --check "$f" || fail "$(basename "$f") is not 
 [ ! -e "$OUT/work-roles.json" ] || "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/work-roles.json" || fail "work-roles.json is not valid JSON"
 
 # The server's names (render.mjs instance.env). Each line is read as text and checked, never run.
-RC_BASE="" RC_ETC="" RC_LOG="" RC_ACCOUNT="" RC_LABEL="" RC_PROFILE="" RC_SUFFIX=""
+RC_BASE="" RC_ETC="" RC_LOG="" RC_ACCOUNT="" RC_LABEL="" RC_PROFILE="" RC_SUFFIX="" RC_BUILD_ACCOUNT="" RC_BUILD_HOME=""
 while IFS= read -r l; do
-  [[ "$l" =~ ^(RC_BASE|RC_ETC|RC_LOG|RC_ACCOUNT|RC_LABEL|RC_PROFILE|RC_SUFFIX)=([A-Za-z0-9._/-]*)$ ]] || fail "instance.env has a line it shouldn't: $l"
+  [[ "$l" =~ ^(RC_BASE|RC_ETC|RC_LOG|RC_ACCOUNT|RC_LABEL|RC_PROFILE|RC_SUFFIX|RC_BUILD_ACCOUNT|RC_BUILD_HOME)=([A-Za-z0-9._/-]*)$ ]] || fail "instance.env has a line it shouldn't: $l"
   printf -v "${BASH_REMATCH[1]}" '%s' "${BASH_REMATCH[2]}"
 done < "$OUT/instance.env"
-[ -n "$RC_BASE" ] && [ -n "$RC_ETC" ] && [ -n "$RC_LOG" ] && [ -n "$RC_ACCOUNT" ] && [ -n "$RC_LABEL" ] && [ -n "$RC_PROFILE" ] || fail "instance.env is missing a name"
+[ -n "$RC_BASE" ] && [ -n "$RC_ETC" ] && [ -n "$RC_LOG" ] && [ -n "$RC_ACCOUNT" ] && [ -n "$RC_LABEL" ] && [ -n "$RC_PROFILE" ] &&
+  [ -n "$RC_BUILD_ACCOUNT" ] && [ -n "$RC_BUILD_HOME" ] || fail "instance.env is missing a name"
 rm -f "$OUT/instance.env"
 BIN="$RC_BASE/bin"
 
 mkdir -p "$BIN" && chown root:wheel "$BIN" && chmod 755 "$BIN"
 mkdir -p "$RC_LOG" && chown root:wheel "$RC_LOG" && chmod 700 "$RC_LOG"
+
+# The build account, which rc-deploy builds the server as: a hidden account with no shell, no password
+# and a group of its own, never in the admin, staff, wheel or docker group. Its home is the folder it
+# builds in, its own, mode 700, so no person's account can change a build; its npm cache is there too.
+# Made once, with a free id from 401 to 499. rc-deploy refuses to build without it.
+if ! id -u "$RC_BUILD_ACCOUNT" >/dev/null 2>&1; then
+  uid=""
+  for n in $(seq 401 499); do
+    if [ -z "$(dscl . -search /Users UniqueID "$n")" ] && [ -z "$(dscl . -search /Groups PrimaryGroupID "$n")" ]; then uid=$n; break; fi
+  done
+  [ -n "$uid" ] || fail "no free id from 401 to 499 for the build account $RC_BUILD_ACCOUNT"
+  dscl . -create "/Groups/$RC_BUILD_ACCOUNT" PrimaryGroupID "$uid"
+  dscl . -create "/Groups/$RC_BUILD_ACCOUNT" RealName "RecursicaChat build$RC_SUFFIX"
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT"
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT" UniqueID "$uid"
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT" PrimaryGroupID "$uid"
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT" UserShell /usr/bin/false
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT" NFSHomeDirectory "$RC_BUILD_HOME"
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT" RealName "RecursicaChat build$RC_SUFFIX"
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT" IsHidden 1
+  dscl . -create "/Users/$RC_BUILD_ACCOUNT" Password '*'
+  echo "made the build account $RC_BUILD_ACCOUNT"
+fi
+for g in admin staff wheel docker; do
+  if dseditgroup -o checkmember -m "$RC_BUILD_ACCOUNT" "$g" >/dev/null 2>&1; then fail "the build account $RC_BUILD_ACCOUNT must not be in the group $g"; fi
+done
+[ ! -L "$RC_BUILD_HOME" ] || fail "$RC_BUILD_HOME is a link: remove it, then run this script again"
+mkdir -p "$RC_BUILD_HOME" && chown "$RC_BUILD_ACCOUNT:$RC_BUILD_ACCOUNT" "$RC_BUILD_HOME" && chmod 700 "$RC_BUILD_HOME"
 
 same() { [ -f "$2" ] && cmp -s "$1" "$2"; }
 # current <new> <installed> <owner:group:mode>: the installed copy has the new text, owner, group and mode.

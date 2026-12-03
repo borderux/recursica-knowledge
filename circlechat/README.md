@@ -1064,6 +1064,7 @@ Keep `site.gateway_port + 1` free on a Mac. The config check refuses `site.port`
 - the status and the token counts
 - `switch`: `{ "n": <n>, "reason": "stalled" | "cloud_from_start" }` on the request that moved its task to the cloud, the task's n-th move
 - where the request's time went, in milliseconds:
+
   - `gateway_wait_ms`: from the request's arrival to the send of the try that answered it. It holds the gateway's retries and back-offs while the cluster is busy or down.
   - `upstream_ms`: from that send to the answer's end, the model server's wait and work together.
   - `server_wait_ms`, for a cluster model: the request's estimated wait for a free slot at the model server, part of `upstream_ms`. `ahead` is the place in that queue, when the request waited.
@@ -2098,7 +2099,7 @@ The `recursicachat` block in site.json:
 | `app`                   | `/opt/recursicachat/app`  | The server's app folder                                                                                                           |
 | `data`                  | `/opt/recursicachat/data` | The server's data folder, `CIRCLECHAT_DATA`                                                                                       |
 | `vault_key_file`        | none                      | The server's vault key, when the key sits outside the data folder                                                                 |
-| `node`                  | the owner's `node`        | A Node 24 or newer for the server's CLI, outside the server's folder                                                              |
+| `node`                  | root's `node`             | A Node 24 or newer, root's with no write for others, for the server's CLI and rc-deploy's build, outside the server's folder      |
 | `public_url`            | none                      | The https address people open the app at, `CIRCLECHAT_PUBLIC_URL`                                                                 |
 | `google_client_id`      | none                      | The Google client ID for sign-in. The secret stays in its own file                                                                |
 | `google_domain`         | none                      | The domain whose accounts sign in with Google                                                                                     |
@@ -2236,14 +2237,23 @@ sudo launchctl kickstart -k system/io.recursica.recursicachat
 one back on any failure.** It prints one summary line; each step's output goes to
 `/var/log/recursicachat/rc-deploy.log`.
 
-1. **Build, as the owner, never as root.** It clones the branch and repository the running app's
-   `REVISION` names, and builds with the owner's Node (`recursicachat.node`): `npm ci --ignore-scripts`,
-   so no dependency's install script runs, both type checks, the web build, and `npm prune --omit=dev`.
-   The stage gets a new `REVISION` and a SHA-256 manifest of every file. The branch's tests ran in
-   its pull requests' checks. The same commit as the running one changes nothing.
-2. **Swap.** It stops the server, keeps the running app as `app.prev`, and copies the stage in,
-   root-owned, with no write for the group or others.
-3. **Check** the copy file by file against the manifest.
+1. **Build, as the server's build account, never as root and never as the person who ran sudo.**
+   The build account, `_recursicachat_build`, is a hidden account with no shell, no password, and no
+   `admin`, `staff`, `wheel` or `docker` group. `install.sh` makes it once. It builds in its own home,
+   `/opt/recursicachat-build`, mode 700, which no person's account can write, with its own npm cache
+   there. Its Node is `recursicachat.node`, which must be root's, with no write for others. Each build
+   step runs as that account with a clean environment, behind a guard: a step that runs as any other
+   account stops the deploy before anything changes. It clones the branch and repository the running
+   app's `REVISION` names, at the commit it was given (`--from`) or the branch's latest, then runs
+   `npm ci --ignore-scripts`, so no dependency's install script runs, both type checks, the web build,
+   and `npm prune --omit=dev`. The stage gets a new `REVISION` and a SHA-256 manifest of every file.
+   Before root takes the build, every file in the build folder must be the build account's, and
+   `REVISION` must name the build account as its builder. The branch's tests ran in its pull requests'
+   checks. The same commit as the running one changes nothing.
+2. **Swap.** It stops the server, keeps the running app as `app.prev`, and unpacks the stage, which the
+   build account packs. The app is root-owned, with no write for the group or others and no setuid or
+   setgid bit. Root writes nothing in the build account's folder.
+3. **Check** the copy file by file against the manifest, and that it holds no absolute link.
 4. **Start and check.** `/healthz` must answer `ok` within 3 minutes, and the new start must print the
    same sign-in and tools lines as the last start did.
 
@@ -2335,7 +2345,7 @@ One Mac can run a second server beside the first, for a stack whose data must st
 }
 ```
 
-- `instance` is 2 to 16 lowercase letters and digits, starting with a letter. `colima` and `backup` are refused, because the first server's jobs already use those labels.
+- `instance` is 2 to 16 lowercase letters and digits, starting with a letter. `colima`, `backup` and `build` are refused, because the first server's jobs already use the first two labels, and its build account and folder use the third.
 - `backups` must be `false`. The backup jobs would write to the first server's repository, so a named server has none.
 - `url` and `gateway_listener_port` are the server's own ports, on 127.0.0.1. Neither may be 3100 or 3101, the first server's ports, and the two must differ.
 - `app` and `data` may be left out. If set, they must be the named server's folders.
@@ -2353,10 +2363,12 @@ Every name then carries the instance. For `acme`, those names are:
 | launchd jobs                | `io.recursica.recursicachat`, `-colima` | `io.recursica.recursicachat-acme`, `-acme-colima` |
 | Colima profile              | `recursicachat`                         | `recursicachat-acme`                              |
 | Commands                    | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`       |
+| Build account               | `_recursicachat_build`                  | `_recursicachat_acme_build`                       |
+| Build account's home        | `/opt/recursicachat-build`              | `/opt/recursicachat-acme-build`                   |
 
 `recursicachat/render.mjs` writes the names to `instance.env`. `install.sh` reads that file line by line, takes only the names it expects, and refuses any other line, so nothing in the file runs. Without `instance`, every file renders as before, and each server works as before.
 
-The install makes neither the account nor the folder. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. Its first app comes from `sudo rc-deploy-acme --from /opt/recursicachat/app/REVISION` after the first `install.sh`: the version the first server runs. `install.sh` renders with the first server's Node, which only root can change.
+The install makes neither the server's account nor its folder, though it makes the build account and its home. Make the account and the server's folder, its `home` and `data`, and its Node at `node/v24.22.3`, before the first `install.sh`, as for the first server. Its first app comes from `sudo rc-deploy-acme --from /opt/recursicachat/app/REVISION` after the first `install.sh`: the version the first server runs. `install.sh` renders with the first server's Node, which only root can change.
 
 **The agents, services and sessions of a named server.** `rc-sync.sh`, `rc-service.sh`, `rc-session.sh` and `rc-check-agent.sh` take the stack's site.json in `SITE`. They read the server's names from it: its folders, its Colima VM's Docker socket and its address (`kit/rc-server.sh`). For a named server, each script runs as root only. It reads site.json and the kit's files as `OWNER`, and nothing else as the owner. So the owner's account never touches the server's data, its keys, or its agents' and programs' gateway keys. A named server may belong to a sealed stack whose data the owner must never read. Run as the owner, each script stops and prints the command to run instead.
 

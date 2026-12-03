@@ -54,12 +54,20 @@ function setup({ sameCommit = false, tables = "" } = {}) {
     fs.copyFileSync(path.join(here, "rc-clear.mjs"), path.join(base, "bin", "rc-clear.mjs"));
   }
 
-  // the owner's Node folder: node itself, and npm and npx stand-ins
+  // root's Node folder: node itself, and npm and npx stand-ins. The build runs with a clean
+  // environment, so a stand-in takes its instructions from a file, never from a variable: npm ci
+  // writes what each build step saw to npm-env, and npx fails when tsc-fails exists.
   const nodeDir = path.join(dir, "node", "bin");
   fs.mkdirSync(nodeDir, { recursive: true });
   script(nodeDir, "node", `exec "${process.execPath}" "$@"`);
-  script(nodeDir, "npm", ['case "$1" in', '  ci) mkdir -p node_modules/example && echo x > node_modules/example/index.js ;;', '  run) mkdir -p web/dist && echo "<html>" > web/dist/index.html ;;', "esac"].join("\n"));
-  script(nodeDir, "npx", `[ -z "\${FAKE_TSC_FAILS:-}" ] || { echo "type error" >&2; exit 1; }`);
+  const seen = path.join(dir, "npm-env");
+  script(nodeDir, "npm", [
+    'case "$1" in',
+    `  ci) mkdir -p node_modules/example && echo x > node_modules/example/index.js; printf 'account=%s\\nhome=%s\\ncache=%s\\ncaller=%s\\npath=%s\\n' "$(id -un)" "$HOME" "\${npm_config_cache:-}" "\${FAKE_CALLER_VAR:-unset}" "$PATH" > "${seen}" ;;`,
+    '  run) mkdir -p web/dist && echo "<html>" > web/dist/index.html ;;',
+    "esac",
+  ].join("\n"));
+  script(nodeDir, "npx", `[ ! -e "${path.join(dir, "tsc-fails")}" ] || { echo "type error" >&2; exit 1; }`);
 
   // launchctl and curl, for the script itself
   const bin = path.join(dir, "bin");
@@ -87,9 +95,10 @@ function setup({ sameCommit = false, tables = "" } = {}) {
       bad: rev(path.join(base, "app.bad", "REVISION")),
       calls: fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").trim().split("\n") : [],
       log: fs.existsSync(path.join(base, "rc-deploy.log")) ? fs.readFileSync(path.join(base, "rc-deploy.log"), "utf8") : "",
+      seen: fs.existsSync(seen) ? Object.fromEntries(fs.readFileSync(seen, "utf8").trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])) : undefined,
     };
   };
-  return { run, base, dir, repo, old, next, short: (c) => c.slice(0, 7) };
+  return { run, base, dir, repo, old, next, nodeDir, short: (c) => c.slice(0, 7) };
 }
 
 test("rc-deploy builds the branch's latest commit, swaps it in, checks it and starts it, in one summary line", () => {
@@ -115,7 +124,8 @@ test("rc-deploy changes nothing when the branch is at the running commit, or whe
   assert.deepEqual(same.calls, [], "the server is never stopped");
 
   const s = setup();
-  const failed = s.run({ FAKE_TSC_FAILS: "1" });
+  fs.writeFileSync(path.join(s.dir, "tsc-fails"), "");
+  const failed = s.run();
   assert.equal(failed.r.status, 1);
   assert.match(failed.out, /^rc-deploy: FAILED at build: the build failed \(the log says where\)\. Nothing changed\./);
   assert.match(failed.log, /type error/, "the build's output is in the log");
@@ -294,4 +304,70 @@ test("rc-deploy --from: a first app that fails its start is stopped and kept as 
   assert.match(r.out, /FAILED at start: \/healthz did not answer ok within \d+s\. This was the server's first app, so there is none to put back: the server is stopped, and the failed copy is app\.bad\./);
   assert.equal(r.app, undefined);
   assert.equal(r.bad, s.old);
+});
+
+// rc-deploy never builds as the person who ran sudo. Every build step runs as the server's build
+// account, in its own home, with its own npm cache and a clean environment. In the tests the build
+// account is the test's own account, unless RC_DEPLOY_BUILD_ACCOUNT names another one.
+test("every build step runs as the build account, in its home, with its own npm cache and none of the caller's variables", () => {
+  const s = setup();
+  const me = execFileSync("id", ["-un"], { encoding: "utf8" }).trim();
+  const r = s.run({ FAKE_CALLER_VAR: "from the person who ran sudo" });
+  assert.equal(r.r.status, 0, r.out + r.log);
+  const home = path.join(s.base, "build");
+  assert.deepEqual(
+    { account: r.seen.account, home: r.seen.home, cache: r.seen.cache, caller: r.seen.caller },
+    { account: me, home, cache: path.join(home, "npm-cache"), caller: "unset" },
+  );
+  assert.equal(r.seen.path, `${s.nodeDir}:/usr/bin:/bin:/usr/sbin:/sbin`, "root's Node's folder and the system's, nothing of the caller's");
+  assert.match(fs.readFileSync(path.join(s.base, "app", "REVISION"), "utf8"), new RegExp(`^built \\S+ by ${me} with npm ci --ignore-scripts`, "m"));
+  assert.match(r.log, new RegExp(`building as ${me} in ${home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  assert.match(r.log, new RegExp(`built [0-9a-f]{7} as ${me}: \\d+ files`));
+  assert.ok(!fs.existsSync(path.join(home, "work")), "the build folder is removed after the deploy");
+  assert.ok(fs.existsSync(path.join(home, "npm-cache")), "the npm cache stays, the build account's own");
+});
+
+test("the guard: a build step that runs as any account but the build account stops the deploy before anything changes", () => {
+  const s = setup();
+  const r = s.run({ RC_DEPLOY_BUILD_ACCOUNT: "example-build" });
+  assert.equal(r.r.status, 1, r.out + r.log);
+  assert.match(r.out, /^rc-deploy: FAILED at build: a build step ran as an account other than the build account example-build \(the log names it\)\. Nothing changed\./);
+  assert.match(r.log, /rc-deploy: a build step ran as \S+, not as the build account example-build/);
+  assert.equal(r.seen, undefined, "no build step ran");
+  assert.equal(r.app, s.old);
+  assert.deepEqual(r.calls, [], "the server is never stopped");
+});
+
+// The script itself: the only command it runs as another account is the build account's, and every
+// build command goes through as_build. A change that runs a build step as the person who ran sudo,
+// or as root, fails here before it ships.
+test("rc-deploy.sh runs nothing as the person who ran sudo, and every build command goes through as_build", () => {
+  const text = fs.readFileSync(path.join(here, "rc-deploy.sh"), "utf8");
+  const start = text.indexOf("<<'BUILD'");
+  const end = text.indexOf("\nBUILD\n", start);
+  assert.ok(start > 0 && end > start, "one build script, fed to the build account");
+  const body = text.slice(text.indexOf("\n", start) + 1, end);
+  const outside = (text.slice(0, text.indexOf("\n", start) + 1) + text.slice(end + "\nBUILD\n".length)).split("\n");
+  // commands, not words in a message or a comment: quoted text left out
+  const code = outside.filter((l) => !l.trim().startsWith("#")).map((l) => l.replace(/"[^"]*"/g, '""').replace(/'[^']*'/g, "''"));
+  const sudo = code.filter((l) => /(^|[\s;&|(])sudo\s/.test(l));
+  assert.deepEqual(sudo.map((l) => l.trim()), ['as_account() { sudo -u "" -H ""; }'], "one sudo, as the build account");
+  assert.match(text, /^  as_account\(\) \{ sudo -u "\$BUILD_ACCOUNT" -H "\$@"; \}$/m);
+  assert.doesNotMatch(text, /\bas_owner\b|\bOWNER=/, "no owner to run anything as");
+  for (const l of outside.filter((l) => /SUDO_USER/.test(l))) assert.match(l, /^ {2}\[ "\$BUILD_ACCOUNT" != "\$\{SUDO_USER:-\}" \] \|\| before /, "SUDO_USER is only compared with the build account");
+  // the build script runs as the build account, and so does every other build command
+  assert.match(text.slice(text.lastIndexOf("\n", start) + 1, start), /^as_build bash -s -- /);
+  for (const l of code) {
+    if (/(^|[\s;&|(])(git|npm|npx)\s|"\$BUILD_NODE" ""|\btar -C "" -cf\b|\btee ""/.test(l)) assert.match(l, /\bas_build\b/, l.trim());
+  }
+  assert.match(body, /^npm ci --ignore-scripts /m, "the build script still runs npm ci with no install scripts");
+  // root writes nothing in the build account's folder, and opens nothing there but through tar or as_build
+  for (const l of outside.filter((l) => /"\$WORK[/"]/.test(l) && !l.trim().startsWith("#"))) {
+    assert.ok(/as_build|^other="\$\(find "\$WORK" ! -user |^\[ -z "\$other" \] \|\| before /.test(l.trim()), `root touches the build folder: ${l.trim()}`);
+    assert.doesNotMatch(l, />>?\s*"\$WORK/, `root writes in the build folder: ${l.trim()}`);
+  }
+  // the guard, and the check of who made each file before root takes the build
+  assert.match(text, /^BUILD_GUARD='\[ "\$\(id -un\)" = "\$1" \] \|\| \{ echo "rc-deploy: a build step ran as/m);
+  assert.match(text, /^other="\$\(find "\$WORK" ! -user "\$BUILD_ACCOUNT" -print/m);
+  assert.match(text, /grep -qE "\^built \[\^ \]\+ by \$BUILD_ACCOUNT with " "\$ROOT_TMP\/REVISION"/);
 });
