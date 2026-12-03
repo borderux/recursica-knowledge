@@ -31,6 +31,7 @@ import { agentState } from "./quiet.mjs";
 import { rootTool } from "./kit-export.mjs";
 import { siteFile, stackDir, tenantStacks } from "../kit/stack-paths.mjs";
 import { UsageSampler, readModels, readVms, takeSample } from "./usage.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 //   services(): [{ name, state }] of this computer's kit services, for /status; restarts: RestartWatch
 //   barb(): Barb's state on the control computer's RecursicaChat server (quiet.mjs agentState), for
@@ -144,7 +145,7 @@ export function readCanary(file, posFile) {
     .filter((h) => h && h.src_host && Number(h.logtype) !== 1001);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const env = process.env;
   requireKit(env.KIT, env);
   const stateDir = "/var/lib/agent-cluster";

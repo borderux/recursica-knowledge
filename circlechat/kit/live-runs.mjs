@@ -23,7 +23,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { isMain } from "./main-module.mjs";
 
 export const RUNS_DIR = "/opt/recursica-runs";
 const SERVICE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -124,7 +124,7 @@ export function checkLiveRuns(what, env = process.env, opts = {}) {
   return { ok: !runs.length || ignore, runs, message: liveRunsMessage(runs, what, { ignore }) };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMain(import.meta.url)) {
   const [cmd, what = "this script"] = process.argv.slice(2);
   if (cmd !== "check") { console.error("usage: live-runs.mjs check <what restarts>"); process.exit(2); }
   const r = checkLiveRuns(what);

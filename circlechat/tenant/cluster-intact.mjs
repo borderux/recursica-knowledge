@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
+import { isMain } from "../kit/main-module.mjs";
 
 const answers = (port) => new Promise((resolve) => {
   const s = net.connect({ host: "127.0.0.1", port, timeout: 3000 });
@@ -46,7 +47,7 @@ export async function checks(site, computer) {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [file, computer] = process.argv.slice(2);
   const site = JSON.parse(fs.readFileSync(file, "utf8"));
   for (const [what, result] of await checks(site, computer)) console.log(`${what}\t${result}`);

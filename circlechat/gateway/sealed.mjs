@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { placeStack, render as renderKit, sealed, sealedGateway, validate, warnings } from "../kit/render.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -81,7 +82,7 @@ export function render(given, { cluster } = {}) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const arg = (k) => {
     const i = process.argv.indexOf(k);
     return i > 0 ? process.argv[i + 1] : undefined;

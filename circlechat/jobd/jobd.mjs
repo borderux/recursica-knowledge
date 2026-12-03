@@ -33,6 +33,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { isMain } from "../kit/main-module.mjs";
 
 const env = process.env;
 const C = {
@@ -251,7 +252,7 @@ export const handle = async (req, res) => {
 };
 export const server = http.createServer(handle);
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   // One server for each address. A missing address, such as Tailscale's before Tailscale starts,
   // stops jobd, and the service starts jobd again.
   for (const [i, host] of C.hosts.entries()) {

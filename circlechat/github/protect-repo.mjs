@@ -4,6 +4,7 @@
 //   node protect-repo.mjs ruleset <name>   the ruleset's JSON, for GitHub's rulesets API
 //   node protect-repo.mjs dependabot       the repo's file paths on stdin, the dependabot.yml on
 //                                          stdout (nothing for a repo with no package system)
+import { isMain } from "../kit/main-module.mjs";
 
 // "Protect main": no deletion and no force push on the default branch, and each change arrives
 // in a pull request. "Only admins merge": nobody updates the default branch, except a repo admin
@@ -92,7 +93,7 @@ export function dependabotYaml(list) {
   return lines.join("\n") + "\n";
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, name] = process.argv.slice(2);
   if (cmd === "ruleset" && RULESETS[name]) process.stdout.write(JSON.stringify(RULESETS[name]));
   else if (cmd === "dependabot") {

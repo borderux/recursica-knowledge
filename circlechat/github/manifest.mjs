@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { APP_AGENTS, DEFAULT_PERMISSIONS, KEV_DATA, KEV_DATA_PERMISSIONS, keySecretName, manifest } from "./apps.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 const LABEL = { contents: "Contents", pull_requests: "Pull requests", issues: "Issues", metadata: "Metadata" };
 
@@ -46,7 +47,7 @@ function homepage() {
   return "https://github.com";
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = (k) => { const i = args.indexOf(k); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
   const prefix = opt("--prefix") ?? "recursica", url = opt("--url") ?? homepage();

@@ -70,6 +70,10 @@ CLUSTER_SITE="$(stack_dir "$OWNER_HOME")/site.json"
 OUT="$(mktemp -d /var/tmp/gateway-install.XXXXXX)"
 trap 'rm -rf "$OUT"' EXIT
 CLUSTER_SITE="$CLUSTER_SITE" "$NODE" "$HERE/sealed.mjs" --site "$SITE" --out "$OUT" || exit 1
+# A render that wrote nothing, or no launchd job, stops here: the checks below would pass over an
+# empty folder, and nothing would install.
+[ -n "$(ls -A "$OUT")" ] || fail "sealed.mjs wrote nothing into $OUT and exited without an error, so nothing was installed. Run it again by hand with the same --site to see why."
+compgen -G "$OUT/*.plist" >/dev/null || fail "sealed.mjs wrote no launchd job into $OUT, so nothing was installed."
 if grep -l -E '@[A-Z_]+@' "$OUT"/* >/dev/null; then fail "a rendered file still holds a token"; fi
 for f in "$OUT"/*.plist; do plutil -lint -s "$f" || fail "$(basename "$f") is not a valid plist"; done
 for f in litellm.yaml gateway.json; do "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/$f" || fail "$f is not valid JSON"; done

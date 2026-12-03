@@ -11,6 +11,7 @@
 // written: the script logs why and exits 0, and the summary then reports the job as late.
 import fs from "node:fs";
 import path from "node:path";
+import { isMain } from "./main-module.mjs";
 
 export const STATUS_DIR = "/var/lib/agent-cluster/jobs";
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -41,7 +42,7 @@ export function readStatuses(dir) {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [job, result, detail = ""] = process.argv.slice(2);
   if (!job || !["ok", "failed"].includes(result)) {
     console.error("usage: job-status.mjs <job> ok|failed \"<detail>\"");

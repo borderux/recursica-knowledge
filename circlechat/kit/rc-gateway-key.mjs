@@ -31,8 +31,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { HANDLE, issue, loadKeys, revoke } from "../gateway/keys.mjs";
+import { isMain } from "./main-module.mjs";
 
 const PREFIXES = ["rc-", "svc-"];
 
@@ -148,4 +148,4 @@ export async function main(argv = process.argv.slice(2), { out = process.stdout,
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = await main();
+if (isMain(import.meta.url)) process.exitCode = await main();

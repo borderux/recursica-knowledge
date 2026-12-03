@@ -45,7 +45,7 @@
 //   CHECK_MINUTES        the length check 4 asks for, in minutes (15)
 // No secret reaches the output: an error names the route and the status, never a header.
 
-import { pathToFileURL } from "node:url";
+import { isMain } from "./main-module.mjs";
 
 export const DEFAULTS = {
   replyTimeoutMs: 900_000,
@@ -388,6 +388,6 @@ export async function main(argv, env, { stdin = process.stdin, out = console.log
   return exitCode(results);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMain(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2), process.env);
 }

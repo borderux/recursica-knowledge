@@ -741,7 +741,10 @@ export function taskSource(config, env = {}) {
   return Object.assign(source, { describe: `task source: RecursicaChat at ${url}, for ${Object.keys(rc.handles ?? {}).length} agent(s)${note}` });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Whether node was started with this file, compared after every link: the gateway's files are copied
+// alone into its app folder, so the check is here, not in kit/main-module.mjs.
+const isMain = (url) => { try { return fs.realpathSync(process.argv[1] ?? "") === fs.realpathSync(new URL(url)); } catch { return false; } };
+if (isMain(import.meta.url)) {
   const env = process.env;
   const config = JSON.parse(fs.readFileSync(env.GATEWAY_CONFIG ?? "/etc/gateway/gateway.json", "utf8"));
   const allow = await allowedSources(config.nodes);

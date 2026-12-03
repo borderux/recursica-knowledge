@@ -44,8 +44,8 @@
 //                                                 recursicachat caller
 // Exit 2 for a site.json with problems.
 import fs from "node:fs";
-import { pathToFileURL } from "node:url";
 import { FILTER_PORTS, RC_DEFAULTS, rcInstance, tokenPort } from "./render.mjs";
+import { isMain } from "./main-module.mjs";
 
 export const KNOWLEDGE_EXPORTS = "/opt/recursica-knowledge";
 export const KNOWLEDGE_STATE = "/var/lib/recursica-knowledge";
@@ -222,4 +222,4 @@ export function main(argv = process.argv.slice(2), { out = (t) => process.stdout
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = main();
+if (isMain(import.meta.url)) process.exitCode = main();

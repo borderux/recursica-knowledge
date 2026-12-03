@@ -47,6 +47,7 @@ import path from "node:path";
 import { clusterStackName, followsMain } from "../kit/render.mjs";
 import { siteFile, stackDir, tenantOf, tenantStacks, workspaceDir } from "../kit/stack-paths.mjs";
 import { noticeDue, notice } from "./notice.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 const DAY = 24 * 3600_000;
 
@@ -302,4 +303,4 @@ async function main() {
   console.log(`${new Date().toISOString()} updater: done`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1); });
+if (isMain(import.meta.url)) main().catch((e) => { console.error(e); process.exit(1); });

@@ -38,9 +38,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { rcInstance, rcAgents, rcHandle, rcProvider, recursicachatErrors, svcHandle, svcKeyFile } from "./render.mjs";
 import { KNOWLEDGE_STATE, RC_KEY_FILE } from "./knowledge.mjs";
+import { isMain } from "./main-module.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // The server's CLI refuses longer instructions (MAX_INSTRUCTIONS in the server's managed.ts).
@@ -249,4 +250,4 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = await main();
+if (isMain(import.meta.url)) process.exitCode = await main();

@@ -49,6 +49,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rcInstance, rcPort, rcServiceErrors, recursicachatErrors, taskSettings, workRoles, workRolesErrors } from "../kit/render.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -184,7 +185,7 @@ export function render(site, dirs) {
   return files;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const arg = (k) => {
     const i = process.argv.indexOf(k);
     return i > 0 ? process.argv[i + 1] : undefined;

@@ -32,12 +32,12 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { gitAsOwner } from "./follow-main.mjs";
 import { isRepo } from "./kit-repo.mjs";
 import { notice } from "./notice.mjs";
 import { verifiedOnMain } from "./root-copies.mjs";
 import { KNOWLEDGE_EXPORTS, KNOWLEDGE_STATE, KNOWLEDGE_UNIT, knowledgeAccounts } from "../kit/knowledge.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 export const KEEP = 3;
 export const EXPORT_FILE = ".knowledge-export.json";
@@ -249,7 +249,7 @@ export async function runExport({ env, kitRepo, state, post, quiet, platform = p
   return exportStep({ computer: env.COMPUTER, kitRepo, state, post, quiet, ...deps, verify: (commit) => verifiedOnMain({ repo: kitRepo.repo, commit, get: deps.get }) });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMain(import.meta.url)) {
   if (process.argv[2] !== "once") { console.error("usage: knowledge-export.mjs once"); process.exit(2); }
   if (process.getuid?.() !== 0) { console.error("Run it as root."); process.exit(2); }
   const { kitRepo } = await import("./kit-repo.mjs");

@@ -26,7 +26,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { isMain } from "./main-module.mjs";
 
 // The same names as is_kev in setup-node.sh: kev-engine, and every name that starts kev-engine-.
 export const KEV_ENGINE = /^kev-engine(-[a-z0-9-]*)?$/;
@@ -207,4 +207,4 @@ function main(argv) {
   })();
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = await main(process.argv.slice(2));
+if (isMain(import.meta.url)) process.exitCode = await main(process.argv.slice(2));

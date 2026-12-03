@@ -8,8 +8,8 @@
 //
 // The control computer's server is asked at 127.0.0.1, and a helper computer's at its address.
 import fs from "node:fs";
-import { pathToFileURL } from "node:url";
 import { digestMismatches } from "./ollama.mjs";
+import { isMain } from "./main-module.mjs";
 
 /** Each Ollama server with a pinned model: { where, url, models }. */
 export function pinnedServers(site) {
@@ -56,7 +56,7 @@ async function fetchJson(url) {
   return res.json();
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMain(import.meta.url)) {
   const file = process.argv[2];
   if (!file) { console.error("usage: node kit/ollama-digests.mjs <site.json>"); process.exit(2); }
   const { ok, lines } = await checkDigests(JSON.parse(fs.readFileSync(file, "utf8")), fetchJson);

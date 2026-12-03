@@ -33,6 +33,7 @@ import { OLLAMA_MODEL_SETTINGS, OLLAMA_SETTINGS, digestErrors, linuxOllamaErrors
 import fs from "node:fs";
 import net from "node:net";
 import { peerAddress } from "./peers.mjs";
+import { isMain } from "./main-module.mjs";
 export { AGENT_PORT, agentPeers, peerAddress } from "./peers.mjs";
 import path from "node:path";
 import { repoOf } from "./kev-data.mjs";
@@ -1435,7 +1436,7 @@ export function render(site) {
   return { litellm, kev, services, appEnv, jobNodes, porterEnv, tenantEnv, egress, gateway: gatewayConfig(site) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [file, out] = process.argv.slice(2);
   if (!file || !out) { console.error("usage: render.mjs <site.json> <out dir>"); process.exit(2); }
   const given = JSON.parse(fs.readFileSync(file, "utf8"));

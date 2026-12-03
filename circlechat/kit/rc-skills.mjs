@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMain } from "./main-module.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // Hermes never lets this one be disabled (agent/skill_utils.py ESSENTIAL_SKILLS).
@@ -78,7 +79,7 @@ export async function plan(dbFile, siteFile, kitRoot = KIT_ROOT) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, a, b] = process.argv.slice(2);
   try {
     if (cmd === "plan" && a && b) {

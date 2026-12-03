@@ -14,6 +14,7 @@
 // The token is KEV_DATA_GITHUB_TOKEN, from the Kev notes push's GitHub App, in the environment
 // (kev-data-auth.sh).
 import fs from "node:fs";
+import { isMain } from "./main-module.mjs";
 
 const API = process.env.GITHUB_API ?? "https://api.github.com";
 export const NOTES_BRANCH_PREFIX = "kev-notes/";
@@ -69,7 +70,7 @@ export async function openPull({ repo, branch, token, note = "", fetch = globalT
   return pr.html_url;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, repo, arg, noteFile] = process.argv.slice(2);
   const token = process.env.KEV_DATA_GITHUB_TOKEN ?? "";
   try {

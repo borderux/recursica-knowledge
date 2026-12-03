@@ -27,6 +27,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { PROVIDERS, keySecret, payerOk } from "./render.mjs";
 import { OLD_STACK_FOLDER, TENANT_STACK_FOLDER, pick } from "./stack-paths.mjs";
+import { isMain } from "./main-module.mjs";
 
 // The providers a demo can take here: one key and one model each. Azure and Bedrock need more
 // settings, so add them to site.json by hand.
@@ -155,7 +156,7 @@ export function stackSite(cluster, { stack, kind, computers, limits = {}, cloud,
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const limits = {};
   const flags = { "--cpus": "cpus", "--memory-gb": "memory_gb", "--model-memory-gb": "model_memory_gb" };

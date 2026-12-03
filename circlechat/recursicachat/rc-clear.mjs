@@ -19,9 +19,8 @@
 // Exit 0 when done. Exit 3 when rc-clear refuses: stdout says why, and nothing changed. Exit 1 on
 // any other failure, with the reason on stderr, and 2 on a usage error.
 import { DatabaseSync } from "node:sqlite";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 // The work, in the order its rows are deleted: children first. A second value is the condition
 // that picks the work's rows in a table that also holds rows to keep.
@@ -330,4 +329,8 @@ export function main([cmd, file, to], out = (line) => console.log(line), err = (
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+// Whether node was started with this file, compared after every link: recursicachat/install.sh installs
+// this file alone in the server's bin folder, and rc-deploy copies it alone into the build, so the check
+// is here, not in kit/main-module.mjs.
+const isMain = (url) => { try { return realpathSync(process.argv[1] ?? "") === realpathSync(new URL(url)); } catch { return false; } };
+if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));

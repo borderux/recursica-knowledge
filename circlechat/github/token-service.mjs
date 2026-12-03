@@ -26,6 +26,7 @@ import path from "node:path";
 import { KEV_DATA, KEYS_ROOT, botIdentity, dataApp, envLines, keyFile, mintToken, setLines } from "./apps.mjs";
 import { loadKeys, taskSecret, verify } from "../gateway/keys.mjs";
 import { readFile, writeFile } from "../kit/safe-files.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 const MINUTE = 60_000;
 export const RENEW_BEFORE = 15 * MINUTE;
@@ -119,7 +120,7 @@ export class TokenService {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const env = process.env;
   // Root runs the service only from a kit checkout outside the agents' workspace.
   const { requireKit } = await import("../cluster/kit-check.mjs");

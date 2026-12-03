@@ -42,6 +42,7 @@ import { gitAsOwner } from "./follow-main.mjs";
 import { originOk, kitRepo as readKitRepo, DEFAULT_KIT_REPO } from "./kit-repo.mjs";
 import { notice } from "./notice.mjs";
 import { objectId, treeEntries, verifiedOnMain } from "./root-copies.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 export const EXPORT_ROOT = "/opt/recursica-kit";
 export const CURRENT = "current";
@@ -290,4 +291,4 @@ async function once() {
   console.log(path.join(EXPORT_ROOT, currentCommit()));
 }
 
-if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === "once") once().catch((e) => { console.error(`kit export: ${e.message}`); process.exit(1); });
+if (isMain(import.meta.url) && process.argv[2] === "once") once().catch((e) => { console.error(`kit export: ${e.message}`); process.exit(1); });
