@@ -259,8 +259,9 @@ test("a Kev label: every field of version 1, and the merge keeps main's lines, t
   // scope, past version 1's fields: optional, and checked when present
   assert.equal(labelProblem(JSON.parse(label(1, { scope: "screen" }))), null);
   assert.equal(labelProblem(JSON.parse(label(1, { scope: "component", file: "src/components/Widget/Widget.tsx" }))), null);
+  assert.equal(labelProblem(JSON.parse(label(1, { scope: "frame", file: "src/routes/prototypes/example-app/index.tsx" }))), null);
   assert.equal(labelProblem(JSON.parse(label(1))), null, "a version 1 label without a scope stays valid");
-  assert.match(labelProblem(JSON.parse(label(1, { scope: "page" }))), /scope, when present, must be screen or component/);
+  assert.match(labelProblem(JSON.parse(label(1, { scope: "page" }))), /scope, when present, must be screen or component or frame/);
   assert.match(labelProblem(JSON.parse(label(1, { scope: null }))), /scope, when present/);
   const main = `${label(0)}\n`;
   assert.equal(merge(main, `${label(0)}\n`), main, "nothing new: main's file, unchanged");

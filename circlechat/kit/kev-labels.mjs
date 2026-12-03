@@ -53,7 +53,7 @@ export const KEV_SAID = ["lead", "unsure", "clear", "none"];
 export const OUTCOMES = ["confirmed", "refuted", "unsettled", "not-raised"];
 // An optional field past version 1's: what the review reviewed, a screen or one adapter component's
 // own code. A label without it is a screen's, as every version 1 label before it was.
-export const SCOPES = ["screen", "component"];
+export const SCOPES = ["screen", "component", "frame"];
 const ACCOUNT = /^_?[a-z][a-z0-9_-]{0,31}$/;
 
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
