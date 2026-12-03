@@ -70,7 +70,8 @@ OWNER="${SUDO_USER:-}"
 [ -n "$OWNER" ] && [ "$OWNER" != root ] || fail "run it with sudo from the owner's account"
 OWNER_HOME="$(dscl . -read "/Users/$OWNER" NFSHomeDirectory | awk '{ print $2 }')"
 [ -d "$OWNER_HOME" ] || fail "no home folder for $OWNER"
-# Root runs this checkout's render.mjs once, here, to write the files.
+# Root runs this kit's render.mjs once, here, to write the files: from a checkout only the owner may
+# change, or from root's own copy of the kit, which only root may change (kit/check-kit.sh).
 bash "$KIT/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
 # stack_dir, workspace_dir, KIT_RUN (root's own copy of the kit) and root_only_path.
 # shellcheck source=circlechat/kit/lib.sh

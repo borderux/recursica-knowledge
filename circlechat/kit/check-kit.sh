@@ -17,12 +17,39 @@
 #     checkout belongs to the owner or to root.
 # The owner is the account that owns the stacks. Without one, the owner of the home folder is used.
 # Use a checkout outside the workspace, such as ~/recursica-knowledge.
+#
+# Root's own copy of the kit, /opt/recursica-kit/<commit> or a folder in it (cluster/kit-export.mjs),
+# is checked as root's, not the owner's: a script that root runs from KIT_RUN, such as the installers
+# a sealed stack's setup runs, passes it. The copy passes when its .kit-export.json names its commit,
+# root owns every file and folder in it and each folder above it, and neither the group nor other
+# accounts can change one (a root-owned folder above it with the sticky bit, such as /tmp, passes).
+# The owner's account owning anything there fails it. A checkout keeps the rules above.
+# KIT_EXPORT_ROOT names another folder for the copies, for the tests alone.
 set -euo pipefail
 KIT_IN="${1:?usage: check-kit.sh <kit folder> [<owner account>] [<owner home folder>]}"
 OWNER_HOME="${3:-${OWNER_HOME:-$HOME}}"
 OWNER="${2:-$(ls -ld "$OWNER_HOME" | awk '{ print $3 }')}"
 KIT="$(cd -P "$KIT_IN" && pwd -P)" || { echo "No kit checkout at $KIT_IN."; exit 1; }
 fail() { echo "Refusing the kit checkout $KIT: $1 Use a checkout outside the agents' workspace that only $OWNER can change, such as $OWNER_HOME/recursica-knowledge."; exit 1; }
+
+# Root's own copy of the kit: checked as root's, every file, folder and folder above it.
+EXPORTS="$(cd -P "${KIT_EXPORT_ROOT:-/opt/recursica-kit}" 2>/dev/null && pwd -P)" || EXPORTS=""
+if [ -n "$EXPORTS" ] && [[ "$KIT/" == "$EXPORTS"/?*/ ]]; then
+  id="${KIT#"$EXPORTS"/}"; id="${id%%/*}"; COPY="$EXPORTS/$id"
+  fail() { echo "Refusing root's copy of the kit $COPY: $1 Root's copy is root's alone, and only the update job or setup-host.sh writes it (cluster/kit-export.mjs): run setup-host.sh to write it again. Never give it to another account."; exit 1; }
+  [[ "$id" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || fail "$id isn't a commit's folder."
+  mark="$COPY/.kit-export.json"
+  [ -f "$mark" ] && [ ! -L "$mark" ] && grep -Eq "\"commit\"[[:space:]]*:[[:space:]]*\"$id\"" "$mark" || fail "its .kit-export.json doesn't name the commit $id."
+  f="$(find "$COPY" \( ! -user root -o \( ! -type l \( -perm -g+w -o -perm -o+w \) \) \) -print -quit 2>/dev/null || true)"
+  [ -z "$f" ] || fail "$f belongs to $(ls -ld "$f" | awk '{ print $3 }') or can be changed by the group or other accounts."
+  d="$(dirname "$COPY")"
+  while :; do
+    [ -n "$(find "$d" -maxdepth 0 -user root \( \( ! -perm -g+w ! -perm -o+w \) -o -perm -1000 \) -print)" ] || fail "$d, a folder above the copy, isn't root's alone."
+    [ "$d" = / ] && break
+    d="$(dirname "$d")"
+  done
+  exit 0
+fi
 
 # The agents' workspaces, as real paths: a link to a workspace counts as the workspace.
 spaces=("$OWNER_HOME/recursica-workspace" "$OWNER_HOME/circlechat-workspace")

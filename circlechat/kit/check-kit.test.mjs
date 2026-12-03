@@ -117,3 +117,80 @@ test("each root script and each installer of one checks the kit first", () => {
   const firstStep = updater.search(/await check\(\{ post:/);
   assert.ok(checked > 0 && exits > checked && firstStep > exits, "updater.mjs checks the kit and exits before the first update step");
 });
+
+// Root's own copy of the kit (cluster/kit-export.mjs) is checked as root's, never the owner's: a
+// script root runs from KIT_RUN, such as a sealed stack's gateway install, passes it.
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+// An export folder with one copy, <exports>/<commit>/circlechat, and its mark.
+function exportsAt(exports, { commit = COMMIT, mark = commit } = {}) {
+  const copy = path.join(exports, commit);
+  fs.mkdirSync(path.join(copy, "circlechat", "kit"), { recursive: true, mode: 0o755 });
+  for (const d of [exports, copy, path.join(copy, "circlechat"), path.join(copy, "circlechat", "kit")]) fs.chmodSync(d, 0o755);
+  fs.writeFileSync(path.join(copy, "circlechat", "setup-host.sh"), "", { mode: 0o644 });
+  if (mark !== null) fs.writeFileSync(path.join(copy, ".kit-export.json"), JSON.stringify({ commit: mark, exported: "2026-01-01T00:00:00.000Z" }), { mode: 0o644 });
+  return { exports, copy, kit: path.join(copy, "circlechat") };
+}
+
+test("root's copy of the kit that another account owns is refused as root's, never handed to the owner", { skip: me === "root" }, () => {
+  const { h } = home();
+  const { exports, kit } = exportsAt(fs.mkdtempSync(path.join(base, "exports-")));
+  const r = check(kit, h, { env: { KIT_EXPORT_ROOT: exports } });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^Refusing root's copy of the kit /);
+  assert.match(r.stdout, new RegExp(`belongs to ${me} `));
+  assert.match(r.stdout, /Never give it to another account\./);
+  assert.doesNotMatch(r.stdout, /chown/, "never tells a person to give root's copy to an account");
+  // Through the link `current`, as KIT_RUN names it.
+  fs.symlinkSync(COMMIT, path.join(exports, "current"));
+  assert.match(check(path.join(exports, "current", "circlechat"), h, { env: { KIT_EXPORT_ROOT: exports } }).stdout, /^Refusing root's copy of the kit /);
+});
+
+test("root's copy of the kit needs its mark, naming its own commit, and a commit's folder", () => {
+  const { h } = home();
+  const none = exportsAt(fs.mkdtempSync(path.join(base, "exports-")), { mark: null });
+  let r = check(none.kit, h, { env: { KIT_EXPORT_ROOT: none.exports } });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /its \.kit-export\.json doesn't name the commit 0123456/);
+  const other = exportsAt(fs.mkdtempSync(path.join(base, "exports-")), { mark: "f".repeat(40) });
+  assert.match(check(other.kit, h, { env: { KIT_EXPORT_ROOT: other.exports } }).stdout, /doesn't name the commit/);
+  const odd = exportsAt(fs.mkdtempSync(path.join(base, "exports-")), { commit: "not-a-commit", mark: "not-a-commit" });
+  r = check(odd.kit, h, { env: { KIT_EXPORT_ROOT: odd.exports } });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /not-a-commit isn't a commit's folder\./);
+});
+
+test("a checkout outside the copies' folder keeps the owner's rules", () => {
+  const { h, kit } = home();
+  const exports = fs.mkdtempSync(path.join(base, "exports-"));
+  assert.equal(check(kit, h, { env: { KIT_EXPORT_ROOT: exports } }).status, 0);
+  assert.equal(check(kit, h, { env: { KIT_EXPORT_ROOT: path.join(exports, "missing") } }).status, 0, "with no copies' folder at all");
+});
+
+// The passing case needs root to own the files: as root, or with sudo that asks for no password.
+const asRoot = me === "root" ? [] : spawnSync("sudo", ["-n", "true"]).status === 0 ? ["sudo", "-n"] : null;
+test("root's copy of the kit that only root can change passes", { skip: asRoot === null && "needs root, or sudo without a password" }, () => {
+  const { h } = home();
+  const root = (...argv) => {
+    const [cmd, ...rest] = [...asRoot, ...argv];
+    const r = spawnSync(cmd, rest, { encoding: "utf8" });
+    assert.equal(r.status, 0, `${argv.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  // In /tmp itself: a root-owned folder with the sticky bit, which the check accepts above the copy.
+  const exports = root("mktemp", "-d", "/tmp/kit-exports.XXXXXX");
+  try {
+    root("chmod", "755", exports);
+    const copy = path.join(exports, COMMIT);
+    root("mkdir", "-p", path.join(copy, "circlechat", "kit"));
+    root("sh", "-c", `printf '%s' '{"commit":"${COMMIT}","exported":"2026-01-01T00:00:00.000Z"}' > ${copy}/.kit-export.json && : > ${copy}/circlechat/setup-host.sh`);
+    root("chmod", "-R", "u=rwX,go=rX", exports);
+    let r = check(path.join(copy, "circlechat"), h, { env: { KIT_EXPORT_ROOT: exports } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    root("chmod", "g+w", path.join(copy, "circlechat", "setup-host.sh"));
+    r = check(path.join(copy, "circlechat"), h, { env: { KIT_EXPORT_ROOT: exports } });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /setup-host\.sh belongs to root or can be changed by the group or other accounts\./);
+  } finally {
+    root("rm", "-rf", exports);
+  }
+});
