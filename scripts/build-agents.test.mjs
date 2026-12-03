@@ -809,12 +809,12 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these eighteen (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these nineteen (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's, four of her subagents', porter-adapter's and Betty's twelve specialists', with name and description only and no tool", () => {
+test("the harness prompts are Claire's, four of her subagents', porter-adapter's, Betty's twelve specialists' and barb-theme's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -856,6 +856,20 @@ test("Betty's twelve specialists are built for the harness only, and only betty-
     if (name === "betty-frame") assert.ok(!built.includes(scaffold), "betty-frame is written in full");
     else assert.ok(built.includes(scaffold), `${name} says it is a scaffold`);
   }
+});
+
+/**
+ * barb-theme is Barb's harness-only scaffold: it judges whether each token's stated purpose matches
+ * the token's use, after code's own token checks, and every finding quotes the code.
+ */
+test("barb-theme is built for the harness only, as a scaffold that judges token meaning with a quote per finding", () => {
+  const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", "barb-theme.md"), "utf8");
+  for (const other of ["claude-code", "grok", "opencode"])
+    assert.ok(!fs.existsSync(path.join(repoRoot, "portable", other, "agents", "barb-theme.md")), `barb-theme is harness-only, not ${other}`);
+  assert.match(built, /^You are barb-theme, the specialist that checks /m);
+  assert.ok(built.includes("This method is a scaffold: its steps are filled in when its harness pass is built."));
+  assert.match(built, /A finding without a quote does not count\./);
+  assert.match(built, /never a value/);
 });
 
 /**
