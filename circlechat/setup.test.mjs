@@ -2,6 +2,7 @@
 // script writes, and the containers and services each script starts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -33,8 +34,9 @@ function sandbox(site, { tenant, system, dockerContext = "default", layout = "ne
   fs.mkdirSync(cc, { recursive: true });
   fs.writeFileSync(path.join(cc, "site.json"), JSON.stringify(site));
   // RECURSICA_RUNS_DIR: an empty folder of live-run markers, so a live run on the computer that runs
-  // the tests never stops a setup here.
-  const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, RECURSICA_RUNS_DIR: path.join(home, "runs"), ...(tenant ? { TENANT: tenant } : {}) };
+  // the tests never stops a setup here. KEV_CODE_ROOT: a Kev engine's copy of the Kev code goes in
+  // the sandbox, never in /opt.
+  const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, RECURSICA_RUNS_DIR: path.join(home, "runs"), KEV_CODE_ROOT: path.join(home, "opt-kev"), ...(tenant ? { TENANT: tenant } : {}) };
   // On a Mac, the kit's Ollama server runs its own pinned release (kit/ollama-mac.sh). The release is
   // already in a temp folder, with its .sha256, so nothing is downloaded, and the server's account
   // already exists.
@@ -50,6 +52,14 @@ function sandbox(site, { tenant, system, dockerContext = "default", layout = "ne
   const run = (script, ...args) => spawnSync("bash", [path.join(here, script), ...args], { env, encoding: "utf8", cwd: home });
   const dotenv = () => Object.fromEntries(fs.readFileSync(path.join(cc, ".env"), "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
   return { home, cc, env, run, dotenv, stub, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : ""), units };
+}
+
+// The site with no Kev engine, for a test of setup-node.sh about something else: a Kev engine's
+// setup builds a copy of the Kev code and checks model files (the Kev engine tests below).
+function noKev(site) {
+  const s = structuredClone(site);
+  for (const n of s.nodes) if (n.services) n.services = n.services.filter((v) => !/^kev-engine(-|$)/.test(v.name));
+  return s;
 }
 
 test("setup-host --secrets-only starts the gateway on the gateway's own network, and writes no CircleChat setting", () => {
@@ -202,7 +212,7 @@ test("setup-host restarts nothing while a model run is live, names the run and t
 });
 
 test("setup-node restarts nothing while a model run is live, and goes on with the override", () => {
-  const s = sandbox(example, { system: "Linux" });
+  const s = sandbox(noKev(example), { system: "Linux" });
   fs.writeFileSync(path.join(s.home, ".recursica-node.env"), "JOBD_TOKEN=t\n");
   const runs = path.join(s.home, "runs");
   fs.mkdirSync(runs);
@@ -231,7 +241,7 @@ test("setup-host stops when TENANT and site.tenant disagree", () => {
 });
 
 test("setup-node gives a client stack its own job runner, filter, job folder and secrets file", () => {
-  const site = structuredClone(example);
+  const site = noKev(example);
   Object.assign(site.site, { tenant: "acme", kind: "client", docker_context: "colima-acme" });
   site.site.cloud_models = { allowed: true, granted_by: "Person A", granted_on: "2026-10-20", payer: "client-byok" };
   delete site.data;
@@ -251,7 +261,7 @@ test("setup-node gives a client stack its own job runner, filter, job folder and
 });
 
 test("setup-node refuses a cloud key in the job runner's secrets file", () => {
-  const s = sandbox(example, { system: "Linux" });
+  const s = sandbox(noKev(example), { system: "Linux" });
   fs.writeFileSync(path.join(s.home, ".recursica-node.env"), "JOBD_TOKEN=t\nANTHROPIC_API_KEY=k\n");
   const r = s.run("setup-node.sh", "machine-1");
   assert.notEqual(r.status, 0);
@@ -287,37 +297,206 @@ test("a stack's job runner on its one computer gets its own port and the compute
   assert.match(other.stdout, /No node "machine-2" .* lists only the computers picked for the stack/);
 });
 
-// A Kev engine never stops on its own (kev_held in setup-node.sh, unit_held in kit/lib.sh). Run
-// with a sudo that runs each command, a stand-in for systemctl and a sandbox folder for the units.
-test("setup-node holds a running Kev engine's restart for a person, records the held change, and restarts the engine only with KIT_RESTART_KEV=1", () => {
+// A Kev engine's world: machine-1 with a Kev engine and one other service, a stand-in for git that
+// clones an empty checkout, a stand-in for uv that writes a stand-in Python into the venv, and a
+// stand-in Python whose download copies the model files into the cache. A sudo that runs each
+// command but chown, a stand-in for systemctl and a sandbox folder for the units. The copy belongs
+// to the account that runs the tests (KEV_CODE_OWNER), since a test can't give a file to root.
+const KEV_COMMIT = "c".repeat(40), KEV_REV = "1".repeat(40), KEV_BASE_REV = "2".repeat(40);
+const KEV_MODEL = `example/kev-small@${KEV_REV}`, KEV_BASE = `example/base@${KEV_BASE_REV}`;
+const KEV_FILES = [[KEV_MODEL, "head.pt", "head"], [KEV_MODEL, "adapter_model.safetensors", "adapter"], [KEV_BASE, "model.safetensors", "base"]];
+const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
+const esc = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+// Model files as huggingface_hub writes them: snapshots/<revision>/<file>, a link into blobs/.
+const snapshot = (hub, ref, file) => path.join(hub, `models--${ref.split("@")[0].replace("/", "--")}`, "snapshots", ref.split("@")[1], file);
+function hubFiles(hub, files) {
+  for (const [ref, file, text] of files) {
+    const blob = path.join(hub, `models--${ref.split("@")[0].replace("/", "--")}`, "blobs", sha256(text));
+    fs.mkdirSync(path.dirname(blob), { recursive: true });
+    fs.writeFileSync(blob, text);
+    const link = snapshot(hub, ref, file);
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(path.relative(path.dirname(link), blob), link);
+  }
+}
+function kevWorld() {
   const site = structuredClone(example);
   const m1 = site.nodes.find((n) => n.name === "machine-1");
   delete m1.jobs;
   const s = sandbox(site, { system: "Linux" });
   const kev = m1.services.find((v) => v.name === "kev-engine");
-  kev.dir = path.join(s.home, "kev-engine");
-  fs.mkdirSync(kev.dir);
+  kev.kev = { code: { repo: "https://github.com/example/kev", commit: KEV_COMMIT }, model: KEV_MODEL, weights: {} };
+  for (const [ref, file, text] of KEV_FILES) (kev.kev.weights[ref] ??= {})[file] = sha256(text);
+  m1.services.push({ name: "example-helper", command: "sleep 600", dir: s.home });
   const writeSite = () => fs.writeFileSync(path.join(s.cc, "site.json"), JSON.stringify(site));
   writeSite();
-  s.stub("sudo", `exec "$@"`);
+  const root = path.join(s.home, "opt-kev"), copy = path.join(root, KEV_COMMIT), hub = path.join(s.home, ".cache/huggingface/hub");
+  const log = path.join(s.home, "calls.log"), fill = path.join(s.home, "fill"), python = path.join(s.home, "fake-python");
+  hubFiles(fill, KEV_FILES);
+  fs.writeFileSync(python, `#!/usr/bin/env bash
+echo "python $* HF_HOME=$HF_HOME HF_HUB_CACHE=$HF_HUB_CACHE HF_HUB_OFFLINE=\${HF_HUB_OFFLINE:-} TRANSFORMERS_OFFLINE=\${TRANSFORMERS_OFFLINE:-}" >> "${log}"
+case "$3" in
+  fill) mkdir -p "$HF_HUB_CACHE" && cp -R "\${FAKE_FILL:-${fill}}"/. "$HF_HUB_CACHE"/ ;;
+  offline) exit "\${FAKE_OFFLINE:-0}" ;;
+esac
+`, { mode: 0o755 });
+  s.stub("sudo", `[ "$1" = chown ] && exit 0; exec "$@"`);
   s.stub("systemctl", `[ "$1" != is-active ] || exit "\${FAKE_ACTIVE:-0}"`);
-  const secrets = path.join(s.home, ".recursica-node.env");
-  fs.writeFileSync(secrets, "KEV_API_KEY=first\n");
-  const unit = path.join(s.units, "kev-engine.service");
-  const record = path.join(s.home, ".recursica-kit/held-restarts/kev-engine");
+  s.stub("git", `d=.
+while [ $# -gt 0 ]; do case "$1" in -C) d="$2"; shift 2 ;; -c) shift 2 ;; --no-optional-locks) shift ;; *) break ;; esac; done
+case "$1" in
+  clone) t="\${*: -1}"; mkdir -p "$t/.git"; [ -n "\${FAKE_NO_LOCK:-}" ] || echo lock > "$t/uv.lock" ;;
+  checkout) echo "\${*: -1}" > "$d/.git/fake-head" ;;
+  rev-parse) cat "$d/.git/fake-head" 2>/dev/null ;;
+  status) cat "$d/.git/fake-status" 2>/dev/null ;;
+esac
+exit 0`);
+  s.stub("uv", `echo "uv-env $PWD $UV_PROJECT_ENVIRONMENT $UV_PYTHON_INSTALL_DIR $UV_PYTHON_PREFERENCE $UV_LINK_MODE $UV_COMPILE_BYTECODE" >> "${log}"
+mkdir -p "$UV_PROJECT_ENVIRONMENT/bin" && cp "${python}" "$UV_PROJECT_ENVIRONMENT/bin/python"`);
+  fs.writeFileSync(path.join(s.home, ".recursica-node.env"), "KEV_API_KEY=first\n");
   const run = (extra = {}) => {
     const before = s.calls().length;
-    const r = spawnSync("bash", [path.join(here, "setup-node.sh"), "machine-1"], { env: { ...s.env, SYSTEMD_UNIT_DIR: s.units, ...extra }, encoding: "utf8", cwd: s.home });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    return { out: r.stdout, calls: s.calls().slice(before) };
+    const r = spawnSync("bash", ["-c", 'umask 022 && exec bash "$0" machine-1', path.join(here, "setup-node.sh")], {
+      env: { ...s.env, SYSTEMD_UNIT_DIR: s.units, KEV_CODE_ROOT: root, KEV_CODE_OWNER: os.userInfo().username, ...extra },
+      encoding: "utf8", cwd: s.home,
+    });
+    return { status: r.status, out: r.stdout + r.stderr, calls: s.calls().slice(before) };
   };
+  return { s, kev, writeSite, run, copy, hub, unit: path.join(s.units, "kev-engine.service"), helper: path.join(s.units, "example-helper.service") };
+}
+
+test("setup-node builds a Kev engine's own copy of the Kev code, fills and checks the model files, and runs the engine offline from the copy", () => {
+  const w = kevWorld();
+  let r = w.run();
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, new RegExp(`^kev-engine: building a copy of the Kev code at ${KEV_COMMIT} in ${esc(w.copy)}\\.$`, "m"));
+  // The build, in order: a fresh folder, the checkout at the commit, the lock's packages, then root takes the copy.
+  const lines = r.calls.split("\n");
+  let last = -1;
+  for (const re of [
+    new RegExp(`^sudo rm -rf ${esc(w.copy)}$`),
+    new RegExp(`^git clone --quiet https://github\\.com/example/kev ${esc(w.copy)}/src$`),
+    new RegExp(`^git -C ${esc(w.copy)}/src -c advice\\.detachedHead=false checkout --quiet --detach ${KEV_COMMIT}$`),
+    /^uv sync --frozen --extra serve$/,
+    new RegExp(`^sudo chown -R -h root:root ${esc(w.copy)}$`),
+    new RegExp(`^sudo chmod -R go-w ${esc(w.copy)}$`),
+    new RegExp(`^python -I \\S+/kit/kev-hub\\.py fill ${KEV_MODEL} ${KEV_BASE} HF_HOME=${esc(w.s.home)}/\\.cache/huggingface HF_HUB_CACHE=${esc(w.hub)} HF_HUB_OFFLINE= `),
+    new RegExp(`^python -I \\S+/kit/kev-hub\\.py offline ${KEV_MODEL} ${KEV_BASE} HF_HOME=\\S+ HF_HUB_CACHE=${esc(w.hub)} HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1$`),
+    /^systemctl restart kev-engine\.service$/,
+  ]) {
+    const i = lines.findIndex((l, k) => k > last && re.test(l));
+    assert.ok(i > last, `${re} after line ${last}:\n${r.calls}`);
+    last = i;
+  }
+  // uv builds the venv at its final path, with uv's own Python in the copy and no links into uv's cache.
+  assert.match(r.calls, new RegExp(`^uv-env ${esc(w.copy)}/src ${esc(w.copy)}/venv ${esc(w.copy)}/python only-managed copy 1$`, "m"));
+  const unit = fs.readFileSync(w.unit, "utf8");
+  assert.match(unit, new RegExp(`^WorkingDirectory=${esc(w.copy)}/src$`, "m"));
+  assert.match(unit, new RegExp(`^ExecStart=/bin/bash -lc 'set -a; \\. "${esc(w.s.home)}/\\.recursica-node\\.env"; set \\+a; KEV_FUSED="0" KEV_CUDA_GRAPHS="0" HF_HOME="${esc(w.s.home)}/\\.cache/huggingface" HF_HUB_CACHE="${esc(w.hub)}" HF_HUB_OFFLINE="1" TRANSFORMERS_OFFLINE="1" ${esc(w.copy)}/venv/bin/python -m kev\\.serve --run ${KEV_MODEL} --port 8009 --host 0\\.0\\.0\\.0'$`, "m"));
+  assert.doesNotMatch(unit, /\buv\b/, "no uv at run time");
+  assert.ok(fs.existsSync(w.helper));
+
+  // A good copy and a full cache: nothing is built or downloaded, and the engine keeps running.
+  r = w.run();
+  assert.equal(r.status, 0, r.out);
+  assert.doesNotMatch(r.calls, /^(git clone|uv |sudo rm|sudo chown)/m, "a good copy is left alone");
+  assert.doesNotMatch(r.calls, /kev-hub\.py fill/, "a full cache downloads nothing");
+  assert.match(r.calls, /kev-hub\.py offline/);
+  assert.match(r.out, /kev-engine is running and unchanged/);
+
+  // A changed checkout, or a folder others may write, is built again.
+  for (const change of [() => fs.writeFileSync(path.join(w.copy, "src/.git/fake-status"), " M kev/serve.py\n"), () => fs.chmodSync(path.join(w.copy, "src"), 0o777)]) {
+    change();
+    r = w.run();
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.calls, new RegExp(`^sudo rm -rf ${esc(w.copy)}$(.*\\n)*git clone `, "m"));
+  }
+  // A Kev repo with no uv.lock builds nothing.
+  fs.writeFileSync(path.join(w.copy, "src/.git/fake-status"), "?? x\n");
+  r = w.run({ FAKE_NO_LOCK: "1" });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /The Kev code at c{40} has no uv\.lock, so the packages can't be pinned\./);
+  assert.match(r.out, /^kev-engine: the copy in .* failed to build\. The unit of kev-engine stays as it was\.$/m);
+});
+
+test("setup-node refuses a Kev engine whose model files are missing or differ from site.json, and installs the other services", () => {
+  const w = kevWorld();
+  assert.equal(w.run().status, 0);
+  const first = fs.readFileSync(w.unit, "utf8");
+  // A change to the unit, which a refused engine never gets, even when the engine doesn't run.
+  w.kev.args = "--port 8009 --host 127.0.0.1";
+  w.writeSite();
+  fs.writeFileSync(fs.realpathSync(snapshot(w.hub, KEV_BASE, "model.safetensors")), "changed");
+  let r = w.run({ FAKE_ACTIVE: "3" });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, new RegExp(`^kev-engine: mismatch ${KEV_BASE} model\\.safetensors: expected ${sha256("base")}, found ${sha256("changed")}$`, "m"));
+  assert.match(r.out, /^kev-engine: refused: the model files above are missing or differ from the SHA-256 in site\.json\. The unit of kev-engine stays as it was\.$/m);
+  assert.match(r.out, /^Refused: kev-engine on machine-1\. The lines above say why\. The other services are installed\.$/m);
+  assert.doesNotMatch(r.calls, /kev-hub\.py fill/, "a wrong file is never downloaded again");
+  assert.doesNotMatch(r.calls, /kev-engine\.service/);
+  assert.equal(fs.readFileSync(w.unit, "utf8"), first);
+  assert.match(r.calls, /example-helper\.service/, "the other services still install");
+
+  // A missing file that the download doesn't bring.
+  fs.writeFileSync(fs.realpathSync(snapshot(w.hub, KEV_BASE, "model.safetensors")), "base");
+  const head = snapshot(w.hub, KEV_MODEL, "head.pt"), headBlob = fs.readlinkSync(head);
+  fs.rmSync(head);
+  r = w.run({ FAKE_ACTIVE: "3", FAKE_FILL: fs.mkdtempSync(path.join(os.tmpdir(), "empty-")) });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /^kev-engine: downloading the missing model files into .*\/\.cache\/huggingface\/hub\.$/m);
+  assert.match(r.out, new RegExp(`^kev-engine: missing  ${KEV_MODEL} head\\.pt: expected ${sha256("head")}, found missing$`, "m"));
+  assert.equal(fs.readFileSync(w.unit, "utf8"), first);
+
+  // Models that don't resolve from the cache with HF_HUB_OFFLINE=1.
+  fs.symlinkSync(headBlob, head);
+  r = w.run({ FAKE_ACTIVE: "3", FAKE_OFFLINE: "1" });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /^kev-engine: refused: the models don't resolve from .*\/\.cache\/huggingface\/hub with HF_HUB_OFFLINE=1\. The unit of kev-engine stays as it was\.$/m);
+  assert.equal(fs.readFileSync(w.unit, "utf8"), first);
+
+  // Every check passes: the engine that doesn't run gets the new unit.
+  r = w.run({ FAKE_ACTIVE: "3" });
+  assert.equal(r.status, 0, r.out);
+  assert.match(fs.readFileSync(w.unit, "utf8"), /--host 127\.0\.0\.1'$/m);
+});
+
+test("the update job's run builds no copy and downloads no model: the engine waits for a person, and the run passes", () => {
+  const w = kevWorld();
+  const hold = { KIT_HOLD_NETWORK: "1" };
+  let r = w.run(hold);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, new RegExp(`^Held for a person: kev-engine needs a copy of the Kev code at ${KEV_COMMIT} in ${esc(w.copy)}, and the update job builds no copy\\. To build the copy, run: /\\S+/circlechat/setup-node\\.sh machine-1$`, "m"));
+  assert.doesNotMatch(r.calls, /^(git |uv |python )/m);
+  assert.ok(!fs.existsSync(w.unit));
+  assert.ok(fs.existsSync(w.helper), "the other services install");
+
+  // A person builds the copy, and the download brings nothing.
+  assert.equal(w.run({ FAKE_FILL: fs.mkdtempSync(path.join(os.tmpdir(), "empty-")) }).status, 1);
+  r = w.run(hold);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /^Held for a person: model files of kev-engine are missing from \S+\/\.cache\/huggingface\/hub, and the update job downloads no model\. To download them, run: \/\S+\/circlechat\/setup-node\.sh machine-1$/m);
+  assert.doesNotMatch(r.calls, /^(git clone|uv |python \S+ \S+ fill)/m);
+  assert.ok(!fs.existsSync(w.unit));
+
+  // A person's run downloads the files and starts the engine.
+  r = w.run();
+  assert.equal(r.status, 0, r.out);
+  assert.match(fs.readFileSync(w.unit, "utf8"), /HF_HUB_OFFLINE="1"/);
+});
+
+// A Kev engine never stops on its own (kev_held in setup-node.sh, unit_held in kit/lib.sh).
+test("setup-node holds a running Kev engine's restart for a person, records the held change, and restarts the engine only with KIT_RESTART_KEV=1", () => {
+  const w = kevWorld();
+  const secrets = path.join(w.s.home, ".recursica-node.env");
+  const record = path.join(w.s.home, ".recursica-kit/held-restarts/kev-engine");
+  const run = (extra = {}) => { const r = w.run(extra); assert.equal(r.status, 0, r.out); return r; };
   const held = /^Held for a person: kev-engine runs, and the unit of kev-engine would change \(the secrets file the engine reads, .*\.recursica-node\.env\)\. setup-node\.sh never stops a Kev engine on its own, so kev-engine keeps running with the old unit\. To restart kev-engine with the change, when the engine is idle, run: KIT_RESTART_KEV=1 \/.*\/circlechat\/setup-node\.sh machine-1$/m;
 
   // A new engine installs and starts.
   let r = run();
   assert.match(r.calls, /systemctl restart kev-engine\.service/);
   assert.ok(!fs.existsSync(record));
-  const first = fs.readFileSync(unit, "utf8");
+  const first = fs.readFileSync(w.unit, "utf8");
 
   // A changed secrets file: the engine keeps running with the old unit, by hand and in the update job's run.
   fs.writeFileSync(secrets, "KEV_API_KEY=second\n");
@@ -326,7 +505,7 @@ test("setup-node holds a running Kev engine's restart for a person, records the 
     assert.match(r.out, held, JSON.stringify(extra));
     assert.doesNotMatch(r.out, /second/, "the line holds no secret");
     assert.doesNotMatch(r.calls, /systemctl (restart|daemon-reload)/, JSON.stringify(extra));
-    assert.equal(fs.readFileSync(unit, "utf8"), first);
+    assert.equal(fs.readFileSync(w.unit, "utf8"), first);
     assert.match(fs.readFileSync(record, "utf8"), /^want=[0-9a-f]{16}\nwhat=settings\n$/);
   }
 
@@ -334,19 +513,28 @@ test("setup-node holds a running Kev engine's restart for a person, records the 
   r = run({ KIT_RESTART_KEV: "1" });
   assert.match(r.calls, /systemctl restart kev-engine\.service/);
   assert.doesNotMatch(r.out, /Held for a person/);
-  assert.notEqual(fs.readFileSync(unit, "utf8"), first);
+  assert.notEqual(fs.readFileSync(w.unit, "utf8"), first);
   assert.ok(!fs.existsSync(record));
   r = run();
   assert.match(r.out, /kev-engine is running and unchanged/);
 
   // An engine that doesn't run gets the new command and starts, with no hold.
-  kev.command += " --log-level info";
-  writeSite();
+  w.kev.args += " --log-level info";
+  w.writeSite();
   r = run({ FAKE_ACTIVE: "3" });
   assert.doesNotMatch(r.out, /Held for a person/);
   assert.match(r.calls, /systemctl restart kev-engine\.service/);
-  assert.match(fs.readFileSync(unit, "utf8"), /--log-level info/);
+  assert.match(fs.readFileSync(w.unit, "utf8"), /--log-level info/);
   assert.ok(!fs.existsSync(record));
+
+  // A new commit of the Kev code is a new command: held while the engine runs, and the old copy stays.
+  const old = w.copy;
+  w.kev.kev.code.commit = "d".repeat(40);
+  w.writeSite();
+  r = run();
+  assert.match(r.out, /^Held for a person: kev-engine runs, and the unit of kev-engine would change \(the command; the unit's other lines\)\./m);
+  assert.ok(fs.existsSync(path.join(old, "venv/bin/python")), "the copy of the old commit stays");
+  assert.ok(fs.existsSync(path.join(path.dirname(old), "d".repeat(40), "venv/bin/python")));
 });
 
 // tailscale serve status --json after the full setup: the app preview on 5173, on 127.0.0.1,
@@ -698,7 +886,7 @@ test("the job runner listens on loopback and the computer's Tailscale addresses,
     [`[ "$1 $2" = "ip -4" ] && echo 100.64.0.2; [ "$1 $2" = "ip -6" ] && echo fd7a:115c:a1e0::2; exit 0`, "127.0.0.1,100.64.0.2,fd7a:115c:a1e0::2"],
     ["exit 1", "127.0.0.1"],
   ]) {
-    const site = structuredClone(example);
+    const site = noKev(example);
     Object.assign(site.site, { tenant: "acme", kind: "client", docker_context: "colima-acme" });
     site.site.cloud_models = { allowed: true, granted_by: "Person A", granted_on: "2026-10-20", payer: "client-byok" };
     delete site.data;
@@ -714,7 +902,7 @@ test("the job runner listens on loopback and the computer's Tailscale addresses,
 });
 
 test("setup-node.sh reads porter.env without running a value, whatever porter.owner holds", () => {
-  const site = structuredClone(example);
+  const site = noKev(example);
   const s = sandbox(site, { system: "Linux" });
   const ran = path.join(s.home, "ran");
   // Balanced quotes: with the old ". porter.env", bash ran this value.

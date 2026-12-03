@@ -16,52 +16,109 @@ the reviewer; it works with any System One-compatible server, including TypeSafe
 The card has to be free. On a shared GPU, another model server (FreeToken, Ollama with a model
 loaded) is the usual reason Kev-engine fails with "CUDA error: out of memory".
 
-## Install (Linux / WSL, NVIDIA)
+## Install: the kit's way
 
-```sh
-curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/jaredpalmer/kev kev-engine && cd kev-engine
-uv sync --extra serve
-uv pip install flash-linear-attention==0.5.2   # faster; optional
+On a cluster computer, the kit installs Kev-engine (`circlechat/setup-node.sh`, and
+`circlechat/README.md`, "Kev engines"). The engine runs from a copy of the Kev code that root owns,
+at a pinned commit, never from a person's checkout, and with model files whose SHA-256 site.json
+lists. The same steps run on a Mac (Apple Silicon) and on Linux or WSL (NVIDIA).
+
+The engine's entry in the node's `services` in site.json:
+
+```json
+{
+  "name": "kev-engine",
+  "kev": {
+    "code": { "repo": "https://github.com/jaredpalmer/kev", "commit": "<40 hex>" },
+    "model": "jaredpalmer/kev-4b@<40 hex>",
+    "weights": {
+      "jaredpalmer/kev-4b@<40 hex>": { "adapter_model.safetensors": "<64 hex>", "head.pt": "<64 hex>" },
+      "Qwen/Qwen3.5-4B-Base@<40 hex>": {
+        "model.safetensors-00001-of-00002.safetensors": "<64 hex>",
+        "model.safetensors-00002-of-00002.safetensors": "<64 hex>"
+      }
+    }
+  },
+  "args": "--port 8009 --host 0.0.0.0",
+  "env": { "KEV_FUSED": "0", "KEV_CUDA_GRAPHS": "0" },
+  "secret_env": ["KEV_API_KEY"]
+}
 ```
 
-## Run it as a service
+- **`kev.code.commit`**: a full commit id of the Kev repo, never a branch or a tag.
+- **`kev.model`**: the model and its revision, a full commit id of the model's repo on Hugging
+  Face. `https://huggingface.co/api/models/jaredpalmer/kev-4b/revision/main` shows the commit id
+  of `main` as `sha`.
+- **`kev.weights`**: each model the engine loads, the engine's model and the base model the
+  engine's model is built on, with the SHA-256 of each large file. The base model and its revision
+  must be the ones Kev's loader asks for. For a file stored in Git LFS, Hugging Face lists the
+  SHA-256 as `lfs.oid` at `https://huggingface.co/api/models/<org>/<name>/tree/<revision>`. Check
+  each value against `sha256sum` of a download before it goes in site.json.
+- **No `dir` and no `command`.** The kit builds the command:
+  `/opt/recursica-kev/<commit>/venv/bin/python -m kev.serve --run <kev.model> <args>`.
+
+What `setup-node.sh` does, before the engine's unit is installed:
+
+1. **The copy.** In `/opt/recursica-kev/<commit>`: `git clone`, the commit checked out detached,
+   then `uv sync --frozen --extra serve` from the repo's `uv.lock`, with uv's own Python in the
+   copy. Then root takes the copy, and no group or other account can write in the copy. The venv is
+   built at its final path, since a venv holds full paths. A good copy is left alone. A copy of an
+   older commit stays in place; remove one by hand once no engine runs from it. The setup never
+   changes a person's own checkout, such as `~/kev`.
+2. **The hashes.** Each file in `kev.weights` is checked in the Hugging Face cache of the account
+   that runs the engine, `$HF_HOME/hub` or `~/.cache/huggingface/hub`. Missing files are
+   downloaded first, with the copy's Python. A missing file or a wrong SHA-256 refuses the
+   engine, and the engine's unit stays as it was.
+3. **Offline.** Each model must resolve from the cache with `HF_HUB_OFFLINE=1`, and the engine
+   always runs with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`. Once the cache is full, the
+   engine never contacts Hugging Face.
+
+The update job's run builds no copy and downloads no model: the run prints the command for a person.
+To check a computer's model files by hand, as the account that runs the engine, with no change:
+
+```sh
+node circlechat/kit/kev-engine.mjs check ~/recursica-stack/site.json machine-2
+```
+
+The copy holds exactly what `uv.lock` pins for the `serve` extra. A package added by hand, such as
+flash-linear-attention, is not in the copy.
+
+The unit the kit writes, on Linux:
 
 ```ini
-# /etc/systemd/system/kev-engine.service
-[Unit]
-Description=Kev-engine (local model server)
-After=network.target
-
+# /etc/systemd/system/kev-engine.service, written by setup-node.sh
 [Service]
-User=<you>
-WorkingDirectory=/path/to/kev-engine
-Environment=KEV_FUSED=0
-Environment=KEV_CUDA_GRAPHS=0
-Environment=KEV_API_KEY=<openssl rand -hex 16>
-ExecStart=/home/<you>/.local/bin/uv run --no-sync --extra serve python -m kev.serve --run jaredpalmer/kev-4b --port 8009 --host 0.0.0.0
+User=<the account that ran setup-node.sh>
+WorkingDirectory=/opt/recursica-kev/<commit>/src
+ExecStart=/bin/bash -lc 'set -a; . "/home/<account>/.recursica-node.env"; set +a; KEV_FUSED="0" KEV_CUDA_GRAPHS="0" HF_HOME="/home/<account>/.cache/huggingface" HF_HUB_CACHE="/home/<account>/.cache/huggingface/hub" HF_HUB_OFFLINE="1" TRANSFORMERS_OFFLINE="1" /opt/recursica-kev/<commit>/venv/bin/python -m kev.serve --run jaredpalmer/kev-4b@<40 hex> --port 8009 --host 0.0.0.0'
 Restart=on-failure
 RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
 ```
 
-```sh
-sudo systemctl daemon-reload && sudo systemctl enable --now kev-engine
-```
+On a Mac, the kit writes the same command in a LaunchDaemon, `io.recursica.kev-engine`.
 
-Why each line is there:
+Why each setting is there:
 
 - **`KEV_FUSED=0`.** With flash-linear-attention installed, the fused kernels made extra weight
   copies while loading and ran a 16 GB card out of memory.
 - **`KEV_CUDA_GRAPHS=0`.** CUDA graphs are captured per request shape, and Kev's varied request
   sizes piled them up until the server ran out of memory mid-run and hung.
-- **`--no-sync`.** Stops uv from removing packages installed with `uv pip`.
 - **`--host 0.0.0.0` and `KEV_API_KEY`.** Containers (an agent's sandbox) often cannot reach the
   host's `localhost`. Under Docker Desktop / WSL, `host.docker.internal:8009` works once the
   engine listens beyond loopback. Listening beyond loopback without a key would expose it to the
   network. Keep the key out of the repository and out of prompts; pass it as `KEV_ENGINE_KEY`.
+- **`HF_HUB_OFFLINE=1`.** The engine reads the checked files from the cache, and never asks Hugging
+  Face for a newer file.
+
+## Install by hand (a computer outside the cluster)
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+git clone https://github.com/jaredpalmer/kev kev-engine && cd kev-engine
+git checkout --detach <commit>
+uv sync --frozen --extra serve
+uv run --no-sync --extra serve python -m kev.serve --run jaredpalmer/kev-4b@<revision> --port 8009 --host 127.0.0.1
+```
 
 ## Check it
 

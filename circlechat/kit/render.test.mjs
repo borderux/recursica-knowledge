@@ -286,7 +286,7 @@ test("a service's gateway.kev gives gateway.json its Kev-engines' URLs, in the b
   assert.deepEqual(render(s).gateway.agents["svc-example-service"].kev, ["http://machine-2.example.ts.net:8009", "http://host.docker.internal:8009"],
     "machine-2 names no --host, so its address; machine-1 listens on 0.0.0.0, so its address too");
   const own = withJudge();
-  own.nodes[1].services = [{ name: "kev-engine", command: "uv run python -m kev.serve --port 8009 --host 192.0.2.7" }];
+  own.nodes[1].services = [{ name: "kev-engine", args: "--port 8009 --host 192.0.2.7" }];
   own.recursicachat.services[0].gateway.kev = ["machine-2"];
   assert.deepEqual(render(own).gateway.agents["svc-example-service"].kev, ["http://192.0.2.7:8009"], "an engine's own --host wins");
   assert.equal(render(withJudge()).gateway.agents["svc-example-service"].kev, undefined, "no gateway.kev, no Kev-engine for the key");
@@ -305,14 +305,14 @@ test("a service's gateway.kev names computers that run a Kev-engine the gateway 
   bad(["machine-9"], /"machine-9" is not one of site\.json's nodes/);
   bad(["machine-2"], /node machine-2 runs no Kev-engine/, (s) => { delete s.nodes[1].kev; });
   bad(["machine-1"], /Kev-engine listens on 127\.0\.0\.1 only, which the gateway, in Docker, can't reach/, (s) => {
-    s.nodes[0].services = s.nodes[0].services.map((x) => (x.name === "kev-engine" ? { ...x, command: x.command.replace("0.0.0.0", "127.0.0.1") } : x));
+    s.nodes[0].services = s.nodes[0].services.map((x) => (x.name === "kev-engine" ? { ...x, args: x.args.replace("0.0.0.0", "127.0.0.1") } : x));
   });
 });
 
 test("on a Mac control computer, a Kev-engine on loopback is the gateway's at host.docker.internal, as the Mac's Ollama is; Kev's own callers keep its address", () => {
   const s = withJudge();
   s.nodes[0].os = "macos";
-  s.nodes[0].services = s.nodes[0].services.map((x) => (x.name === "kev-engine" ? { ...x, command: x.command.replace("0.0.0.0", "127.0.0.1") } : x));
+  s.nodes[0].services = s.nodes[0].services.map((x) => (x.name === "kev-engine" ? { ...x, args: x.args.replace("0.0.0.0", "127.0.0.1") } : x));
   s.recursicachat.services[0].gateway.kev = ["machine-2", "machine-1"];
   assert.deepEqual(validate(s), []);
   const r = render(s);
@@ -321,9 +321,49 @@ test("on a Mac control computer, a Kev-engine on loopback is the gateway's at ho
   assert.equal(kevEngineUrl(s.nodes[0]), "http://127.0.0.1:8009", "a program on the Mac itself still reaches the engine on its loopback");
   // a Mac that isn't the control computer is another computer: its loopback stays out of the gateway's reach
   const other = withJudge();
-  other.nodes[1].services = [...(other.nodes[1].services ?? []), { name: "kev-engine", command: "uv run python -m kev.serve --port 8009 --host 127.0.0.1" }];
+  other.nodes[1].services = [...(other.nodes[1].services ?? []), { ...other.nodes[0].services.find((x) => x.name === "kev-engine"), args: "--port 8009 --host 127.0.0.1" }];
   other.recursicachat.services[0].gateway.kev = ["machine-2"];
   assert.match(validate(other).join("\n"), /node machine-2's Kev-engine listens on 127\.0\.0\.1 only/);
+});
+
+// A Kev engine runs from the kit's copy of the Kev code at a pinned commit, with model files whose
+// SHA-256 site.json lists (kit/kev-engine.mjs). The config check refuses an engine without the pins.
+test("a Kev engine needs a kev block with full commit ids and SHA-256s, and neither dir nor command", () => {
+  const errs = (change) => {
+    const s = clone();
+    change(s.nodes[0].services.find((x) => x.name === "kev-engine"), s);
+    return validate(s).join("\n");
+  };
+  const base = `example/base@${"2".repeat(40)}`;
+  assert.equal(errs(() => {}), "");
+  assert.match(errs((k) => { delete k.kev; }), /node machine-1\/kev-engine: a Kev engine needs a kev block: code \(repo and commit\), model and weights/);
+  assert.match(errs((k) => { k.dir = "/home/you/kev"; }), /node machine-1\/kev-engine: dir is not a setting of a Kev engine\. The kit runs the engine from a copy of the Kev code that root owns, \/opt\/recursica-kev\/<commit>\. Remove dir/);
+  assert.match(errs((k) => { k.command = "uv run python -m kev.serve"; }), /command is not a setting of a Kev engine/);
+  assert.match(errs((k) => { k.kev.code.commit = "main"; }), /kev\.code\.commit must be a full commit id: 40 lowercase hex characters, never a branch or a tag/);
+  assert.match(errs((k) => { k.kev.code.commit = "0123456"; }), /kev\.code\.commit must be a full commit id/);
+  assert.match(errs((k) => { k.kev.code.repo = "git@github.com:example/kev.git"; }), /kev\.code\.repo must be the Kev code's https address/);
+  assert.match(errs((k) => { k.kev.weights[base]["model.safetensors"] = "abc123"; }), /\["model\.safetensors"\] must be the file's SHA-256: 64 lowercase hex characters/);
+  assert.match(errs((k) => { k.kev.weights[base] = {}; }), /must list at least one file, with the file's SHA-256/);
+  assert.match(errs((k) => { k.kev.weights[base] = { "../model.safetensors": "c".repeat(64) }; }), /"\.\.\/model\.safetensors" must be a file in the model's snapshot/);
+  assert.match(errs((k) => { k.kev.weights["example/base@v1.0"] = k.kev.weights[base]; delete k.kev.weights[base]; }), /"example\/base@v1\.0" must be org\/name@<commit>, with a full commit id/);
+  assert.match(errs((k) => { k.kev.model = "example/kev-small"; }), /kev\.model must be org\/name@<commit>/);
+  assert.match(errs((k) => { k.kev.model = `example/kev-other@${"3".repeat(40)}`; }), /kev\.model "example\/kev-other@3{40}" must be one of kev\.weights/);
+  assert.match(errs((k) => { delete k.kev.weights[base]; }), /kev\.weights must list the engine's model and the base model/);
+  assert.match(errs((k) => { k.args = "--port 8009 --run example/x"; }), /args: the kit adds --run from kev\.model\. Remove --run/);
+  assert.match(errs((k) => { k.args = "--port 8009; rm -rf ~"; }), /args must be one line of plain arguments/);
+  assert.match(errs((k) => { delete k.args; }), /args must name the engine's port/);
+  assert.match(errs((k) => { k.args = "--port 8010"; }), /args: --port 8010 is not the node's kev\.port, 8009/);
+  for (const v of ["HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_HUB_CACHE"]) assert.match(errs((k) => { k.env[v] = "0"; }), new RegExp(`env\\.${v}: the kit sets ${v} for each Kev engine`));
+  assert.equal(errs((k) => { k.env.HF_HOME = "/srv/hf"; }), "");
+  assert.match(errs((k) => { k.env.HF_HOME = "hf"; }), /env\.HF_HOME must be the full path/);
+  // kev-engine-<name> is a Kev engine too, on a port of its own; another service keeps command and dir.
+  assert.equal(errs((k, s) => { s.nodes[0].services.push({ ...structuredClone(k), name: "kev-engine-second", args: "--port 8019" }); }), "");
+  assert.match(errs((k, s) => { s.nodes[0].services.push({ name: "kev-engine-second", command: "uv run", dir: "/x" }); }), /node machine-1\/kev-engine-second: a Kev engine needs a kev block/);
+  assert.equal(errs((k, s) => { s.nodes[0].services.push({ name: "kev-engines-report", command: "node report.mjs", dir: "/x" }); }), "");
+  // An older service's --host in its command still gives the engine's address.
+  const old = clone();
+  old.nodes[1].services = [{ name: "kev-engine", command: "uv run python -m kev.serve --port 8009 --host 192.0.2.8", dir: "/k" }];
+  assert.equal(kevEngineUrl(old.nodes[1]), "http://192.0.2.8:8009");
 });
 
 test("a stack with no model_keys block keeps working: its cloud route model becomes the default key", () => {

@@ -37,6 +37,7 @@ export { AGENT_PORT, agentPeers, peerAddress } from "./peers.mjs";
 import path from "node:path";
 import { repoOf } from "./kev-data.mjs";
 import { excludedLabelsErrors } from "./kev-labels.mjs";
+import { isKevEngine, kevEngineErrors } from "./kev-engine.mjs";
 import { DEFAULT_TOKEN_PORT, hasApps, validateApps, validateDataApp } from "../github/apps.mjs";
 import { rustdeskErrors, rustdeskSpec } from "../rustdesk/rustdesk.mjs";
 import { DEFAULT_STALL_MINUTES, MODEL_USE_SETTING } from "../gateway/rc-tasks.mjs";
@@ -217,11 +218,12 @@ export function gatewayServices(site) {
   return (Array.isArray(list) ? list : []).filter((s) => s && typeof s === "object" && s.gateway !== undefined);
 }
 
-// The address a computer's Kev-engine listens on: the --host in its kev-engine service's command, or
-// the computer's address when the engine listens on every address or names none.
+// The address a computer's Kev-engine listens on: the --host in its kev-engine service's args (or
+// the command of a service from before the kev block), or the computer's address when the engine
+// listens on every address or names none.
 export function kevHost(n) {
   const svc = (Array.isArray(n?.services) ? n.services : []).find((x) => x?.name === "kev-engine");
-  const host = String(svc?.command ?? "").match(/--host[= ](\S+)/)?.[1];
+  const host = String(svc?.args ?? svc?.command ?? "").match(/--host[= ](\S+)/)?.[1];
   return !host || host === "0.0.0.0" || host === "::" ? n.address : host;
 }
 const LOOPBACK = (h) => /^(127\.|localhost$|::1$|\[::1\]$)/.test(String(h));
@@ -1152,7 +1154,9 @@ export function validate(site, { cluster } = {}) {
     }
     for (const s of n.services ?? []) {
       if (!SLUG.test(s.name ?? "")) errs.push(`node ${n.name}: service name "${s.name}" must be a slug`);
-      if (!s.command || !s.dir) errs.push(`node ${n.name}/${s.name}: command and dir are required`);
+      // A Kev engine runs from the kit's copy of the Kev code, so the kit picks the engine's folder and command.
+      if (isKevEngine(s.name)) errs.push(...kevEngineErrors(n, s));
+      else if (!s.command || !s.dir) errs.push(`node ${n.name}/${s.name}: command and dir are required`);
     }
   }
   const controls = nodes.filter((n) => n.control);
