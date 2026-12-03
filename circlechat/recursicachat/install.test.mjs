@@ -84,7 +84,7 @@ test("instance.env's reader takes the names and refuses any other line", () => {
       writeFileSync(join(dir, "instance.env"), text);
       return spawnSync("bash", ["-c", `set -euo pipefail\nfail() { echo "FAIL $1"; exit 1; }\nOUT="$1"\n${m[0]}\necho "$RC_BASE|$RC_ACCOUNT|$RC_SUFFIX"`, "check", dir], { encoding: "utf8" });
     };
-    const ok = run("RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=recursicachat-acme\nRC_SUFFIX=-acme\n");
+    const ok = run("RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=rc\nRC_SUFFIX=-acme\n");
     assert.equal(ok.status, 0, ok.stdout + ok.stderr);
     assert.equal(ok.stdout.trim(), "/opt/recursicachat-acme|_recursicachat_acme|-acme");
     for (const bad of ["RC_BASE=/opt/x; touch /tmp/owned\n", "PATH=/tmp\n", "RC_BASE=$(id)\n", "RC_ACCOUNT=a b\n"]) {

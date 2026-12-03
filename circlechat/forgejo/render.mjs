@@ -20,7 +20,7 @@
 //   keys     /etc/forgejo                  /etc/forgejo-acme
 //   account  _forgejo                      _forgejo_acme
 //   label    io.recursica.forgejo          io.recursica.forgejo-acme      (the VM's job: <label>-colima)
-//   profile  forgejo                       forgejo-acme                   (the Colima VM)
+//   profile  forgejo                       fj                             (the Colima VM, kit/colima-paths.mjs)
 //
 // It writes app.ini (Forgejo's settings), the VM's launchd job, and forgejo.env, the names and values
 // install.sh reads as checked text.
@@ -30,6 +30,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMain } from "../kit/main-module.mjs";
+import { colimaPathErrors } from "../kit/colima-paths.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -54,7 +55,9 @@ export function forgejoNames(f = {}) {
     etc: `/etc/forgejo${suffix}`,
     account: name ? `_forgejo_${name}` : "_forgejo",
     label: `io.recursica.forgejo${suffix}`,
-    profile: `forgejo${suffix}`,
+    // The first Forgejo keeps its profile; another's is short, because the VM's socket paths have a
+    // length limit (kit/colima-paths.mjs).
+    profile: name ? "fj" : "forgejo",
   };
 }
 
@@ -66,6 +69,11 @@ export function forgejoErrors(site = {}) {
   const errs = [];
   for (const k of Object.keys(f)) if (!["instance", "url", "port", "google_client_id", "google_domain", "admins", "vm"].includes(k)) errs.push(`forgejo.${k} is not a setting`);
   if (f.instance !== undefined && (typeof f.instance !== "string" || !INSTANCE.test(f.instance) || f.instance === "colima")) errs.push("forgejo.instance must be 2 to 16 lowercase letters and digits, starting with a letter, and not colima");
+  else {
+    // The account's home, <folder>/home (forgejo/install.sh), holds the VM.
+    const n = forgejoNames(f);
+    errs.push(...colimaPathErrors("forgejo.instance", `${n.base}/home`, n.profile));
+  }
   if (typeof f.url !== "string" || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?\/?$/.test(f.url)) errs.push("forgejo.url must be the https address people open Forgejo at, such as https://git.example.ts.net");
   if (!(Number.isInteger(f.port) && f.port >= 1024 && f.port <= 65535)) errs.push("forgejo.port must be a port from 1024 to 65535, Forgejo's port on the Mac's 127.0.0.1");
   else if (TAKEN.includes(f.port)) errs.push(`forgejo.port ${f.port} is a port the cluster's own services use`);

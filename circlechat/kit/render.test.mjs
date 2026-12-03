@@ -1169,7 +1169,7 @@ test("recursicachat.instance: no name keeps today's names; a name puts itself in
   const i = rcInstance(named);
   assert.deepEqual(
     { base: i.base, etc: i.etc, log: i.log, account: i.account, label: i.label, profile: i.profile, suffix: i.suffix, app: i.app, data: i.data, backups: i.backups, gatewayListenerPort: i.gatewayListenerPort },
-    { base: "/opt/recursicachat-acme", etc: "/etc/recursicachat-acme", log: "/var/log/recursicachat-acme", account: "_recursicachat_acme", label: "io.recursica.recursicachat-acme", profile: "recursicachat-acme", suffix: "-acme", app: "/opt/recursicachat-acme/app", data: "/opt/recursicachat-acme/data", backups: false, gatewayListenerPort: 3201 },
+    { base: "/opt/recursicachat-acme", etc: "/etc/recursicachat-acme", log: "/var/log/recursicachat-acme", account: "_recursicachat_acme", label: "io.recursica.recursicachat-acme", profile: "rc", suffix: "-acme", app: "/opt/recursicachat-acme/app", data: "/opt/recursicachat-acme/data", backups: false, gatewayListenerPort: 3201 },
   );
   assert.equal(rcPort(named), 3200);
   const errs = (rc) => recursicachatErrors({ recursicachat: rc }).filter((e) => /instance|backups|gateway_listener_port|\.app |\.data /.test(e));
@@ -1196,7 +1196,7 @@ test("recursicachat.instance: the server account's home and Docker socket, and a
   assert.equal(first.socket, "/opt/recursicachat/home/.colima/recursicachat/docker.sock", "the socket rc-sync.sh named before");
   const named = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
   assert.equal(rcInstance(named).home, "/opt/recursicachat-acme/home");
-  assert.equal(rcInstance(named).socket, "/opt/recursicachat-acme/home/.colima/recursicachat-acme/docker.sock");
+  assert.equal(rcInstance(named).socket, "/opt/recursicachat-acme/home/.colima/rc/docker.sock");
   const vault = (rc) => recursicachatErrors({ recursicachat: rc }).filter((e) => /vault_key_file/.test(e));
   for (const f of ["/etc/recursicachat/master.key", "/opt/recursicachat/data/master.key"]) assert.match(vault({ ...named, vault_key_file: f }).join("\n"), /in the first server's folders\. The server named acme keeps its vault key in \/etc\/recursicachat-acme\//, f);
   assert.deepEqual(vault({ ...named, vault_key_file: "/etc/recursicachat-acme/master.key" }), []);
@@ -1259,7 +1259,7 @@ test("a sealed stack's gateway: its own account, folder, job and VM, named from 
     app: "/opt/gateway-acme/home/app",
     account: "_gateway_acme",
     label: "io.recursica.gateway-acme",
-    profile: "gateway-acme",
+    profile: "gw",
     port: 4110,
   });
   // A dash in the tenant becomes an underscore in the account, and stays in every other name.
@@ -1267,7 +1267,7 @@ test("a sealed stack's gateway: its own account, folder, job and VM, named from 
   dashed.site.tenant = "acme-2";
   assert.equal(sealedGateway(dashed).account, "_gateway_acme_2");
   assert.equal(sealedGateway(dashed).base, "/opt/gateway-acme-2");
-  assert.equal(sealedGateway(dashed).profile, "gateway-acme-2");
+  assert.equal(sealedGateway(dashed).profile, "gw");
   // A stack that is not sealed has no gateway of its own.
   assert.equal(sealedGateway(clone()), null);
   const open = sealedSite();

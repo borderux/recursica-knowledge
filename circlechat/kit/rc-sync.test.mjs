@@ -325,7 +325,7 @@ test("rc-sync.sh changes nothing while a model run is live, and --check still re
 test("serverSettings: the first server's names as before, and a named server's own", async () => {
   // The values rc-sync.sh named itself before: the first server's home, socket and knowledge files.
   assert.deepEqual(serverSettings(site()), ["", "/opt/recursicachat/home", "/opt/recursicachat/home/.colima/recursicachat/docker.sock", "http://127.0.0.1:3100", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered.json"]);
-  assert.deepEqual(serverSettings(site({ recursicachat: NAMED })), ["acme", "/opt/recursicachat-acme/home", "/opt/recursicachat-acme/home/.colima/recursicachat-acme/docker.sock", "http://127.0.0.1:3200", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered-acme.json"]);
+  assert.deepEqual(serverSettings(site({ recursicachat: NAMED })), ["acme", "/opt/recursicachat-acme/home", "/opt/recursicachat-acme/home/.colima/rc/docker.sock", "http://127.0.0.1:3200", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered-acme.json"]);
   assert.deepEqual(serverSettings({}), ["", "", "", "", "", ""]);
   assert.deepEqual(wrapperSettings(site({ recursicachat: NAMED })), ["/opt/recursicachat-acme/app", "/opt/recursicachat-acme/data", "", "", "http://127.0.0.1:4005/v1", ""], "the named server's own folders");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-server-"));

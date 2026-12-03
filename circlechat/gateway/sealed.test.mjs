@@ -38,7 +38,7 @@ test("the render writes the kit's own gateway files, the names, and the VM's job
   const plist = files["io.recursica.gateway-acme-colima.plist"];
   assert.match(plist, /<key>Label<\/key><string>io\.recursica\.gateway-acme-colima<\/string>/);
   assert.match(plist, /<key>UserName<\/key><string>_gateway_acme<\/string>/);
-  assert.match(plist, /<string>\/opt\/gateway-acme\/bin\/colima-service\.sh<\/string>\s*<string>gateway-acme<\/string>/);
+  assert.match(plist, /<string>\/opt\/gateway-acme\/bin\/colima-service\.sh<\/string>\s*<string>gw<\/string>/);
   assert.match(plist, /<key>HOME<\/key><string>\/opt\/gateway-acme\/home<\/string>/);
   assert.match(plist, /<key>StandardOutPath<\/key><string>\/opt\/gateway-acme\/home\/logs\/colima\.log<\/string>/);
   assert.doesNotMatch(plist, /\/Users\/|tenants\//, "nothing in the owner's home");
@@ -60,7 +60,7 @@ test("gateway.env: the names and values install-sealed.sh reads, each a shape it
     GW_APP: "/opt/gateway-acme/home/app",
     GW_ACCOUNT: "_gateway_acme",
     GW_LABEL: "io.recursica.gateway-acme",
-    GW_PROFILE: "gateway-acme",
+    GW_PROFILE: "gw",
     GW_PORT: "4110",
     GW_CPU: String(VM.cpu),
     GW_MEMORY: String(VM.memory),

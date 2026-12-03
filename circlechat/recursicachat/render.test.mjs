@@ -398,7 +398,7 @@ test("instance.env holds today's names when no instance is set", () => {
 
 test("a named server: its own names in every file, its own port, and no backup jobs", () => {
   const files = render(NAMED, DIRS);
-  assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=recursicachat-acme\nRC_SUFFIX=-acme\nRC_BUILD_ACCOUNT=_recursicachat_acme_build\nRC_BUILD_HOME=/opt/recursicachat-acme-build\n");
+  assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=rc\nRC_SUFFIX=-acme\nRC_BUILD_ACCOUNT=_recursicachat_acme_build\nRC_BUILD_HOME=/opt/recursicachat-acme-build\n");
   assert.deepEqual(Object.keys(files).sort(), ["build-pdftext.sh", "colima-service.sh", "instance.env", "io.recursica.recursicachat-acme-colima.plist", "io.recursica.recursicachat-acme.plist", "lima-override.yaml", "rc-clear.mjs", "rc-clear.sh", "rc-deploy.sh", "run.sh", "task-settings.json"]);
   for (const t of BACKUP_TEMPLATES) assert.ok(TEMPLATES.includes(t), t);
   for (const [name, text] of Object.entries(files)) {
@@ -408,7 +408,7 @@ test("a named server: its own names in every file, its own port, and no backup j
     assert.doesNotMatch(text, /\/opt\/recursicachat(?!-acme)\b|\/etc\/recursicachat(?!-acme)\b|\/var\/log\/recursicachat(?!-acme)\b|\b_recursicachat(?!_acme)\b|io\.recursica\.recursicachat(?!-acme)\b|127\.0\.0\.1:3100\b/, name);
   }
   assert.match(files["run.sh"], /^export CIRCLECHAT_DATA="\$DATA" CIRCLECHAT_HOST=127\.0\.0\.1 CIRCLECHAT_PORT=3200$/m);
-  assert.match(files["run.sh"], /^SOCK="\$HOME_DIR\/\.colima\/recursicachat-acme\/docker\.sock"$/m);
+  assert.match(files["run.sh"], /^SOCK="\$HOME_DIR\/\.colima\/rc\/docker\.sock"$/m);
   assert.match(files["io.recursica.recursicachat-acme.plist"], /<key>Label<\/key><string>io\.recursica\.recursicachat-acme<\/string>/);
   assert.match(files["io.recursica.recursicachat-acme-colima.plist"], /<key>UserName<\/key><string>_recursicachat_acme<\/string>/);
   assert.match(files["rc-deploy.sh"], /^BASE=\/opt\/recursicachat-acme$/m);

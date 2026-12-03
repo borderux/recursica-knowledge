@@ -27,13 +27,13 @@ test("the image is pinned by digest", () => {
 
 test("no instance gives the plain names; an instance puts itself in every name", () => {
   assert.deepEqual(forgejoNames({}), { name: "", suffix: "", base: "/opt/forgejo", etc: "/etc/forgejo", account: "_forgejo", label: "io.recursica.forgejo", profile: "forgejo" });
-  assert.deepEqual(forgejoNames({ instance: "acme" }), { name: "acme", suffix: "-acme", base: "/opt/forgejo-acme", etc: "/etc/forgejo-acme", account: "_forgejo_acme", label: "io.recursica.forgejo-acme", profile: "forgejo-acme" });
+  assert.deepEqual(forgejoNames({ instance: "acme" }), { name: "acme", suffix: "-acme", base: "/opt/forgejo-acme", etc: "/etc/forgejo-acme", account: "_forgejo_acme", label: "io.recursica.forgejo-acme", profile: "fj" });
   const files = render({ forgejo: { ...SITE.forgejo, instance: "acme" } });
   assert.deepEqual(Object.keys(files).sort(), ["app.ini", "forgejo.env", "io.recursica.forgejo-acme-colima.plist"]);
   const plist = files["io.recursica.forgejo-acme-colima.plist"];
   assert.match(plist, /<key>Label<\/key><string>io\.recursica\.forgejo-acme-colima<\/string>/);
   assert.match(plist, /<key>UserName<\/key><string>_forgejo_acme<\/string>/);
-  assert.match(plist, /<string>\/opt\/forgejo-acme\/bin\/colima-service\.sh<\/string>\s*<string>forgejo-acme<\/string>/);
+  assert.match(plist, /<string>\/opt\/forgejo-acme\/bin\/colima-service\.sh<\/string>\s*<string>fj<\/string>/);
   for (const [name, text] of Object.entries(files)) assert.doesNotMatch(text, /@[A-Z_]+@/, name);
 });
 
