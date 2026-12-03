@@ -26,6 +26,7 @@ import { promisify } from "node:util";
 import { SOAK_MS } from "./updates.mjs";
 import { stackSlack } from "../kit/slack.mjs";
 import { stackName } from "../kit/render.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 export const WAITING = 75;
@@ -103,4 +104,4 @@ async function main() {
   if (waiting.length) process.exit(WAITING);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1); });
+if (isMain(import.meta.url)) main().catch((e) => { console.error(e); process.exit(1); });

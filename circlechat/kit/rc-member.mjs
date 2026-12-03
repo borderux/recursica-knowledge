@@ -9,7 +9,7 @@
 //                                            member), or "none" for no such account
 // Exit 1 when the database can't be read.
 import fs from "node:fs";
-import { pathToFileURL } from "node:url";
+import { isMain } from "./main-module.mjs";
 
 /** The account's role, or "none". Throws when the database can't be read. */
 export async function accountRole(dbFile, email) {
@@ -36,4 +36,4 @@ export async function main(argv = process.argv.slice(2), { out = (t) => process.
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = await main();
+if (isMain(import.meta.url)) process.exitCode = await main();

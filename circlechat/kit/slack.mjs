@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stackName } from "./render.mjs";
+import { isMain } from "./main-module.mjs";
 
 // The name and the icon a Slack message shows as its sender: the sending computer's name for the
 // cluster's own programs, and the stack's name for a message about a whole stack. The icon is an
@@ -48,7 +49,7 @@ export function stackSlack(ccDir) {
   return async (text) => (await post(text)).ok;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const r = await stackPost(process.env.CC_DIR ?? process.cwd())(process.argv[2] ?? "");
   if (r.ok) console.log(`slack: posted to the stack's channel (ts ${r.ts})`);
   else console.error(`slack: the post failed: ${r.error}`);

@@ -17,6 +17,7 @@ import path from "node:path";
 import { senderFields } from "../kit/slack.mjs";
 import { ACTIONS, clusterTz, formatTime, localDate, localToUtc, nextAt } from "./actions.mjs";
 import { verify, Lockout } from "./totp.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 export function parsePairs(s) {
   return Object.fromEntries(String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
@@ -189,4 +190,4 @@ async function connect(env) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) connect(process.env);
+if (isMain(import.meta.url)) connect(process.env);

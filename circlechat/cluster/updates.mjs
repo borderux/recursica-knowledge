@@ -22,6 +22,7 @@ import { IS_MAC, IS_WSL } from "./platform.mjs";
 import { disruptive, serverQuiet } from "./quiet.mjs";
 import { REPEAT_MS } from "./notice.mjs";
 import { siteFile } from "../kit/stack-paths.mjs";
+import { isMain } from "../kit/main-module.mjs";
 
 const exec = promisify(execFile);
 const sh = async (cmd, args, opts = {}) => { try { return (await exec(cmd, args, { maxBuffer: 64 << 20, timeout: 30 * 60_000, ...opts })).stdout; } catch (e) { return e.stdout ?? ""; } };
@@ -229,7 +230,7 @@ export async function installHeld({ stateDir = "/var/lib/agent-cluster", env = p
   fs.writeFileSync(path.join(stateDir, "updates-held.json"), "[]");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const { makeChannel } = await import("./channel.mjs");
   const chat = makeChannel(process.env);
   const post = (kind, text, ref) => chat.post(process.env.SLACK_CHANNEL_ID, kind, text, ref);

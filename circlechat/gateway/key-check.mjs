@@ -128,7 +128,10 @@ export async function check({ paths = [], stdin = null, label = "stdin", secrets
   return found;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Whether node was started with this file, compared after every link: the gateway's files are copied
+// alone into its app folder, so the check is here, not in kit/main-module.mjs.
+const isMain = (url) => { try { return fs.realpathSync(process.argv[1] ?? "") === fs.realpathSync(new URL(url)); } catch { return false; } };
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = { paths: [] };
   for (let i = 0; i < args.length; i++) {

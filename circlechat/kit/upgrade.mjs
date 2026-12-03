@@ -26,6 +26,7 @@ import { kitProblem } from "../cluster/kit-check.mjs";
 import { followsMain } from "./render.mjs";
 import { stackSlack } from "./slack.mjs";
 import { siteFile } from "./stack-paths.mjs";
+import { isMain } from "./main-module.mjs";
 
 const TAG = /^@recursica\/knowledge@(\d+)\.(\d+)\.(\d+)$/;
 export const parse = (t) => { const m = String(t).match(TAG); return m ? m.slice(1).map(Number) : null; };
@@ -79,7 +80,7 @@ export function setupRunner({ kit, rootSteps, password = "", record = () => {}, 
 }
 
 // The line the root process passes on stdin with KIT_ROOT_STEPS, passed on to the setup.
-const rootPassword = process.env.KIT_ROOT_STEPS && import.meta.url === `file://${process.argv[1]}` ? (() => { try { return fs.readFileSync(0, "utf8").split("\n")[0].trim(); } catch { return ""; } })() : "";
+const rootPassword = process.env.KIT_ROOT_STEPS && isMain(import.meta.url) ? (() => { try { return fs.readFileSync(0, "utf8").split("\n")[0].trim(); } catch { return ""; } })() : "";
 
 async function main() {
   const ws = process.env.WS, ccDir = process.env.CC_DIR;
@@ -138,4 +139,4 @@ async function main() {
   process.exit(1);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

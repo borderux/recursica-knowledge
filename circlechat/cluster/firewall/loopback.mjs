@@ -23,6 +23,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { isMain } from "../../kit/main-module.mjs";
 
 export const LOOPBACK_DIR = "/etc/agent-cluster/loopback.d";
 // macOS account names: a letter or _, then letters, digits, _, - or ., up to 32 characters.
@@ -94,7 +95,7 @@ export function hasAccount(name) {
   return spawnSync("id", ["-u", name], { stdio: "ignore" }).status === 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, dir = LOOPBACK_DIR] = process.argv.slice(2);
   if (cmd !== "pf") { console.error("usage: loopback.mjs pf [folder]"); process.exit(2); }
   try {

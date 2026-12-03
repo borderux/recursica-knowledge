@@ -43,6 +43,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { isMain } from "./main-module.mjs";
 
 const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
 
@@ -296,7 +297,7 @@ export function excludedNote(text, site) {
   ].join("\n");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, arg] = process.argv.slice(2);
   try {
     if (cmd === "gather" && arg) {

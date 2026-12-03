@@ -89,6 +89,10 @@ GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 OUT="$(mktemp -d /var/tmp/recursicachat-install.XXXXXX)"
 trap 'rm -rf "$OUT"' EXIT
 "$NODE" "$HERE/render.mjs" --site "$SITE" --out "$OUT" --owner-home "$OWNER_HOME" --kit "$KIT_COPY" --cc-dir "$CC_DIR" --ws "$WS"
+# A render that wrote nothing, or no launchd job, stops here: the checks below would pass over an
+# empty folder, and nothing would install.
+[ -n "$(ls -A "$OUT")" ] || fail "recursicachat/render.mjs wrote nothing into $OUT and exited without an error, so nothing was installed. Run it again by hand with the same --site to see why."
+compgen -G "$OUT/*.plist" >/dev/null || fail "recursicachat/render.mjs wrote no launchd job into $OUT, so nothing was installed."
 
 # A rendered file must not still hold a token.
 if grep -l -E '@[A-Z_]+@' "$OUT"/* >/dev/null; then fail "a rendered file still holds a token"; fi

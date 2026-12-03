@@ -23,6 +23,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isMain } from "./main-module.mjs";
 
 const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
 
@@ -222,7 +223,7 @@ export function ownFile(place, file, uid, gid, mode) {
   } finally { fs.closeSync(fd); }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, place, a, b] = process.argv.slice(2);
   const mode = (m) => (m === undefined ? undefined : parseInt(m, 8));
   try {

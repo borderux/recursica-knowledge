@@ -21,7 +21,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../kit/main-module.mjs";
 
 // The work, in the order its rows are deleted: children first. A second value is the condition
 // that picks the work's rows in a table that also holds rows to keep.
@@ -330,4 +330,4 @@ export function main([cmd, file, to], out = (line) => console.log(line), err = (
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));

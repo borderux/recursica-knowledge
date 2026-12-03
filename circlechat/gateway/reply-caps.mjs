@@ -97,7 +97,10 @@ export function replySizes(lines) {
   return res;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Whether node was started with this file, compared after every link: the gateway's files are copied
+// alone into its app folder, so the check is here, not in kit/main-module.mjs.
+const isMain = (url) => { try { return fs.realpathSync(process.argv[1] ?? "") === fs.realpathSync(new URL(url)); } catch { return false; } };
+if (isMain(import.meta.url)) {
   const [log, sitePath] = process.argv.slice(2);
   if (!log) { console.error("usage: node circlechat/gateway/reply-caps.mjs <spend.jsonl> [site.json]"); process.exit(2); }
   const sizes = replySizes(fs.readFileSync(log, "utf8").split("\n").filter(Boolean));

@@ -36,8 +36,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { RC_SERVER_NAME } from "./knowledge.mjs";
+import { isMain } from "./main-module.mjs";
 
 // The name the server stores: lowercase, each run of other characters as one "_" (the server's slug()).
 export const STORED = RC_SERVER_NAME.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
@@ -222,4 +222,4 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = await main();
+if (isMain(import.meta.url)) process.exitCode = await main();

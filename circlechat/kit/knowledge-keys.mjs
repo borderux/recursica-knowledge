@@ -30,8 +30,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 import { KNOWLEDGE_STATE, RC_CALLER } from "./knowledge.mjs";
+import { isMain } from "./main-module.mjs";
 
 export const KEY_PREFIX = "ckm_";
 const KEY = /^ckm_[0-9a-f]{48}$/;
@@ -171,4 +171,4 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
   return r.failed ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = await main();
+if (isMain(import.meta.url)) process.exitCode = await main();

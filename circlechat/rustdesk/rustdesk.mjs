@@ -21,6 +21,7 @@
 // Each check prints one line per problem and nothing when all is well.
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { isMain } from "../kit/main-module.mjs";
 
 export const PORTS = { console: 21114, nat: 21115, id: 21116, relay: 21117 };
 // The web client's ports. hbbs opens its port + 2, 21118, and hbbr opens its port + 2, 21119. Neither
@@ -273,7 +274,7 @@ export function newestSnapshot(list, now = Date.now()) {
   return { id: n.id, date: new Date(n.at).toISOString().slice(0, 16).replace("T", " "), ageHours: Math.floor((now - n.at) / 3600_000) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, a, b] = process.argv.slice(2);
   const stdin = () => { try { return fs.readFileSync(0, "utf8"); } catch { return ""; } };
   if (cmd === "compose") {

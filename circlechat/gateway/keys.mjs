@@ -88,7 +88,10 @@ export function verify(token, keys, secret) {
   return want.length === got.length && crypto.timingSafeEqual(want, got) ? { agent: p.a, task: p.t } : null;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Whether node was started with this file, compared after every link: the gateway's files are copied
+// alone into its app folder, so the check is here, not in kit/main-module.mjs.
+const isMain = (url) => { try { return fs.realpathSync(process.argv[1] ?? "") === fs.realpathSync(new URL(url)); } catch { return false; } };
+if (isMain(import.meta.url)) {
   const [cmd, dir, handle] = process.argv.slice(2);
   if (!["issue", "keep", "revoke"].includes(cmd) || !dir || !handle) {
     console.error("usage: keys.mjs issue|keep|revoke <state dir> <handle>"); process.exit(2);

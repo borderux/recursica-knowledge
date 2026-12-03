@@ -42,6 +42,10 @@ COLIMA=/opt/homebrew/bin/colima DOCKER=/opt/homebrew/bin/docker
 OUT="$(mktemp -d /var/tmp/forgejo-install.XXXXXX)"
 trap 'rm -rf "$OUT"' EXIT
 "$NODE" "$HERE/render.mjs" --site "$SITE" --out "$OUT"
+# A render that wrote nothing, or no launchd job, stops here: the checks below would pass over an
+# empty folder, and nothing would install.
+[ -n "$(ls -A "$OUT")" ] || fail "forgejo/render.mjs wrote nothing into $OUT and exited without an error, so nothing was installed. Run it again by hand with the same --site to see why."
+compgen -G "$OUT/*.plist" >/dev/null || fail "forgejo/render.mjs wrote no launchd job into $OUT, so nothing was installed."
 if grep -l -E '@[A-Z_]+@' "$OUT"/* >/dev/null; then fail "a rendered file still holds a token"; fi
 for f in "$OUT"/*.plist; do plutil -lint -s "$f" || fail "$(basename "$f") is not a valid plist"; done
 
