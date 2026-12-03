@@ -35,13 +35,17 @@ function sandbox(system, site = example) {
   // live run on the computer that runs the tests never stops the script here (kit/live-runs.mjs).
   const runs = path.join(dir, "runs");
   const run = (env = {}, node = example.nodes[0].name) => spawnSync("bash", [path.join(kit, "circlechat/cluster/install-cluster.sh"), node], {
-    env: { ...process.env, HOME: home, PATH: `${bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`, SYSTEMD_UNIT_DIR: path.join(dir, "units"), LAUNCHD_DIR: path.join(dir, "daemons"), RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "", ...env },
+    env: { ...process.env, HOME: home, PATH: `${bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`, SYSTEMD_UNIT_DIR: path.join(dir, "units"), LAUNCHD_DIR: path.join(dir, "daemons"), RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "",
+      // The test's own Node stands in for root's (kit/lib.sh root_node), which the runner's account owns.
+      KIT_ROOT_NODE: process.execPath, KIT_ROOT_NODE_CHECK: "off", ...env },
     encoding: "utf8", cwd: home,
   });
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "");
   const marker = path.join(home, ".recursica-kit/network-applied/install-cluster.sh");
   const written = (name) => { try { return fs.readFileSync(path.join(dir, `tee-${name}`), "utf8"); } catch { return ""; } };
-  return { run, calls, marker, written, home, runs };
+  // A unit's text, as sudo tee wrote it: a launchd job on a Mac, a systemd service on Linux.
+  const unitText = (system, name) => written(system === "Darwin" ? `io.recursica.${name}.plist` : `${name}.service`);
+  return { run, calls, marker, written, unitText, home, runs };
 }
 
 // The calls that change the firewall: a rule load, a write to pf.conf or the rule files, the guard's
@@ -120,7 +124,6 @@ test("install-cluster.sh writes the kit's GitHub repo as root, from site.json's 
     [example.repos.knowledge, "borderux/recursica-knowledge"],
     ["https://github.com/acme/kit-fork", "acme/kit-fork"],
     [undefined, "borderux/recursica-knowledge"],
-    ["https://git.acme.com/acme/kit.git", ""],
   ];
   for (const [knowledge, repo] of cases) {
     const site = structuredClone(example);
@@ -132,6 +135,42 @@ test("install-cluster.sh writes the kit's GitHub repo as root, from site.json's 
     assert.match(s.calls(), /^sudo tee \/etc\/agent-cluster\.conf$/m);
     assert.match(s.written("agent-cluster.conf"), new RegExp(`^KIT_REPO=${repo.replace("/", "\\/")}$`, "m"), String(knowledge));
     assert.equal((s.written("agent-cluster.conf").match(/^KIT_REPO=/gm) ?? []).length, 1);
-    if (!repo) assert.match(r.stdout, /repos\.knowledge in site\.json is off GitHub/);
+  }
+});
+
+test("install-cluster.sh stops for a kit repo off GitHub, before it writes anything, because GitHub can verify no commit for root's copy", () => {
+  const site = structuredClone(example);
+  site.repos.knowledge = "https://git.acme.com/acme/kit.git";
+  const s = sandbox("Linux", site);
+  const r = s.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /repos\.knowledge in site\.json is off GitHub/);
+  assert.equal(s.written("agent-cluster.conf"), "");
+  assert.doesNotMatch(s.calls(), /cluster-agent/);
+});
+
+test("install-cluster.sh makes root's copy of the kit, then runs each root service from the copy with root's Node", () => {
+  for (const system of ["Linux", "Darwin"]) {
+    const s = sandbox(system);
+    const r = s.run({ KIT_HOLD_NETWORK: "1" });
+    assert.equal(r.status, 0, `${system}: ${r.stdout}${r.stderr}`);
+    const calls = s.calls();
+    // The copy, as root, with the checkout's export code and root's Node, before any unit.
+    const exportAt = calls.search(/^sudo env OWNER=\S+ KIT=\S+ KIT_REPO=borderux\/recursica-knowledge .*kit-export\.mjs once$/m);
+    assert.ok(exportAt >= 0, `${system}: the first export runs\n${calls}`);
+    assert.ok(exportAt < calls.indexOf("cluster-agent"), `${system}: the export runs before the units`);
+    const conf = s.written("agent-cluster.conf");
+    assert.match(conf, /^KIT_RUN=\/opt\/recursica-kit\/current$/m, system);
+    // Root's PATH starts with root's Node's folder, and every folder another account can change comes after the system's.
+    const p = (/^PATH=(.*)$/m.exec(conf) ?? [])[1] ?? "";
+    assert.ok(p.startsWith(`${path.dirname(process.execPath)}:`), `${system}: ${p}`);
+    const dirs = p.split(":");
+    if (dirs.includes("/opt/homebrew/bin")) assert.ok(dirs.indexOf("/opt/homebrew/bin") > dirs.indexOf("/usr/bin"), `${system}: ${p}`);
+    for (const svc of ["agent", "updater", "bot"]) {
+      const unit = s.unitText(system, svc === "agent" ? "cluster-agent" : svc === "updater" ? "cluster-updater" : "cluster-bot");
+      if (svc === "bot" && !unit) continue;
+      assert.match(unit, new RegExp(`/bin/bash /opt/recursica-kit/current/circlechat/cluster/kit-run\\.sh ${process.execPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} circlechat/cluster/${svc}\\.mjs`), `${system}: ${svc}\n${unit}`);
+      assert.doesNotMatch(unit, /\/kit\/circlechat\/cluster\/(agent|updater|bot)\.mjs/, `${system}: ${svc} runs nothing from the checkout`);
+    }
   }
 });

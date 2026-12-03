@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Check the kit checkout that root runs, or that an installer copies into a command root runs.
-# Every script that runs as root, and every installer of such a script, runs this check first.
+# Check the kit checkout that the update job reads git in, and that an installer copies into a
+# command root runs. Root's services run from root's own copy of the checkout's commit
+# (cluster/kit-export.mjs), never from the checkout. Every script that runs as root, and every
+# installer of such a script, runs this check first.
 #
 #   check-kit.sh <kit folder> [<owner account>] [<owner's home folder>]
 #

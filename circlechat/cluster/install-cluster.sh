@@ -14,10 +14,12 @@ KIT="$(cd "$HERE/../.." && pwd)"
 . "$KIT/circlechat/kit/lib.sh"
 # ~/recursica-stack/site.json, or ~/circlechat/site.json before the move (kit/stack-paths.sh).
 SITE="${SITE:-$(stack_dir "$HOME")/site.json}"
-# Root runs the cluster's services from this checkout. The checkout must sit outside the agents'
-# workspace.
+# The update job reads git in this checkout. The checkout must sit outside the agents' workspace.
+# Root's services run from root's own copy of the checkout's commit, /opt/recursica-kit/current
+# (kit-export.mjs), with a Node only root can change (root_node, kit/lib.sh): the owner's account can
+# change this checkout and Homebrew's files, so root runs neither.
 require_kit "$KIT"
-NODE_BIN="$(command -v node)"
+ROOT_NODE="$(root_node)" || exit 1
 for t in tcpdump age; do command -v "$t" >/dev/null || { echo "$t is not installed. Linux: sudo apt install $t. macOS: brew install $t."; exit 1; }; done
 # The setup reloads the firewall rules and restarts each cluster service whose unit changes. A live
 # model run stops the setup here, before anything changes (kit/lib.sh live_runs_check).
@@ -37,7 +39,7 @@ INFO="$(node --input-type=module -e '
   console.log([me.control ? "control" : "helper", agents, s.security?.evidence_recipient ?? "", s.backup?.remote ?? "", s.site?.timezone ?? "", me.slack_icon ?? "", me.router ?? "", siteKitRepo(s)].join("\x1f"));
 ' "$SITE" "$NODE" "$HERE/../kit/peers.mjs" "$HERE/kit-repo.mjs")"
 IFS=$'\x1f' read -r ROLE AGENTS EVIDENCE BACKUP_REMOTE CLUSTER_TZ SLACK_ICON EXPECTED_ROUTER KIT_REPO <<<"$INFO"
-[ -n "$KIT_REPO" ] || echo "repos.knowledge in site.json is off GitHub, so GitHub can verify no kit commit. The update job moves the kit checkout to no new commit and replaces no root-owned helper."
+[ -n "$KIT_REPO" ] || { echo "repos.knowledge in site.json is off GitHub, so GitHub can verify no kit commit, and root's services can't run from a verified copy of the kit. Point repos.knowledge at the kit's repo on GitHub, or a fork there."; exit 1; }
 TSIP="$( { tailscale ip -4 2>/dev/null || tailscale.exe ip -4 2>/dev/null || true; } | head -1 | tr -d '\r')"
 [ -n "$TSIP" ] || echo "No Tailscale address found: the cluster agent listens on 127.0.0.1 only, so other computers can't reach this computer's agent."
 # The decoys' ports, and the rules for RustDesk's direct-address ports (remote_access.direct_ip).
@@ -52,6 +54,26 @@ if [ "$OS" = Linux ] && ! grep -qi microsoft /proc/version; then
   NFT_TAILNET='    iifname != "tailscale0" ip saddr 100.64.0.0/10 drop comment "tailnet only on tailscale0"\n    iifname != "tailscale0" ip6 saddr fd7a:115c:a1e0::/48 drop comment "tailnet only on tailscale0"'
 fi
 
+# Root's PATH: the folders only root can change first, so a command in one of them always wins. A
+# folder another account can change, such as Homebrew's, comes last: root reaches a command there
+# only as the owner (sudo -u <owner>), such as docker, and never runs it as root.
+ROOT_PATH="$(dirname "$ROOT_NODE")"
+for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+  [ -d "$d" ] && root_only_path "$d" && ROOT_PATH="$ROOT_PATH:$d"
+done
+for d in /usr/local/sbin /usr/local/bin /opt/homebrew/bin; do
+  [ -d "$d" ] && ! root_only_path "$d" && ROOT_PATH="$ROOT_PATH:$d"
+done
+# The guard encrypts its lockdown evidence with age, as root, only from a copy only root can change.
+ROOT_AGE=""
+IFS=: read -r -a ROOT_DIRS <<<"$ROOT_PATH"
+for d in "${ROOT_DIRS[@]}"; do
+  if [ -x "$d/age" ] && root_only_path "$d/age"; then ROOT_AGE="$d/age"; break; fi
+done
+if [ -n "$EVIDENCE" ] && [ -z "$ROOT_AGE" ]; then
+  echo "The guard keeps its lockdown evidence on this computer: no age that only root can change. To upload the evidence encrypted, install age from its release on GitHub, after checking the release's checksum, as root into /usr/local/bin. A copy of Homebrew's age is no better than Homebrew's: the owner's account could have changed it."
+fi
+
 sudo mkdir -p /var/lib/agent-cluster && sudo chmod 700 /var/lib/agent-cluster
 # DOCKER_CONFIG: the cluster's root services read Docker's settings from the owner's ~/.docker.
 # On a Mac, Colima's Docker belongs to the owner, and root has no Docker settings of its own.
@@ -60,6 +82,7 @@ COMPUTER=$NODE
 OWNER=$(id -un)
 OWNER_HOME=$HOME
 KIT=$KIT
+KIT_RUN=$KIT_RUN
 AGENT_PORT=7500
 AGENT_BIND=127.0.0.1${TSIP:+,$TSIP}
 AGENTS=$AGENTS
@@ -71,9 +94,13 @@ SLACK_ICON=$SLACK_ICON
 EXPECTED_ROUTER=$EXPECTED_ROUTER
 DOCKER_CONFIG=$HOME/.docker
 KIT_REPO=$KIT_REPO
-PATH=$(dirname "$NODE_BIN"):/usr/local/sbin:/usr/local/bin:/opt/homebrew/bin:/usr/sbin:/usr/bin:/sbin:/bin
+PATH=$ROOT_PATH
 CONF
 [ -f /etc/agent-cluster.env ] || sudo install -m 600 -o root /dev/null /etc/agent-cluster.env
+
+# Root's own copy of the checkout's commit, before any unit runs from the copy. The commit must be on
+# main and verified by GitHub. A refused commit stops here, and the units stay as they were.
+kit_export_once "$KIT" "$ROOT_NODE" "$KIT_REPO" || { echo "Root's copy of the kit failed (the lines above say why). Nothing else changed. Put the checkout on a verified commit of main, then run install-cluster.sh again."; exit 1; }
 
 # Firewall rules, loaded now and at every start-up. After the rules, the guard's blocked and allowed
 # addresses load from /var/lib/agent-cluster (firewall/lists.mjs): the firewall keeps its lists in memory
@@ -91,8 +118,8 @@ elif [ "$OS" = Linux ]; then
   # The rules delete the agentguard table and make the table again; nft-load.sh keeps the addresses
   # in the blocked and allowed sets, so a rerun of this script unblocks nothing.
   sudo bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft
-  sudo "$NODE_BIN" /var/lib/agent-cluster/lists.mjs load
-  install_unit agentguard-firewall "bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft; $NODE_BIN /var/lib/agent-cluster/lists.mjs load" / root boot
+  sudo "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load
+  install_unit agentguard-firewall "bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft; $ROOT_NODE /var/lib/agent-cluster/lists.mjs load" / root boot
   if grep -qi microsoft /proc/version; then
     echo "Windows side: run circlechat/cluster/windows/install-windows-guard.ps1 once in an Administrator PowerShell."
     echo "  With the RustDesk server on this computer, add -RustDeskServer. With remote_access.direct_ip false, add -BlockRustDeskDirect."
@@ -115,8 +142,8 @@ else
   # needs. A macOS update replaces /etc/pf.conf with Apple's own, which has neither, and the
   # agentguard anchor's rules then never apply. The guard alerts each minute it finds them unused.
   PF_BOOT=/var/lib/agent-cluster/pf-main.conf
-  install_unit agentguard-firewall "bash /var/lib/agent-cluster/pf-main.sh < /etc/pf.conf > $PF_BOOT.new && mv $PF_BOOT.new $PF_BOOT; pfctl -E -f $PF_BOOT; pfctl -a agentguard -f /var/lib/agent-cluster/pf-base.conf; $NODE_BIN /var/lib/agent-cluster/lists.mjs load" / root boot
-  sudo "$NODE_BIN" /var/lib/agent-cluster/lists.mjs load
+  install_unit agentguard-firewall "bash /var/lib/agent-cluster/pf-main.sh < /etc/pf.conf > $PF_BOOT.new && mv $PF_BOOT.new $PF_BOOT; pfctl -E -f $PF_BOOT; pfctl -a agentguard -f /var/lib/agent-cluster/pf-base.conf; $ROOT_NODE /var/lib/agent-cluster/lists.mjs load" / root boot
+  sudo "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load
 fi
 # network-step end
 
@@ -151,13 +178,14 @@ UNIT_SETTINGS=/etc/opencanaryd/opencanary.conf install_unit opencanary "umask 07
 ENVS="set -a; . /etc/agent-cluster.conf; . /etc/agent-cluster.env; set +a;"
 # Each service restarts when the service's settings, secrets or the kit's version change.
 CLUSTER_SETTINGS="/etc/agent-cluster.conf /etc/agent-cluster.env $KIT/package.json"
-UNIT_SETTINGS="$CLUSTER_SETTINGS" install_unit cluster-agent "$ENVS exec $NODE_BIN $HERE/agent.mjs" / root
+# Each service runs from root's copy, through kit-run.sh, which starts the service on one export.
+UNIT_SETTINGS="$CLUSTER_SETTINGS" install_unit cluster-agent "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/agent.mjs" / root
 # One update job, hourly: Recursica's own software right away (with upgrade.auto), everything else
 # after 7 days. Replaces the separate daily, weekly and hourly jobs of earlier versions.
 uninstall_unit cluster-updates >/dev/null
-install_unit cluster-updater "$ENVS exec $NODE_BIN $HERE/updater.mjs" / root hourly
+install_unit cluster-updater "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/updater.mjs" / root hourly
 if [ "$ROLE" = control ]; then
-  UNIT_SETTINGS="$CLUSTER_SETTINGS" install_unit cluster-bot "$ENVS exec $NODE_BIN $HERE/bot.mjs" / root
+  UNIT_SETTINGS="$CLUSTER_SETTINGS" install_unit cluster-bot "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/bot.mjs" / root
 else
   # Only the control computer runs the Slack app; a computer that becomes a helper drops it.
   uninstall_unit cluster-bot >/dev/null

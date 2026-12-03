@@ -21,6 +21,10 @@
 //   - A kit checkout that kit/check-kit.sh refuses stops the job before any update. The cluster's
 //     channel hears the reason and the fix once, then again for a new reason or after 24 hours.
 //     Each other post about a wait for a person follows the same rule (notice.mjs).
+//   - Root's own copy of the kit, /opt/recursica-kit/current, follows the kit checkout's commit once
+//     GitHub shows the commit as verified and on main, with every file checked against git's ids
+//     (kit-export.mjs). Root's services run from that copy, never from the checkout, which the owner's
+//     account can change. The step runs after the follow step and before the restarts.
 //   - Each root-owned copy of a kit file, such as the secrets helper, gets the file's text at the kit
 //     checkout's commit, read from git and verified by GitHub (root-copies.mjs). The cluster's channel
 //     gets one line for each copy the job replaced.
@@ -166,6 +170,17 @@ async function rootCopiesStep() {
   };
 }
 
+// Root's own copy of the kit, at the checkout's commit (kit-export.mjs). Loaded before the follow
+// step, so the job loads no module from the new commit.
+async function kitExportStep() {
+  const { EXPORT_ROOT, exportStep, ownerGit, realVerify } = await import("./kit-export.mjs");
+  return async ({ env, chat, state, kitRepo }) => {
+    if (!fs.existsSync(EXPORT_ROOT)) fs.mkdirSync(EXPORT_ROOT, { mode: 0o755 });
+    return exportStep({ computer: env.COMPUTER, kit: env.KIT, git: ownerGit(env), kitRepo, verify: realVerify, state,
+      post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text) });
+  };
+}
+
 // The kit services that run old code restart (restarts.mjs). Each hour, after the follow step, so a
 // heavy service that waited for a quiet RecursicaChat restarts at a later hour.
 async function restartKit({ env, site, control, stacks, chat, state }) {
@@ -198,6 +213,7 @@ async function main() {
   const { runUpgrade } = await import("./root-steps.mjs");
   // Loaded before the follow step, so the job loads no module from the new commit.
   const rootCopies = await rootCopiesStep();
+  const kitExport = await kitExportStep();
   const { runExport } = await import("./knowledge-export.mjs");
   const { HELD_DIR, readHeld, tellHeld } = await import("./held-restarts.mjs");
   const { makeChannel } = await import("./channel.mjs");
@@ -263,10 +279,11 @@ async function main() {
   const replyCaps = control ? (day) => replyCapSection({ spendLog, day, tz }) : null;
   await dailySummary({ env, state, post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text), services: control ? healthServices(site) : [], inventory, replyCaps, tz }).catch((e) => console.error(`daily summary: ${e.message}`));
   // The kit checkout follows main. The step runs last, so the update job loads no module from the new commit.
-  if (followsMain(site)) {
-    await followStep({ env, site, control, stacks, chat, state, kitRepo }).catch((e) => console.error(`kit follows main: ${e.message}`));
-    await restartKit({ env, site, control, stacks, chat, state }).catch((e) => console.error(`kit restarts: ${e.message}`));
-  }
+  if (followsMain(site)) await followStep({ env, site, control, stacks, chat, state, kitRepo }).catch((e) => console.error(`kit follows main: ${e.message}`));
+  // Root's own copy follows the checkout's commit, with either updates.follow setting, before the
+  // restarts, so a restarted service runs the new commit.
+  await kitExport({ env, chat, state, kitRepo }).then((word) => console.log(`kit export: ${word}`)).catch((e) => console.error(`kit export: ${e.message}`));
+  if (followsMain(site)) await restartKit({ env, site, control, stacks, chat, state }).catch((e) => console.error(`kit restarts: ${e.message}`));
   // The knowledge MCP server's export of main's newest commit, on the control computer.
   if (control && site.knowledge) {
     const { serverQuiet: quietNow } = await import("./quiet.mjs");

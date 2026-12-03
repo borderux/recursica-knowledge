@@ -28,6 +28,7 @@ import { DEFAULT_STACK_NAME, clusterStackName, ollamaService } from "../kit/rend
 import { agentPeers } from "../kit/peers.mjs";
 import { RestartWatch, restartCounts, serviceChecks, serviceStates } from "./services.mjs";
 import { agentState } from "./quiet.mjs";
+import { rootTool } from "./kit-export.mjs";
 import { siteFile, stackDir, tenantStacks } from "../kit/stack-paths.mjs";
 import { UsageSampler, readModels, readVms, takeSample } from "./usage.mjs";
 
@@ -95,7 +96,8 @@ export function makeAgent({ env, platform, guard, post, now = () => Date.now(), 
     if (r && r.at <= now()) {
       fs.rmSync(rebootFile, { force: true });
       await post("info", `:arrows_counterclockwise: ${env.COMPUTER}: installing the held updates, then rebooting.`);
-      spawnSync("bash", [path.join(env.KIT, "circlechat/cluster/updates.sh"), "install-held"], { stdio: "inherit" });
+      // From the agent's own copy of the kit, never the owner's checkout (kit-export.mjs).
+      spawnSync("bash", [path.join(path.dirname(new URL(import.meta.url).pathname), "updates.sh"), "install-held"], { stdio: "inherit" });
       await platform.reboot();
     }
   }
@@ -178,9 +180,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     stateFile: path.join(stateDir, "network.json"), read: () => readNetwork({ run, mac: IS_MAC, wsl: IS_WSL }) });
   // This computer's kit services, from site.json: their states for /status, and their restarts.
   const checks = () => serviceChecks(site() ?? {}, env.COMPUTER, { mac: IS_MAC });
-  const running = async (c) => (await run("docker", ["inspect", "-f", "{{.State.Running}}", c])).trim() === "true";
+  // Docker as root only when root alone can change the docker command, as on Linux. On a Mac, the
+  // docker command is Homebrew's, and the containers run in the owner's Colima VM, so docker runs as
+  // the owner.
+  const rootDocker = rootTool("docker");
+  const docker = (args) => (rootDocker ? run(rootDocker, args) : run("sudo", ["-u", env.OWNER, "-H", "docker", ...args]));
+  const running = async (c) => (await docker(["inspect", "-f", "{{.State.Running}}", c])).trim() === "true";
   const restarts = new RestartWatch({ computer: env.COMPUTER, stateFile: path.join(stateDir, "restarts.json"), post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text),
-    read: () => restartCounts(checks(), { run, mac: IS_MAC }) });
+    read: () => restartCounts(checks(), { run: (cmd, args) => (cmd === "docker" ? docker(args) : run(cmd, args)), mac: IS_MAC }) });
   // The usage sample, every 5 minutes on the control computer: the cluster's own Colima VMs, as the
   // owner, and the models the control computer's Ollama holds loaded. A failed command gives null.
   const control = () => { const s = site(); return s?.nodes?.some((n) => n.name === env.COMPUTER && n.control) ? s : null; };

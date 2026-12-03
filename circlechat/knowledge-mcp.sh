@@ -73,10 +73,16 @@ if [ -z "$PORT" ]; then
   exit 0
 fi
 
-# The Node the service and the export run with. The server account can't read a home folder.
-NODE="$(command -v "$NODE_RUN")"
-NODE="$(cd "$(dirname "$NODE")" && pwd -P)/$(basename "$NODE")"
-case "$NODE" in /Users/*|/home/*|/root/*) echo "node is $NODE, inside a home folder, which the knowledge server's account can't read. Install Node outside the home folders, such as in /opt/node or /usr/local."; exit 1 ;; esac
+# The Node the service, the export and the keys run with: one only root can change. Root runs it for
+# the export and the keys, and the server's account for the server, so a Node in Homebrew's folders,
+# which the owner's account can change, never runs for either. As root it is KIT_NODE, checked with
+# every folder above it; otherwise root_node (kit/lib.sh) finds it.
+if [ -n "$AS_ROOT" ]; then
+  root_only_path "$KIT_NODE" || { echo "As root, knowledge-mcp.sh runs only a Node no other account can change, and another account can change $KIT_NODE or a folder above it."; exit 2; }
+  NODE="$KIT_NODE"
+else
+  NODE="$(root_node)" || exit 1
+fi
 
 # 1. The accounts.
 make_account() {

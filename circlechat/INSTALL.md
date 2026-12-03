@@ -91,7 +91,8 @@ The secret names are in the table under "Secrets in GitHub" in `circlechat/READM
 
 ## Install
 
-1. **Clone the knowledge repo's fork** to `~/recursica-knowledge`. Root runs the scripts in `~/recursica-knowledge`, so the checkout stays outside the agents' workspace, `~/recursica-workspace`. `setup-host.sh` clones the workspace's own checkouts.
+1. **Clone the knowledge repo's fork** to `~/recursica-knowledge`. The checkout stays outside the agents' workspace, `~/recursica-workspace`. `setup-host.sh` clones the workspace's own checkouts. Root's services never run from the checkout: they run from root's own copy of the checkout's commit, `/opt/recursica-kit/current`, made once GitHub shows the commit as verified on main (`circlechat/cluster/kit-export.mjs`). See "The kit checkout" in `circlechat/README.md`.
+1. **Install Node 24 where only root can change it,** such as `/opt/node/v24.22.3`, from nodejs.org, owned by root. Root's services run that Node, never Homebrew's, which the owner's account can change. On Linux, a Node 22 or newer in `/usr/bin` passes too.
 2. **Put the secrets on the computer,** as "Secrets" describes.
 3. **Run the setup scripts** from `~/recursica-knowledge`, in order: `circlechat/setup-host.sh`, `circlechat/setup-node.sh <computer>`, then `circlechat/cluster/install-cluster.sh <computer>`. See "The kit checkout" in `circlechat/README.md`.
 4. **Check the HTTPS address:** `setup-host.sh` runs `tailscale serve` for the app preview, tailnet only. `tailscale serve status` shows the rule. With a reverse proxy (`site.proxy` set to `other`), point the proxy at the app preview's port. See "Addresses on the tailnet" in `circlechat/README.md`.
