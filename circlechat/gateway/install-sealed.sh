@@ -58,7 +58,8 @@ sealed="$("$NODE" -e '
 [ "$sealed" = yes ] || fail "$SITE is not a sealed stack's site.json (site.sealed is not true). This script installs only a sealed stack's gateway; setup-host.sh runs every other stack's"
 OWNER_HOME="$(dscl . -read "/Users/$OWNER" NFSHomeDirectory | awk '{ print $2 }')"
 [ -d "$OWNER_HOME" ] || fail "no home folder for $OWNER"
-# Root runs the kit's render from this checkout: only the owner may change it.
+# Root runs the kit's render from here: a checkout only the owner may change, or root's own copy of the
+# kit, which only root may change (kit/check-kit.sh).
 bash "$KIT/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$KIT/kit/stack-paths.sh"

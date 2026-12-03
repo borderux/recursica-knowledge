@@ -407,6 +407,8 @@ The refusal names the file and the command that fixes the checkout.
 
 A root-owned folder with the sticky bit, such as `/tmp`, passes above a checkout. Other accounts cannot rename or delete the owner's folder there.
 
+**Root's copy of the kit is checked as root's, not the owner's.** A script root runs from `/opt/recursica-kit/<commit>`, such as `gateway/install-sealed.sh` and `recursicachat/install.sh` when a sealed stack's setup runs them from the copy, passes the check when the copy's `.kit-export.json` names the copy's commit, root owns every file and folder in the copy and each folder above it, and neither the group nor other accounts can change one. Anything there that another account owns, the owner's account included, fails the check. The refusal never says to give the copy to another account: run `setup-host.sh` to write the copy again. A checkout keeps the three rules above.
+
 **The workspace keeps its own checkout of the app the preview serves.** The workspace holds no knowledge checkout and no copy of Kev. Every agent and program reads the skills from the knowledge MCP server, and Kev runs from the server's export. See "The knowledge MCP server".
 
 **An older setup cloned `~/recursica-workspace/recursica-knowledge` and copied Kev to `~/recursica-workspace/kev`.** Nothing reads either folder now, and the setup leaves both alone. The clone was never updated after the clone, so its skills are stale. Remove both, as the owner, once nothing that ran from them is running:
