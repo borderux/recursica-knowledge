@@ -60,7 +60,9 @@ const OLD_LOCKDOWN = "table <blocked> persist\nblock in log all\nblock out log a
 // What install-cluster.sh installs with remote_access.direct_ip false.
 const rendered = (f) => fs.readFileSync(path.join(here, `firewall/pf-${f}.conf`), "utf8")
   .replaceAll("@CANARY_PORTS@", "2222 2121 8088")
-  .replace(/^@RUSTDESK_DIRECT@$/m, "block in quick proto { tcp udp } to port { 21118 21119 }");
+  .replace(/^@RUSTDESK_DIRECT@$/m, "block in quick proto { tcp udp } to port { 21118 21119 }")
+  // No folder of loopback rules (firewall/loopback.mjs), so the placeholder's line goes.
+  .replace(/^@LOOPBACK@\n/m, "");
 
 // stacks: the owner's stack folders, each with a site.json, as { folder: site }. The stack's folder
 // is ~/recursica-stack, or ~/circlechat before the move (kit/stack-paths.sh).

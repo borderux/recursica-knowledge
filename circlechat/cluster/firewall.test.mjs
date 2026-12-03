@@ -82,14 +82,53 @@ test("the running filter refuses a site that is not on the list, and logs the re
 // The rules' text: tools that load the pf and Windows rules run only on macOS and Windows.
 const rules = (f) => fs.readFileSync(path.join(here, f), "utf8").split("\n").filter((l) => l && !l.startsWith("#"));
 
-test("pf never filters loopback: no pf rule names lo0, and the main rules skip lo0 before the anchor", () => {
-  for (const f of ["firewall/pf-base.conf", "firewall/pf-lockdown.conf"]) assert.ok(!rules(f).some((l) => /\blo0\b/.test(l)), f);
+// pf filters loopback inside the anchor: the loopback rules, then every other loopback packet
+// passes with no state, before any rule that refuses. The main rules no longer skip lo0, and a skip
+// an earlier install added to /etc/pf.conf goes.
+test("pf filters loopback in the anchor: the loopback rules, then a stateless pass, before any block; the main rules skip nothing", () => {
+  for (const f of ["firewall/pf-base.conf", "firewall/pf-lockdown.conf"]) {
+    const r = rules(f);
+    const at = r.indexOf("@LOOPBACK@");
+    assert.ok(at > 0, `${f} has the loopback placeholder`);
+    assert.equal(r[at + 1], "pass quick on lo0 no state", f);
+    assert.ok(r.slice(0, at).every((l) => !/^(block|pass)\b/.test(l)), `${f}: no rule before the loopback rules`);
+    assert.equal(r.filter((l) => /\blo0\b/.test(l)).length, 1, `${f}: one loopback pass`);
+  }
   const apple = 'scrub-anchor "com.apple/*"\nanchor "com.apple/*"\nload anchor "com.apple" from "/etc/pf.anchors/com.apple"\n';
   const main = spawnSync("bash", [path.join(here, "firewall/pf-main.sh")], { input: apple, encoding: "utf8" });
   assert.equal(main.status, 0, main.stderr);
-  assert.equal(main.stdout, `set skip on lo0\n${apple}anchor "agentguard"\n`);
+  assert.equal(main.stdout, `${apple}anchor "agentguard"\n`);
   const again = spawnSync("bash", [path.join(here, "firewall/pf-main.sh")], { input: main.stdout, encoding: "utf8" });
   assert.equal(again.stdout, main.stdout, "a second run changes nothing");
+  const earlier = spawnSync("bash", [path.join(here, "firewall/pf-main.sh")], { input: `set skip on lo0\n${apple}anchor "agentguard"\n`, encoding: "utf8" });
+  assert.equal(earlier.stdout, main.stdout, "an earlier install's skip goes");
+});
+
+// rules.sh fills @LOOPBACK@ from the files in LOOPBACK_DIR, several lines in place of one, and a
+// file it can't read stops the render. LOOPBACK_CHECK=off skips the root-owner check, which a test
+// can't pass.
+test("rules.sh fills the loopback rules from the folder, and a bad rule stops the render", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loopback-"));
+  const site = path.join(dir, "site.json");
+  fs.writeFileSync(site, "{}");
+  const render = (folder) => spawnSync("bash", ["-c", `. "${here}/firewall/rules.sh" "${site}" && pf_rules base && pf_rules lockdown`], { env: { ...process.env, LOOPBACK_DIR: folder, LOOPBACK_CHECK: "off" }, encoding: "utf8" });
+  const none = render(path.join(dir, "missing"));
+  assert.equal(none.status, 0, none.stderr);
+  assert.ok(!none.stdout.split("\n").some((l) => l === "@LOOPBACK@"), "the placeholder line goes; a comment may still name it");
+  assert.doesNotMatch(none.stdout, /user/, "no folder, no loopback rules");
+  const folder = path.join(dir, "loopback.d");
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, "models.conf"), "# the model server\nlisten 11434 _models\n");
+  fs.writeFileSync(path.join(folder, "stack.conf"), "listen 8180 _stackchat\nlocal _stackchat\n");
+  const r = render(folder);
+  assert.equal(r.status, 0, r.stderr);
+  const want = "block return in log quick on lo0 proto { tcp udp } to port 8180 user != _stackchat\nblock return in log quick on lo0 proto { tcp udp } to port 11434 user != _models\nblock return out log quick on ! lo0 proto { tcp udp } user _stackchat\npass quick on lo0 no state\n";
+  assert.equal(r.stdout.split(want).length, 3, "the same rules in the base and the lockdown rules, right before the loopback pass");
+  fs.writeFileSync(path.join(folder, "bad.conf"), "listen 99999 _models\n");
+  const bad = render(folder);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /bad\.conf, line 1: 99999 is not a port/);
+  assert.equal(bad.stdout, "");
 });
 
 // Tailscale takes the first free utun number at each start, so the Tailscale passes name no
@@ -114,7 +153,7 @@ test("pf refuses a Tailscale source on a physical interface, then passes Tailsca
     assert.ok(spoof4 < v4 && spoof6 < v4 && v4 < v6, `${f}: the refusals come before the Tailscale passes`);
     for (const l of r.filter((x) => /^pass .*(100\.64\.0\.0\/10|fd7a:115c:a1e0::\/48)/.test(x))) assert.doesNotMatch(l, /\son\s/, `${f}: ${l}`);
     const blocked = r.indexOf("block in log quick from <blocked>");
-    assert.equal(blocked, r.findIndex((l) => /^(pass|block) /.test(l)), `${f}: the blocked table comes first`);
+    assert.equal(blocked, r.findIndex((l) => /^(pass|block) /.test(l) && !/\blo0\b/.test(l)), `${f}: the blocked table comes first, after loopback`);
     assert.ok(blocked < spoof4 && blocked < spoof6, `${f}: the refusals come after the blocked table`);
     const lastIn = r.findLastIndex((l) => /^(pass|block) in /.test(l)), firstOut = r.findIndex((l) => /^(pass|block) out /.test(l));
     assert.equal(r[lastIn], "block in log all", `${f}: block in log all is the last incoming rule`);
@@ -199,11 +238,11 @@ test("each start-up builds the main pf rules again from /etc/pf.conf, with the a
   const install = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
   const unit = install.split("\n").find((l) => l.includes("install_unit agentguard-firewall") && l.includes("pfctl -E"));
   assert.ok(unit, "the macOS start-up job");
-  assert.match(unit, /bash \/var\/lib\/agent-cluster\/pf-main\.sh < \/etc\/pf\.conf > \$PF_BOOT\.new && mv \$PF_BOOT\.new \$PF_BOOT; pfctl -E -f \$PF_BOOT; pfctl -a agentguard -f \/var\/lib\/agent-cluster\/pf-base\.conf/);
+  assert.match(unit, /bash \/var\/lib\/agent-cluster\/pf-main\.sh < \/etc\/pf\.conf > \$PF_BOOT\.new && mv \$PF_BOOT\.new \$PF_BOOT; pfctl -a agentguard -f \/var\/lib\/agent-cluster\/pf-base\.conf; pfctl -E -f \$PF_BOOT;/, "the anchor first, then the main rules");
   assert.match(install, /install -m 644 -o root "\$HERE\/firewall\/pf-main\.sh" \/var\/lib\/agent-cluster\/pf-main\.sh/);
   // what the start-up job builds from Apple's own /etc/pf.conf, as a macOS update leaves it
   const apple = 'scrub-anchor "com.apple/*"\nnat-anchor "com.apple/*"\nrdr-anchor "com.apple/*"\ndummynet-anchor "com.apple/*"\nanchor "com.apple/*"\nload anchor "com.apple" from "/etc/pf.anchors/com.apple"\n';
   const built = spawnSync("bash", [path.join(here, "firewall/pf-main.sh")], { input: apple, encoding: "utf8" }).stdout;
-  assert.match(built, /^set skip on lo0\n/);
+  assert.doesNotMatch(built, /set skip/);
   assert.match(built, /\nanchor "agentguard"\n$/);
 });

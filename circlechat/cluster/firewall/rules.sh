@@ -7,7 +7,9 @@
 # NFT_DIRECT and PF_DIRECT: empty, or the rules that refuse RustDesk's direct-address ports, 21118 and
 # 21119, from everywhere once every computer reaches the others through the cluster's RustDesk server
 # (remote_access.direct_ip false).
-# pf_rules base|lockdown: print pf-base.conf or pf-lockdown.conf with both placeholders filled in, as
+# PF_LOOPBACK: pf's loopback rules on a Mac, from the root-owned files in /etc/agent-cluster/loopback.d
+# (firewall/loopback.mjs), or LOOPBACK_DIR. Empty with no files.
+# pf_rules base|lockdown: print pf-base.conf or pf-lockdown.conf with the placeholders filled in, as
 # /var/lib/agent-cluster holds the file.
 # shellcheck shell=bash disable=SC2034
 CANARY_PORTS="2222, 2121, 8088"
@@ -19,6 +21,16 @@ if [ "$DIRECT_IP" = off ]; then
   PF_DIRECT='block in quick proto { tcp udp } to port { 21118 21119 }'
 fi
 FIREWALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# A file that isn't root's alone, or a rule that doesn't parse, stops the setup: nothing loads.
+PF_LOOPBACK="$(node "$FIREWALL_DIR/loopback.mjs" pf "${LOOPBACK_DIR:-/etc/agent-cluster/loopback.d}")" || return 1
 pf_rules() {
-  sed "s/@CANARY_PORTS@/${CANARY_PORTS//,/}/; s/^@RUSTDESK_DIRECT@\$/$PF_DIRECT/" "$FIREWALL_DIR/pf-$1.conf"
+  local line
+  # @LOOPBACK@ takes several lines, so it is filled line by line rather than by sed.
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [ "$line" = "@LOOPBACK@" ]; then
+      [ -z "$PF_LOOPBACK" ] || printf '%s\n' "$PF_LOOPBACK"
+    else
+      printf '%s\n' "$line"
+    fi
+  done < <(sed "s/@CANARY_PORTS@/${CANARY_PORTS//,/}/; s/^@RUSTDESK_DIRECT@\$/$PF_DIRECT/" "$FIREWALL_DIR/pf-$1.conf")
 }
