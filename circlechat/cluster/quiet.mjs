@@ -15,9 +15,10 @@ import path from "node:path";
 import { rcInstance } from "../kit/render.mjs";
 
 // Homebrew formulae whose update interrupts work: Tailscale's update restarts tailscaled
-// (updates.mjs afterBrewUpgrade), Ollama's restarts the model server, and Colima's and Lima's
-// change the tools that run the VMs. Every other formula installs as before.
-export const DISRUPTIVE_BREWS = ["tailscale", "ollama", "colima", "lima"];
+// (updates.mjs afterBrewUpgrade), and Colima's and Lima's change the tools that run the VMs. Every
+// other formula installs as before. Homebrew's Ollama is only the owner's client: the kit's model
+// server runs its own pinned release (kit/ollama-mac.sh), which no Homebrew update touches.
+export const DISRUPTIVE_BREWS = ["tailscale", "colima", "lima"];
 export const disruptive = (name) => DISRUPTIVE_BREWS.includes(name);
 
 // How long a service's open request counts as a run going: one day since the request last changed.

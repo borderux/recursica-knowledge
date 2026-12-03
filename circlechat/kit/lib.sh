@@ -495,8 +495,9 @@ mac_services_check() {
   return 1
 }
 
-# On a Mac, Colima and Ollama run as LaunchDaemons that run as the owner, never as Homebrew's
-# LaunchAgents (brew services). A LaunchAgent starts only when the owner logs in. A LaunchDaemon
+# On a Mac, Colima and Ollama run as LaunchDaemons, never as Homebrew's LaunchAgents (brew services).
+# Colima runs as the owner. Ollama runs its own pinned release as its own hidden account
+# (kit/ollama-mac.sh). A LaunchAgent starts only when the owner logs in. A LaunchDaemon
 # starts at each start-up, and the kit stops the daemon before each restart (cluster/colima.mjs).
 # Ollama listens on 127.0.0.1 only, with the settings from site.json (kit/render.mjs ollamaService).
 #   mac_services <Colima profile, or empty for none> <Ollama port, or empty for none> [NAME=value ...]
@@ -527,9 +528,9 @@ mac_services() {
     done
   fi
   if [ -n "$port" ]; then
-    bin="$(command -v ollama)" || { echo "site.json gives this computer an Ollama server, and Ollama is not installed. Install Ollama with: brew install ollama"; return 1; }
     if brew services list 2>/dev/null | awk '$1 == "ollama" && $2 != "none" { f = 1 } END { exit !f }'; then brew services stop ollama; fi
-    install_unit ollama "HOME=$HOME OLLAMA_HOST=127.0.0.1:$port${*:+ $*} exec $bin serve" "$HOME" "$(id -un)"
+    # The server runs its own pinned release, as its own hidden account (kit/ollama-mac.sh).
+    "$kit/ollama-mac.sh" "$port" "$@" || return 1
   fi
 }
 

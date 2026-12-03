@@ -1,12 +1,14 @@
 // The Mac's Colima and Ollama services (kit/lib.sh mac_services, kit/colima-service.sh), the check
 // for a LaunchDaemon outside the kit, the root jobs' HOME, and the update job's rerun of the secrets
-// helper as root. Run with stand-ins for colima, brew, docker, sudo, plutil and id.
+// helper as root, and the Ollama server's own account (kit/ollama-mac.sh). Run with stand-ins for
+// colima, brew, docker, sudo, plutil, curl and id.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import { OLLAMA_MAC_RELEASE } from "./ollama.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 
@@ -19,6 +21,25 @@ function sandbox() {
   const env = { ...process.env, HOME: dir, PATH: `${bin}:/usr/bin:/bin`, COLIMA_SERVICE_POLL: "0.2", COLIMA_SERVICE_GRACE: "1" };
   return { dir, bin, log, units, stub, env, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "") };
 }
+
+// kit/ollama-mac.sh in the sandbox: the pinned release already unpacked in a temp folder, with its
+// .sha256, an empty state folder, an empty folder of live-run markers, and an id stand-in that finds
+// the server's account. A sudo stand-in that runs test, stat and mv lets the models move for real.
+const ACCOUNT = "_recursicaollama";
+function ollamaMac(s) {
+  const root = path.join(s.dir, "opt-ollama"), state = path.join(s.dir, "state"), runs = path.join(s.dir, "runs");
+  const release = path.join(root, OLLAMA_MAC_RELEASE.version);
+  fs.mkdirSync(release, { recursive: true }); fs.mkdirSync(state); fs.mkdirSync(runs);
+  fs.writeFileSync(path.join(release, "ollama"), "#!/bin/sh\n"); fs.chmodSync(path.join(release, "ollama"), 0o755);
+  fs.writeFileSync(path.join(release, ".sha256"), `${OLLAMA_MAC_RELEASE.sha256}\n`);
+  Object.assign(s.env, { OLLAMA_MAC_ROOT: root, OLLAMA_MAC_STATE: state, OLLAMA_OLD_MODELS: path.join(s.dir, ".ollama", "models"), RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "" });
+  // The script reads the pin with node, which sits outside /usr/bin on CI's runners.
+  s.env.PATH = `${s.bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`;
+  s.stub("id", `[ "$1 $2" = "-u ${ACCOUNT}" ] && { echo 450; exit 0; }; exec /usr/bin/id "$@"`);
+  s.stub("uname", `echo Darwin`);
+  return { root, state, release, old: s.env.OLLAMA_OLD_MODELS };
+}
+const ollamaSudo = (s) => `case "$1" in tee) cat > "${s.units}/$(basename "$2")"; exit 0 ;; test|stat|mv) exec "$@" ;; launchctl) [ "$2" = print ] && exit 1; exit 0 ;; esac; exit 0`;
 
 // launchd's pid for the kit's Colima service, and ps, which lists the pid's child processes. For the
 // first `stopping` calls of ps, the service's child is colima stop, as when the service stops a VM
@@ -94,13 +115,14 @@ test("Colima's service stops a VM that was started another way, then runs the VM
   assert.equal(calls.filter((c) => c.startsWith("colima stop")).length, 1);
 });
 
-test("on a Mac, Colima and Ollama run as LaunchDaemons as the owner, and Homebrew's LaunchAgents stop", () => {
+test("on a Mac, Colima runs as the owner and Ollama as its own account, as LaunchDaemons, and Homebrew's LaunchAgents stop", () => {
   const s = sandbox();
+  const o = ollamaMac(s);
   s.stub("uname", `echo Darwin`);
   s.stub("brew", `[ "$1 $2" = "services list" ] && printf 'Name   Status  User  File\\ncolima started owner ~/Library/LaunchAgents/homebrew.mxcl.colima.plist\\nollama started owner ~/Library/LaunchAgents/homebrew.mxcl.ollama.plist\\n'; exit 0`);
-  s.stub("colima"); s.stub("ollama"); s.stub("docker");
+  s.stub("colima"); s.stub("ollama"); s.stub("docker"); s.stub("curl", "exit 1");
   colimaService(s);
-  s.stub("sudo", `if [ "$1" = tee ]; then cat > "${s.units}/$(basename "$2")"; exit 0; fi; [ "$1" = launchctl ] && [ "$2" = print ] && exit 1; exit 0`);
+  s.stub("sudo", ollamaSudo(s));
   const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services default 11500 OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1`], { env: s.env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const calls = s.calls();
@@ -112,9 +134,11 @@ test("on a Mac, Colima and Ollama run as LaunchDaemons as the owner, and Homebre
   assert.match(colima, new RegExp(`HOME=${s.dir} PATH=${s.bin}:/usr/bin:/bin:/usr/sbin:/sbin exec ${here}/colima-service.sh default`));
   assert.match(colima, /<key>KeepAlive<\/key><true\/><key>ExitTimeOut<\/key><integer>150<\/integer>/);
   const ollama = fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8");
-  assert.match(ollama, new RegExp(`<key>UserName</key><string>${me}</string>`));
-  assert.match(ollama, new RegExp(`HOME=${s.dir} OLLAMA_HOST=127\\.0\\.0\\.1:11500 OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec ${s.bin}/ollama serve`));
-  assert.doesNotMatch(ollama, /EnvironmentVariables/, "a job that runs as the owner sets HOME itself");
+  assert.match(ollama, new RegExp(`<key>UserName</key><string>${ACCOUNT}</string>`));
+  assert.match(ollama, new RegExp(`HOME=${o.state} OLLAMA_HOST=127\\.0\\.0\\.1:11500 OLLAMA_MODELS=${o.state}/models OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec ${o.release}/ollama serve`));
+  assert.doesNotMatch(ollama, new RegExp(`${s.bin}/ollama`), "never Homebrew's ollama");
+  assert.doesNotMatch(calls, /^curl /m, "a release already there, with the pinned SHA-256, is not downloaded again");
+  assert.match(calls, new RegExp(`sudo install -d -m 700 -o ${ACCOUNT} -g ${ACCOUNT} ${o.state}`));
   assert.match(calls, /sudo launchctl bootstrap system \/Library\/LaunchDaemons\/io\.recursica\.colima\.plist/);
   assert.match(calls, /sudo launchctl bootstrap system \/Library\/LaunchDaemons\/io\.recursica\.ollama\.plist/);
 });
@@ -197,11 +221,62 @@ test("on a Mac, the setup stops when the kit's Colima service never runs its own
 test("on a Mac, the kit's Ollama service runs with Ollama's defaults when site.json sets nothing", () => {
   const s = sandbox();
   s.stub("uname", `echo Darwin`);
+  const o = ollamaMac(s);
   s.stub("brew"); s.stub("ollama");
-  s.stub("sudo", `if [ "$1" = tee ]; then cat > "${s.units}/$(basename "$2")"; exit 0; fi; [ "$1" = launchctl ] && [ "$2" = print ] && exit 1; exit 0`);
+  s.stub("sudo", ollamaSudo(s));
   const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services "" 11434`], { env: s.env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8"), new RegExp(`OLLAMA_HOST=127\\.0\\.0\\.1:11434 exec ${s.bin}/ollama serve`));
+  assert.match(fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8"), new RegExp(`OLLAMA_HOST=127\\.0\\.0\\.1:11434 OLLAMA_MODELS=${o.state}/models exec ${o.release}/ollama serve`));
+});
+
+// The owner's Ollama pulled its models into ~/.ollama/models. The first run moves that folder into
+// the server's state folder with one rename, after the server stops, and a second run moves nothing.
+test("on a Mac, the first run moves the owner's models to the server's account once, after the server stops", () => {
+  const s = sandbox();
+  const o = ollamaMac(s);
+  fs.mkdirSync(path.join(o.old, "blobs"), { recursive: true });
+  fs.writeFileSync(path.join(o.old, "blobs", "sha256-a"), "model");
+  s.stub("brew");
+  s.stub("sudo", ollamaSudo(s));
+  const run = () => spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services "" 11434`], { env: s.env, encoding: "utf8" });
+  const r = run();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(fs.readFileSync(path.join(o.state, "models", "blobs", "sha256-a"), "utf8"), "model");
+  assert.ok(!fs.existsSync(o.old), "moved, not copied");
+  const calls = s.calls();
+  assert.ok(calls.indexOf("sudo launchctl bootout system/io.recursica.ollama") < calls.indexOf(`sudo mv ${o.old} ${o.state}/models`), "the server stops before its models move");
+  assert.match(calls, new RegExp(`sudo chown -R ${ACCOUNT}:${ACCOUNT} ${o.state}`));
+  fs.writeFileSync(s.log, "");
+  fs.mkdirSync(o.old, { recursive: true });
+  assert.equal(run().status, 0);
+  assert.doesNotMatch(s.calls(), /sudo mv /, "the state folder has models, so nothing moves again");
+});
+
+test("on a Mac, a live model run stops the models' move, and nothing moves", () => {
+  const s = sandbox();
+  const o = ollamaMac(s);
+  fs.mkdirSync(o.old, { recursive: true });
+  fs.writeFileSync(path.join(s.env.RECURSICA_RUNS_DIR, "interviews.live"), JSON.stringify({ service: "interviews", pid: process.pid, startedAt: new Date().toISOString(), what: "a run", host: os.hostname() }));
+  s.stub("brew");
+  s.stub("sudo", ollamaSudo(s));
+  const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services "" 11434`], { env: s.env, encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.ok(fs.existsSync(o.old));
+  assert.doesNotMatch(s.calls(), /launchctl bootout|sudo mv /);
+});
+
+test("on a Mac, an Ollama archive whose SHA-256 differs from the pin installs nothing", () => {
+  const s = sandbox();
+  const o = ollamaMac(s);
+  fs.rmSync(o.root, { recursive: true });
+  s.stub("brew");
+  s.stub("curl", `while [ $# -gt 0 ]; do [ "$1" = -o ] && { echo not-the-release > "$2"; exit 0; }; shift; done; exit 1`);
+  s.stub("sudo", ollamaSudo(s));
+  const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services "" 11434`], { env: s.env, encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /SHA-256 is [0-9a-f]{64}, and kit\/ollama\.mjs pins .*Nothing was installed/);
+  assert.doesNotMatch(s.calls(), /sudo (tar|mkdir|mv) /, "nothing unpacked");
+  assert.ok(!fs.existsSync(path.join(s.units, "io.recursica.ollama.plist")));
 });
 
 // LaunchDaemons for the check, each a plain-text stand-in that the plutil stand-in reads.

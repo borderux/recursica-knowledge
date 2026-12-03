@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 const here = path.dirname(new URL(import.meta.url).pathname);
 const example = JSON.parse(fs.readFileSync(path.join(here, "site.example.json"), "utf8"));
 import { stackSite } from "./kit/stack-site.mjs";
+import { OLLAMA_MAC_RELEASE } from "./kit/ollama.mjs";
 
 // A missing folder of live-run markers for every script a test runs, so a live run on the computer
 // that runs the tests never stops a setup here (kit/live-runs.mjs). A test with its own folder sets
@@ -34,11 +35,21 @@ function sandbox(site, { tenant, system, dockerContext = "default", layout = "ne
   // RECURSICA_RUNS_DIR: an empty folder of live-run markers, so a live run on the computer that runs
   // the tests never stops a setup here.
   const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, RECURSICA_RUNS_DIR: path.join(home, "runs"), ...(tenant ? { TENANT: tenant } : {}) };
+  // On a Mac, the kit's Ollama server runs its own pinned release (kit/ollama-mac.sh). The release is
+  // already in a temp folder, with its .sha256, so nothing is downloaded, and the server's account
+  // already exists.
+  if (system === "Darwin") {
+    const release = path.join(home, "opt-ollama", OLLAMA_MAC_RELEASE.version);
+    fs.mkdirSync(release, { recursive: true });
+    fs.writeFileSync(path.join(release, ".sha256"), `${OLLAMA_MAC_RELEASE.sha256}\n`);
+    Object.assign(env, { OLLAMA_MAC_ROOT: path.dirname(release), OLLAMA_MAC_STATE: path.join(home, "ollama-state"), OLLAMA_OLD_MODELS: path.join(home, ".ollama", "models") });
+    stub("id", `[ "$1 $2" = "-u _recursicaollama" ] && { echo 450; exit 0; }; PATH=/usr/bin:/bin exec id "$@"`);
+  }
   // The cluster's own site.json, which a client or demo stack's computers are checked against.
   if (tenant) { fs.mkdirSync(path.join(home, own), { recursive: true }); fs.writeFileSync(path.join(home, own, "site.json"), JSON.stringify(example)); }
   const run = (script, ...args) => spawnSync("bash", [path.join(here, script), ...args], { env, encoding: "utf8", cwd: home });
   const dotenv = () => Object.fromEntries(fs.readFileSync(path.join(cc, ".env"), "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
-  return { home, cc, run, dotenv, stub, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : ""), units };
+  return { home, cc, env, run, dotenv, stub, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : ""), units };
 }
 
 test("setup-host --secrets-only starts the gateway on the gateway's own network, and writes no CircleChat setting", () => {
@@ -184,7 +195,7 @@ test("setup-host restarts nothing while a model run is live, names the run and t
     assert.match(r.stderr, /RECURSICA_IGNORE_LIVE_RUNS=1/);
     assert.doesNotMatch(s.calls(), /^docker (rm|run|create|start)/m, `${mode}: no container stopped or started`);
   }
-  const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "1" }, encoding: "utf8", cwd: s.home });
+  const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...s.env, RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "1" }, encoding: "utf8", cwd: s.home });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stderr, /^RECURSICA_IGNORE_LIVE_RUNS=1: setup-host\.sh goes on, though a model run is live:$/m);
   assert.match(s.calls(), /^docker run -d --name cc-litellm /m, "the gateway restarts with the override");
@@ -196,7 +207,7 @@ test("setup-node restarts nothing while a model run is live, and goes on with th
   const runs = path.join(s.home, "runs");
   fs.mkdirSync(runs);
   fs.writeFileSync(path.join(runs, "example-review.live"), JSON.stringify({ service: "example-review", pid: process.pid, startedAt: "2026-11-28T20:00:00Z", what: "a review of one screen", host: os.hostname() }));
-  const run = (extra = {}) => spawnSync("bash", [path.join(here, "setup-node.sh"), "machine-1"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, SYSTEMD_UNIT_DIR: s.units, RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "", ...extra }, encoding: "utf8", cwd: s.home });
+  const run = (extra = {}) => spawnSync("bash", [path.join(here, "setup-node.sh"), "machine-1"], { env: { ...s.env, SYSTEMD_UNIT_DIR: s.units, RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "", ...extra }, encoding: "utf8", cwd: s.home });
   const r = run();
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stderr, /^A model run is live, so setup-node\.sh restarts nothing:$/m);
@@ -214,7 +225,7 @@ test("setup-host stops when TENANT and site.tenant disagree", () => {
   const s = sandbox(example);
   fs.mkdirSync(path.join(s.home, "tenants/acme/stack"), { recursive: true });
   fs.copyFileSync(path.join(s.cc, "site.json"), path.join(s.home, "tenants/acme/stack/site.json"));
-  const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, TENANT: "acme" }, encoding: "utf8" });
+  const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...s.env, TENANT: "acme" }, encoding: "utf8" });
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /TENANT=acme but .* has site.tenant <none>/);
 });
@@ -253,7 +264,7 @@ test("a demo stack on one computer leaves out the models that don't fit, and sto
   const s = sandbox(site, { tenant: "acme" });
   const big = s.run("setup-host.sh", "--secrets-only");
   assert.match(big.stdout, /Left out machine-2\/mlx\/large-mlx: the model needs 40 GB, and machine-2 has 8 GB left of the 48 GB it gives this stack's models\./);
-  const tooBig = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, TENANT: "acme", FAKE_DOCKER_INFO: "8 17179869184" }, encoding: "utf8" });
+  const tooBig = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...s.env, TENANT: "acme", FAKE_DOCKER_INFO: "8 17179869184" }, encoding: "utf8" });
   assert.notEqual(tooBig.status, 0);
   assert.match(tooBig.stdout, /has 8 cores, and limits.cpus is 4/);
   assert.equal(big.status, 0, big.stdout + big.stderr);
@@ -296,7 +307,7 @@ test("setup-node holds a running Kev engine's restart for a person, records the 
   const record = path.join(s.home, ".recursica-kit/held-restarts/kev-engine");
   const run = (extra = {}) => {
     const before = s.calls().length;
-    const r = spawnSync("bash", [path.join(here, "setup-node.sh"), "machine-1"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, SYSTEMD_UNIT_DIR: s.units, ...extra }, encoding: "utf8", cwd: s.home });
+    const r = spawnSync("bash", [path.join(here, "setup-node.sh"), "machine-1"], { env: { ...s.env, SYSTEMD_UNIT_DIR: s.units, ...extra }, encoding: "utf8", cwd: s.home });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     return { out: r.stdout, calls: s.calls().slice(before) };
   };
@@ -404,7 +415,7 @@ test("on a Mac with Colima, the setup stops when the gateway answers on the offi
 // serve rule changes. Every other step runs.
 test("with KIT_HOLD_NETWORK=1, setup-host.sh on a Mac with Colima starts the gateway and changes no tailscale serve rule", () => {
   const s = colimaMac({ serveStatus: {} });
-  const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, KIT_HOLD_NETWORK: "1" }, encoding: "utf8", cwd: s.home });
+  const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...s.env, KIT_HOLD_NETWORK: "1" }, encoding: "utf8", cwd: s.home });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^Held for a person, with KIT_HOLD_NETWORK=1: tailscale serve for the gateway's port for port jobs\.$/m);
   assert.ok(s.calls().split("\n").some((l) => l.startsWith("docker create --name cc-gateway ")));
@@ -419,7 +430,7 @@ test("the full setup-host.sh adds the tailnet addresses and records its kit comm
     s.stub("git", `[ "$1" = clone ] && mkdir -p "\${@: -1}/.git"; [ "$3" = rev-parse ] && echo ${sha}; exit 0`);
     for (const t of ["ollama", "colima", "brew"]) s.stub(t, "exit 0");
     tailscaleStub(s);
-    const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, ...(hold ? { KIT_HOLD_NETWORK: "1" } : {}) }, encoding: "utf8", cwd: s.home });
+    const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...s.env, ...(hold ? { KIT_HOLD_NETWORK: "1" } : {}) }, encoding: "utf8", cwd: s.home });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const marker = path.join(s.home, ".recursica-kit/network-applied/setup-host.sh");
     if (hold) {
@@ -505,11 +516,11 @@ test("on a Mac, the full setup runs Colima and Ollama as the kit's services, wit
   colimaServiceRuns(s);
   const daemons = path.join(s.home, "LaunchDaemons");
   fs.mkdirSync(daemons);
-  const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, LAUNCH_DAEMONS_DIR: daemons }, encoding: "utf8", cwd: s.home });
+  const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...s.env, LAUNCH_DAEMONS_DIR: daemons }, encoding: "utf8", cwd: s.home });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(fs.existsSync(path.join(s.units, "io.recursica.colima.plist")));
   assert.match(fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8"),
-    / OLLAMA_HOST=127\.0\.0\.1:11434 OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec \S*\/ollama serve/);
+    / OLLAMA_HOST=127\.0\.0\.1:11434 OLLAMA_MODELS=\S+\/ollama-state\/models OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec \S+\/opt-ollama\/[0-9.]+\/ollama serve/);
 });
 
 test("on a Mac whose Colima VM is stopped, with only the default Docker context, the full setup installs the kit's Colima service for the VM in ~/.colima", () => {
@@ -524,7 +535,7 @@ test("on a Mac whose Colima VM is stopped, with only the default Docker context,
   const daemons = path.join(s.home, "LaunchDaemons");
   fs.mkdirSync(daemons);
   // The default context points at no Docker, so docker info gets no answer.
-  const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, LAUNCH_DAEMONS_DIR: daemons, COLIMA_HOME: "", FAKE_DOCKER_DOWN: "1" }, encoding: "utf8", cwd: s.home });
+  const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...s.env, LAUNCH_DAEMONS_DIR: daemons, COLIMA_HOME: "", FAKE_DOCKER_DOWN: "1" }, encoding: "utf8", cwd: s.home });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(fs.readFileSync(path.join(s.units, "io.recursica.colima.plist"), "utf8"), /exec \S*\/colima-service\.sh default</);
   const calls = s.calls();
@@ -539,7 +550,7 @@ test("on a Mac, the full setup stops and changes nothing while a LaunchDaemon ou
   fs.mkdirSync(daemons);
   fs.writeFileSync(path.join(daemons, "local.colima.plist"), `Label=local.colima\nProgramArguments=["/bin/bash","-c","colima start -f"]\n`);
   s.stub("plutil", `f="\${@: -1}"; sed -n "s/^$2=//p" "$f" | grep . || exit 1`);
-  const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, LAUNCH_DAEMONS_DIR: daemons }, encoding: "utf8", cwd: s.home });
+  const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...s.env, LAUNCH_DAEMONS_DIR: daemons }, encoding: "utf8", cwd: s.home });
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /A LaunchDaemon outside the kit already runs Colima or Ollama/);
   assert.match(r.stdout, new RegExp(`colima: sudo launchctl bootout system/local\\.colima && sudo rm ${daemons}/local\\.colima\\.plist`));
@@ -644,7 +655,7 @@ test("with the secrets helper, --secrets-only takes only the Docker steps, and t
     s.stub("sudo", `echo "sudo: a password is required" >&2; exit 1`);
     const pw = "0123456789abcdef0123456789abcdef0123456789abcdef";
     // KIT_SECRETS_HELPER, the older name of KIT_ROOT_STEPS, from a secrets helper installed before.
-    const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, KIT_SECRETS_HELPER: "1" }, input: `${pw}\n`, encoding: "utf8", cwd: s.home });
+    const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--secrets-only"], { env: { ...s.env, KIT_SECRETS_HELPER: "1" }, input: `${pw}\n`, encoding: "utf8", cwd: s.home });
     assert.equal(r.status, 0, system + r.stdout + r.stderr);
     assert.match(r.stdout, /Secrets applied: gateway recreated\./);
     const calls = s.calls();
@@ -662,7 +673,7 @@ test("with root's steps, --upgrade takes only the Docker steps, and the owner ne
     const s = sandbox(example, { system });
     s.stub("sudo", `echo "sudo: a password is required" >&2; exit 1`);
     // A root process from this kit passes nothing on stdin.
-    const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--upgrade"], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, KIT_ROOT_STEPS: "1" }, input: "", encoding: "utf8", cwd: s.home });
+    const r = spawnSync("bash", [path.join(here, "setup-host.sh"), "--upgrade"], { env: { ...s.env, KIT_ROOT_STEPS: "1" }, input: "", encoding: "utf8", cwd: s.home });
     assert.equal(r.status, 0, system + r.stdout + r.stderr);
     assert.match(r.stdout, /Upgrade applied: gateway recreated\./);
     const calls = s.calls();
@@ -676,7 +687,7 @@ test("with root's steps, --upgrade takes only the Docker steps, and the owner ne
 test("root's steps run only with --secrets-only or --upgrade, under either name", () => {
   const s = sandbox(example, { system: "Linux" });
   for (const name of ["KIT_ROOT_STEPS", "KIT_SECRETS_HELPER"]) {
-    const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...process.env, HOME: s.home, PATH: `${s.home}/bin:${process.env.PATH}`, [name]: "1" }, input: "x\n", encoding: "utf8", cwd: s.home });
+    const r = spawnSync("bash", [path.join(here, "setup-host.sh")], { env: { ...s.env, [name]: "1" }, input: "x\n", encoding: "utf8", cwd: s.home });
     assert.equal(r.status, 1, name);
     assert.match(r.stdout, /KIT_ROOT_STEPS needs --secrets-only or --upgrade/);
   }

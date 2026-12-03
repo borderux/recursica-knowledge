@@ -7,7 +7,7 @@
 //   - An update that fixes a flaw on CISA's Known Exploited Vulnerabilities list installs at once.
 //   - An update with no reboot installs, and the check posts what it installed.
 //   - An update that needs a reboot is held, and Slack gets the reboot buttons.
-//   - An update that interrupts work (quiet.mjs DISRUPTIVE_BREWS: Tailscale, Ollama, Colima, Lima)
+//   - An update that interrupts work (quiet.mjs DISRUPTIVE_BREWS: Tailscale, Colima, Lima)
 //     waits, after its 7 days, until RecursicaChat 2.0 on this computer is quiet. The cluster's
 //     channel hears that it waits, and why, once, then again every 24 hours while it waits.
 //
@@ -211,15 +211,12 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
 // The tailscale daemon runs a copy of the tailscaled binary, which tailscaled install-system-daemon
 // makes in /usr/local/bin. After Homebrew upgrades tailscale, the copy is replaced from Homebrew's
 // new binary. The new binary is named by its Homebrew folder: tailscaled on the PATH is the old copy.
-// After Homebrew upgrades ollama, the kit's Ollama service (kit/lib.sh mac_services) restarts, so the
-// new version, with its security fixes, serves the models. The running server is the old version.
-export async function afterBrewUpgrade(names, { owner, run, daemonDir = "/Library/LaunchDaemons" }) {
+// A Homebrew upgrade of ollama restarts nothing: the kit's Ollama service runs its own pinned release
+// (kit/ollama-mac.sh), and a new Ollama comes with a new pin in kit/ollama.mjs.
+export async function afterBrewUpgrade(names, { owner, run }) {
   if (names.includes("tailscale")) {
     const prefix = (await run("sudo", ["-u", owner, "-H", "brew", "--prefix", "tailscale"])).trim();
     if (prefix) await run(path.join(prefix, "bin/tailscaled"), ["install-system-daemon"]);
-  }
-  if (names.includes("ollama") && fs.existsSync(path.join(daemonDir, "io.recursica.ollama.plist"))) {
-    await run("launchctl", ["kickstart", "-k", "system/io.recursica.ollama"]);
   }
 }
 

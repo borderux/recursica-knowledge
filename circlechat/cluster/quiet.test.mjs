@@ -15,8 +15,9 @@ test("the server is busy with agent work queued, with a service's run open, or w
 });
 
 test("only Tailscale, Ollama, Colima and Lima interrupt work among Homebrew's updates", () => {
-  for (const n of ["tailscale", "ollama", "colima", "lima"]) assert.ok(disruptive(n), n);
-  for (const n of ["gh", "node@22", "uv", "docker"]) assert.ok(!disruptive(n), n);
+  for (const n of ["tailscale", "colima", "lima"]) assert.ok(disruptive(n), n);
+  // Homebrew's Ollama is only the owner's client: the kit's server runs its own pinned release.
+  for (const n of ["gh", "node@22", "uv", "docker", "ollama"]) assert.ok(!disruptive(n), n);
 });
 
 test("serverQuiet reads only the server's database; a computer with no server is always quiet", async () => {
