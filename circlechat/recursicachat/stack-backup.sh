@@ -18,6 +18,8 @@
 set -Eeuo pipefail
 umask 077
 
+# The server's Node, which only root can change. The kit's scripts run on it too.
+NODE=/opt/recursicachat/node/v24.22.3/bin/node
 KEY_FILE=/etc/recursicachat/master.key
 PW_FILE=/etc/recursicachat/restic.password
 WORK=/var/tmp/stack-backup
@@ -31,16 +33,18 @@ WS=@WS@
 [ -L "$CC_DIR" ] && [ -d "$OWNER_HOME/recursica-stack" ] && [ ! -L "$OWNER_HOME/recursica-stack" ] && CC_DIR="$OWNER_HOME/recursica-stack"
 [ -L "$WS" ] && [ -d "$OWNER_HOME/recursica-workspace" ] && [ ! -L "$OWNER_HOME/recursica-workspace" ] && WS="$OWNER_HOME/recursica-workspace"
 SITE="$CC_DIR/site.json"
-export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+# The system's own tools come first. Homebrew's folder belongs to the account that installed it,
+# so it comes last, only for restic and rclone. Node is always $NODE, which only root can change.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin
 HOST="$(hostname -s)"
 
 say() {
   echo "$(date -u +%FT%TZ) $1"
   # the post's result, Slack's error included, goes to this job's log
-  CC_DIR="$CC_DIR" node "$KIT/kit/slack.mjs" "$1" || true
+  CC_DIR="$CC_DIR" "$NODE" "$KIT/kit/slack.mjs" "$1" || true
 }
 # This run's result, for the morning summary (kit/job-status.mjs, cluster/daily-summary.mjs).
-status() { node "$KIT/kit/job-status.mjs" stack-backup "$1" "$2" || true; }
+status() { "$NODE" "$KIT/kit/job-status.mjs" stack-backup "$1" "$2" || true; }
 STEP="start"
 trap '[ "$BASH_SUBSHELL" -gt 0 ] || { say ":warning: Backup of the stack'"'"'s files (site.json and the workspace) failed on $HOST, at step: $STEP."; status failed "at step: $STEP"; }' ERR
 trap 'rm -rf "$WORK"' EXIT

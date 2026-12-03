@@ -66,10 +66,14 @@ OWNER="${SUDO_USER:-}"
 [ -n "$OWNER" ] && [ "$OWNER" != root ] || fail "run it with sudo from the owner's account"
 OWNER_HOME="$(dscl . -read "/Users/$OWNER" NFSHomeDirectory | awk '{ print $2 }')"
 [ -d "$OWNER_HOME" ] || fail "no home folder for $OWNER"
-# The installed root scripts run from this checkout's slack.mjs and env-file.sh.
+# Root runs this checkout's render.mjs once, here, to write the files.
 bash "$KIT/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
-# shellcheck source=circlechat/kit/stack-paths.sh
-. "$KIT/kit/stack-paths.sh"
+# stack_dir, workspace_dir, KIT_RUN (root's own copy of the kit) and root_only_path.
+# shellcheck source=circlechat/kit/lib.sh
+. "$KIT/kit/lib.sh"
+# The installed backup and restore-test scripts run the kit's slack.mjs, job-status.mjs, env-file.sh
+# and render.mjs from root's copy, never from this checkout, which the owner's account can change.
+KIT_COPY="$KIT_RUN/circlechat"
 CC_DIR="${CC_DIR:-$(stack_dir "$OWNER_HOME")}"
 WS="${WS:-$(workspace_dir "$OWNER_HOME")}"
 SITE="${SITE:-$CC_DIR/site.json}"
@@ -79,10 +83,16 @@ GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 
 OUT="$(mktemp -d /var/tmp/recursicachat-install.XXXXXX)"
 trap 'rm -rf "$OUT"' EXIT
-"$NODE" "$HERE/render.mjs" --site "$SITE" --out "$OUT" --owner-home "$OWNER_HOME" --kit "$KIT" --cc-dir "$CC_DIR" --ws "$WS"
+"$NODE" "$HERE/render.mjs" --site "$SITE" --out "$OUT" --owner-home "$OWNER_HOME" --kit "$KIT_COPY" --cc-dir "$CC_DIR" --ws "$WS"
 
 # A rendered file must not still hold a token.
 if grep -l -E '@[A-Z_]+@' "$OUT"/* >/dev/null; then fail "a rendered file still holds a token"; fi
+# A server that runs backups needs root's copy of the kit, with nothing in it another account can change.
+if [ -f "$OUT/backup.sh" ] || [ -f "$OUT/stack-backup.sh" ]; then
+  for f in kit/slack.mjs kit/job-status.mjs kit/env-file.sh kit/render.mjs; do
+    root_only_path "$KIT_COPY/$f" || fail "$KIT_COPY/$f is missing, or another account can change it. The backup jobs run the kit from root's own copy: run setup-host.sh, which makes the copy, then this script again"
+  done
+fi
 for f in "$OUT"/*.plist; do plutil -lint -s "$f" || fail "$(basename "$f") is not a valid plist"; done
 for f in "$OUT"/*.sh; do bash -n "$f" || fail "$(basename "$f") is not valid bash"; done
 for f in "$OUT"/*.mjs; do "$NODE" --check "$f" || fail "$(basename "$f") is not valid JavaScript"; done

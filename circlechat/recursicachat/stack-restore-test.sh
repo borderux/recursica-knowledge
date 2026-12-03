@@ -13,6 +13,8 @@
 set -Eeuo pipefail
 umask 077
 
+# The server's Node, which only root can change. The kit's scripts run on it too.
+NODE=/opt/recursicachat/node/v24.22.3/bin/node
 KEY_FILE=/etc/recursicachat/master.key
 PW_FILE=/etc/recursicachat/restic.password
 WORK=/var/tmp/stack-restore-test
@@ -26,16 +28,18 @@ WS=@WS@
 [ -L "$CC_DIR" ] && [ -d "$OWNER_HOME/recursica-stack" ] && [ ! -L "$OWNER_HOME/recursica-stack" ] && CC_DIR="$OWNER_HOME/recursica-stack"
 [ -L "$WS" ] && [ -d "$OWNER_HOME/recursica-workspace" ] && [ ! -L "$OWNER_HOME/recursica-workspace" ] && WS="$OWNER_HOME/recursica-workspace"
 SITE="$CC_DIR/site.json"
-export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+# The system's own tools come first. Homebrew's folder belongs to the account that installed it,
+# so it comes last, only for restic and rclone. Node is always $NODE, which only root can change.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin
 HOST="$(hostname -s)"
 
 say() {
   echo "$(date -u +%FT%TZ) $1"
   # the post's result, Slack's error included, goes to this job's log
-  CC_DIR="$CC_DIR" node "$KIT/kit/slack.mjs" "$1" || true
+  CC_DIR="$CC_DIR" "$NODE" "$KIT/kit/slack.mjs" "$1" || true
 }
 # This run's result, for the morning summary (kit/job-status.mjs, cluster/daily-summary.mjs).
-status() { node "$KIT/kit/job-status.mjs" stack-restore-test "$1" "$2" || true; }
+status() { "$NODE" "$KIT/kit/job-status.mjs" stack-restore-test "$1" "$2" || true; }
 fail() { say ":x: Test restore of the stack's files failed on $HOST: $1"; status failed "$1"; exit 1; }
 STEP="start"
 trap '[ "$BASH_SUBSHELL" -gt 0 ] || { say ":x: Test restore of the stack'"'"'s files failed on $HOST, at step: $STEP."; status failed "at step: $STEP"; }' ERR
@@ -70,7 +74,7 @@ R_SITE="$OUT$SITE"
 R_WS="$OUT$WS"
 
 STEP="whole"
-want="$(restic ls --tag "$TAG" latest --json | /opt/recursicachat/node/v24.22.3/bin/node -e 'let n=0,b="";process.stdin.on("data",d=>b+=d).on("end",()=>{for(const l of b.split("\n")){if(!l.trim())continue;const e=JSON.parse(l);if(e.struct_type==="node"&&e.type==="file")n++}console.log(n)})')"
+want="$(restic ls --tag "$TAG" latest --json | "$NODE" -e 'let n=0,b="";process.stdin.on("data",d=>b+=d).on("end",()=>{for(const l of b.split("\n")){if(!l.trim())continue;const e=JSON.parse(l);if(e.struct_type==="node"&&e.type==="file")n++}console.log(n)})')"
 got="$(find "$OUT" -type f | wc -l | tr -d ' ')"
 [ "$got" = "$want" ] || fail "$got of the snapshot's $want files came back"
 [ -f "$R_SITE" ] || fail "the snapshot holds no site.json"
@@ -78,10 +82,10 @@ got="$(find "$OUT" -type f | wc -l | tr -d ' ')"
 
 STEP="site.json"
 # The kit's site check, on the restored copy, into a folder of the test's own.
-node "$KIT/kit/render.mjs" "$R_SITE" "$WORK/site-check" >/dev/null 2>&1 || fail "the restored site.json fails the kit's site check"
+"$NODE" "$KIT/kit/render.mjs" "$R_SITE" "$WORK/site-check" >/dev/null 2>&1 || fail "the restored site.json fails the kit's site check"
 
 STEP="workspace"
-app="$(/opt/recursicachat/node/v24.22.3/bin/node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(s.repos?.app_dir??""))' "$R_SITE")"
+app="$("$NODE" -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(s.repos?.app_dir??""))' "$R_SITE")"
 if [ -n "$app" ]; then
   [ -d "$R_WS/$app" ] && [ -n "$(find "$R_WS/$app" -type f -not -path '*/.git/*' | head -1)" ] || fail "the workspace has no files of the app, $app"
 fi
@@ -95,6 +99,6 @@ for secret in "$KEY_FILE" "$PW_FILE"; do
 done
 
 STEP="newest backup's time"
-when="$(restic snapshots --tag "$TAG" --latest 1 --json | /opt/recursicachat/node/v24.22.3/bin/node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=JSON.parse(s).at(-1)?.time;const d=t?new Date(t):null;console.log(d&&!isNaN(d)?d.toISOString().slice(0,16).replace("T"," "):"unknown")})')"
+when="$(restic snapshots --tag "$TAG" --latest 1 --json | "$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=JSON.parse(s).at(-1)?.time;const d=t?new Date(t):null;console.log(d&&!isNaN(d)?d.toISOString().slice(0,16).replace("T"," "):"unknown")})')"
 say ":white_check_mark: Test restore of the stack's files passed on $HOST. Newest backup: $when UTC. $got files, site.json passes the site check, the app is there, and no secret is in it."
 status ok "newest backup $when UTC restored, $got files"

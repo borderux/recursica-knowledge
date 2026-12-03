@@ -11,7 +11,7 @@
 //   ARCHIVE_ONLY      site.json recursicachat.archive_only: run.sh
 //                     1 (true) or 0 (false, or left out)
 //   OWNER_HOME        the owner's home folder                     backup.sh, restore-test.sh, stack-*.sh
-//   KIT               the kit's circlechat folder                 backup.sh, restore-test.sh, stack-*.sh
+//   KIT               root's copy of the kit's circlechat folder backup.sh, restore-test.sh, stack-*.sh
 //   CC_DIR            the stack's folder                          backup.sh, restore-test.sh, stack-*.sh
 //   WS                the agents' workspace                       stack-*.sh
 //   BUILD_NODE        site.json recursicachat.node                rc-deploy.sh: the owner's Node, which builds
