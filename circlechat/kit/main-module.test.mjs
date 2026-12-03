@@ -36,7 +36,7 @@ test("a script run through a link, or through its own path, is the program; a mo
 });
 
 test("isMain says no with no program, or a program that doesn't exist", () => {
-  assert.equal(isMain(import.meta.url, undefined), false);
+  assert.equal(isMain(import.meta.url, ""), false);
   assert.equal(isMain(import.meta.url, "/no/such/file.mjs"), false);
   assert.equal(isMain(import.meta.url, path.join(here, "main-module.mjs")), false);
 });
@@ -55,11 +55,12 @@ test("no kit script compares process.argv[1] with import.meta.url as text", () =
   assert.deepEqual(bad, [], "use isMain from kit/main-module.mjs, or compare both paths after every link");
 });
 
-// The gateway's files are copied alone into its app folder (setup-host.sh, gateway/install-sealed.sh),
-// so the ones the router loads import nothing from the rest of the kit.
-test("the gateway's router files import nothing from outside gateway/", () => {
-  for (const f of ["router.mjs", "keys.mjs", "key-check.mjs", "reply-caps.mjs"]) {
-    const text = fs.readFileSync(path.join(kit, "gateway", f), "utf8");
-    assert.doesNotMatch(text, /from\s+["']\.\.\//, `gateway/${f}`);
+// Files the kit copies alone, out of the kit, import nothing from outside their own folder: the
+// gateway's files go alone into its app folder (setup-host.sh, gateway/install-sealed.sh), and
+// rc-clear.mjs alone into the server's bin folder (recursicachat/install.sh) and into a build (rc-deploy.sh).
+test("the files the kit copies alone import nothing from outside their folder", () => {
+  for (const f of ["gateway/router.mjs", "gateway/keys.mjs", "gateway/key-check.mjs", "gateway/reply-caps.mjs", "recursicachat/rc-clear.mjs"]) {
+    const text = fs.readFileSync(path.join(kit, f), "utf8");
+    assert.doesNotMatch(text, /from\s+["']\.\.\//, f);
   }
 });
