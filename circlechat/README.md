@@ -1348,13 +1348,14 @@ The firewall rules let RustDesk's port open only to Tailscale addresses. A RustD
 
 **`hbbs` and `hbbr` run in the host's network, because RustDesk's license needs host networking.** On Docker's own network, each new container counts as a new machine. The kit recreates both containers at each new image or Compose change. The license then failed each time, and `hbbr`'s log said "License already in use by another machine". In the host's network, each RustDesk port listens on every address of the computer. The three firewalls below are the guard on each port.
 
-| Port            | What it is                   | Who reaches the port                                                     |
-| --------------- | ---------------------------- | ------------------------------------------------------------------------ |
-| 21114/tcp       | The web console and its API  | Tailscale and loopback. `tailscale serve` gives the console HTTPS on 443 |
-| 21115/tcp       | The NAT type test            | Tailscale and loopback                                                   |
-| 21116/tcp + udp | ID registration and requests | Tailscale and loopback                                                   |
-| 21117/tcp       | The relay                    | Tailscale and loopback                                                   |
-| 21118, 21119    | RustDesk's web client        | Tailscale and loopback. Nobody once `remote_access.direct_ip` is false   |
+| Port            | What it is                                | Who reaches the port                                                             |
+| --------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| 21114/tcp       | The web console and its API               | Tailscale and loopback. `tailscale serve` gives the console HTTPS on 443         |
+| 21115/tcp       | The NAT type test                         | Tailscale and loopback                                                           |
+| 21116/tcp + udp | ID registration and requests              | Tailscale and loopback                                                           |
+| 21117/tcp       | The relay                                 | Tailscale and loopback                                                           |
+| 21118, 21119    | RustDesk's web client                     | Tailscale and loopback. Nobody once `remote_access.direct_ip` is false           |
+| 21120           | Direct IP access on the server's computer | Tailscale, as for any other port. Nobody once `remote_access.direct_ip` is false |
 
 **Run the server on Linux, or on Windows in WSL with mirrored networking.** On a Mac, Docker runs in Colima's VM. The VM's network holds no Tailscale address of the Mac, so the host's network in Colima is the wrong network. The config check refuses a `rustdesk` block on a Mac. In WSL with mirrored networking, WSL shares Windows' addresses, Tailscale's included.
 
@@ -1371,7 +1372,7 @@ The firewall rules let RustDesk's port open only to Tailscale addresses. A RustD
 - The computer's RustDesk client has direct IP access on 21118 or 21119. The script reads the client's `RustDesk2.toml`: the signed-in user's and the RustDesk service's.
 - WSL can't read Windows' listeners on the ports.
 
-A computer with direct IP access can still run the server. Set the client's `direct-access-port` to another port, such as 21120. Or turn off direct IP access on that client.
+A computer with direct IP access can still run the server. Set the client's `direct-access-port` to 21120. Or turn off direct IP access on that client. Once `remote_access.direct_ip` is false, the firewalls refuse 21118 to 21120. A client's direct access on any other port stays open.
 
 **`setup-rustdesk.sh` starts the server only when each of the three firewalls holds the RustDesk rule.** The script reads each rule and checks the ports, the action and that the rule is on. nftables may print a set's members in another order, so the script compares each set by the set's members. A firewall whose rules can't be read also stops the setup, with a message that names the firewall. Reading the Windows Firewall and Hyper-V firewall rules from WSL needs no admin rights.
 
@@ -1410,7 +1411,7 @@ A computer with direct IP access can still run the server. Set the client's `dir
 9. Enter the license in the console's settings. A Pro license is bound to the machine that activates the license.
 10. Add Google as the OIDC provider in the console, with a Google OAuth client of type Internal. Use the redirect address the console shows. Internal limits sign-in to the Google Workspace's own accounts. Enforce 2-Step Verification in the Workspace's admin console, so every account has two-factor.
 11. Point every RustDesk client at the server. Use the console's strategy settings or a custom client: the ID server and the relay at the computer's Tailscale address, the API server at `https://<console_host>`, and the key from the console. Lock these settings on each client: "Direct IP access" off (`direct-server`), always relay (`force-always-relay`), and no changes on the device.
-12. Once every computer uses the server, set `"remote_access": { "direct_ip": false }` in site.json. Run `install-cluster.sh` on each computer, and `install-windows-guard.ps1 -BlockRustDeskDirect` on each Windows computer. Each firewall then refuses RustDesk's direct-address ports, 21118 and 21119, from everywhere.
+12. Once every computer uses the server, set `"remote_access": { "direct_ip": false }` in site.json. Run `install-cluster.sh` on each computer, and `install-windows-guard.ps1 -BlockRustDeskDirect` on each Windows computer. Each firewall then refuses RustDesk's direct-address ports, 21118 to 21120, over TCP and UDP, from everywhere. A client's direct IP access uses 21118 by default, and 21120 on the server's computer. Before the change, check that no client's `RustDesk2.toml` sets `direct-access-port` to another port.
 
 **The backup runs each night as root, from `circlechat/rustdesk/backup-rustdesk.sh`.** The containers pause for the copy, so the database is copied whole, and each connection stays open. restic encrypts the copy with `RUSTDESK_RESTIC_PASSWORD` and sends it to `<backup.remote>/<stack>-rustdesk`. The backup checks that the copy holds the server's key, `id_ed25519`, and posts in Slack when any step fails. A lost key means every client must be set up again.
 

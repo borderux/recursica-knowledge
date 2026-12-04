@@ -4,9 +4,11 @@
 #   . firewall/rules.sh <site.json>
 #
 # CANARY_PORTS: the decoys' ports (OpenCanary, set up in install-cluster.sh).
-# NFT_DIRECT and PF_DIRECT: empty, or the rules that refuse RustDesk's direct-address ports, 21118 and
-# 21119, from everywhere once every computer reaches the others through the cluster's RustDesk server
-# (remote_access.direct_ip false).
+# NFT_DIRECT and PF_DIRECT: empty, or the rules that refuse RustDesk's direct-address ports, 21118 to
+# 21120, from everywhere once every computer reaches the others through the cluster's RustDesk server
+# (remote_access.direct_ip false). A RustDesk client's direct IP access uses 21118 by default. The
+# README moves the client's direct-access-port to 21120 on the server's computer, where hbbs and hbbr
+# hold 21118 and 21119.
 # PF_LOOPBACK: pf's loopback rules on a Mac, from the root-owned files in /etc/agent-cluster/loopback.d
 # (firewall/loopback.mjs), or LOOPBACK_DIR. Empty with no files.
 # pf_rules base|lockdown: print pf-base.conf or pf-lockdown.conf with the placeholders filled in, as
@@ -17,8 +19,8 @@ DIRECT_IP="$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.ar
 NFT_DIRECT=""; PF_DIRECT=""
 if [ "$DIRECT_IP" = off ]; then
   # Two rules: GNU sed turns \n into a line break.
-  NFT_DIRECT='    tcp dport { 21118, 21119 } drop comment "rustdesk direct"\n    udp dport { 21118, 21119 } drop comment "rustdesk direct"'
-  PF_DIRECT='block in quick proto { tcp udp } to port { 21118 21119 }'
+  NFT_DIRECT='    tcp dport { 21118, 21119, 21120 } drop comment "rustdesk direct"\n    udp dport { 21118, 21119, 21120 } drop comment "rustdesk direct"'
+  PF_DIRECT='block in quick proto { tcp udp } to port { 21118 21119 21120 }'
 fi
 FIREWALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # A file that isn't root's alone, or a rule that doesn't parse, stops the setup: nothing loads.

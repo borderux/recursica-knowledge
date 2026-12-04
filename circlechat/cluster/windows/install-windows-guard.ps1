@@ -14,7 +14,8 @@
 #   every address outside Tailscale. A block rule wins over every allow rule.
 # -BlockRustDeskDirect, once every computer uses the cluster's RustDesk server
 #   (remote_access.direct_ip false): both firewalls refuse RustDesk's direct-address ports, 21118
-#   and 21119, from everywhere.
+#   to 21120, from everywhere. A RustDesk client's direct IP access uses 21118 by default, and 21120
+#   on the server's computer, where hbbs and hbbr hold 21118 and 21119.
 # A run without a switch leaves that switch's rules in place. Remove them by name:
 #   Get-NetFirewallRule -DisplayName "AgentGuard: RustDesk*" | Remove-NetFirewallRule
 #   Remove-NetFirewallHyperVRule -Name "AgentGuard-RustDesk-*"
@@ -93,11 +94,11 @@ if ($RustDeskServer) {
 if ($BlockRustDeskDirect) {
   Get-NetFirewallRule -DisplayName "AgentGuard: RustDesk direct*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   foreach ($p in "TCP", "UDP") {
-    New-NetFirewallRule -DisplayName "AgentGuard: RustDesk direct access, $p" -Direction Inbound -Protocol $p -LocalPort 21118-21119 -Action Block | Out-Null
+    New-NetFirewallRule -DisplayName "AgentGuard: RustDesk direct access, $p" -Direction Inbound -Protocol $p -LocalPort 21118-21120 -Action Block | Out-Null
   }
   Remove-NetFirewallHyperVRule -Name "AgentGuard-RustDesk-Direct-*" -ErrorAction SilentlyContinue
   foreach ($p in "TCP", "UDP") {
-    New-NetFirewallHyperVRule -Name "AgentGuard-RustDesk-Direct-$p" -DisplayName "AgentGuard: RustDesk direct access in WSL, $p" -Direction Inbound -VMCreatorId $wsl -Protocol $p -LocalPorts 21118-21119 -Action Block | Out-Null
+    New-NetFirewallHyperVRule -Name "AgentGuard-RustDesk-Direct-$p" -DisplayName "AgentGuard: RustDesk direct access in WSL, $p" -Direction Inbound -VMCreatorId $wsl -Protocol $p -LocalPorts 21118-21120 -Action Block | Out-Null
   }
 }
 

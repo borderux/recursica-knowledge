@@ -424,6 +424,17 @@ test("the Windows and Hyper-V block rules cover every address but Tailscale's an
   assert.match(ps, /New-NetFirewallRule -DisplayName "AgentGuard: RustDesk server UDP, Tailscale only" .*-Protocol UDP -LocalPort 21116 -RemoteAddress \$notTailscale -Action Block/);
 });
 
+// -BlockRustDeskDirect: a RustDesk client's direct IP access uses 21118 by default, and 21120 on the
+// server's computer, where hbbs and hbbr hold 21118 and 21119. Both firewalls refuse all three
+// ports, over TCP and UDP, from every address.
+test("-BlockRustDeskDirect refuses TCP and UDP 21118 to 21120 in Windows Firewall and the Hyper-V firewall", () => {
+  const ps = fs.readFileSync(path.join(here, "../cluster/windows/install-windows-guard.ps1"), "utf8");
+  const block = /^if \(\$BlockRustDeskDirect\) \{\n([\s\S]*?)\n\}$/m.exec(ps)[1];
+  assert.match(block, /^ {2}foreach \(\$p in "TCP", "UDP"\) \{\n {4}New-NetFirewallRule -DisplayName "AgentGuard: RustDesk direct access, \$p" -Direction Inbound -Protocol \$p -LocalPort 21118-21120 -Action Block /m);
+  assert.match(block, /^ {2}foreach \(\$p in "TCP", "UDP"\) \{\n {4}New-NetFirewallHyperVRule -Name "AgentGuard-RustDesk-Direct-\$p" .*-VMCreatorId \$wsl -Protocol \$p -LocalPorts 21118-21120 -Action Block /m);
+  assert.doesNotMatch(block, /-RemoteAddress/, "from every address, Tailscale's too");
+});
+
 // backup-rustdesk.sh, with stand-ins for docker and restic. Both listings run far past a pipe's
 // buffer, with the file the check looks for near the top. A check that pipes a listing into
 // grep -q stops reading at the match, the lister then fails on the closed pipe, and pipefail turns
