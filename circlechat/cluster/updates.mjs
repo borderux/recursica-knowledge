@@ -30,6 +30,7 @@ import { siteFile } from "../kit/stack-paths.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
 import { VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
+import { TAILSCALE_CLI } from "../kit/tailscale-mac.mjs";
 
 const exec = promisify(execFile);
 const sh = async (cmd, args, opts = {}) => { try { return (await exec(cmd, args, { maxBuffer: 64 << 20, timeout: 30 * 60_000, ...opts })).stdout; } catch (e) { return e.stdout ?? ""; } };
@@ -102,6 +103,14 @@ export const MAC_VM_TOOLS = [
   { name: "Lima", repo: "lima-vm/lima", bin: VM_LIMACTL, args: ["--version"], pin: "lima", mac: true },
   { name: "Docker's command", static: "https://download.docker.com/mac/static/stable/aarch64/", bin: VM_DOCKER, args: ["--version"], pin: "docker", mac: true },
 ];
+// On a Mac, tailscaled runs root's own build of Tailscale, from source at the pins in
+// kit/tailscale-mac.mjs (kit/tailscale-mac.sh), never Homebrew's. A new Tailscale release waits 7 days,
+// then posts once in Slack, with the pins to move and the build and swap to run at the computer.
+export const TAILSCALE_STEPS = "sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh";
+export const MAC_TAILSCALE = {
+  name: "Tailscale", repo: "tailscale/tailscale", bin: TAILSCALE_CLI, args: ["version"], pin: "tailscale", mac: true,
+  say: (u) => `Tailscale ${u.version} is out, and root's build on this computer is ${u.installed}. Move the pins in circlechat/kit/tailscale-mac.mjs to ${u.version} by pull request: the version, its tag and the full commit the tag names, and, when the release's go.mod names a newer Go, Go's version and both archives' SHA-256 from go.dev. Once root's copy of the kit has the change, at the computer: ${TAILSCALE_STEPS} build. Then, in a quiet window: ${TAILSCALE_STEPS} swap. The swap restarts tailscaled, so the tailnet drops for a few seconds.`,
+};
 // The newest version in Docker's static downloads' list: the highest docker-<x.y.z>.tgz.
 export function newestStatic(html) {
   const versions = [...String(html).matchAll(/docker-(\d+\.\d+\.\d+)\.tgz/g)].map((m) => m[1]);
@@ -115,13 +124,13 @@ export const toolVersion = (text) => (String(text).match(/(?:version\s+|^v?)(\d+
 //   found: [{ name, pin, installed, latest }]; seen: as for decide(). Returns the Slack lines.
 export function vmToolLines(found, seen, now = Date.now()) {
   const ups = found.filter((f) => f.installed && f.latest && newer(f.latest, f.installed) > 0)
-    .map((f) => ({ key: `${f.name}@${f.latest}`, name: f.name, version: f.latest, installed: f.installed, pin: f.pin, mac: f.mac, reboot: false }));
+    .map((f) => ({ key: `${f.name}@${f.latest}`, name: f.name, version: f.latest, installed: f.installed, pin: f.pin, mac: f.mac, say: f.say, reboot: false }));
   const d = decide(ups, seen, new Set(), now);
   const lines = [];
   for (const u of d.install) {
     if (seen[`reported:${u.key}`] !== undefined) continue;
     seen[`reported:${u.key}`] = now;
-    lines.push(u.mac
+    lines.push(u.say ? u.say(u) : u.mac
       ? `${u.name} ${u.version} is out, and root's copy on this computer runs ${u.installed}. Move the ${u.pin} pin in circlechat/kit/root-tools.mjs to ${u.version} by pull request, with each archive's SHA-256 from the release's own checksum file. Then, in a quiet window, rerun the installer of each environment with a VM: recursicachat/install.sh, forgejo/install.sh and gateway/install-sealed.sh. Each VM moves to the new release at its next restart.`
       : `${u.name} ${u.version} is out, and this computer runs ${u.installed}. Move ${u.pin} and its checksum in circlechat/tenant/setup-pc.sh to ${u.version} by pull request, then rerun setup-pc.sh.`);
   }
@@ -132,7 +141,7 @@ async function vmToolsFound(run, latest, tools = VM_TOOLS) {
   const out = [];
   for (const t of tools) {
     if (!fs.existsSync(t.bin)) continue;
-    out.push({ name: t.name, pin: t.pin, mac: t.mac, installed: toolVersion(await run(t.bin, t.args)), latest: t.static ? await latestStatic(t.static) : await latest(t.repo) });
+    out.push({ name: t.name, pin: t.pin, mac: t.mac, say: t.say, installed: toolVersion(await run(t.bin, t.args)), latest: t.static ? await latestStatic(t.static) : await latest(t.repo) });
   }
   return out;
 }
@@ -220,8 +229,9 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
         const r = await runCode("softwareupdate", ["--list"]);
         return r.code === 0 && major > 0 ? macItems(parseSoftwareUpdate(r.stdout, major)) : null;
       } });
-    // Root's own Colima, Lima and Docker's command, for the service accounts' VMs (kit/root-tools.mjs).
-    lines.push(...vmToolLines(await vmToolsFound(sh, latestRelease, MAC_VM_TOOLS), seen, now));
+    // Root's own Colima, Lima and Docker's command, for the service accounts' VMs (kit/root-tools.mjs),
+    // and root's own Tailscale (kit/tailscale-mac.mjs).
+    lines.push(...vmToolLines(await vmToolsFound(sh, latestRelease, [...MAC_VM_TOOLS, MAC_TAILSCALE]), seen, now));
     if (env.OWNER) {
       const outdated = JSON.parse((await sh("sudo", [...asOwnerArgs(env.OWNER), "brew", "outdated", "--json=v2"])) || "{}");
       const brews = brewUpdates(outdated);
