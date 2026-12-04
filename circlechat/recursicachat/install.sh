@@ -70,8 +70,11 @@ NODE=/opt/recursicachat/node/v24.22.3/bin/node
 fail() { echo "install.sh: $1" >&2; exit 1; }
 [ "$(uname -s)" = Darwin ] || fail "the RecursicaChat 2.0 server runs on a Mac only"
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
-OWNER="${SUDO_USER:-}"
-[ -n "$OWNER" ] && [ "$OWNER" != root ] || fail "run it with sudo from the owner's account"
+# The cluster's owner: the account /etc/agent-cluster.conf names, never the account that ran sudo,
+# so any admin may run this (kit/cluster-owner.sh).
+# shellcheck source=circlechat/kit/cluster-owner.sh
+. "$KIT/kit/cluster-owner.sh"
+cluster_owner install.sh
 OWNER_HOME="$(dscl . -read "/Users/$OWNER" NFSHomeDirectory | awk '{ print $2 }')"
 [ -d "$OWNER_HOME" ] || fail "no home folder for $OWNER"
 # Root runs this kit's render.mjs once, here, to write the files: from a checkout only the owner may
