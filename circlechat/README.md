@@ -1189,7 +1189,8 @@ The config check refuses a `health_report` that is not `true` or `false`, and `t
 }
 ```
 
-- `vms`: each Docker VM in the cluster's own Colima folder, `~/.colima`, never a client stack's. `memory_gb` is the VM's size from `colima list`, and `used_gb` is MemTotal less MemAvailable from the VM's `/proc/meminfo`. A stopped VM, or an `ssh` that fails, has `used_gb` null. `vms` is null when `colima list` fails, and on a computer that isn't a Mac.
+- `vms`: each Docker VM in the cluster's own Colima folder, `~/.colima`, and never the VM in a client stack's disk image. Then each environment's VM: the RecursicaChat server's, each Forgejo's and each sealed stack's gateway. The restart steps in "Updates" say how the kit finds each environment's VM. `memory_gb` is the VM's size from `colima list`, and `used_gb` is MemTotal less MemAvailable from the VM's `/proc/meminfo`. A stopped VM, or an `ssh` that fails, has `used_gb` null. A sealed stack's gateway always has `used_gb` null: the sampler runs no command inside a sealed VM, and records only what `colima list` reports from outside. `vms` is null when `colima list` fails in `~/.colima`, and on a computer that isn't a Mac.
+- `job`: on an environment's VM only, the VM's launchd job, such as `io.recursica.recursicachat-colima`. A sealed stack's gateway is `io.recursica.gateway-colima`, with the client's tenant left out, because the samples are copied into other programs' folders. An environment whose `colima list` fails is left out of the sample.
 - `models`: each model the control computer's Ollama holds loaded, from Ollama's `/api/ps`, with the time Ollama unloads it, or null. `models` is null when Ollama doesn't answer within 5 seconds.
 - A GB is 1024³ bytes, rounded to one decimal.
 
@@ -1672,11 +1673,25 @@ An older stack's `ANTHROPIC_API_KEY` in `.env` moves to the gateway's secrets fi
 
 Each reboot time is in the cluster's time zone, `site.timezone` in the cluster's site.json, such as `Europe/Berlin`. Without `site.timezone`, each computer uses the computer's own time zone. Rerun `install-cluster.sh` after a change to `site.timezone`.
 
-**Each Colima VM on a Mac stops cleanly before each restart the kit starts.** A VM still running when macOS restarts can lose writes to the VM's disk. Before the restart, the cluster agent takes three steps:
+**Each Colima VM on a Mac stops cleanly before each restart the kit starts.** A VM still running when macOS restarts can lose writes to the VM's disk. Before the restart, the cluster agent takes three steps (`cluster/colima.mjs`):
 
-1. Boot out Colima's LaunchDaemon, so launchd never starts the VM again.
-2. Run `colima stop` for each VM, including each unlocked client stack's VM.
+1. Boot out each Colima LaunchDaemon at once, so launchd never starts a VM again: the owner's, and each environment's.
+2. Run `colima stop` for each VM still running: the cluster's own VMs, each unlocked client stack's VM, and each environment's VM.
 3. Wait until `colima list` shows each VM stopped, for up to 2 minutes.
+
+**An environment's VM is the VM of the RecursicaChat server, of a Forgejo or of a sealed stack's gateway.** Each environment's VM runs under the environment's own account, from a LaunchDaemon that the environment's installer writes: `<label>-colima.plist` in `/Library/LaunchDaemons`, such as `io.recursica.recursicachat-colima.plist`. The kit reads the list of environments from those plists, so an environment that isn't installed has no VM to stop. Each plist names the account, the account's home and the VM's profile. The kit runs each `colima` command as that account, with that home. A plist that runs no `colima-service.sh` is left alone.
+
+**Before a restart by hand, such as `sudo fdesetup authrestart`, stop every VM the same way.** Run the command as root, on root's copy of the kit:
+
+```bash
+sudo bash -c 'set -a; . /etc/agent-cluster.conf; set +a; node "$KIT_RUN/circlechat/cluster/colima.mjs" stop'
+```
+
+- The command prints each daemon it boots out and each VM it stops, with the VM's account.
+- With every VM stopped, the command prints that the restart is safe, and exits 0. Run `sudo fdesetup authrestart` then.
+- A VM still running after 2 minutes is named, and the command exits 1. Run the command again, or stop the VM by hand, before the restart.
+- The command prints `sudo launchctl bootstrap system <plist>` for each daemon it booted out. Run those lines to start the VMs again without a restart.
+- Restart soon after the command. A setup or install run, such as the update job's, starts a booted-out daemon again. At the next start-up, launchd starts each VM.
 
 **After Homebrew upgrades tailscale on a Mac, at a quiet hour, the update job runs `tailscaled install-system-daemon` again.** The tailscale daemon runs a copy of the `tailscaled` binary in `/usr/local/bin`. The upgrade replaces only Homebrew's binary. The daemon keeps the old version until the copy is made again.
 

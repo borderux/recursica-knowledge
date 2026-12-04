@@ -1,16 +1,19 @@
 // The usage sampler, on the control computer: every 5 minutes, the cluster agent records how much
-// memory the cluster's own Docker VMs use and which models Ollama holds loaded. Each sample is one
+// memory the cluster's own Docker VMs and each environment's VM use, and which models Ollama holds
+// loaded. Each sample is one
 // JSON line in /var/lib/agent-cluster/usage/samples-<day>.jsonl, the day in the cluster's time zone.
 // The hourly updater copies each finished day to the folder of each program with health_report
 // (usage-export.mjs). Sample files older than 15 days are deleted.
 //
 // A line:
-//   {"time":"<ISO>","vms":[{"profile":"default","status":"Running","memory_gb":64,"used_gb":23.4}],
+//   {"time":"<ISO>","vms":[{"profile":"default","status":"Running","memory_gb":64,"used_gb":23.4},
+//     {"profile":"recursicachat","status":"Running","memory_gb":8,"used_gb":3.1,"job":"io.recursica.recursicachat-colima"}],
 //    "models":[{"name":"<model>","size_gb":66.1,"expires_at":"<ISO or null>"}]}
 // A GB here is 1024³ bytes, rounded to one decimal. A command or a request that fails gives null in
 // its place, so a sample is always written and never throws.
 import fs from "node:fs";
 import path from "node:path";
+import { colimaRunner, environmentVms, sampleJob, sealedGateway } from "./colima.mjs";
 
 export const USAGE_EVERY_MS = 5 * 60_000;
 export const KEEP_DAYS = 15;
@@ -48,23 +51,34 @@ export function usedFromMeminfo(text) {
   return Number.isFinite(total) && Number.isFinite(avail) ? gb((total - avail) * 1024) : null;
 }
 
-// The cluster's own Colima VMs, in <owner home>/.colima only: a client stack's VM belongs to the
-// client. Colima runs as the owner, as for the restart (colima.mjs).
+// The cluster's own Colima VMs, in <owner home>/.colima, as the owner, as for the restart (colima.mjs).
+// A client stack's VM belongs to the client, so its folder is never read. Then each environment's VM,
+// as the environment's own account (colima.mjs environmentVms): RecursicaChat's, each Forgejo's and
+// each sealed stack's gateway. Each environment's VM carries job, the VM's launchd job (sampleJob).
+// The sampler runs no command inside a sealed stack's gateway: the gateway's VM has only what colima
+// list reports from outside, its status and size, and used_gb null.
 //   run(cmd, args): the command's output, or null on a failure
-export async function readVms({ run, owner, ownerHome, envPath = process.env.PATH }) {
-  const colima = (args) => run("sudo", ["-u", owner, "-H", "env", `PATH=${envPath}`, `COLIMA_HOME=${path.join(ownerHome, ".colima")}`, "colima", ...args]);
-  const list = await colima(["list", "--json"]);
-  if (list === null || list === undefined) return null;
-  const out = [];
-  for (const v of parseVms(list)) {
-    let used = null;
-    if (v.status === "Running") {
-      const info = await colima(["ssh", "--profile", v.profile, "--", "cat", "/proc/meminfo"]);
-      used = info ? usedFromMeminfo(info) : null;
+export async function readVms({ run, owner, ownerHome, envPath = process.env.PATH, daemonDir = "/Library/LaunchDaemons" }) {
+  const colima = colimaRunner({ run, owner, envPath });
+  const read = async (where, extra, inside = true) => {
+    const list = await colima(where, ["list", "--json"]);
+    if (list === null || list === undefined) return null;
+    const out = [];
+    for (const v of parseVms(list)) {
+      let used = null;
+      if (inside && v.status === "Running") {
+        const info = await colima(where, ["ssh", "--profile", v.profile, "--", "cat", "/proc/meminfo"]);
+        used = info ? usedFromMeminfo(info) : null;
+      }
+      out.push({ ...v, used_gb: used, ...extra });
     }
-    out.push({ ...v, used_gb: used });
-  }
-  return out;
+    return out;
+  };
+  const own = await read({ home: path.join(ownerHome, ".colima") }, {});
+  if (own === null) return null;
+  // An environment whose colima list fails is left out of the sample.
+  for (const e of environmentVms(daemonDir)) own.push(...((await read(e, { job: sampleJob(e.label) }, !sealedGateway(e.label))) ?? []));
+  return own;
 }
 
 // The models the control computer's Ollama holds loaded, from Ollama's /api/ps.
