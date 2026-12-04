@@ -381,9 +381,11 @@ computer. So the kit keeps three rules:
 - **The commit:** the checkout's commit, once the checkout's origin names the kit's repo and GitHub shows the commit as verified on main. Root checks every file, folder and commit against git's ids, so a changed git, a changed object or a replace ref stops the copy. A link or a submodule in the commit stops the copy too.
 - **Each hour:** the update job copies the checkout's new commit after the follow step and before the restarts. The cluster's channel gets one line for each new copy, and one alert for a commit that stops the copy. The last 3 copies stay.
 - **Root's Node:** a Node 22 or newer that only root can change: the file and every folder above it belong to root, and neither the group nor other accounts can write to one (`root_node` in `kit/lib.sh`). The newest `/opt/node/v*/bin/node` comes first, then `/usr/local/bin/node` and `/usr/bin/node`. Homebrew's Node fails the rule. Set `KIT_ROOT_NODE` to name another.
-- **Root's PATH:** the folders only root can change come first. A folder another account can change, such as `/opt/homebrew/bin`, comes last. Root reaches a command there only as the owner, such as `docker` for the owner's Colima VM, and never runs one as root.
+- **Root's PATH:** the folders only root can change come first. A folder another account can change, such as `/opt/homebrew/bin`, comes last. Root reaches a command there only as another account, through `sudo -u`, and never runs one as root. Root runs `docker` as the owner for the owner's Colima VM, and as the RecursicaChat server's account, `_recursicachat`, for the server's VM (`rc-sync.sh`, `rc-clear.sh` and `build-pdftext.sh`). `kit/root-tools.test.mjs` fails when a script or LaunchDaemon root runs reaches a program in `/opt/homebrew/bin` without `sudo -u`. The test finds what root runs four ways (`kit/root-run.mjs`): the LaunchDaemons that run as root, the units the kit installs for root, the scripts that test for root, and root's copies of kit scripts.
 - **The services:** the cluster agent, the update job, the cluster's Slack app, the GitHub token service, `rc-sync` and `rc-session` start through `cluster/kit-run.sh`, which resolves `current` once, so each service runs one commit from start to end. The secrets helper and the knowledge MCP server run root's Node too.
-- **The RecursicaChat server's backups and restore tests:** `recursicachat/install.sh` writes `/opt/recursica-kit/current/circlechat` into the four scripts as the kit, and stops when a kit file the scripts run is missing from root's copy or another account can change one. The scripts run the kit's files on the server's own Node, `/opt/recursicachat/node/<version>/bin/node`, which only root can change. Their PATH puts `/opt/homebrew/bin` last. They still run Homebrew's `restic` and `rclone` as root, so for now the owner's account can change two programs root runs. Root-only copies in `/usr/local/bin`, checked like `age`'s, are the next step.
+- **The RecursicaChat server's backups and restore tests:** `recursicachat/install.sh` writes `/opt/recursica-kit/current/circlechat` into the four scripts as the kit, and stops when a kit file the scripts run is missing from root's copy or another account can change one. The scripts run the kit's files on the server's own Node, `/opt/recursicachat/node/<version>/bin/node`, which only root can change. Their PATH holds only the system's folders, and no Homebrew folder.
+- **Root's restic and rclone:** the four scripts run `restic` and `rclone` from `/opt/recursica-tools/bin`, never Homebrew's. `recursicachat/install.sh` installs both copies there before the scripts, with `kit/root-tools.sh`, root:wheel, mode 755. `kit/root-tools.mjs` pins each tool's release by version, with the SHA-256 of each archive from the release's own `SHA256SUMS` on GitHub. The script downloads each archive from the tool's own GitHub release, as root, into a folder only root opens. An archive whose SHA-256 differs from the pin installs nothing, and `install.sh` stops. `/opt/recursica-tools/<tool>.sha256` records the archive's hash, so a tool already at the pin is never downloaded again. To move to a newer release, change the version, the addresses and the hashes in `kit/root-tools.mjs`, then run `install.sh` again.
+- **rclone never runs as root.** An rclone remote can name a command to run, and the owner's account can change the owner's rclone settings. So restic starts rclone through restic's `rclone.program` option, as the owner, with `sudo -u`, with the owner's rclone settings. rclone runs root's pinned copy, and sees only what restic has already encrypted.
 - **The lockdown evidence:** the guard encrypts the evidence with `age`, as root, only from a copy only root can change, such as `/usr/local/bin/age` installed from age's own release after checking its checksum. A copy of Homebrew's `age` doesn't pass on trust: the owner's account could have changed it. Without one, the evidence stays on the computer in a folder only root opens. `rclone` uploads the encrypted file as the owner.
 
 `install-cluster.sh` and `setup-host.sh` make the first copy, from the checkout, as root. They stop when the checkout's commit isn't verified on main, and each root service keeps the unit it had. A kit repo off GitHub can't be verified, so `install-cluster.sh` stops for one.
@@ -1224,7 +1226,7 @@ The summary adds a blank line, `*Note from <name> for <day>:*` and the text. The
 
 **Two nightly backups keep the stack's data, each encrypted on the computer before the backup leaves the computer.** "The RecursicaChat 2.0 server's service, backup and restore test" describes the server's own backup, and "The stack's own files: site.json and the workspace" describes the backup of `site.json` and the workspace. restic encrypts each backup, and rclone uploads each backup to the backup remote. Both tools are open source.
 
-1. **Install restic and rclone** on the stack's control computer: `sudo apt install restic rclone` on Linux, or `brew install restic rclone` on a Mac.
+1. **Install restic and rclone** on the stack's control computer: `sudo apt install restic rclone` on Linux, or `brew install restic rclone` on a Mac. The owner's account uses rclone to set up the remote. On a Mac, the RecursicaChat server's backups never run Homebrew's copies: `recursicachat/install.sh` installs root's pinned copies in `/opt/recursica-tools/bin` ("The kit checkout" describes the copies).
 2. **Create a Google Drive folder for the backups,** such as `agent-backups`.
 3. **Set up an rclone remote** for the folder with `rclone config`, as the account that owns the stacks. Pick Google Drive, the `drive.file` scope, and the folder's ID as the root folder. With the `drive.file` scope, rclone reaches only the files rclone creates.
 4. **Add a `backup` block to site.json:**
@@ -2131,7 +2133,7 @@ in the agent's prompt. The hourly sync's fourth step removes each bundled skill 
 - **When:** only while the server is quiet (`cluster/quiet.mjs`): no agent turn running or
   queued, and no service run open. Otherwise the sync says so and tries again the next hour.
   Nothing restarts: the agent's engine sees the change at its next start.
-- **How:** two short containers on the server's own Docker, from Hermes's own image, with no network.
+- **How:** two short containers on the server's own Docker, from Hermes's own image, with no network. The `docker` command runs as the server's account, never as root.
   One reads the agent's skills folder, read-only. The other removes the folders `kit/rc-skills.mjs`
   names, each a plain path inside the skills folder. `rc-sync.sh --check` lists what it would remove.
 - **To give a skill back,** add its name to `"skills"`, then remove its line from the agent's
@@ -2208,7 +2210,9 @@ This is the start of phase 5: the kit installs the server that rc-sync.sh alread
 **Install them from root's kit checkout, with `sudo circlechat/recursicachat/install.sh`.**
 `render.mjs` fills each template from site.json (`recursicachat.public_url`, `google_client_id`,
 `google_domain`, `node`, `services` and `work_roles`) and from the installing account (its home folder, this kit and `$CC_DIR`). The
-installer then copies only the files that changed. It loads a changed backup or restore-test job at
+installer then copies only the files that changed. For a server that runs backups, the installer
+first installs root's pinned `restic` and `rclone` in `/opt/recursica-tools/bin` ("The kit checkout"
+describes the copies). It loads a changed backup or restore-test job at
 once. It never restarts the server or its VM: it prints the command for that. It never touches the
 data, the vault key, the Google secret or the restic password.
 
@@ -2225,7 +2229,7 @@ image's ID is recorded.** People upload PDF, `.txt` and `.md` files to the serve
 a PDF's text in a container with no network, never in the server itself. The image is the app's
 `images/pdftext`: `poppler-utils` from Alpine's own packages, on the official Alpine image pinned by
 digest. The script refuses a base image that is not pinned by digest. It builds on the server's own
-Colima VM, checks that `pdftotext` and `pdfinfo` run with no network, and writes the ID to
+Colima VM, with `docker` run as the server's account, never as root. It checks that `pdftotext` and `pdfinfo` run with no network, and writes the ID to
 `/opt/recursicachat/pdftext.image-id`. After that, `run.sh` refuses to start the server unless the
 image matches the ID, and hands the server the ID, so the server runs exactly that image. Before the
 first build, the server starts, and a PDF's text reads as unavailable. Run it after an `rc-deploy`

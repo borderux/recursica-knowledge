@@ -9,7 +9,8 @@
 #     RC_NAME (the instance, empty for the first server), RC_HOME and RC_SOCK (the server account's
 #     home and its Colima VM's Docker socket), RC_SITE_URL (the server's address), and
 #     RC_KNOWLEDGE_KEY and RC_KNOWLEDGE_RECORD (the knowledge MCP server's key for RecursicaChat, and
-#     the record of what the sync registered on this server).
+#     the record of what the sync registered on this server), and RC_ACCOUNT (the server's account,
+#     which runs Docker's command on the server's VM).
 #   rc_named_needs_root <script> <the command to run instead>
 #     a named server may belong to a stack whose data the owner's account must never read. Each
 #     answer of the server's CLI lands in the script's own shell, so for a named server the script
@@ -31,10 +32,11 @@
 #     caller's own GW_STATE and CC_DIR, and SITE.
 
 rc_server_names() {
-  RC_NAME="" RC_HOME="" RC_SOCK="" RC_SITE_URL="" RC_KNOWLEDGE_KEY="" RC_KNOWLEDGE_RECORD=""
+  RC_NAME="" RC_HOME="" RC_SOCK="" RC_SITE_URL="" RC_KNOWLEDGE_KEY="" RC_KNOWLEDGE_RECORD="" RC_ACCOUNT=""
   { IFS= read -r RC_NAME || true; IFS= read -r RC_HOME || true; IFS= read -r RC_SOCK || true
-    IFS= read -r RC_SITE_URL || true; IFS= read -r RC_KNOWLEDGE_KEY || true; IFS= read -r RC_KNOWLEDGE_RECORD || true; } <<<"$1"
-  [ -n "$RC_HOME" ] && [ -n "$RC_SOCK" ] && [ -n "$RC_SITE_URL" ] && [ -n "$RC_KNOWLEDGE_KEY" ] && [ -n "$RC_KNOWLEDGE_RECORD" ] ||
+    IFS= read -r RC_SITE_URL || true; IFS= read -r RC_KNOWLEDGE_KEY || true; IFS= read -r RC_KNOWLEDGE_RECORD || true
+    IFS= read -r RC_ACCOUNT || true; } <<<"$1"
+  [ -n "$RC_HOME" ] && [ -n "$RC_SOCK" ] && [ -n "$RC_SITE_URL" ] && [ -n "$RC_KNOWLEDGE_KEY" ] && [ -n "$RC_KNOWLEDGE_RECORD" ] && [ -n "$RC_ACCOUNT" ] ||
     { echo "The kit printed no names for the RecursicaChat 2.0 server (rc-sync.mjs server)."; exit 2; }
 }
 
