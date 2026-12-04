@@ -82,7 +82,9 @@ test("the VMs: each environment's VM too, as the environment's own account, name
     "/Users/owner/.colima ssh --profile default -- cat /proc/meminfo": MEMINFO,
     "/opt/recursicachat/home/.colima list --json": vm("recursicachat", "Running"),
     "/opt/recursicachat/home/.colima ssh --profile recursicachat -- cat /proc/meminfo": MEMINFO,
-    "/opt/gateway-acme/home/.colima list --json": vm("gw", "Stopped"),
+    "/opt/gateway-acme/home/.colima list --json": vm("gw", "Running"),
+    // The sampler never asks a sealed gateway's VM: an answer here would show in used_gb.
+    "/opt/gateway-acme/home/.colima ssh --profile gw -- cat /proc/meminfo": MEMINFO,
     // Forgejo's colima list fails: Forgejo's VM is left out, and the other VMs stay.
   };
   const calls = [];
@@ -96,11 +98,12 @@ test("the VMs: each environment's VM too, as the environment's own account, name
   assert.deepEqual(vms, [
     { profile: "default", status: "Running", memory_gb: 64, used_gb: 23.4 },
     { profile: "spare", status: "Stopped", memory_gb: 8, used_gb: null },
-    { profile: "gw", status: "Stopped", memory_gb: 8, used_gb: null, job: "io.recursica.gateway-colima" },
+    { profile: "gw", status: "Running", memory_gb: 8, used_gb: null, job: "io.recursica.gateway-colima" },
     { profile: "recursicachat", status: "Running", memory_gb: 8, used_gb: 23.4, job: "io.recursica.recursicachat-colima" },
   ]);
   assert.ok(calls.includes("sudo -u _recursicachat -H env HOME=/opt/recursicachat/home PATH=/opt/homebrew/bin:/usr/bin COLIMA_HOME=/opt/recursicachat/home/.colima colima list --json"), "as the environment's account, with the plist's home and PATH");
-  assert.ok(!calls.some((c) => c.includes("ssh --profile gw")), "no ssh into a stopped VM");
+  assert.ok(!calls.some((c) => c.includes("_gateway_acme") && c.includes(" ssh ")), "no command inside a sealed stack's gateway, even while it runs");
+  assert.ok(calls.some((c) => c.includes("_gateway_acme") && c.endsWith("colima list --json")), "the sealed gateway's colima list, from outside");
   assert.ok(!JSON.stringify(vms).includes("acme"), "a sealed stack's tenant stays out of the sample");
 });
 

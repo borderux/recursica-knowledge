@@ -13,7 +13,7 @@
 // its place, so a sample is always written and never throws.
 import fs from "node:fs";
 import path from "node:path";
-import { colimaRunner, environmentVms, sampleJob } from "./colima.mjs";
+import { colimaRunner, environmentVms, sampleJob, sealedGateway } from "./colima.mjs";
 
 export const USAGE_EVERY_MS = 5 * 60_000;
 export const KEEP_DAYS = 15;
@@ -55,16 +55,18 @@ export function usedFromMeminfo(text) {
 // A client stack's VM belongs to the client, so its folder is never read. Then each environment's VM,
 // as the environment's own account (colima.mjs environmentVms): RecursicaChat's, each Forgejo's and
 // each sealed stack's gateway. Each environment's VM carries job, the VM's launchd job (sampleJob).
+// The sampler runs no command inside a sealed stack's gateway: the gateway's VM has only what colima
+// list reports from outside, its status and size, and used_gb null.
 //   run(cmd, args): the command's output, or null on a failure
 export async function readVms({ run, owner, ownerHome, envPath = process.env.PATH, daemonDir = "/Library/LaunchDaemons" }) {
   const colima = colimaRunner({ run, owner, envPath });
-  const read = async (where, extra) => {
+  const read = async (where, extra, inside = true) => {
     const list = await colima(where, ["list", "--json"]);
     if (list === null || list === undefined) return null;
     const out = [];
     for (const v of parseVms(list)) {
       let used = null;
-      if (v.status === "Running") {
+      if (inside && v.status === "Running") {
         const info = await colima(where, ["ssh", "--profile", v.profile, "--", "cat", "/proc/meminfo"]);
         used = info ? usedFromMeminfo(info) : null;
       }
@@ -75,7 +77,7 @@ export async function readVms({ run, owner, ownerHome, envPath = process.env.PAT
   const own = await read({ home: path.join(ownerHome, ".colima") }, {});
   if (own === null) return null;
   // An environment whose colima list fails is left out of the sample.
-  for (const e of environmentVms(daemonDir)) own.push(...((await read(e, { job: sampleJob(e.label) })) ?? []));
+  for (const e of environmentVms(daemonDir)) own.push(...((await read(e, { job: sampleJob(e.label) }, !sealedGateway(e.label))) ?? []));
   return own;
 }
 

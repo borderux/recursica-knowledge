@@ -77,7 +77,10 @@ export function environmentVms(daemonDir = "/Library/LaunchDaemons") {
  * is named io.recursica.gateway-colima, with the client's tenant left out: the samples are copied
  * into other programs' folders (usage-export.mjs).
  */
-export const sampleJob = (label) => (SEALED_GATEWAY.test(label) ? "io.recursica.gateway-colima" : label);
+export const sampleJob = (label) => (sealedGateway(label) ? "io.recursica.gateway-colima" : label);
+
+/** Whether an environment's VM is a sealed stack's gateway: the kit runs no command inside it. */
+export const sealedGateway = (label) => SEALED_GATEWAY.test(label ?? "");
 
 /** A VM as a log line names it: the profile, and an environment's account. */
 export const vmName = (v) => (v.account ? `${v.name} (${v.account})` : v.name);
