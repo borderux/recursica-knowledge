@@ -25,18 +25,22 @@ function sandbox() {
 // kit/ollama-mac.sh in the sandbox: the pinned release already unpacked in a temp folder, with its
 // .sha256, an empty state folder, an empty folder of live-run markers, and an id stand-in that finds
 // the server's account. A sudo stand-in that runs test, stat and mv lets the models move for real.
+// curl's stand-in answers /api/status with cloud off, as Ollama does with OLLAMA_NO_CLOUD=1, or with
+// cloud on, or with no answer at all, as the test names. Every other address gets no answer.
 const ACCOUNT = "_recursicaollama";
-function ollamaMac(s) {
+const CLOUD_STATUS = { off: `echo '{"cloud":{"disabled":true,"source":"env"}}'`, on: `echo '{"cloud":{"disabled":false,"source":"none"}}'`, none: "exit 7" };
+function ollamaMac(s, { cloud = "off" } = {}) {
   const root = path.join(s.dir, "opt-ollama"), state = path.join(s.dir, "state"), runs = path.join(s.dir, "runs");
   const release = path.join(root, OLLAMA_MAC_RELEASE.version);
   fs.mkdirSync(release, { recursive: true }); fs.mkdirSync(state); fs.mkdirSync(runs);
   fs.writeFileSync(path.join(release, "ollama"), "#!/bin/sh\n"); fs.chmodSync(path.join(release, "ollama"), 0o755);
   fs.writeFileSync(path.join(release, ".sha256"), `${OLLAMA_MAC_RELEASE.sha256}\n`);
-  Object.assign(s.env, { OLLAMA_MAC_ROOT: root, OLLAMA_MAC_STATE: state, OLLAMA_OLD_MODELS: path.join(s.dir, ".ollama", "models"), RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "" });
+  Object.assign(s.env, { OLLAMA_MAC_ROOT: root, OLLAMA_MAC_STATE: state, OLLAMA_OLD_MODELS: path.join(s.dir, ".ollama", "models"), RECURSICA_RUNS_DIR: runs, RECURSICA_IGNORE_LIVE_RUNS: "", OLLAMA_START_TRIES: "2" });
   // The script reads the pin with node, which sits outside /usr/bin on CI's runners.
   s.env.PATH = `${s.bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`;
   s.stub("id", `[ "$1 $2" = "-u ${ACCOUNT}" ] && { echo 450; exit 0; }; exec /usr/bin/id "$@"`);
   s.stub("uname", `echo Darwin`);
+  s.stub("curl", `case "$*" in *http://127.0.0.1:*/api/status) ${CLOUD_STATUS[cloud]} ;; esac; exit 7`);
   return { root, state, release, old: s.env.OLLAMA_OLD_MODELS };
 }
 const ollamaSudo = (s) => `case "$1" in tee) cat > "${s.units}/$(basename "$2")"; exit 0 ;; test|stat|mv) exec "$@" ;; launchctl) [ "$2" = print ] && exit 1; exit 0 ;; esac; exit 0`;
@@ -120,7 +124,7 @@ test("on a Mac, Colima runs as the owner and Ollama as its own account, as Launc
   const o = ollamaMac(s);
   s.stub("uname", `echo Darwin`);
   s.stub("brew", `[ "$1 $2" = "services list" ] && printf 'Name   Status  User  File\\ncolima started owner ~/Library/LaunchAgents/homebrew.mxcl.colima.plist\\nollama started owner ~/Library/LaunchAgents/homebrew.mxcl.ollama.plist\\n'; exit 0`);
-  s.stub("colima"); s.stub("ollama"); s.stub("docker"); s.stub("curl", "exit 1");
+  s.stub("colima"); s.stub("ollama"); s.stub("docker");
   colimaService(s);
   s.stub("sudo", ollamaSudo(s));
   const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services default 11500 OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1`], { env: s.env, encoding: "utf8" });
@@ -135,9 +139,11 @@ test("on a Mac, Colima runs as the owner and Ollama as its own account, as Launc
   assert.match(colima, /<key>KeepAlive<\/key><true\/><key>ExitTimeOut<\/key><integer>150<\/integer>/);
   const ollama = fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8");
   assert.match(ollama, new RegExp(`<key>UserName</key><string>${ACCOUNT}</string>`));
-  assert.match(ollama, new RegExp(`HOME=${o.state} OLLAMA_HOST=127\\.0\\.0\\.1:11500 OLLAMA_MODELS=${o.state}/models OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec ${o.release}/ollama serve`));
+  assert.match(ollama, new RegExp(`HOME=${o.state} OLLAMA_HOST=127\\.0\\.0\\.1:11500 OLLAMA_MODELS=${o.state}/models OLLAMA_NO_CLOUD=1 OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec ${o.release}/ollama serve`));
   assert.doesNotMatch(ollama, new RegExp(`${s.bin}/ollama`), "never Homebrew's ollama");
-  assert.doesNotMatch(calls, /^curl /m, "a release already there, with the pinned SHA-256, is not downloaded again");
+  assert.doesNotMatch(calls, /^curl -fsSL /m, "a release already there, with the pinned SHA-256, is not downloaded again");
+  assert.ok(calls.indexOf("sudo launchctl bootstrap system /Library/LaunchDaemons/io.recursica.ollama.plist") < calls.indexOf("curl -fsS --max-time 5 http://127.0.0.1:11500/api/status"), "the cloud check asks the server after the server starts");
+  assert.match(r.stdout, /^Ollama cloud check: the Ollama server on 127\.0\.0\.1:11500 has cloud off\. GET \/api\/status answers \{"cloud":\{"disabled":true,"source":"env"\}\}$/m);
   assert.match(calls, new RegExp(`sudo install -d -m 700 -o ${ACCOUNT} -g ${ACCOUNT} ${o.state}`));
   assert.match(calls, /sudo launchctl bootstrap system \/Library\/LaunchDaemons\/io\.recursica\.colima\.plist/);
   assert.match(calls, /sudo launchctl bootstrap system \/Library\/LaunchDaemons\/io\.recursica\.ollama\.plist/);
@@ -226,7 +232,30 @@ test("on a Mac, the kit's Ollama service runs with Ollama's defaults when site.j
   s.stub("sudo", ollamaSudo(s));
   const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services "" 11434`], { env: s.env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8"), new RegExp(`OLLAMA_HOST=127\\.0\\.0\\.1:11434 OLLAMA_MODELS=${o.state}/models exec ${o.release}/ollama serve`));
+  assert.match(fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8"), new RegExp(`OLLAMA_HOST=127\\.0\\.0\\.1:11434 OLLAMA_MODELS=${o.state}/models OLLAMA_NO_CLOUD=1 exec ${o.release}/ollama serve`));
+});
+
+test("on a Mac, the setup stops when the kit's Ollama server has Ollama's cloud features on", () => {
+  const s = sandbox();
+  ollamaMac(s, { cloud: "on" });
+  s.stub("brew");
+  s.stub("sudo", ollamaSudo(s));
+  const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services "" 11434`], { env: s.env, encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /^Ollama cloud check failed: the Ollama server on 127\.0\.0\.1:11434 has cloud on\. GET \/api\/status answers \{"cloud":\{"disabled":false,"source":"none"\}\}$/m);
+  assert.match(r.stdout, /The kit's Ollama service sets OLLAMA_NO_CLOUD=1\./);
+  assert.match(r.stdout, /tail -n 50 \/tmp\/ollama\.log/);
+});
+
+test("on a Mac, the setup stops when the kit's Ollama server gives no cloud status, so a check that read nothing never passes", () => {
+  const s = sandbox();
+  ollamaMac(s, { cloud: "none" });
+  s.stub("brew"); s.stub("sleep");
+  s.stub("sudo", ollamaSudo(s));
+  const r = spawnSync("bash", ["-c", `. "${here}/lib.sh"; mac_services "" 11434`], { env: s.env, encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /^Ollama cloud check failed: the Ollama server on 127\.0\.0\.1:11434 gave no answer at \/api\/status, so the check can't tell whether cloud is off\./m);
+  assert.equal(s.calls().match(/^curl -fsS --max-time 5 http:\/\/127\.0\.0\.1:11434\/api\/status$/gm)?.length, 2, "the check asks OLLAMA_START_TRIES times");
 });
 
 // The owner's Ollama pulled its models into ~/.ollama/models. The first run moves that folder into

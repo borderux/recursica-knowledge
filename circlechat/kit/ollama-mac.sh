@@ -15,10 +15,11 @@
 #      the models the owner's Ollama pulled, ~/.ollama/models, there, with one rename, when both sit
 #      on the same disk. The server stops first. Nothing is downloaded again.
 #   4. The LaunchDaemon io.recursica.ollama, which runs `ollama serve` as the account, on 127.0.0.1
-#      only, with the server's settings from site.json.
+#      only, with the server's settings from site.json, and with OLLAMA_NO_CLOUD=1.
+#   5. The check that the running server has Ollama's cloud features off. Cloud on stops the script.
 # The owner's own ollama command still works as a client: it talks to the server over HTTP.
 #
-# OLLAMA_MAC_ROOT, OLLAMA_MAC_STATE and OLLAMA_OLD_MODELS are for the tests.
+# OLLAMA_MAC_ROOT, OLLAMA_MAC_STATE, OLLAMA_OLD_MODELS and OLLAMA_START_TRIES are for the tests.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=circlechat/kit/lib.sh
@@ -104,5 +105,9 @@ fi
 sudo install -d -m 700 -o "$ACCOUNT" -g "$ACCOUNT" "$STATE/models"
 sudo chown -R "$ACCOUNT:$ACCOUNT" "$STATE"
 
-# 4. The service, as the account.
-install_unit ollama "HOME=$STATE OLLAMA_HOST=127.0.0.1:$PORT OLLAMA_MODELS=$STATE/models${*:+ $*} exec $DIR/ollama serve" "$STATE" "$ACCOUNT"
+# 4. The service, as the account, with Ollama's cloud features off: no cloud model and no web search
+# through ollama.com.
+install_unit ollama "HOME=$STATE OLLAMA_HOST=127.0.0.1:$PORT OLLAMA_MODELS=$STATE/models OLLAMA_NO_CLOUD=1${*:+ $*} exec $DIR/ollama serve" "$STATE" "$ACCOUNT"
+
+# 5. The running server has cloud off (kit/lib.sh ollama_cloud_check).
+ollama_cloud_check "127.0.0.1:$PORT" "tail -n 50 ${UNIT_LOG_DIR:-/tmp}/ollama.log" || exit 1

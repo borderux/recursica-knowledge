@@ -1,5 +1,7 @@
 // setup-ollama.sh, run with stand-ins for sudo, curl, zstd, systemd and the account tools. The
 // archive is a plain tar with a stand-in ollama, and zstd's stand-in passes the archive through.
+// curl's stand-in answers /api/status with cloud off, as Ollama does with OLLAMA_NO_CLOUD=1, or with
+// cloud on, or with no answer at all, as the test names.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -11,7 +13,7 @@ import { spawnSync } from "node:child_process";
 const here = path.dirname(new URL(import.meta.url).pathname);
 const VERSION = "0.40.15";
 
-function sandbox({ hash = null, account = null, foreignUnit = false, portHeld = false, missing = [], have = [], answers = true } = {}) {
+function sandbox({ hash = null, account = null, foreignUnit = false, portHeld = false, missing = [], have = [], answers = true, cloud = "off" } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "setup-ollama-"));
   const bin = path.join(home, "bin"), log = path.join(home, "calls.log"), units = path.join(home, "units");
   const root = path.join(home, "opt"), state = path.join(home, "state"), pkg = path.join(home, "pkg");
@@ -30,6 +32,7 @@ if [ -n "$out" ]; then cp "${archive}" "$out"; exit 0; fi
 case "$url" in
   */api/version) ${answers ? `echo '{"version":"${VERSION}"}'` : "exit 7"} ;;
   */api/tags) cat "${home}/tags.json" ;;
+  */api/status) ${{ off: `echo '{"cloud":{"disabled":true,"source":"env"}}'`, on: `echo '{"cloud":{"disabled":false,"source":"none"}}'`, none: "exit 22" }[cloud]} ;;
   *) exit 22 ;;
 esac`);
   stub("getent", `case "$1 $2" in
@@ -82,12 +85,14 @@ test("setup-ollama installs the pinned release, an account with no login shell, 
   const unit = fs.readFileSync(path.join(s.units, "recursica-ollama.service"), "utf8");
   assert.match(unit, /^User=recursica-ollama$/m);
   assert.match(unit, new RegExp(`^ExecStart=${s.root}/${VERSION}/bin/ollama serve$`, "m"));
-  for (const line of ["OLLAMA_HOST=127.0.0.1:11434", `OLLAMA_MODELS=${s.state}/models`, "OLLAMA_CONTEXT_LENGTH=8192", "OLLAMA_NUM_PARALLEL=2", "OLLAMA_KEEP_ALIVE=-1", "OLLAMA_KV_CACHE_TYPE=q8_0", "OLLAMA_MAX_LOADED_MODELS=1", "OLLAMA_FLASH_ATTENTION=1"]) {
+  for (const line of ["OLLAMA_HOST=127.0.0.1:11434", `OLLAMA_MODELS=${s.state}/models`, "OLLAMA_NO_CLOUD=1", "OLLAMA_CONTEXT_LENGTH=8192", "OLLAMA_NUM_PARALLEL=2", "OLLAMA_KEEP_ALIVE=-1", "OLLAMA_KV_CACHE_TYPE=q8_0", "OLLAMA_MAX_LOADED_MODELS=1", "OLLAMA_FLASH_ATTENTION=1"]) {
     assert.ok(unit.includes(`\nEnvironment=${line}\n`), `the unit sets ${line}`);
   }
   assert.match(unit, /^ProtectSystem=strict$/m);
   assert.match(unit, new RegExp(`^ReadWritePaths=${s.state}$`, "m"));
   assert.match(s.calls(), /^systemctl restart recursica-ollama\.service$/m);
+  assert.match(s.calls(), /^curl -fsS --max-time 5 http:\/\/127\.0\.0\.1:11434\/api\/status$/m, "the check asks the running server");
+  assert.match(r.stdout, /^Ollama cloud check: the Ollama server on 127\.0\.0\.1:11434 has cloud off\. GET \/api\/status answers \{"cloud":\{"disabled":true,"source":"env"\}\}$/m);
 });
 
 test("setup-ollama pulls only the models site.json lists that the server lacks, and removes none", () => {
@@ -172,4 +177,24 @@ test("setup-ollama gives an older unit the new description with a reload, and le
   assert.match(s.calls(), /^systemctl daemon-reload$/m);
   assert.doesNotMatch(s.calls(), /^systemctl restart/m);
   assert.match(fs.readFileSync(unit, "utf8"), /\(agent cluster kit\)/);
+});
+
+test("setup-ollama stops when the running server has Ollama's cloud features on, before any model is pulled", () => {
+  const s = sandbox({ cloud: "on" });
+  const r = s.run();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /^Ollama cloud check failed: the Ollama server on 127\.0\.0\.1:11434 has cloud on\. GET \/api\/status answers \{"cloud":\{"disabled":false,"source":"none"\}\}$/m);
+  assert.match(r.stdout, /The kit's Ollama service sets OLLAMA_NO_CLOUD=1\./);
+  assert.match(r.stdout, /sudo journalctl -u recursica-ollama -n 50/);
+  assert.doesNotMatch(s.calls(), /^ollama pull /m);
+  assert.doesNotMatch(r.stdout, / serves on /);
+});
+
+test("setup-ollama stops when the server gives no cloud status, so a check that read nothing never passes", () => {
+  const s = sandbox({ cloud: "none" });
+  const r = s.run();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /^Ollama cloud check failed: the Ollama server on 127\.0\.0\.1:11434 gave no answer at \/api\/status, so the check can't tell whether cloud is off\./m);
+  assert.equal(s.calls().match(/^curl -fsS --max-time 5 \S+\/api\/status$/gm)?.length, 2, "the check asks OLLAMA_START_TRIES times");
+  assert.doesNotMatch(s.calls(), /^ollama pull /m);
 });

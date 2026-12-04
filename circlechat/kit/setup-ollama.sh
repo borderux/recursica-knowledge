@@ -10,7 +10,9 @@
 # 2. A system account, recursica-ollama, with no login shell. The account owns
 #    /var/lib/recursica-ollama, mode 700, which holds the models. No other account can write there.
 # 3. A systemd service, recursica-ollama, that runs `ollama serve` as that account. The service
-#    listens on the address and port from site.json, with the server's settings from site.json.
+#    listens on the address and port from site.json, with the server's settings from site.json, and
+#    with OLLAMA_NO_CLOUD=1: Ollama's cloud features stay off. Once the server answers, the script
+#    checks that the server has cloud off (kit/lib.sh ollama_cloud_check). Cloud on stops the script.
 # 4. Each model site.json lists, pulled when the server lacks the model. The script removes no model.
 #
 # The script stops, and changes nothing, when another Ollama already runs on this computer: an
@@ -100,10 +102,11 @@ sudo mkdir -p "$STATE/models"
 sudo chown -R "$ACCOUNT:$ACCOUNT" "$STATE"
 sudo chmod 700 "$STATE" "$STATE/models"
 
-# 3. The service.
+# 3. The service, with Ollama's cloud features off: no cloud model and no web search through ollama.com.
 env_lines="Environment=HOME=$STATE
 Environment=OLLAMA_HOST=$ADDR
-Environment=OLLAMA_MODELS=$STATE/models"
+Environment=OLLAMA_MODELS=$STATE/models
+Environment=OLLAMA_NO_CLOUD=1"
 while IFS= read -r kv; do [ -n "$kv" ] && env_lines="$env_lines
 Environment=$kv"; done <<<"$(get env)"
 changed=""; relabel=""
@@ -151,6 +154,8 @@ for _ in $(seq 1 "$TRIES"); do
 done
 [ -n "$answer" ] || { echo "The Ollama server does not answer on $ADDR. Read its log with: sudo journalctl -u $NAME -n 50"; exit 1; }
 grep -F "\"$VERSION\"" >/dev/null <<<"$answer" || { echo "The server on $ADDR answers $answer, and the kit installed Ollama $VERSION."; exit 1; }
+# The running server has cloud off.
+ollama_cloud_check "$ADDR" "sudo journalctl -u $NAME -n 50" || exit 1
 
 # 4. Each model site.json lists. A name without a tag means the tag latest, as Ollama names the model.
 have="$(curl -fsS --max-time 10 "http://$ADDR/api/tags" | node -e 'let b="";process.stdin.on("data",d=>b+=d).on("end",()=>{for(const m of JSON.parse(b).models??[])console.log(m.name)})')"
