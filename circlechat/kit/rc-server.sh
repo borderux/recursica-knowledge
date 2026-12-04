@@ -59,14 +59,16 @@ rc_roots_alone() {
   [ -e "$1" ] && [ ! -L "$1" ] && [ -n "$(find "$1" -maxdepth 0 -user 0 ! -perm -g+w ! -perm -o+w 2>/dev/null)" ]
 }
 
+# cluster_conf_owner, for rc_reader: from this file's own folder, whatever folder the caller names.
+# shellcheck source=circlechat/kit/cluster-owner.sh
+. "$(dirname "${BASH_SOURCE[0]}")/cluster-owner.sh"
+
 rc_reader() {
   local kit="$1" p bad
   if [ -n "${OWNER:-}" ]; then
     [ "$OWNER" != root ] || { echo "As root, set OWNER to the account that owns the stacks, or leave it unset for a stack whose files are root's alone."; exit 2; }
     # The cluster's owner, when /etc/agent-cluster.conf names one: root reads site.json as no other account.
     local from
-    # shellcheck source=circlechat/kit/cluster-owner.sh
-    . "$kit/kit/cluster-owner.sh"
     from="$(cluster_conf_owner)" || exit 2
     [ -z "$from" ] || [ "$OWNER" = "$from" ] || { echo "As root, OWNER must be the cluster's owner, $from ($CLUSTER_CONF), not $OWNER."; exit 2; }
     as_owner() { sudo -u "$OWNER" -H "$@"; }
