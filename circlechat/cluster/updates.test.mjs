@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { brewUpdates, decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, MAC_VM_TOOLS, newestStatic, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
+import { brewUpdates, decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, MAC_VM_TOOLS, MAC_TAILSCALE, TAILSCALE_STEPS, newestStatic, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
 import { ROOT_TOOLS, VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
+import { TAILSCALE, TAILSCALE_CLI } from "../kit/tailscale-mac.mjs";
 
 test("an update waits 7 days from first sight, then installs; a reboot update is held", () => {
   const seen = {}, t = 1_800_000_000_000;
@@ -125,6 +126,25 @@ test("a new release of a Mac pin posts once in Slack after 7 days, with the pin 
   ]);
   assert.deepEqual(vmToolLines(found, seen, t0 + SOAK_MS + 3600_000), [], "once per release");
   assert.deepEqual(vmToolLines([{ name: "Docker's command", pin: "docker", mac: true, installed: "29.10.1", latest: "29.9.0" }], {}, t0 + SOAK_MS), [], "an older release is no update");
+});
+
+// Root's own Tailscale (kit/tailscale-mac.mjs): the update job reads root's build's version, and a
+// new release posts once, after 7 days, with the pins to move and the build and swap to run.
+test("a new Tailscale release posts once in Slack after 7 days, with the pins in kit/tailscale-mac.mjs, the build and the swap", () => {
+  assert.equal(MAC_TAILSCALE.bin, TAILSCALE_CLI);
+  assert.deepEqual(MAC_TAILSCALE.args, ["version"]);
+  assert.ok(TAILSCALE.repo.startsWith(`https://github.com/${MAC_TAILSCALE.repo}.`), "the release the job watches is the repository the build fetches");
+  // tailscale version's first line is the version.
+  assert.equal(toolVersion(`${TAILSCALE.version}\n  tailscale commit: ${TAILSCALE.commit}\n  long version: 1.104.7-tcbc74fe48\n`), TAILSCALE.version);
+  assert.equal(toolVersion("v1.106.4"), "1.106.4");
+  assert.equal(TAILSCALE_STEPS, "sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh");
+  const seen = {}, t0 = 1_800_000_000_000;
+  const found = [{ name: MAC_TAILSCALE.name, pin: MAC_TAILSCALE.pin, mac: true, say: MAC_TAILSCALE.say, installed: "1.104.7", latest: "1.106.4" }];
+  assert.deepEqual(vmToolLines(found, seen, t0), [], "the release waits 7 days");
+  assert.deepEqual(vmToolLines(found, seen, t0 + SOAK_MS), [
+    "Tailscale 1.106.4 is out, and root's build on this computer is 1.104.7. Move the pins in circlechat/kit/tailscale-mac.mjs to 1.106.4 by pull request: the version, its tag and the full commit the tag names, and, when the release's go.mod names a newer Go, Go's version and both archives' SHA-256 from go.dev. Once root's copy of the kit has the change, at the computer: sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh build. Then, in a quiet window: sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh swap. The swap restarts tailscaled, so the tailnet drops for a few seconds.",
+  ]);
+  assert.deepEqual(vmToolLines(found, seen, t0 + SOAK_MS + 3600_000), [], "once per release");
 });
 
 test("an update that interrupts work waits for a quiet RecursicaChat, announced once; a quiet update installs at once", () => {
