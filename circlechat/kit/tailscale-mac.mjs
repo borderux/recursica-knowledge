@@ -31,6 +31,14 @@ export const TAILSCALE_CLI = `${ROOT_TOOLS_BIN}/tailscale`;
 export const TAILSCALED = `${ROOT_TOOLS_BIN}/tailscaled`;
 // The inputs of the installed build, and the SHA-256 of each program.
 export const TAILSCALE_RECORD = `${ROOT_TOOLS_DIR}/tailscale.build`;
+// The steps a person runs, as root, from root's copy of the kit.
+export const TAILSCALE_STEPS = "sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh";
+// What the update job (cluster/updates.mjs) reads on a Mac: root's build's version, and Tailscale's
+// newest release. A new release waits 7 days, then posts once, with the pins to move and the steps.
+export const TAILSCALE_NOTICE = {
+  name: "Tailscale", repo: "tailscale/tailscale", bin: TAILSCALE_CLI, args: ["version"], pin: "tailscale", mac: true,
+  say: (u) => `Tailscale ${u.version} is out, and root's build on this computer is ${u.installed}. Move the pins in circlechat/kit/tailscale-mac.mjs to ${u.version} by pull request: the version, its tag and the full commit the tag names, and, when the release's go.mod names a newer Go, Go's version and both archives' SHA-256 from go.dev. Once root's copy of the kit has the change, at the computer: ${TAILSCALE_STEPS} build. Then, in a quiet window: ${TAILSCALE_STEPS} swap. The swap restarts tailscaled, so the tailnet drops for a few seconds.`,
+};
 // The build account: hidden, no shell, no password, a group of its own, in no other group. Its home
 // is the folder it builds in, its own, mode 700.
 export const BUILD_ACCOUNT = "_tailscale_build";
