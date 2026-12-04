@@ -60,7 +60,7 @@ const OLD_LOCKDOWN = "table <blocked> persist\nblock in log all\nblock out log a
 // What install-cluster.sh installs with remote_access.direct_ip false.
 const rendered = (f) => fs.readFileSync(path.join(here, `firewall/pf-${f}.conf`), "utf8")
   .replaceAll("@CANARY_PORTS@", "2222 2121 8088")
-  .replace(/^@RUSTDESK_DIRECT@$/m, "block in quick proto { tcp udp } to port { 21118 21119 }")
+  .replace(/^@RUSTDESK_DIRECT@$/m, "block in quick proto { tcp udp } to port { 21118 21119 21120 }")
   // No folder of loopback rules (firewall/loopback.mjs), so the placeholder's line goes.
   .replace(/^@LOOPBACK@\n/m, "");
 
@@ -114,7 +114,7 @@ test("the apply checks the new rules, arms the undo job, then loads the rules, a
   assert.ok(check >= 0 && arm > check && load > arm, `the syntax check, then the undo job, then the load:\n${calls.join("\n")}`);
   assert.equal(s.anchor(), rendered("base"), "the anchor holds the new rules, rendered as install-cluster.sh renders them");
   assert.match(s.anchor(), /^pass in quick inet from 100\.64\.0\.0\/10$/m);
-  assert.match(s.anchor(), /^block in quick proto \{ tcp udp \} to port \{ 21118 21119 \}$/m, "remote_access.direct_ip false, from site.json");
+  assert.match(s.anchor(), /^block in quick proto \{ tcp udp \} to port \{ 21118 21119 21120 \}$/m, "remote_access.direct_ip false, from site.json");
   assert.equal(s.installed(), OLD_BASE, "a restart before --confirm loads the old rules");
   assert.equal(s.installed("lockdown"), OLD_LOCKDOWN);
   assert.ok(!calls.some((c) => / -[tT] /.test(c)), "no table command: a load keeps the blocked and allowed addresses");
@@ -135,7 +135,7 @@ test("the apply checks the new rules, arms the undo job, then loads the rules, a
 // site.json comes from the owner's stack folder, as install-cluster.sh finds it: ~/recursica-stack,
 // or ~/circlechat on a computer a person has not moved yet. --site names another file.
 test("the apply reads site.json from ~/recursica-stack, or from ~/circlechat before the move", () => {
-  const direct = /^block in quick proto \{ tcp udp \} to port \{ 21118 21119 \}$/m;
+  const direct = /^block in quick proto \{ tcp udp \} to port \{ 21118 21119 21120 \}$/m;
   const both = setup({ stacks: { "recursica-stack": { remote_access: { direct_ip: false } }, circlechat: {} } });
   const r = both.run();
   assert.equal(r.status, 0, r.stderr);

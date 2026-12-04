@@ -191,10 +191,10 @@ test("RustDesk's server ports take only Tailscale and loopback, before any wider
   const forward = at(/^tcp dport 21114-21119 ip saddr != 100\.64\.0\.0\/10 drop comment "rustdesk"$/);
   assert.ok(at(/^udp dport 21116 ip saddr != 100\.64\.0\.0\/10 drop comment "rustdesk"$/) > forward);
   assert.ok(forward > 0 && forward < at(/^ct state new ip saddr !=/), "forwarded connections to the server's ports come from Tailscale only");
-  assert.match(directRule("NFT_DIRECT"), /^    tcp dport \{ 21118, 21119 \} drop .*\\n    udp dport \{ 21118, 21119 \} drop /);
+  assert.match(directRule("NFT_DIRECT"), /^    tcp dport \{ 21118, 21119, 21120 \} drop .*\\n    udp dport \{ 21118, 21119, 21120 \} drop /);
   const pf = rules("firewall/pf-base.conf");
   assert.ok(pf.indexOf("@RUSTDESK_DIRECT@") >= 0 && pf.indexOf("@RUSTDESK_DIRECT@") < pf.indexOf("pass in quick inet from 100.64.0.0/10"));
-  assert.equal(directRule("PF_DIRECT"), "block in quick proto { tcp udp } to port { 21118 21119 }");
+  assert.equal(directRule("PF_DIRECT"), "block in quick proto { tcp udp } to port { 21118 21119 21120 }");
 });
 
 // On Linux, Tailscale's addresses pass only from tailscale0; in WSL, where Tailscale runs on Windows,

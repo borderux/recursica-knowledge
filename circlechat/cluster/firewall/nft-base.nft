@@ -4,7 +4,7 @@
 # @RUSTDESK_DIRECT@ filled in.
 # RustDesk's TCP ports, 21114 to 21119, and UDP port 21116 take only Tailscale and the computer itself:
 # not Docker's internal networks, and not an allowed source. @RUSTDESK_DIRECT@ is empty, or a rule that refuses
-# RustDesk's direct-address ports, 21118 and 21119, from everywhere (remote_access.direct_ip false).
+# RustDesk's direct-address ports, 21118 to 21120, from everywhere (remote_access.direct_ip false).
 # @TAILNET_IF@ is two rules that refuse a Tailscale address, 100.64.0.0/10 or fd7a:115c:a1e0::/48, on
 # any interface but tailscale0, Tailscale's interface on Linux: such a packet is a forged source from
 # the office network. Tailscale's addresses then pass only from tailscale0. In WSL @TAILNET_IF@ is

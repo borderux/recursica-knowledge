@@ -101,7 +101,7 @@ jobs:
               if grep -v '^#' "/tmp/pf-$f.conf" | grep '@' >/dev/null; then echo "a placeholder is left in pf-$f.conf"; exit 1; fi
               sudo pfctl -a agentguard-ci -nf "/tmp/pf-$f.conf"
             done
-            [ "$direct" = true ] || grep -qx 'block in quick proto { tcp udp } to port { 21118 21119 }' /tmp/pf-base.conf
+            [ "$direct" = true ] || grep -qx 'block in quick proto { tcp udp } to port { 21118 21119 21120 }' /tmp/pf-base.conf
             [ "$direct" = true ] || grep -qx 'block return out log quick on ! lo0 proto { tcp udp } user nobody' /tmp/pf-lockdown.conf
           done
           # macOS's main rules with the agentguard anchor, and no loopback skip.

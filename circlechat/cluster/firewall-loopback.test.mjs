@@ -176,6 +176,23 @@ for (const directOff of [false, true]) {
       assert.equal(verdict(input, { iif: "loopback0", saddr, dport: 21114 }), "drop", `the console from ${saddr} on loopback0`);
     }
   });
+
+  // A RustDesk client's direct IP access uses 21118 by default, and 21120 on the server's computer,
+  // where hbbs and hbbr hold 21118 and 21119. With direct access off, the direct-address rule refuses
+  // all three ports, over TCP and UDP, from Tailscale too.
+  test(`RustDesk's direct-address ports, 21118 to 21120, take Tailscale only while direct access is on${label}`, () => {
+    for (const dport of [21118, 21119, 21120]) {
+      for (const proto of ["tcp", "udp"]) {
+        const fromTailscale = directOff ? "drop" : "accept";
+        assert.equal(verdict(input, { iif: "tailscale0", saddr: "100.64.0.9", dport, proto }), fromTailscale, `${proto} ${dport} from Tailscale`);
+        assert.equal(verdict(input, { iif: "tailscale0", saddr: "fd7a:115c:a1e0::9", dport, proto }), fromTailscale, `${proto} ${dport} from Tailscale over IPv6`);
+        for (const saddr of ["192.168.1.20", "8.8.8.8", "2001:db8::5"]) {
+          assert.equal(verdict(input, { iif: "eth0", saddr, dport, proto }), "drop", `${proto} ${dport} from ${saddr}`);
+        }
+        assert.equal(verdict(input, { iif: "lo", saddr: "127.0.0.1", dport, proto }), "accept", `${proto} ${dport} from loopback`);
+      }
+    }
+  });
 }
 
 // On Linux, Tailscale's packets arrive on tailscale0. A packet that claims a Tailscale address on
