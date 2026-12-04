@@ -215,10 +215,17 @@ refresh_job_filter() { [ "$EGRESS" = on ] || return 0; refresh_egress "$(egress_
 # try sudo only where sudo asks for nothing.
 # One tailscale serve rule: as the owner, then with sudo where sudo asks for nothing, then, in the
 # full setup only, with sudo. Each caller starts with network_held (kit/lib.sh).
+# sudo runs only a Tailscale command that root alone can change, by its full path, never the one the
+# owner's PATH finds: on a Mac that is Homebrew's, which the owner's account can change. On a Mac,
+# root's own build in /opt/recursica-tools/bin (kit/tailscale-mac.sh); on Linux, the system's package.
+TS_ROOT_CLI=/opt/recursica-tools/bin/tailscale
+[ "$OS" = Darwin ] || TS_ROOT_CLI=/usr/bin/tailscale
 # network-step begin: tailscale serve for the gateway's port for port jobs
 ts_serve() {
-  tailscale serve --bg "$@" >/dev/null 2>&1 || sudo -n tailscale serve --bg "$@" >/dev/null 2>&1 \
-    || { [ "$SECRETS_ONLY" = false ] && sudo tailscale serve --bg "$@" >/dev/null; }
+  tailscale serve --bg "$@" >/dev/null 2>&1 && return 0
+  root_only_path "$TS_ROOT_CLI" || { echo "tailscale serve failed as $(id -un), and sudo has no Tailscale command that only root can change to retry with: $TS_ROOT_CLI is missing, or another account can change it. On a Mac, circlechat/kit/tailscale-mac.sh builds root's own." >&2; return 1; }
+  sudo -n "$TS_ROOT_CLI" serve --bg "$@" >/dev/null 2>&1 \
+    || { [ "$SECRETS_ONLY" = false ] && sudo "$TS_ROOT_CLI" serve --bg "$@" >/dev/null; }
 }
 gateway_serve() {
   network_held "tailscale serve for the gateway's port for port jobs" && return 0

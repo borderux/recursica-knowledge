@@ -152,3 +152,27 @@ test("each service account's VM job and installer runs root's Colima, Lima and D
   assert.match(install, /^bash "\$KIT\/kit\/root-tools\.sh" "\$NODE" \|\| fail/m, "RecursicaChat's installer always installs root's tools, with or without backups");
   assert.ok(install.indexOf('bash "$KIT/kit/root-tools.sh"') < install.indexOf('for f in "$OUT"/*.plist'), "before the VM's job is installed");
 });
+
+// sudo runs a Tailscale command only by the full path of one that root alone can change: on a Mac,
+// root's own build in /opt/recursica-tools/bin (kit/tailscale-mac.sh). The tailscale the owner's PATH
+// finds on a Mac is Homebrew's, which the owner's account can change.
+test("sudo never runs the tailscale the owner's PATH finds, and setup-host's retries run root's own", (t) => {
+  const checked = files(kit).filter((f) => (f.endsWith(".sh") || f.endsWith(".mjs")) && !f.endsWith(".test.mjs"));
+  const hits = [];
+  for (const f of checked) {
+    read(f).split("\n").forEach((l, i) => { if (!comment(l) && /\bsudo\s+(-\w+\s+)*tailscale(d)?\b/.test(l)) hits.push(`${rel(f)}:${i + 1}: ${l.trim()}`); });
+  }
+  t.diagnostic(`checked ${checked.length} scripts and programs`);
+  assert.deepEqual(hits, []);
+  const host = read(path.join(kit, "setup-host.sh"));
+  const at = host.indexOf("ts_serve() {");
+  const serve = host.slice(at, host.indexOf("\n}", at));
+  assert.match(host, /^TS_ROOT_CLI=\/opt\/recursica-tools\/bin\/tailscale$/m);
+  assert.match(host, /^\[ "\$OS" = Darwin \] \|\| TS_ROOT_CLI=\/usr\/bin\/tailscale$/m);
+  assert.match(serve, /root_only_path "\$TS_ROOT_CLI" \|\|/);
+  // Each sudo command in ts_serve, to the end of its command.
+  assert.deepEqual([...serve.matchAll(/\bsudo\s+(-\w+\s+)*"[^|;\n]*/g)].map((m) => m[0].trim()), [
+    'sudo -n "$TS_ROOT_CLI" serve --bg "$@" >/dev/null 2>&1 \\',
+    'sudo "$TS_ROOT_CLI" serve --bg "$@" >/dev/null',
+  ]);
+});
