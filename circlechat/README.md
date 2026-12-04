@@ -47,6 +47,8 @@ is unreachable. Add a machine by adding a node and rerunning `setup-host.sh`.
 KIT_RESTART_KEV=1 ~/recursica-knowledge/circlechat/setup-node.sh <node name>
 ```
 
+On a Mac, an admin runs `sudo KIT_RESTART_KEV=1 /opt/recursica-kit/current/circlechat/setup-node.sh <node name>` instead, as "Install, in order" describes. The setup's line and the update job's post name that command.
+
 - The engine stops while the engine loads the model again.
 - The update job runs the setup with `KIT_HOLD_NETWORK=1`, which ignores `KIT_RESTART_KEV`, so the job never restarts a Kev engine.
 - An engine with no unit yet, or an engine that doesn't run, installs and starts as any other service.
@@ -311,6 +313,23 @@ To move an agent to another server or model, change `site.json` and rerun `setup
    **On each Windows computer**, also run `install-wsl-boot.ps1` once, as "WSL at boot on Windows" describes.
 4. **The app preview's address:** `setup-host.sh` runs `tailscale serve` for the preview, as "Addresses on the tailnet" describes. With `site.proxy` set to `other`, point an HTTPS reverse proxy on the control computer at `127.0.0.1:<site.preview_port>`.
 5. **The agents** run on the RecursicaChat 2.0 server. "Agents on RecursicaChat 2.0" describes how `rc-sync.sh` sets them up.
+
+**On a Mac, any admin runs a setup as root, from root's copy of the kit, with one password.** The owner's account need not be an admin. From an admin's account:
+
+```sh
+sudo /opt/recursica-kit/current/circlechat/setup-host.sh
+sudo /opt/recursica-kit/current/circlechat/setup-node.sh <node name>
+sudo /opt/recursica-kit/current/circlechat/cluster/install-cluster.sh <computer>
+sudo /opt/recursica-kit/current/circlechat/knowledge-mcp.sh
+sudo /opt/recursica-kit/current/circlechat/deploy/install-secrets-helper.sh <runner account>
+```
+
+- Root takes the owner from `/etc/agent-cluster.conf`, as root's installers do, never root or the admin who ran sudo. The owner's home folder comes from the directory service.
+- Each owner's step runs as the owner, with `sudo -u <owner> -H`, from `/`: the owner's Docker, Colima, Homebrew, git and Node, and each write in the owner's folders. Each setup runs `/bin/bash`, and started by root it drops the admin's PATH before its first command, since sudo on a Mac keeps it and it can hold Homebrew's folder, which the owner can change. Root's own PATH holds only the system's folders (`kit/setup-as.sh`).
+- Root runs a setup only from its own copy, which the owner's account can't change. Started from the owner's checkout, the setup stops and names the command to run.
+- A first install is the one exception. Before root's first copy or `/etc/agent-cluster.conf` exists, the owner runs the setup with sudo from the owner's checkout, such as `sudo ~/recursica-knowledge/circlechat/setup-host.sh`. `setup-host.sh` and `install-cluster.sh` then make root's copy.
+- The update job runs no setup a person must run. Its post names the command above.
+- A run as the owner works as before, with sudo for each root step. Linux is unchanged.
 
 ### WSL at boot on Windows
 

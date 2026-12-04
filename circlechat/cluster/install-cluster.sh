@@ -1,26 +1,39 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Install the cluster's services on one computer: the firewall rules, the decoys (OpenCanary),
 # the cluster agent, the hourly update job, and on the control computer the Slack app. Run as the account that owns the stacks, after setup-host.sh or setup-node.sh. Safe to
 # rerun.
 #
 #   ./circlechat/cluster/install-cluster.sh <computer name from site.json>
 #
+# On a Mac, a person runs it as root instead, from any admin's account, with one password:
+#   sudo /opt/recursica-kit/current/circlechat/cluster/install-cluster.sh <computer name>
+# The owner's account need not be an admin. /etc/agent-cluster.conf keeps the cluster's owner and the
+# owner's kit checkout, never root and never the admin who ran sudo (kit/setup-as.sh).
+#
 # The cluster's secrets (Slack tokens, the cluster token, the approvers' authenticator secrets)
 # reach /etc/agent-cluster.env through the Deploy secrets workflow for the cluster's own stack.
 set -euo pipefail
 NODE="${1:?usage: install-cluster.sh <computer name>}"
+# Started by root on a Mac, the system's folders only, before the first command: sudo keeps the
+# admin's PATH, which can hold folders the owner can change, such as Homebrew's (kit/setup-as.sh).
+[ "$(/usr/bin/id -u)" != 0 ] || [ "$(/usr/bin/uname -s)" != Darwin ] || export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KIT="$(cd "$HERE/../.." && pwd)"
 . "$KIT/circlechat/kit/lib.sh"
+# Who runs each step: the owner, or, on a Mac, root, with the owner's steps as the owner. Started by
+# root, KIT becomes the owner's checkout that /etc/agent-cluster.conf names, and the code runs from
+# root's copy (kit/setup-as.sh).
+setup_as cluster/install-cluster.sh "$KIT" "$@"
+RUN_KIT="$KIT" KIT="$KIT_CHECKOUT"
 # ~/recursica-stack/site.json, or ~/circlechat/site.json before the move (kit/stack-paths.sh).
-SITE="${SITE:-$(stack_dir "$HOME")/site.json}"
+SITE="${SITE:-$(stack_dir "$OWNER_HOME")/site.json}"
 # The update job reads git in this checkout. The checkout must sit outside the agents' workspace.
 # Root's services run from root's own copy of the checkout's commit, /opt/recursica-kit/current
 # (kit-export.mjs), with a Node only root can change (root_node, kit/lib.sh): the owner's account can
 # change this checkout and Homebrew's files, so root runs neither.
-require_kit "$KIT"
+require_kit "$RUN_KIT" ${KIT_ROOT_STARTED:+"$OWNER" "$OWNER_HOME"}
 ROOT_NODE="$(root_node)" || exit 1
-for t in tcpdump age; do command -v "$t" >/dev/null || { echo "$t is not installed. Linux: sudo apt install $t. macOS: brew install $t."; exit 1; }; done
+for t in tcpdump age; do owner_command "$t" >/dev/null || { echo "$t is not installed. Linux: sudo apt install $t. macOS: brew install $t."; exit 1; }; done
 # The setup reloads the firewall rules and restarts each cluster service whose unit changes. A live
 # model run stops the setup here, before anything changes (kit/lib.sh live_runs_check).
 live_runs_check install-cluster.sh
@@ -73,13 +86,14 @@ if [ -n "$EVIDENCE" ] && [ -z "$ROOT_AGE" ]; then
   echo "The guard keeps its lockdown evidence on this computer: no age that only root can change. To upload the evidence encrypted, install age from its release on GitHub, after checking the release's checksum, as root into /usr/local/bin. A copy of Homebrew's age is no better than Homebrew's: the owner's account could have changed it."
 fi
 
-sudo mkdir -p /var/lib/agent-cluster && sudo chmod 700 /var/lib/agent-cluster
+as_root mkdir -p /var/lib/agent-cluster && as_root chmod 700 /var/lib/agent-cluster
 # DOCKER_CONFIG: the cluster's root services read Docker's settings from the owner's ~/.docker.
 # On a Mac, Colima's Docker belongs to the owner, and root has no Docker settings of its own.
-sudo tee /etc/agent-cluster.conf >/dev/null <<CONF
+# Started by root, OWNER is the cluster's owner, never root or the admin who ran sudo (kit/setup-as.sh).
+as_root tee /etc/agent-cluster.conf >/dev/null <<CONF
 COMPUTER=$NODE
-OWNER=$(id -un)
-OWNER_HOME=$HOME
+OWNER=$OWNER
+OWNER_HOME=$OWNER_HOME
 KIT=$KIT
 KIT_RUN=$KIT_RUN
 AGENT_PORT=7500
@@ -91,11 +105,11 @@ BACKUP_REMOTE=$BACKUP_REMOTE
 CLUSTER_TZ=$CLUSTER_TZ
 SLACK_ICON=$SLACK_ICON
 EXPECTED_ROUTER=$EXPECTED_ROUTER
-DOCKER_CONFIG=$HOME/.docker
+DOCKER_CONFIG=$OWNER_HOME/.docker
 KIT_REPO=$KIT_REPO
 PATH=$ROOT_PATH
 CONF
-[ -f /etc/agent-cluster.env ] || sudo install -m 600 -o root /dev/null /etc/agent-cluster.env
+[ -f /etc/agent-cluster.env ] || as_root install -m 600 -o root /dev/null /etc/agent-cluster.env
 
 # Root's own copy of the checkout's commit, before any unit runs from the copy. The commit must be on
 # main and verified by GitHub. A refused commit stops here, and the units stay as they were.
@@ -108,16 +122,16 @@ kit_export_once "$KIT" "$ROOT_NODE" "$KIT_REPO" || { echo "Root's copy of the ki
 # network-step begin: the firewall rules
 if network_held "the firewall rules, pf.conf and the agentguard-firewall start-up job"; then :
 elif [ "$OS" = Linux ]; then
-  sed "s/@CANARY_PORTS@/$CANARY_PORTS/; s/^@RUSTDESK_DIRECT@\$/$NFT_DIRECT/; s|^@TAILNET_IF@\$|$NFT_TAILNET|" "$HERE/firewall/nft-base.nft" | sudo tee /etc/agentguard.nft >/dev/null
+  sed "s/@CANARY_PORTS@/$CANARY_PORTS/; s/^@RUSTDESK_DIRECT@\$/$NFT_DIRECT/; s|^@TAILNET_IF@\$|$NFT_TAILNET|" "$HERE/firewall/nft-base.nft" | as_root tee /etc/agentguard.nft >/dev/null
   # The guard's lockdown rules (platform.mjs) and the start-up job load from these copies, so a kit
   # update changes them only when a person applies the firewall rules.
-  sudo install -m 644 -o root "$HERE/firewall/nft-lockdown.nft" /var/lib/agent-cluster/nft-lockdown.nft
-  sudo install -m 755 -o root "$HERE/firewall/nft-load.sh" /var/lib/agent-cluster/nft-load.sh
-  sudo install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs
+  as_root install -m 644 -o root "$HERE/firewall/nft-lockdown.nft" /var/lib/agent-cluster/nft-lockdown.nft
+  as_root install -m 755 -o root "$HERE/firewall/nft-load.sh" /var/lib/agent-cluster/nft-load.sh
+  as_root install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs
   # The rules delete the agentguard table and make the table again; nft-load.sh keeps the addresses
   # in the blocked and allowed sets, so a rerun of this script unblocks nothing.
-  sudo bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft
-  sudo "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load
+  as_root bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft
+  as_root "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load
   install_unit agentguard-firewall "bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft; $ROOT_NODE /var/lib/agent-cluster/lists.mjs load" / root boot
   if grep -qi microsoft /proc/version; then
     echo "Windows side: run circlechat/cluster/windows/install-windows-guard.ps1 once in an Administrator PowerShell."
@@ -126,19 +140,19 @@ elif [ "$OS" = Linux ]; then
 else
   # The loopback rules' folder: each service that needs a port to itself, or an account kept to
   # loopback, writes one file here (firewall/loopback.mjs). Root's alone.
-  sudo install -d -m 755 -o root -g wheel /etc/agent-cluster /etc/agent-cluster/loopback.d
+  as_root install -d -m 755 -o root -g wheel /etc/agent-cluster /etc/agent-cluster/loopback.d
   for f in base lockdown; do
-    pf_rules "$f" | sudo tee "/var/lib/agent-cluster/pf-$f.conf" >/dev/null
+    pf_rules "$f" | as_root tee "/var/lib/agent-cluster/pf-$f.conf" >/dev/null
   done
-  sudo install -m 644 -o root "$HERE/firewall/pf-main.sh" /var/lib/agent-cluster/pf-main.sh
-  sudo install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs
-  bash "$HERE/firewall/pf-main.sh" < /etc/pf.conf | sudo tee /var/lib/agent-cluster/pf-main.conf >/dev/null
+  as_root install -m 644 -o root "$HERE/firewall/pf-main.sh" /var/lib/agent-cluster/pf-main.sh
+  as_root install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs
+  bash "$HERE/firewall/pf-main.sh" < /etc/pf.conf | as_root tee /var/lib/agent-cluster/pf-main.conf >/dev/null
   # The main rules load the agentguard anchor, and no longer skip loopback (firewall/pf-main.sh). A
   # backup of macOS's own rules stays in /etc/pf.conf.agentguard-backup.
   PF_MAIN="$(bash "$HERE/firewall/pf-main.sh" < /etc/pf.conf)"
   if [ "$PF_MAIN" != "$(cat /etc/pf.conf)" ]; then
-    [ -f /etc/pf.conf.agentguard-backup ] || sudo cp /etc/pf.conf /etc/pf.conf.agentguard-backup
-    printf '%s\n' "$PF_MAIN" | sudo tee /etc/pf.conf >/dev/null
+    [ -f /etc/pf.conf.agentguard-backup ] || as_root cp /etc/pf.conf /etc/pf.conf.agentguard-backup
+    printf '%s\n' "$PF_MAIN" | as_root tee /etc/pf.conf >/dev/null
   fi
   # At each start-up the main rules are built again from /etc/pf.conf, with the anchor line the
   # cluster needs. A macOS update replaces /etc/pf.conf with Apple's own, which lacks it, and the
@@ -147,25 +161,26 @@ else
   # change, would refuse loopback until the new anchor loaded.
   PF_BOOT=/var/lib/agent-cluster/pf-main.conf
   install_unit agentguard-firewall "bash /var/lib/agent-cluster/pf-main.sh < /etc/pf.conf > $PF_BOOT.new && mv $PF_BOOT.new $PF_BOOT; pfctl -a agentguard -f /var/lib/agent-cluster/pf-base.conf; pfctl -E -f $PF_BOOT; $ROOT_NODE /var/lib/agent-cluster/lists.mjs load" / root boot
-  sudo "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load
+  as_root "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load
 fi
 # network-step end
 
 # Decoys: fake SSH, FTP and web services that nobody legitimate ever touches.
-# The Python found before sudo: on a Mac, sudo's own python3 is Apple's install stub.
+# The Python found before sudo: on a Mac, sudo's own python3 is Apple's install stub. Started by root,
+# root's PATH holds the system's folders only, so root runs the system's python3, never Homebrew's.
 PY="$(command -v python3)" || { echo "python3 is not installed."; exit 1; }
 if [ ! -x /opt/opencanary/bin/opencanaryd ]; then
-  sudo "$PY" -m venv /opt/opencanary
-  sudo /opt/opencanary/bin/pip install --quiet "opencanary>=0.9,<1"
+  as_root "$PY" -m venv /opt/opencanary
+  as_root /opt/opencanary/bin/pip install --quiet "opencanary>=0.9,<1"
 fi
-sudo mkdir -p /etc/opencanaryd
+as_root mkdir -p /etc/opencanaryd
 # The fake SSH server's host keys: in a folder only root reads, never OpenCanary's default /var/tmp,
 # which every account can write to. canary-keys.sh moves the keys an earlier install left there, so
 # the decoy keeps the decoy's fingerprint. OpenCanary runs with umask 077, so a key OpenCanary makes is
 # mode 600 too.
 CANARY_KEYS=/var/lib/opencanary
-sudo bash "$HERE/canary-keys.sh" /var/tmp "$CANARY_KEYS"
-sudo tee /etc/opencanaryd/opencanary.conf >/dev/null <<CANARY
+as_root bash "$HERE/canary-keys.sh" /var/tmp "$CANARY_KEYS"
+as_root tee /etc/opencanaryd/opencanary.conf >/dev/null <<CANARY
 {
   "device.node_id": "$NODE",
   "ip.ignorelist": ["127.0.0.1"],
@@ -194,5 +209,5 @@ else
   # Only the control computer runs the Slack app; a computer that becomes a helper drops it.
   uninstall_unit cluster-bot >/dev/null
 fi
-network_applied install-cluster.sh
+setup_applied install-cluster.sh
 echo "Cluster services installed on $NODE ($ROLE). Deploy the secrets of the cluster's own stack, so the agent and the Slack app can reach Slack."

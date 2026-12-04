@@ -103,8 +103,8 @@ test("lists.mjs imports only node: modules, so a copy of the one file runs", () 
 // loads sit in the held firewall step.
 test("the start-up job and install-cluster.sh load the lists after the rules, from the root-owned copy", () => {
   const install = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
-  const copy = 'sudo install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs';
-  const load = 'sudo "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load';
+  const copy = 'as_root install -m 644 -o root "$HERE/firewall/lists.mjs" /var/lib/agent-cluster/lists.mjs';
+  const load = 'as_root "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load';
   const units = install.split("\n").filter((l) => l.includes("install_unit agentguard-firewall"));
   assert.equal(units.length, 2);
   assert.match(units.find((l) => l.includes("nft-load.sh")), /"bash \/var\/lib\/agent-cluster\/nft-load\.sh \/etc\/agentguard\.nft; \$ROOT_NODE \/var\/lib\/agent-cluster\/lists\.mjs load" \/ root boot$/);
@@ -113,7 +113,7 @@ test("the start-up job and install-cluster.sh load the lists after the rules, fr
   const lines = install.split("\n").map((l) => l.trim());
   assert.equal(lines.filter((l) => l === copy).length, 2, "a root-owned copy on Linux and on macOS");
   assert.equal(lines.filter((l) => l === load).length, 2);
-  const linuxRules = lines.indexOf("sudo bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft");
+  const linuxRules = lines.indexOf("as_root bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft");
   assert.ok(linuxRules > lines.indexOf(copy), "Linux: the copy before the load");
   assert.equal(lines[linuxRules + 1], load, "Linux: the lists right after the rules");
   const macUnit = lines.findIndex((l) => l.includes("install_unit agentguard-firewall") && l.includes("pfctl"));

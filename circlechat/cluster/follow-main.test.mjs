@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { INSTALLED_RULES, NOT_IN_APPLY, SETUPS, checkVerified, decide, followMain, lastLines, mergeWaiting, networkChanges, networkCode, networkCommands, networkSteps, realDeps, resultPost, strayNetworkLines, touchedSetups } from "./follow-main.mjs";
+import { INSTALLED_RULES, NOT_IN_APPLY, SETUPS, checkVerified, decide, followMain, lastLines, mergeWaiting, networkChanges, networkCode, networkCommands, networkSteps, realDeps, resultPost, setupCommand, strayNetworkLines, touchedSetups } from "./follow-main.mjs";
 import { ownerPath } from "./owner-path.mjs";
 // The kit's repo in root's /etc/agent-cluster.conf, for the tests.
 const KIT_REPO = "acme/kit";
@@ -284,7 +284,7 @@ test("a failed setup posts the last lines, keeps the new commit, and runs again 
 
 test("without password-free sudo, a setup runs only through root's own steps, and the post names each command to run by hand", async () => {
   const r = repos();
-  const w = world(r, { control: true, sudoFree: async () => false });
+  const w = world(r, { control: true, sudoFree: async () => false, platform: "linux" });
   r.push("circlechat/setup-host.sh", "install_unit \"backup\" \"$BENV\" \"$CC_DIR\" root\n");
   assert.equal(await followMain(w.deps), "updated");
   assert.deepEqual(w.setups, ["setup-host.sh --upgrade"]);
@@ -295,6 +295,29 @@ test("without password-free sudo, a setup runs only through root's own steps, an
   assert.deepEqual(w.setups, ["setup-host.sh --upgrade"], "a change with no service or job needs only setup-host.sh --upgrade");
   assert.match(w.posts[1], /setup-node\.sh and install-cluster\.sh need a person.*Run \.\/circlechat\/setup-node\.sh machine-2, then \.\/circlechat\/cluster\/install-cluster\.sh machine-2 by hand\.$/);
   assert.doesNotMatch(w.posts[1], /Run \.\/circlechat\/setup-host\.sh/);
+});
+
+// On a Mac, the owner's account need not be an admin: the post names each setup started by root,
+// from root's copy of the kit, which any admin runs (kit/setup-as.sh). Linux keeps the owner's run.
+test("setupCommand: on a Mac, sudo and root's copy of the kit; on Linux, the owner's checkout, as before", () => {
+  const at = { computer: "node-a", kit: "/home/person-a/kit/" };
+  assert.equal(setupCommand("setup-host.sh", { ...at, platform: "darwin" }), "sudo /opt/recursica-kit/current/circlechat/setup-host.sh");
+  assert.equal(setupCommand("setup-node.sh", { ...at, platform: "darwin" }), "sudo /opt/recursica-kit/current/circlechat/setup-node.sh node-a");
+  assert.equal(setupCommand("install-cluster.sh", { ...at, platform: "darwin" }), "sudo /opt/recursica-kit/current/circlechat/cluster/install-cluster.sh node-a");
+  assert.equal(setupCommand("install-cluster.sh", { ...at, platform: "linux" }), "/home/person-a/kit/circlechat/cluster/install-cluster.sh node-a");
+  assert.equal(setupCommand("setup-node.sh", { computer: "node-a", platform: "linux" }), "./circlechat/setup-node.sh node-a");
+});
+
+test("on a Mac, without password-free sudo, the post names each setup started by root from root's copy of the kit", async () => {
+  const r = repos();
+  const w = world(r, { control: true, sudoFree: async () => false, platform: "darwin" });
+  r.push("circlechat/setup-host.sh", "install_unit \"backup\" \"$BENV\" \"$CC_DIR\" root\n");
+  assert.equal(await followMain(w.deps), "updated");
+  assert.deepEqual(w.setups, ["setup-host.sh --upgrade"], "the update job runs no setup as root");
+  assert.match(w.posts[0], /^:warning: .* Ran setup-host\.sh --upgrade again\. setup-host\.sh needs a person, because the owner has no password-free sudo\. Run sudo \/opt\/recursica-kit\/current\/circlechat\/setup-host\.sh by hand\.$/);
+  r.push("circlechat/kit/lib.sh", `${HOLD_LIB}echo lib\n`);
+  await followMain(w.deps);
+  assert.match(w.posts[1], /Run sudo \/opt\/recursica-kit\/current\/circlechat\/setup-node\.sh machine-2, then sudo \/opt\/recursica-kit\/current\/circlechat\/cluster\/install-cluster\.sh machine-2 by hand\.$/);
 });
 
 test("a detached checkout, such as a release tag, moves to main; a checkout on another branch stays", async () => {
@@ -486,7 +509,7 @@ test("a change to the guard's list loader, firewall/lists.mjs, waits for install
   assert.equal(waiting["install-cluster.sh"].byHand, true, "a new installed rule file alone never clears it");
   const [cmd] = networkCommands({ waiting, computer: "machine-1", kit: "/home/owner/kit", platform: "darwin", applyScript: true });
   assert.equal(cmd.undo, true);
-  assert.match(cmd.text, /after --confirm run `\/home\/owner\/kit\/circlechat\/cluster\/install-cluster\.sh machine-1` for lists\.mjs/);
+  assert.match(cmd.text, /after --confirm run `sudo \/opt\/recursica-kit\/current\/circlechat\/cluster\/install-cluster\.sh machine-1` for lists\.mjs/, "on a Mac, the setup started by root from root's copy");
   const [linux] = networkCommands({ waiting, computer: "machine-2", kit: "/home/owner/kit", platform: "linux", applyScript: false });
   assert.match(linux.text, /^`\/home\/owner\/kit\/circlechat\/cluster\/install-cluster\.sh machine-2` applies the firewall rules/);
   assert.ok(!fs.existsSync(path.join(path.dirname(new URL(import.meta.url).pathname), "lists.mjs")), "no lists.mjs left outside firewall/");
@@ -508,7 +531,7 @@ test("a firewall change fast-forwards, runs install-cluster.sh under the hold, a
   assert.match(p, new RegExp(`^:warning: Kit on machine-2: network changes from ${old.slice(0, 7)} to ${sha.slice(0, 7)} wait for a person\\.`));
   assert.match(p, new RegExp(`^• ${sha.slice(0, 7)} change ${FIREWALL}$`, "m"));
   assert.match(p, /^• install-cluster\.sh: the network steps wait\. Steps: the firewall rules \(circlechat\/cluster\/firewall\/pf-base\.conf\)\.$/m);
-  assert.match(p, /^• `\/home\/owner\/kit\/circlechat\/cluster\/install-cluster\.sh machine-2` applies the firewall rules\. The command has no automatic undo/m, "no apply script in the checkout");
+  assert.match(p, /^• `sudo \/opt\/recursica-kit\/current\/circlechat\/cluster\/install-cluster\.sh machine-2` applies the firewall rules\. The command has no automatic undo/m, "no apply script in the checkout");
   assert.doesNotMatch(p, /pf-apply-tailnet/);
   // The next hour, nothing new: no post. A change with no network step: the result line only.
   assert.equal(await followMain(w.deps), "none");
@@ -634,7 +657,7 @@ test("a kit with no network_held runs no setup: each setup the change touches wa
   const why = `since the kit at ${to.slice(0, 7)} has no hold for network steps \\(no network_held in kit\\/lib\\.sh\\)`;
   assert.match(p, new RegExp(`^• setup-node\\.sh: the whole setup waits, ${why}\\. Steps: every step \\(circlechat/setup-node\\.sh\\)\\.$`, "m"));
   assert.match(p, new RegExp(`^• install-cluster\\.sh: the whole setup waits, ${why}\\. Steps: every step \\(${FIREWALL.replace(/[./]/g, "\\$&")}\\)\\.$`, "m"));
-  assert.match(p, /^• `\/home\/owner\/kit\/circlechat\/cluster\/install-cluster\.sh machine-2` applies the whole setup\. The command has no automatic undo/m);
+  assert.match(p, /^• `sudo \/opt\/recursica-kit\/current\/circlechat\/cluster\/install-cluster\.sh machine-2` applies the whole setup\. The command has no automatic undo/m);
   // The hostUpgrade path too: setup-host.sh --upgrade has network steps, so it doesn't run.
   const r2 = repos({ hold: false });
   const w2 = world(r2, { control: true, sudoFree: async () => false });
@@ -670,7 +693,7 @@ test("a job installer change: install-cluster.sh runs under the hold, the post a
   assert.ok(w.setups.includes("install-cluster.sh"), "the setup's other steps still run");
   const p = w.posts.at(-1);
   assert.match(p, /^• install-cluster\.sh: the network steps wait\. Steps: the firewall rules, the job installer \(circlechat\/cluster\/firewall\/pf-apply-tailnet\.sh, circlechat\/kit\/lib\.sh\)\.$/m);
-  assert.match(p, /pf-apply-tailnet\.sh loads only the anchor's rule files, so after --confirm run `\/home\/owner\/kit\/circlechat\/cluster\/install-cluster\.sh machine-2` for lib\.sh, which has no automatic undo\.$/m);
+  assert.match(p, /pf-apply-tailnet\.sh loads only the anchor's rule files, so after --confirm run `sudo \/opt\/recursica-kit\/current\/circlechat\/cluster\/install-cluster\.sh machine-2` for lib\.sh, which has no automatic undo\.$/m);
   rules = "v2";
   await followMain(w.deps);
   assert.ok(w.deps.state.follow.network?.waiting["install-cluster.sh"], "new rules don't apply the job installer");

@@ -60,11 +60,15 @@ export function readHeld(dir) {
 
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-// The post for one held change.
-//   kit: the kit checkout's folder
-export function heldPost({ computer, kit, held }) {
+// The post for one held change. On a Mac, an admin runs the setup as root, from root's copy of the
+// kit (kit/setup-as.sh); elsewhere, the owner runs it from the checkout, as before.
+//   kit: the kit checkout's folder; platform: the computer's, as process.platform names it
+export function heldPost({ computer, kit, held, platform = process.platform }) {
   const k = String(kit).replace(/\/+$/, "");
-  return `:warning: ${held.service} on ${computer} waits for a person: the unit of ${held.service} would change (${list(held.what.map((w) => WHAT[w]))}), and ${held.service} keeps running with the old unit. The kit never stops a Kev engine on its own. To restart ${held.service} with the change, run \`KIT_RESTART_KEV=1 ${k}/circlechat/setup-node.sh ${computer}\` on ${computer}, as the owner, when the engine is idle. The engine stops while the engine loads the model again.`;
+  const run = platform === "darwin"
+    ? `\`sudo KIT_RESTART_KEV=1 /opt/recursica-kit/current/circlechat/setup-node.sh ${computer}\` on ${computer}, from an admin's account,`
+    : `\`KIT_RESTART_KEV=1 ${k}/circlechat/setup-node.sh ${computer}\` on ${computer}, as the owner,`;
+  return `:warning: ${held.service} on ${computer} waits for a person: the unit of ${held.service} would change (${list(held.what.map((w) => WHAT[w]))}), and ${held.service} keeps running with the old unit. The kit never stops a Kev engine on its own. To restart ${held.service} with the change, run ${run} when the engine is idle. The engine stops while the engine loads the model again.`;
 }
 
 // One post for each held change: again for a new change, or 24 hours later. A record that cleared
@@ -72,7 +76,7 @@ export function heldPost({ computer, kit, held }) {
 //   held: readHeld's records; state: the update job's state, changed in place (state.heldRestarts)
 //   post(text): { ok } of one post in the cluster's channel
 //   returns the services the job posted about
-export async function tellHeld({ computer, kit, held, state, post, now = Date.now() }) {
+export async function tellHeld({ computer, kit, held, state, post, now = Date.now(), platform = process.platform }) {
   const store = (state.heldRestarts ??= {});
   for (const s of Object.keys(store)) {
     if (held.some((h) => h.service === s)) continue;
@@ -81,7 +85,7 @@ export async function tellHeld({ computer, kit, held, state, post, now = Date.no
   }
   const posted = [];
   for (const h of held) {
-    if (await notice(store, h.service, h.want, () => heldPost({ computer, kit, held: h }), post, now)) posted.push(h.service);
+    if (await notice(store, h.service, h.want, () => heldPost({ computer, kit, held: h, platform }), post, now)) posted.push(h.service);
   }
   if (!Object.keys(store).length) delete state.heldRestarts;
   return posted;

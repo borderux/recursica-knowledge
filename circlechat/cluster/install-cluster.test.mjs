@@ -45,7 +45,7 @@ function sandbox(system, site = example) {
   const written = (name) => { try { return fs.readFileSync(path.join(dir, `tee-${name}`), "utf8"); } catch { return ""; } };
   // A unit's text, as sudo tee wrote it: a launchd job on a Mac, a systemd service on Linux.
   const unitText = (system, name) => written(system === "Darwin" ? `io.recursica.${name}.plist` : `${name}.service`);
-  return { run, calls, marker, written, unitText, home, runs };
+  return { run, calls, marker, written, unitText, home, runs, dir, bin, kit, stub };
 }
 
 // The calls that change the firewall: a rule load, a write to pf.conf or the rule files, the guard's
@@ -175,4 +175,47 @@ test("install-cluster.sh makes root's copy of the kit, then runs each root servi
       assert.doesNotMatch(unit, /\/kit\/circlechat\/cluster\/(agent|updater|bot)\.mjs/, `${system}: ${svc} runs nothing from the checkout`);
     }
   }
+});
+
+// Started by root on a Mac, from any admin's account (kit/setup-as.sh): the owner comes from the
+// cluster's settings, and the settings install-cluster.sh writes keep that owner and the owner's
+// home folder, never root or the admin who ran sudo. Root's steps run with no sudo, and each owner's
+// step, such as the owner's Node, through sudo -u <owner> -H. The stand-ins write root's files into
+// the test's folder, and the run stops at root's copy of the kit, which a stand-in refuses.
+test("started by root on a Mac, install-cluster.sh writes the cluster's owner, never root or the admin who ran sudo", () => {
+  const s = sandbox("Darwin");
+  const me = os.userInfo().username;
+  const conf = path.join(s.dir, "agent-cluster.conf");
+  fs.writeFileSync(conf, `COMPUTER=${example.nodes[0].name}\nOWNER=${me}\nKIT=${s.kit}\n`);
+  fs.chmodSync(conf, 0o644);
+  s.stub("id", `case "$1" in -u) echo 0 ;; -un) echo root ;; *) exec /usr/bin/id "$@" ;; esac`);
+  s.stub("dscl", `echo "NFSHomeDirectory: ${s.home}"`);
+  // sudo runs only the owner's steps, as this account: sudo -u <owner> -H <command>.
+  s.stub("sudo", `[ "$1" = -u ] || exit 0\nshift 3\nexec "$@"`);
+  // A root step's write to the system's folders lands in the test's folder; anything else runs.
+  const rootStep = (cmd, real) => s.stub(cmd, `for a in "$@"; do case "$a" in /etc/*|/var/lib/*|/Library/*|/usr/local/*) ${cmd === "tee" ? `cat > "${s.dir}/tee-$(basename "$a")"; ` : ""}exit 0 ;; esac; done\nexec ${real} "$@"`);
+  rootStep("mkdir", "/bin/mkdir");
+  rootStep("chmod", "/bin/chmod");
+  rootStep("install", "/usr/bin/install");
+  rootStep("tee", "/usr/bin/tee");
+  s.stub("env", `case "$*" in *kit-export.mjs*) echo "no copy of the kit in a test" >&2; exit 1 ;; esac\nexec /usr/bin/env "$@"`);
+  const r = s.run({
+    CLUSTER_CONF: conf, CLUSTER_CONF_ROOT_UID: String(process.getuid()), SUDO_USER: "admin-b",
+    KIT_SETUP_COPIES: path.join(s.dir, "no-copies"), KIT_SETUP_ROOT_PATH: `${s.bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
+    KIT_OWNER_PATH: `${s.bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
+  });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, new RegExp(`for the cluster's owner, ${me}, run by admin-b`));
+  assert.match(r.stdout, /^Root's copy of the kit failed/m, "the run gets as far as root's copy");
+  const written = s.written("agent-cluster.conf");
+  assert.match(written, new RegExp(`^OWNER=${me}$`, "m"));
+  assert.doesNotMatch(written, /^OWNER=(root|admin-b)$/m);
+  assert.equal((written.match(/^OWNER=/gm) ?? []).length, 1);
+  assert.ok(written.split("\n").includes(`OWNER_HOME=${s.home}`), written);
+  assert.ok(written.split("\n").includes(`DOCKER_CONFIG=${s.home}/.docker`), written);
+  assert.ok(written.split("\n").includes(`KIT=${s.kit}`), "the owner's checkout, where the update job reads git");
+  const calls = s.calls();
+  assert.match(calls, /^tee \/etc\/agent-cluster\.conf$/m, "root writes the settings itself");
+  assert.doesNotMatch(calls, /^sudo (?!-u )/m, "no sudo but the owner's steps");
+  assert.match(calls, new RegExp(`^sudo -u ${me} -H /usr/bin/env -i HOME=\\S+ USER=${me} LOGNAME=${me} PATH=\\S+ (\\w+=\\S+ )*node --input-type=module `, "m"), "the owner's Node reads site.json as the owner");
 });

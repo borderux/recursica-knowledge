@@ -174,7 +174,7 @@ test("pf refuses a Tailscale source on a physical interface, then passes Tailsca
 test("install-cluster.sh and the apply script render the pf rules with rules.sh", () => {
   const install = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
   assert.match(install, /^\. "\$HERE\/firewall\/rules\.sh" "\$SITE"$/m);
-  assert.match(install, /^    pf_rules "\$f" \| sudo tee "\/var\/lib\/agent-cluster\/pf-\$f\.conf" >\/dev\/null$/m);
+  assert.match(install, /^    pf_rules "\$f" \| as_root tee "\/var\/lib\/agent-cluster\/pf-\$f\.conf" >\/dev\/null$/m);
   assert.doesNotMatch(install, /^.*@CANARY_PORTS@.*pf-.*$/m, "no second copy of the pf rendering");
   const apply = fs.readFileSync(path.join(here, "firewall/pf-apply-tailnet.sh"), "utf8");
   assert.match(apply, /^  \. "\$HERE\/rules\.sh" "\$site"$/m);
@@ -213,13 +213,13 @@ test("the nftables rules refuse a Tailscale source off tailscale0, outside WSL, 
   assert.equal(forward[forward.indexOf("@TAILNET_IF@") - 1], "ct state established,related accept");
   assert.equal(nft.filter((l) => l === "@TAILNET_IF@").length, 2);
   const lines = install.split("\n").map((l) => l.trim());
-  assert.ok(lines.includes('sudo install -m 755 -o root "$HERE/firewall/nft-load.sh" /var/lib/agent-cluster/nft-load.sh'), "a root-owned copy, inside the held firewall step");
-  assert.ok(lines.includes("sudo bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft"), "install-cluster.sh loads the rules with nft-load.sh");
-  assert.ok(!lines.includes("sudo nft -f /etc/agentguard.nft"), "never with nft -f alone, which empties the sets");
+  assert.ok(lines.includes('as_root install -m 755 -o root "$HERE/firewall/nft-load.sh" /var/lib/agent-cluster/nft-load.sh'), "a root-owned copy, inside the held firewall step");
+  assert.ok(lines.includes("as_root bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft"), "install-cluster.sh loads the rules with nft-load.sh");
+  assert.ok(!lines.includes("as_root nft -f /etc/agentguard.nft"), "never with nft -f alone, which empties the sets");
   assert.ok(lines.includes('install_unit agentguard-firewall "bash /var/lib/agent-cluster/nft-load.sh /etc/agentguard.nft; $ROOT_NODE /var/lib/agent-cluster/lists.mjs load" / root boot'), "the start-up job runs the copies, never the kit checkout's files");
   assert.ok(!install.includes("$HERE/firewall/nft-load.sh /etc/agentguard.nft"), "nothing loads the kit checkout's nft-load.sh");
   const step = install.slice(install.indexOf("# network-step begin: the firewall rules"), install.indexOf("# network-step end", install.indexOf("# network-step begin: the firewall rules")));
-  for (const l of ['nft-load.sh" /var/lib/agent-cluster/nft-load.sh', "sudo bash /var/lib/agent-cluster/nft-load.sh", "install_unit agentguard-firewall"]) assert.ok(step.includes(l), `${l} is inside the held firewall step`);
+  for (const l of ['nft-load.sh" /var/lib/agent-cluster/nft-load.sh', "as_root bash /var/lib/agent-cluster/nft-load.sh", "install_unit agentguard-firewall"]) assert.ok(step.includes(l), `${l} is inside the held firewall step`);
 });
 
 test("Windows passes Tailscale's addresses only on the Tailscale adapter, and WSL only to the computer's Tailscale addresses", () => {
