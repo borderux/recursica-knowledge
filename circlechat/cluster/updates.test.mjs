@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { brewUpdates, decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, MAC_VM_TOOLS, MAC_TAILSCALE, TAILSCALE_STEPS, newestStatic, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
+import { brewUpdates, decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, MAC_VM_TOOLS, MAC_TAILSCALE, newestStatic, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
 import { ROOT_TOOLS, VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
-import { TAILSCALE, TAILSCALE_CLI } from "../kit/tailscale-mac.mjs";
+import { TAILSCALE, TAILSCALE_CLI, TAILSCALE_STEPS } from "../kit/tailscale-mac.mjs";
 
 test("an update waits 7 days from first sight, then installs; a reboot update is held", () => {
   const seen = {}, t = 1_800_000_000_000;

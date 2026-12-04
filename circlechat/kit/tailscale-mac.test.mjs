@@ -158,7 +158,9 @@ printf 'VERSION_MINOR="x"\\nVERSION_SHORT="%s"\\nVERSION_LONG="%s"\\nVERSION_GIT
 }
 
 function world() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tailscale-mac-"));
+  // The real path: on a Mac the temp folder is under /var, a link to /private/var, and the build's
+  // shell, started with no PWD, prints the real path.
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "tailscale-mac-")));
   const root = path.join(dir, "opt-recursica-tools"), buildHome = path.join(dir, "build-home");
   fs.mkdirSync(buildHome);
   const archive = fakeGoArchive(dir);

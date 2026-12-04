@@ -30,7 +30,7 @@ import { siteFile } from "../kit/stack-paths.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
 import { VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
-import { TAILSCALE_CLI } from "../kit/tailscale-mac.mjs";
+import { TAILSCALE_NOTICE } from "../kit/tailscale-mac.mjs";
 
 const exec = promisify(execFile);
 const sh = async (cmd, args, opts = {}) => { try { return (await exec(cmd, args, { maxBuffer: 64 << 20, timeout: 30 * 60_000, ...opts })).stdout; } catch (e) { return e.stdout ?? ""; } };
@@ -103,14 +103,10 @@ export const MAC_VM_TOOLS = [
   { name: "Lima", repo: "lima-vm/lima", bin: VM_LIMACTL, args: ["--version"], pin: "lima", mac: true },
   { name: "Docker's command", static: "https://download.docker.com/mac/static/stable/aarch64/", bin: VM_DOCKER, args: ["--version"], pin: "docker", mac: true },
 ];
-// On a Mac, tailscaled runs root's own build of Tailscale, from source at the pins in
-// kit/tailscale-mac.mjs (kit/tailscale-mac.sh), never Homebrew's. A new Tailscale release waits 7 days,
-// then posts once in Slack, with the pins to move and the build and swap to run at the computer.
-export const TAILSCALE_STEPS = "sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh";
-export const MAC_TAILSCALE = {
-  name: "Tailscale", repo: "tailscale/tailscale", bin: TAILSCALE_CLI, args: ["version"], pin: "tailscale", mac: true,
-  say: (u) => `Tailscale ${u.version} is out, and root's build on this computer is ${u.installed}. Move the pins in circlechat/kit/tailscale-mac.mjs to ${u.version} by pull request: the version, its tag and the full commit the tag names, and, when the release's go.mod names a newer Go, Go's version and both archives' SHA-256 from go.dev. Once root's copy of the kit has the change, at the computer: ${TAILSCALE_STEPS} build. Then, in a quiet window: ${TAILSCALE_STEPS} swap. The swap restarts tailscaled, so the tailnet drops for a few seconds.`,
-};
+// On a Mac, the Tailscale daemon runs root's own build of Tailscale, from source at the pins in
+// kit/tailscale-mac.mjs, never Homebrew's. A new release waits 7 days, then posts once in Slack, with
+// the pins to move and the steps a person runs at the computer (kit/tailscale-mac.mjs TAILSCALE_NOTICE).
+export const MAC_TAILSCALE = TAILSCALE_NOTICE;
 // The newest version in Docker's static downloads' list: the highest docker-<x.y.z>.tgz.
 export function newestStatic(html) {
   const versions = [...String(html).matchAll(/docker-(\d+\.\d+\.\d+)\.tgz/g)].map((m) => m[1]);
