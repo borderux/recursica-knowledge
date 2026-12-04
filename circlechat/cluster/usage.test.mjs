@@ -49,7 +49,7 @@ test("colima list --json and /proc/meminfo: the VM's memory and the memory in us
 
 test("the VMs: the cluster's own Colima folder only, as the owner, and memory in use for each running VM", async () => {
   const { run, calls } = fakeRun({ "list --json": LIST, "ssh --profile default -- cat /proc/meminfo": MEMINFO });
-  const vms = await readVms({ run, owner: "owner", ownerHome: "/Users/owner", envPath: "/usr/bin" });
+  const vms = await readVms({ run, owner: "owner", ownerHome: "/Users/owner", envPath: "/usr/bin", daemonDir: folder() });
   assert.deepEqual(vms, [
     { profile: "default", status: "Running", memory_gb: 64, used_gb: 23.4 },
     { profile: "spare", status: "Stopped", memory_gb: 8, used_gb: null },
@@ -58,8 +58,50 @@ test("the VMs: the cluster's own Colima folder only, as the owner, and memory in
   assert.deepEqual(calls, [`${owner} list --json`, `${owner} ssh --profile default -- cat /proc/meminfo`], "no ssh into a stopped VM, and no client stack's folder");
   // a failed ssh gives used_gb null; a failed list gives no VMs at all
   const noSsh = fakeRun({ "list --json": LIST });
-  assert.equal((await readVms({ run: noSsh.run, owner: "owner", ownerHome: "/Users/owner" }))[0].used_gb, null);
-  assert.equal(await readVms({ run: fakeRun().run, owner: "owner", ownerHome: "/Users/owner" }), null);
+  assert.equal((await readVms({ run: noSsh.run, owner: "owner", ownerHome: "/Users/owner", daemonDir: folder() }))[0].used_gb, null);
+  assert.equal(await readVms({ run: fakeRun().run, owner: "owner", ownerHome: "/Users/owner", daemonDir: folder() }), null);
+});
+
+// An environment's VM job, as recursicachat/, forgejo/ and gateway/ render it from the template.
+const envPlist = (label, account, base, profile) => `<plist version="1.0"><dict>
+  <key>Label</key><string>${label}</string>
+  <key>UserName</key><string>${account}</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>${base}/bin/colima-service.sh</string><string>${profile}</string></array>
+  <key>EnvironmentVariables</key><dict><key>HOME</key><string>${base}/home</string><key>PATH</key><string>/opt/homebrew/bin:/usr/bin</string></dict>
+</dict></plist>
+`;
+
+test("the VMs: each environment's VM too, as the environment's own account, named by its launchd job", async () => {
+  const daemonDir = folder();
+  fs.writeFileSync(path.join(daemonDir, "io.recursica.recursicachat-colima.plist"), envPlist("io.recursica.recursicachat-colima", "_recursicachat", "/opt/recursicachat", "recursicachat"));
+  fs.writeFileSync(path.join(daemonDir, "io.recursica.gateway-acme-colima.plist"), envPlist("io.recursica.gateway-acme-colima", "_gateway_acme", "/opt/gateway-acme", "gw"));
+  fs.writeFileSync(path.join(daemonDir, "io.recursica.forgejo-colima.plist"), envPlist("io.recursica.forgejo-colima", "_forgejo", "/opt/forgejo", "forgejo"));
+  const vm = (name, status) => JSON.stringify({ name, status, memory: 8589934592 }) + "\n";
+  const answers = {
+    "/Users/owner/.colima list --json": LIST,
+    "/Users/owner/.colima ssh --profile default -- cat /proc/meminfo": MEMINFO,
+    "/opt/recursicachat/home/.colima list --json": vm("recursicachat", "Running"),
+    "/opt/recursicachat/home/.colima ssh --profile recursicachat -- cat /proc/meminfo": MEMINFO,
+    "/opt/gateway-acme/home/.colima list --json": vm("gw", "Stopped"),
+    // Forgejo's colima list fails: Forgejo's VM is left out, and the other VMs stay.
+  };
+  const calls = [];
+  const run = async (cmd, args) => {
+    calls.push([cmd, ...args].join(" "));
+    const home = (args.find((a) => a.startsWith("COLIMA_HOME=")) ?? "").slice(12);
+    const key = `${home} ${args.slice(args.indexOf("colima") + 1).join(" ")}`;
+    return key in answers ? answers[key] : null;
+  };
+  const vms = await readVms({ run, owner: "owner", ownerHome: "/Users/owner", envPath: "/usr/bin", daemonDir });
+  assert.deepEqual(vms, [
+    { profile: "default", status: "Running", memory_gb: 64, used_gb: 23.4 },
+    { profile: "spare", status: "Stopped", memory_gb: 8, used_gb: null },
+    { profile: "gw", status: "Stopped", memory_gb: 8, used_gb: null, job: "io.recursica.gateway-colima" },
+    { profile: "recursicachat", status: "Running", memory_gb: 8, used_gb: 23.4, job: "io.recursica.recursicachat-colima" },
+  ]);
+  assert.ok(calls.includes("sudo -u _recursicachat -H env HOME=/opt/recursicachat/home PATH=/opt/homebrew/bin:/usr/bin COLIMA_HOME=/opt/recursicachat/home/.colima colima list --json"), "as the environment's account, with the plist's home and PATH");
+  assert.ok(!calls.some((c) => c.includes("ssh --profile gw")), "no ssh into a stopped VM");
+  assert.ok(!JSON.stringify(vms).includes("acme"), "a sealed stack's tenant stays out of the sample");
 });
 
 test("the models Ollama holds loaded, from /api/ps; any failure gives null", async () => {

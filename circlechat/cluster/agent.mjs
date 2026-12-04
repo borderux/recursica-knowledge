@@ -190,7 +190,8 @@ if (isMain(import.meta.url)) {
   const restarts = new RestartWatch({ computer: env.COMPUTER, stateFile: path.join(stateDir, "restarts.json"), post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text),
     read: () => restartCounts(checks(), { run: (cmd, args) => (cmd === "docker" ? docker(args) : run(cmd, args)), mac: IS_MAC }) });
   // The usage sample, every 5 minutes on the control computer: the cluster's own Colima VMs, as the
-  // owner, and the models the control computer's Ollama holds loaded. A failed command gives null.
+  // owner, each environment's VM, as the environment's account, and the models the control
+  // computer's Ollama holds loaded. A failed command gives null.
   const control = () => { const s = site(); return s?.nodes?.some((n) => n.name === env.COMPUTER && n.control) ? s : null; };
   const runOrNull = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 30_000 }, (err, out) => resolve(err ? null : out)));
   const usage = new UsageSampler({ dir: path.join(stateDir, "usage"), tz: clusterTz(env), control,
