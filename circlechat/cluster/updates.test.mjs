@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS } from "./updates.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
 
 test("an update waits 7 days from first sight, then installs; a reboot update is held", () => {
   const seen = {}, t = 1_800_000_000_000;
@@ -101,4 +103,18 @@ test("an update that interrupts work waits for a quiet RecursicaChat, announced 
   assert.match(r.line, /colima 1\.2, tailscale 1\.9 wait to install/, "24 hours later, the updates that still wait are announced again");
   r = holdUntilQuiet(due, { quiet: true, why: "" }, seen, 3000);
   assert.deepEqual(r.install.map((u) => u.name), ["colima", "gh", "tailscale"]);
+});
+
+test("macOS and Windows updates go to a person: read once a day, never installed by the check", () => {
+  const src = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "updates.mjs"), "utf8");
+  assert.doesNotMatch(src, /installs these overnight/, "macOS's automatic installs are off");
+  assert.match(src, /runCode\("softwareupdate", \["--list"\]\)/);
+  assert.doesNotMatch(src, /"softwareupdate", \[[^\]]*"(-i|--install|-a|--all|-R|--restart)"/, "the check installs no macOS update");
+  assert.equal((src.match(/notifyStep\(/g) ?? []).length, 2, "one step for macOS, one for Windows");
+  assert.match(src, /if \(IS_MAC \|\| IS_WSL\) writePending\(stateDir, pending\)/);
+  for (const part of ["KBArticleIDs", "InstallationBehavior.RebootBehavior", "'Security Updates'", "MsrcSeverity", "LastDeploymentChangeTime.ToString('yyyy-MM-dd')", "ConvertTo-Json -Compress -Depth 4"]) {
+    assert.ok(WINDOWS_SEARCH.includes(part), `the Windows search reads ${part}`);
+  }
+  assert.doesNotMatch(WINDOWS_SEARCH, /Install\(|Download\(/, "the search installs nothing");
+  assert.match(WINDOWS_REBOOT_PENDING, /^Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired'$/);
 });

@@ -22,6 +22,10 @@
 // GitHub App, deploy key, gateway key and fine-grained token, and each one that needs a person. A computer with no
 // jobs still posts the inventory. An inventory that fails adds one line saying so, and the rest posts.
 //
+// On each computer, the summary repeats one short line for the operating system updates that wait
+// for a person to install them by hand (os-update-notices.mjs), for as long as one waits. A computer
+// with no jobs still posts the line.
+//
 // On the control computer, the summary also lists yesterday's replies that stopped at their route's
 // reply cap, and the callers that hung up while a cluster model answered (reply-cap-note.mjs). A day
 // with neither adds nothing.
@@ -135,21 +139,26 @@ export async function inventoryText(inventory) {
  *              (key-inventory.mjs keyInventory), or null when there's nothing to list
  *   replyCaps: on the control computer, a function that gives a day's reply-cap section
  *              (reply-cap-note.mjs replyCapSection), or null
+ *   osUpdates: a function that gives the line for the updates to install by hand
+ *              (os-update-notices.mjs reminderText), or null when none waits
  *   tz: the cluster's time zone
  */
-export async function dailySummary({ env, state, post, now = Date.now(), dir = STATUS_DIR, installed = (label) => fs.existsSync(`/Library/LaunchDaemons/${label}.plist`), log = (line) => console.log(line), services = [], inventory = null, replyCaps = null, tz = clusterTz(env) }) {
+export async function dailySummary({ env, state, post, now = Date.now(), dir = STATUS_DIR, installed = (label) => fs.existsSync(`/Library/LaunchDaemons/${label}.plist`), log = (line) => console.log(line), services = [], inventory = null, replyCaps = null, osUpdates = null, tz = clusterTz(env) }) {
   const jobs = JOBS.filter((j) => installed(j.label));
-  if (!jobs.length && !services.length && !inventory && !replyCaps) return "none";
+  if (!jobs.length && !services.length && !inventory && !replyCaps && !osUpdates) return "none";
   if (jobs.length) state.summarySince ??= now;
   const { due, day } = summaryDue(state, now, tz);
   if (!due) return "not due";
   const notes = services.map((s) => readNote(s, addDays(day, -1), now)).filter(Boolean).map(noteText);
   const keys = inventory ? await inventoryText(inventory) : null;
   const caps = replyCaps ? await Promise.resolve().then(() => replyCaps(addDays(day, -1))).catch((e) => `:warning: *Reply caps:* the check failed (${cleanNote(e?.message ?? "no detail").slice(0, 200)}).`) : null;
-  // Without jobs, a note, an inventory or reply caps, nothing posts, and a note written later this day still posts.
-  if (!jobs.length && !notes.length && !keys && !caps) return "none";
+  let updates = null;
+  try { updates = osUpdates ? osUpdates() || null : null; } catch (e) { updates = `:warning: *Updates to install by hand:* the check failed (${cleanNote(e?.message ?? "no detail").slice(0, 200)}).`; }
+  // Without jobs, a note, an inventory, reply caps or updates to install, nothing posts, and a note written later this day still posts.
+  if (!jobs.length && !notes.length && !keys && !caps && !updates) return "none";
   const text = [
     ...(jobs.length ? [summaryText({ computer: env.COMPUTER || "this computer", jobs, statuses: readStatuses(dir), now, tz, since: state.summarySince })] : []),
+    ...(updates ? [updates] : []),
     ...(caps ? [caps] : []),
     ...notes,
     ...(keys ? [keys] : []),

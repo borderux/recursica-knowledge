@@ -1492,6 +1492,19 @@ One job, `cluster-updater`, runs each hour on each computer, with one rule:
 - **Everything else** (operating system packages and container images): after 7 days. A fix for a flaw on CISA's Known Exploited Vulnerabilities list goes in at once.
 - **An update that needs a reboot** asks for a time in Slack: "4 a.m.", "Tonight", "Pick a time" or "Skip".
 - **An update that interrupts work** waits, after its 7 days, until RecursicaChat 2.0 on the computer is quiet. "Updates that interrupt work" describes the wait.
+- **macOS updates, and Windows updates that restart the computer,** are installed by a person. "macOS and Windows updates" describes the posts.
+
+#### macOS and Windows updates
+
+**macOS's automatic installs stay off on each Mac.** An unattended restart of a Mac with FileVault stops at the FileVault password screen, and the Mac stays down until a person types the password. So a person installs each macOS update at the Mac, then restarts with `sudo fdesetup authrestart`, which restarts once without the password screen. **Windows installs each quality update on its own** 7 days after the release, at 4 a.m., and restarts (`windows/install-windows-guard.ps1`).
+
+The update job reads the pending updates once a day, at its first run of each day in the cluster's time zone (`cluster/os-update-notices.mjs`): `softwareupdate --list` on a Mac, and on a Windows computer the Windows Update search, from WSL. On Windows, only an update that restarts the computer counts. The job runs as root from root's copy of the kit, and installs none of these updates.
+
+- **Each new update posts once** in the cluster's channel: the update's name and version, whether the update needs a restart, and whether the update is a security response (a Rapid Security Response or a Background Security Improvement on a Mac, a security update on Windows). A macOS update is ready 7 days after the job first sees the update, and a security response at once. A Windows post names the day Windows installs the update on its own.
+- **Each post ends with what to run at the computer.** On a Mac, `sudo softwareupdate --install '<label>'` for each update, then `sudo fdesetup authrestart` when an update needs a restart. On Windows, Settings > Windows Update > Download & install all, then Restart now.
+- **The morning summary repeats one short line** for each pending update, for as long as the update is pending. A computer with no backup jobs still posts the line.
+- **A post holds names, versions, dates and the commands, nothing else.** Each name is cleaned first: no Slack mention, link or control character, and at most 120 characters. A label with an unusual character gets no command, and the post points to System Settings instead.
+- A read that fails keeps the last list, and the next hourly run reads again. A post that fails posts again the next hour.
 
 #### Updates that interrupt work
 
@@ -1699,7 +1712,7 @@ The job replaces only a copy a person installed. A computer without the copy get
 
 **Lima and Colima on Linux and WSL come from each project's GitHub releases, outside apt.** `setup-pc.sh` installs each one at a pinned version and checksum. The update job reads each installed version each hour. A new release waits 7 days, then posts once in Slack. To take the release, move `LIMA_VERSION` or `COLIMA_VERSION` and the checksum in `circlechat/tenant/setup-pc.sh` by pull request. Then rerun `setup-pc.sh`. On a Mac, Homebrew installs Colima, and the Homebrew updates cover Colima.
 
-Operating system packages are checked each hour, and each stack's container images once a day. Every image the kit starts runs at an exact version from the stack's `images.lock`: LiteLLM, the router, the app preview, Kev's install and Presidio's two services (`KIT_PINS` in `cluster/images.mjs`). A pin moves after the newer version has been out for 7 days. Then `setup-host.sh --upgrade` recreates the gateway on the new pins. When the `--upgrade` fails, every pin goes back, the failed versions are never used again, and Slack gets a message. `images.lock` can still hold the pins of CircleChat 1.x's images. Those pins never move, and the refresh pulls no 1.x image. macOS installs its own system updates overnight, and Windows waits 7 days before installing a quality update.
+Operating system packages are checked each hour, and each stack's container images once a day. Every image the kit starts runs at an exact version from the stack's `images.lock`: LiteLLM, the router, the app preview, Kev's install and Presidio's two services (`KIT_PINS` in `cluster/images.mjs`). A pin moves after the newer version has been out for 7 days. Then `setup-host.sh --upgrade` recreates the gateway on the new pins. When the `--upgrade` fails, every pin goes back, the failed versions are never used again, and Slack gets a message. `images.lock` can still hold the pins of CircleChat 1.x's images. Those pins never move, and the refresh pulls no 1.x image. macOS and Windows updates are read once a day and installed by a person ("macOS and Windows updates").
 
 ### Uptime
 
@@ -2446,7 +2459,9 @@ daily job is late after 27 hours, a monthly one after 31 days and 3 hours. A mis
 posting broke. Only the jobs installed on the computer are listed, so a computer without them posts
 none. On the control computer, the summary also adds the note of each program with
 `health_report`, and posts a note even without jobs ("A health report's usage export"). The control
-computer's summary ends with the key and app inventory ("The key and app inventory").
+computer's summary ends with the key and app inventory ("The key and app inventory"). On each
+computer, the summary repeats one line for the macOS or Windows updates that wait for a person to
+install them ("macOS and Windows updates"), and posts that line even without jobs.
 
 To test each path with one post:
 
