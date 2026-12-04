@@ -127,6 +127,10 @@ test("site.json: the recursicachat block and each agent's settings are checked, 
   assert.deepEqual(recursicachatErrors(site({ recursicachat: { agent_direct_messages: false } })), [], "false turns them off");
   assert.match(bad((s) => (s.recursicachat.archive_only = "yes")), /archive_only must be true or false/);
   assert.deepEqual(recursicachatErrors(site({ recursicachat: { archive_only: true } })), [], "true refuses every delete");
+  for (const label of ["x".repeat(41), "", " Staging", "Staging ", "it's", 'a"b', "a$b", "a\nb", "a\\b", 1]) {
+    assert.match(bad((s) => (s.recursicachat.environment_label = label)), /environment_label must be 1 to 40 letters/, JSON.stringify(label));
+  }
+  assert.deepEqual(recursicachatErrors(site({ recursicachat: { environment_label: "Example Co & Sons (EU) - v1.2_b" } })), [], "spaces, & and brackets are allowed");
   assert.match(bad((s) => (s.recursicachat.node = "/opt/recursicachat/node/bin/node")), /outside the server's folder/);
   assert.match(bad((s) => (s.agents.standin.recursicachat.model = "cluster:local-large")), /must be one of standin's routes/);
   assert.match(bad((s) => delete s.site.gateway_local_port), /needs site\.gateway_local_port/);
