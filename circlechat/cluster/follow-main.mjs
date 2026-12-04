@@ -50,12 +50,14 @@ import path from "node:path";
 import { siteFile } from "../kit/stack-paths.mjs";
 import { notice } from "./notice.mjs";
 import { originOk } from "./kit-repo.mjs";
+import { ownerPath } from "./owner-path.mjs";
 
 // git in the kit checkout, as the owner, with umask 022. On Ubuntu, sudo's session can set umask 002
 // (pam_umask), so a file git wrote was group-writable, and check-kit.sh then refused the checkout
-// at the next run. The arguments follow "sudo -u <owner> -H".
+// at the next run. git runs with the owner's PATH (owner-path.mjs): sudo passes on root's PATH, which
+// holds no Homebrew. The arguments follow "sudo -u <owner> -H".
 //   gitAsOwner <kit folder> <git arguments>
-export const gitAsOwner = (kit, args) => ["/bin/sh", "-c", 'umask 022 && exec git "$@"', "git", "-C", kit, ...args];
+export const gitAsOwner = (kit, args) => ["/usr/bin/env", `PATH=${ownerPath()}`, "/bin/sh", "-c", 'umask 022 && exec git "$@"', "git", "-C", kit, ...args];
 
 // The kit files each setup reads. A change to one of the listed files runs the setup again. A path that
 // ends in "/" is a folder.
@@ -492,7 +494,7 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
   const asOwner = (args, opts = {}) => spawn("sudo", ["-u", env.OWNER, "-H", ...args], { encoding: "utf8", maxBuffer: 64 << 20, ...opts });
   const kit = env.KIT;
   const site = siteFile(env.OWNER_HOME);
-  const ownerEnv = (extra = {}) => ["env", ...Object.entries({ PATH: env.PATH, SITE: site, KIT_HOLD_NETWORK: "1", ...extra }).map(([k, v]) => `${k}=${v}`)];
+  const ownerEnv = (extra = {}) => ["env", ...Object.entries({ PATH: ownerPath(), SITE: site, KIT_HOLD_NETWORK: "1", ...extra }).map(([k, v]) => `${k}=${v}`)];
   const tryRead = (f) => { try { return read(f); } catch { return ""; } };
   const output = (r) => `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
   const show = (r) => { process.stdout.write(output(r)); return r; };

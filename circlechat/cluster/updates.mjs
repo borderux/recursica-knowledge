@@ -28,6 +28,8 @@ import { clusterTz } from "./actions.mjs";
 import { macItems, notifyStep, readPending, windowsItems, writePending } from "./os-update-notices.mjs";
 import { siteFile } from "../kit/stack-paths.mjs";
 import { isMain } from "../kit/main-module.mjs";
+import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
+import { VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
 
 const exec = promisify(execFile);
 const sh = async (cmd, args, opts = {}) => { try { return (await exec(cmd, args, { maxBuffer: 64 << 20, timeout: 30 * 60_000, ...opts })).stdout; } catch (e) { return e.stdout ?? ""; } };
@@ -91,32 +93,55 @@ export const VM_TOOLS = [
   { name: "Colima", repo: "abiosoft/colima", bin: "/usr/local/bin/colima", args: ["version"], pin: "COLIMA_VERSION" },
   { name: "Lima", repo: "lima-vm/lima", bin: "/usr/local/bin/limactl", args: ["--version"], pin: "LIMA_VERSION" },
 ];
-// "colima version 0.10.3", "limactl version 2.2.1", or a release tag such as "v0.11.0"
+// On a Mac, each service account's VM runs root's own Colima, Lima and Docker's command, pinned in
+// kit/root-tools.mjs (kit/root-tools.sh), never Homebrew's. A new release of each waits 7 days, then
+// posts once in Slack, with the pin to move. Docker's command comes from Docker's own static downloads,
+// which list each version, so its newest version is read from that list.
+export const MAC_VM_TOOLS = [
+  { name: "Colima", repo: "abiosoft/colima", bin: VM_COLIMA, args: ["version"], pin: "colima", mac: true },
+  { name: "Lima", repo: "lima-vm/lima", bin: VM_LIMACTL, args: ["--version"], pin: "lima", mac: true },
+  { name: "Docker's command", static: "https://download.docker.com/mac/static/stable/aarch64/", bin: VM_DOCKER, args: ["--version"], pin: "docker", mac: true },
+];
+// The newest version in Docker's static downloads' list: the highest docker-<x.y.z>.tgz.
+export function newestStatic(html) {
+  const versions = [...String(html).matchAll(/docker-(\d+\.\d+\.\d+)\.tgz/g)].map((m) => m[1]);
+  return versions.reduce((best, v) => (!best || newer(v, best) > 0 ? v : best), null);
+}
+function newer(a, b) { const x = a.split(".").map(Number), y = b.split(".").map(Number); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }
+// "colima version 0.10.3", "limactl version 2.2.1", "Docker version 29.10.1, build 0aedba5", or a
+// release tag such as "v0.11.0"
 export const toolVersion = (text) => (String(text).match(/(?:version\s+|^v?)(\d+\.\d+\.\d+)/m) ?? [])[1] ?? null;
-const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
 
 //   found: [{ name, pin, installed, latest }]; seen: as for decide(). Returns the Slack lines.
 export function vmToolLines(found, seen, now = Date.now()) {
   const ups = found.filter((f) => f.installed && f.latest && newer(f.latest, f.installed) > 0)
-    .map((f) => ({ key: `${f.name}@${f.latest}`, name: f.name, version: f.latest, installed: f.installed, pin: f.pin, reboot: false }));
+    .map((f) => ({ key: `${f.name}@${f.latest}`, name: f.name, version: f.latest, installed: f.installed, pin: f.pin, mac: f.mac, reboot: false }));
   const d = decide(ups, seen, new Set(), now);
   const lines = [];
   for (const u of d.install) {
     if (seen[`reported:${u.key}`] !== undefined) continue;
     seen[`reported:${u.key}`] = now;
-    lines.push(`${u.name} ${u.version} is out, and this computer runs ${u.installed}. Move ${u.pin} and its checksum in circlechat/tenant/setup-pc.sh to ${u.version} by pull request, then rerun setup-pc.sh.`);
+    lines.push(u.mac
+      ? `${u.name} ${u.version} is out, and root's copy on this computer runs ${u.installed}. Move the ${u.pin} pin in circlechat/kit/root-tools.mjs to ${u.version} by pull request, with each archive's SHA-256 from the release's own checksum file. Then, in a quiet window, rerun the installer of each environment with a VM: recursicachat/install.sh, forgejo/install.sh and gateway/install-sealed.sh. Each VM moves to the new release at its next restart.`
+      : `${u.name} ${u.version} is out, and this computer runs ${u.installed}. Move ${u.pin} and its checksum in circlechat/tenant/setup-pc.sh to ${u.version} by pull request, then rerun setup-pc.sh.`);
   }
   return lines;
 }
 
-async function vmToolsFound(run, latest) {
+async function vmToolsFound(run, latest, tools = VM_TOOLS) {
   const out = [];
-  for (const t of VM_TOOLS) {
+  for (const t of tools) {
     if (!fs.existsSync(t.bin)) continue;
-    out.push({ name: t.name, pin: t.pin, installed: toolVersion(await run(t.bin, t.args)), latest: await latest(t.repo) });
+    out.push({ name: t.name, pin: t.pin, mac: t.mac, installed: toolVersion(await run(t.bin, t.args)), latest: t.static ? await latestStatic(t.static) : await latest(t.repo) });
   }
   return out;
 }
+const latestStatic = async (url) => {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    return r.ok ? newestStatic(await r.text()) : null;
+  } catch { return null; }
+};
 const latestRelease = async (repo) => {
   try {
     const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
@@ -190,15 +215,17 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
         const r = await runCode("softwareupdate", ["--list"]);
         return r.code === 0 && major > 0 ? macItems(parseSoftwareUpdate(r.stdout, major)) : null;
       } });
+    // Root's own Colima, Lima and Docker's command, for the service accounts' VMs (kit/root-tools.mjs).
+    lines.push(...vmToolLines(await vmToolsFound(sh, latestRelease, MAC_VM_TOOLS), seen, now));
     if (env.OWNER) {
-      const outdated = JSON.parse((await sh("sudo", ["-u", env.OWNER, "-H", "brew", "outdated", "--json=v2"])) || "{}");
+      const outdated = JSON.parse((await sh("sudo", [...asOwnerArgs(env.OWNER), "brew", "outdated", "--json=v2"])) || "{}");
       const brews = (outdated.formulae ?? []).map((f) => ({ key: `${f.name}@${f.current_version}`, name: f.name, version: f.current_version, reboot: false }));
       const bd = decide(brews, seen, kev, now);
       const q = bd.install.some((u) => disruptive(u.name)) ? await quiet() : { quiet: true, why: "" };
       const go = holdUntilQuiet(bd.install, q, seen, now);
       if (go.line) lines.push(go.line);
       if (go.install.length) {
-        await sh("sudo", ["-u", env.OWNER, "-H", "brew", "upgrade", ...go.install.map((u) => u.name)]);
+        await sh("sudo", [...asOwnerArgs(env.OWNER), "brew", "upgrade", ...go.install.map((u) => u.name)]);
         await afterBrewUpgrade(go.install.map((u) => u.name), { owner: env.OWNER, run: sh });
         lines.push(`Installed ${go.install.length} Homebrew update(s): ${go.install.map((u) => `${u.name} ${u.version}`).join(", ")}.`);
       }
@@ -235,14 +262,14 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
 // (kit/ollama-mac.sh), and a new Ollama comes with a new pin in kit/ollama.mjs.
 export async function afterBrewUpgrade(names, { owner, run }) {
   if (names.includes("tailscale")) {
-    const prefix = (await run("sudo", ["-u", owner, "-H", "brew", "--prefix", "tailscale"])).trim();
+    const prefix = (await run("sudo", [...asOwnerArgs(owner), "brew", "--prefix", "tailscale"])).trim();
     if (prefix) await run(path.join(prefix, "bin/tailscaled"), ["install-system-daemon"]);
   }
 }
 
 // Runs before each reboot the kit starts. On a Mac, each Colima VM stops cleanly first (colima.mjs).
 export async function installHeld({ stateDir = "/var/lib/agent-cluster", env = process.env, mac = IS_MAC, run = sh } = {}) {
-  if (mac) await stopColimaVms({ owner: env.OWNER, ownerHome: env.OWNER_HOME, run, envPath: env.PATH });
+  if (mac) await stopColimaVms({ owner: env.OWNER, ownerHome: env.OWNER_HOME, run, envPath: ownerPath() });
   let held = []; try { held = JSON.parse(fs.readFileSync(path.join(stateDir, "updates-held.json"), "utf8")); } catch {}
   const apt = held.filter((h) => h.kind === "apt").map((h) => h.name);
   if (apt.length) await sh("apt-get", ["install", "-y", "--only-upgrade", "-o", "Dpkg::Options::=--force-confold", ...apt], { env: { ...process.env, DEBIAN_FRONTEND: "noninteractive" } });

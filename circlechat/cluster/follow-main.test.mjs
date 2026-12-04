@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { INSTALLED_RULES, NOT_IN_APPLY, SETUPS, checkVerified, decide, followMain, lastLines, mergeWaiting, networkChanges, networkCode, networkCommands, networkSteps, realDeps, resultPost, strayNetworkLines, touchedSetups } from "./follow-main.mjs";
+import { ownerPath } from "./owner-path.mjs";
 // The kit's repo in root's /etc/agent-cluster.conf, for the tests.
 const KIT_REPO = "acme/kit";
 const KIT_ORIGIN = `https://github.com/${KIT_REPO}.git`;
@@ -706,7 +707,7 @@ test("the update job's git runs with umask 022, so a fetch and a fast-forward un
   const deps = realDeps({ env, stacks: [], afterUpgrade: () => [], prepare: () => "", spawn: (cmd, args) => { calls.push([cmd, ...args]); return { status: 0, stdout: "" }; }, platform: "linux" });
   deps.git("fetch", "--quiet", "origin", "main");
   deps.tidy();
-  assert.deepEqual(calls[0], ["sudo", "-u", "owner", "-H", "/bin/sh", "-c", 'umask 022 && exec git "$@"', "git", "-C", "/home/owner/kit", "fetch", "--quiet", "origin", "main"]);
+  assert.deepEqual(calls[0], ["sudo", "-u", "owner", "-H", "/usr/bin/env", `PATH=${ownerPath()}`, "/bin/sh", "-c", 'umask 022 && exec git "$@"', "git", "-C", "/home/owner/kit", "fetch", "--quiet", "origin", "main"]);
   assert.deepEqual(calls[1], ["sudo", "-u", "owner", "-H", "chmod", "-R", "go-w", "/home/owner/kit"]);
 });
 

@@ -36,8 +36,12 @@ NODE="${FORGEJO_NODE:-$(command -v node || true)}"
 [ -n "$NODE" ] && [ -x "$NODE" ] || fail "no node: set FORGEJO_NODE to a Node only root can change"
 NODE="$(cd "$(dirname "$NODE")" && pwd -P)/$(basename "$NODE")"
 [ "$(stat -f %Su "$NODE")" = root ] && [ $((8#$(stat -f %Lp "$NODE") & 8#022)) = 0 ] || fail "$NODE must be owned by root and writable by root alone"
-COLIMA=/opt/homebrew/bin/colima DOCKER=/opt/homebrew/bin/docker
-[ -x "$COLIMA" ] && [ -x "$DOCKER" ] || fail "Colima and Docker's command must be in /opt/homebrew/bin"
+# Root's own Colima, Lima and Docker's command, pinned releases checked against kit/root-tools.mjs
+# (kit/root-tools.sh). Homebrew's belong to the account that installed Homebrew, which could change
+# them. An archive whose SHA-256 differs from the pin installs nothing.
+bash "$KIT/kit/root-tools.sh" "$NODE" || fail "root's Colima, Lima and Docker's command are not installed (the lines above say why)"
+COLIMA=/opt/recursica-tools/bin/colima DOCKER=/opt/recursica-tools/bin/docker
+[ -x "$COLIMA" ] && [ -x "$DOCKER" ] && [ -x /opt/recursica-tools/lima/bin/limactl ] || fail "root's Colima, Lima and Docker's command must be in /opt/recursica-tools"
 
 OUT="$(mktemp -d /var/tmp/forgejo-install.XXXXXX)"
 trap 'rm -rf "$OUT"' EXIT
@@ -84,7 +88,7 @@ if ! id -u "$FJ_ACCOUNT" >/dev/null 2>&1; then
   dscl . -create "/Users/$FJ_ACCOUNT" Password '*'
   echo "made the account $FJ_ACCOUNT"
 fi
-as_fj() { /usr/bin/sudo -u "$FJ_ACCOUNT" -H env HOME="$HOME_DIR" PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
+as_fj() { /usr/bin/sudo -u "$FJ_ACCOUNT" -H env HOME="$HOME_DIR" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
 
 # 2. The folders and the keys.
 install -d -m 755 -o root -g wheel "$FJ_BASE" "$FJ_BASE/bin"

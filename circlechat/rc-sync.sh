@@ -183,12 +183,16 @@ HERMES_IMAGE=circlechat/engine-hermes:latest
 # The server's own Colima VM: /opt/recursicachat/home/.colima/recursicachat/docker.sock for the first
 # server, and the named server's own for a named one (kit/render.mjs rcInstance). Docker runs as the
 # server's account, RC_ACCOUNT, which owns the VM's socket, from /, a folder the account can read.
-# The docker command is Homebrew's, and the account that installed Homebrew could change the
-# command, so root never runs the command.
-dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" DOCKER_HOST="unix://$RC_SOCK" /opt/homebrew/bin/docker "$@"); }
+# The docker command is root's own copy (kit/root-tools.mjs), which recursicachat/install.sh installs.
+# Root never runs the command: the account runs the command.
+VM_DOCKER=/opt/recursica-tools/bin/docker
+dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$RC_SOCK" "$VM_DOCKER" "$@"); }
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out
+  # Root's docker comes with recursicachat/install.sh. Until a person reruns the installer, the step
+  # can't reach the server's Docker, and says so.
+  if [ ! -x "$VM_DOCKER" ]; then echo "skills: FAILED: $VM_DOCKER is not installed. Run sudo circlechat/recursicachat/install.sh once to install root's Colima, Lima and Docker's command"; FAILED=1; return; fi
   # stdout is the reason the server is busy, or nothing; stderr goes to the job's log
   why="$(as_root "$KIT_NODE" --input-type=module -e '
     const { serverQuiet } = await import(process.argv[1]);

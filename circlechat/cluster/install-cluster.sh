@@ -54,15 +54,14 @@ if [ "$OS" = Linux ] && ! grep -qi microsoft /proc/version; then
   NFT_TAILNET='    iifname != "tailscale0" ip saddr 100.64.0.0/10 drop comment "tailnet only on tailscale0"\n    iifname != "tailscale0" ip6 saddr fd7a:115c:a1e0::/48 drop comment "tailnet only on tailscale0"'
 fi
 
-# Root's PATH: the folders only root can change first, so a command in one of them always wins. A
-# folder another account can change, such as Homebrew's, comes last: root reaches a command there
-# only as the owner (sudo -u <owner>), such as docker, and never runs it as root.
+# Root's PATH: root's Node's folder and the system's folders, each only if only root can change it.
+# A folder another account can change, such as Homebrew's, is never on root's PATH: a root script
+# that called a tool by its bare name would run whatever that account put there, which is how the
+# backups once ran Homebrew's restic. A call that runs as the owner, such as brew or the owner's
+# docker, sets the owner's PATH itself (cluster/owner-path.mjs).
 ROOT_PATH="$(dirname "$ROOT_NODE")"
 for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
   [ -d "$d" ] && root_only_path "$d" && ROOT_PATH="$ROOT_PATH:$d"
-done
-for d in /usr/local/sbin /usr/local/bin /opt/homebrew/bin; do
-  [ -d "$d" ] && ! root_only_path "$d" && ROOT_PATH="$ROOT_PATH:$d"
 done
 # The guard encrypts its lockdown evidence with age, as root, only from a copy only root can change.
 ROOT_AGE=""

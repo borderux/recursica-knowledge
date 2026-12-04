@@ -54,8 +54,8 @@ STOP_WAIT=30
 HEALTH_WAIT=180
 # The server's own Docker, where each agent's engine runs, and Hermes's own image, for the short
 # containers that read and empty a Hermes home. Docker runs as the server's account, which owns the
-# VM's socket, as build-pdftext.sh does. The docker command is Homebrew's, and the account that
-# installed Homebrew could change the command, so root never runs the command (dk below).
+# VM's socket, as build-pdftext.sh does. The docker command is root's own copy in
+# /opt/recursica-tools/bin (kit/root-tools.mjs), and root never runs the command (dk below).
 HERMES_IMAGE=circlechat/engine-hermes:latest
 if [ -n "${RC_CLEAR_TEST:-}" ]; then
   # The kit's tests, as any account, with stand-ins for launchctl and curl: never the real server's
@@ -72,7 +72,7 @@ elif [ "$(id -u)" = 0 ]; then
   # Runs a command as an account: as <account> <command> [args...]
   as() { local who="$1"; shift; sudo -u "$who" -H "$@"; }
   # Runs Docker's command as the server's account: dk <docker arguments...>
-  dk() { sudo -u "$ACCOUNT" -H env HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock /opt/homebrew/bin/docker "$@"; }
+  dk() { sudo -u "$ACCOUNT" -H env HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock /opt/recursica-tools/bin/docker "$@"; }
   mkdir -p "$(dirname "$LOG")"
 else
   echo "rc-clear: run it with sudo"

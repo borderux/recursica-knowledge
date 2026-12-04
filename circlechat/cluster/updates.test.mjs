@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
+import { decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, MAC_VM_TOOLS, newestStatic, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
+import { ROOT_TOOLS, VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
 
 test("an update waits 7 days from first sight, then installs; a reboot update is held", () => {
   const seen = {}, t = 1_800_000_000_000;
@@ -83,6 +84,47 @@ test("a new Lima or Colima release posts once in Slack after 7 days, with the pi
   assert.deepEqual(lines, ["Colima 0.11.0 is out, and this computer runs 0.10.3. Move COLIMA_VERSION and its checksum in circlechat/tenant/setup-pc.sh to 0.11.0 by pull request, then rerun setup-pc.sh."]);
   assert.deepEqual(vmToolLines(found, seen, t0 + SOAK_MS + 3600_000), [], "once per release");
   assert.deepEqual(vmToolLines([{ name: "Lima", pin: "LIMA_VERSION", installed: "2.3.0", latest: "2.2.1" }], {}, t0 + SOAK_MS), [], "an older release is no update");
+});
+
+test("on a Mac, the update job reads root's own Colima, Lima and Docker's command, each with its pin in kit/root-tools.mjs", () => {
+  assert.deepEqual(MAC_VM_TOOLS.map((t) => [t.name, t.bin, t.pin]), [["Colima", VM_COLIMA, "colima"], ["Lima", VM_LIMACTL, "lima"], ["Docker's command", VM_DOCKER, "docker"]]);
+  for (const t of MAC_VM_TOOLS) {
+    assert.ok(ROOT_TOOLS[t.pin], `${t.name}: kit/root-tools.mjs pins ${t.pin}`);
+    assert.ok(t.mac && (t.repo || t.static), t.name);
+    // The release the update job watches is the one the pin downloads from.
+    const url = ROOT_TOOLS[t.pin].archives.arm64.url;
+    assert.ok(t.repo ? url.startsWith(`https://github.com/${t.repo}/releases/download/`) : url.startsWith(t.static), `${t.name}: ${url}`);
+  }
+  assert.equal(toolVersion("Docker version 29.10.1, build 0aedba5\n"), "29.10.1");
+  assert.equal(toolVersion("limactl version 2.3.0\n"), "2.3.0");
+});
+
+test("newestStatic: the newest version in Docker's static downloads' list", () => {
+  const list = [
+    '<a href="docker-29.9.0.tgz">docker-29.9.0.tgz</a>',
+    '<a href="docker-29.10.1.tgz">docker-29.10.1.tgz</a>',
+    '<a href="docker-29.10.1.tgz.sha256">docker-29.10.1.tgz.sha256</a>',
+    '<a href="docker-29.2.11.tgz">docker-29.2.11.tgz</a>',
+    '<a href="docker-28.5.2.tgz">docker-28.5.2.tgz</a>',
+  ].join("\n");
+  assert.equal(newestStatic(list), "29.10.1", "by number, not by text");
+  assert.equal(newestStatic("<html>nothing here</html>"), null);
+  assert.equal(newestStatic(""), null);
+});
+
+test("a new release of a Mac pin posts once in Slack after 7 days, with the pin in kit/root-tools.mjs and each installer to rerun", () => {
+  const seen = {}, t0 = 1_800_000_000_000;
+  const found = [
+    { name: "Colima", pin: "colima", mac: true, installed: "0.10.3", latest: "0.10.3" },
+    { name: "Lima", pin: "lima", mac: true, installed: "2.3.0", latest: "2.4.0" },
+    { name: "Docker's command", pin: "docker", mac: true, installed: "29.10.1", latest: null },
+  ];
+  assert.deepEqual(vmToolLines(found, seen, t0), [], "the release waits 7 days");
+  assert.deepEqual(vmToolLines(found, seen, t0 + SOAK_MS), [
+    "Lima 2.4.0 is out, and root's copy on this computer runs 2.3.0. Move the lima pin in circlechat/kit/root-tools.mjs to 2.4.0 by pull request, with each archive's SHA-256 from the release's own checksum file. Then, in a quiet window, rerun the installer of each environment with a VM: recursicachat/install.sh, forgejo/install.sh and gateway/install-sealed.sh. Each VM moves to the new release at its next restart.",
+  ]);
+  assert.deepEqual(vmToolLines(found, seen, t0 + SOAK_MS + 3600_000), [], "once per release");
+  assert.deepEqual(vmToolLines([{ name: "Docker's command", pin: "docker", mac: true, installed: "29.10.1", latest: "29.9.0" }], {}, t0 + SOAK_MS), [], "an older release is no update");
 });
 
 test("an update that interrupts work waits for a quiet RecursicaChat, announced once; a quiet update installs at once", () => {
