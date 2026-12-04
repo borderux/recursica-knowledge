@@ -78,14 +78,18 @@ const SHA = /^[0-9a-f]{40}$/
 // of the client's data.
 //
 // The harness target serves the harness prompts of Claire and four of her subagents, of Porter's
-// porter-adapter, of Betty's twelve specialists and of Barb's barb-theme, portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
+// porter-adapter and porter-starter, of Betty's twelve specialists and of Barb's barb-theme,
+// portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
 // with no tools, given the material in the message, replying in the format the message states.
 // Those prompts name no store, tool, path, token or client (agents:terms:check reads them), so
 // serving them publishes nothing the public repo does not already hold. Claire's harness runs each
 // pass with the agent's own words, as Barb's harness does with Checker's and Feisty's. Scribe is
 // not served: the harness has no ingest pass. Porter's harness runs each port with porter-adapter's
 // words: code gives the reference package and the porting documents in the message, applies the
-// reply's edits, runs the checks and commits. Porter is not served: code dispatches.
+// reply's edits, runs the checks and commits. It makes each new prototype starter with
+// porter-starter's words the same way: code gives the starter package and the target adapter's
+// usage documents in the message, copies the golden starter, writes the reply's files, runs the
+// checks and commits. Porter is not served: code dispatches.
 //
 // The harness target also serves Betty's twelve specialists, each named betty-<part> because this
 // list is flat: betty-frame, the app's shell, in full, and eleven scaffolds whose steps are filled
@@ -113,6 +117,7 @@ export const HARNESS_PROMPTS = [
   'lexicon',
   'persona',
   'porter-adapter',
+  'porter-starter',
   'tagger',
 ]
 export const PROMPT_TARGETS = {
