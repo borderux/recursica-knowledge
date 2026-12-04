@@ -27,7 +27,7 @@
 //   RC_ACCOUNT   _recursicachat[_<instance>]               the server's account
 //   RC_LABEL     io.recursica.recursicachat[-<instance>]   the server's launchd job, and the start of
 //                                                          its other jobs' labels and file names
-//   RC_PROFILE   recursicachat[-<instance>]                the server's Colima profile
+//   RC_PROFILE   recursicachat, or rc for a named server       the server's Colima profile (kit/colima-paths.mjs)
 //   RC_PORT      the port of site.json recursicachat.url, or 3100
 //   RC_SUFFIX    "" or -<instance>                          rc-deploy's and rc-clear's command names
 //   RC_BUILD_ACCOUNT  _recursicachat[_<instance>]_build      the account rc-deploy builds as

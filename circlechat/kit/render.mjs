@@ -34,6 +34,7 @@ import fs from "node:fs";
 import net from "node:net";
 import { peerAddress } from "./peers.mjs";
 import { isMain } from "./main-module.mjs";
+import { colimaPathErrors } from "./colima-paths.mjs";
 export { AGENT_PORT, agentPeers, peerAddress } from "./peers.mjs";
 import path from "node:path";
 import { repoOf } from "./kev-data.mjs";
@@ -525,7 +526,7 @@ export const sealed = (site) => site.site?.sealed === true;
 //                                                  rc-sync.sh and rc-service.sh
 //   logs     /opt/gateway-acme/home/logs           the spend log in gateway/, and the VM's colima.log
 //   label    io.recursica.gateway-acme             the VM's launchd job is <label>-colima
-//   profile  gateway-acme                          the Colima VM
+//   profile  gw                                    the Colima VM, short for its socket paths (kit/colima-paths.mjs)
 // The router's agents' port is site.gateway_local_port, on the Mac's 127.0.0.1 only. Null for a stack
 // that is not sealed.
 export const SEALED_TENANT_MAX = 16;
@@ -544,7 +545,8 @@ export function sealedGateway(site = {}) {
     app: `${home}/app`,
     account: `_gateway_${tenant.replace(/-/g, "_")}`,
     label: `io.recursica.gateway-${tenant}`,
-    profile: `gateway-${tenant}`,
+    // A short profile: the VM's socket paths have a length limit (kit/colima-paths.mjs).
+    profile: "gw",
     port: site.site?.gateway_local_port ?? null,
   };
 }
@@ -556,8 +558,12 @@ export function sealedErrors(site = {}) {
   const errs = [];
   const no = (what, why) => errs.push(`site.sealed: ${what} ${why}`);
   if (!t.tenant || !NEEDS_PERMISSION.includes(t.kind)) no("a sealed stack", "is a client or demo stack: set site.tenant and site.kind");
-  // The gateway's account, folder and VM carry the tenant, and the VM's socket paths have a length limit.
-  if (typeof t.tenant === "string" && t.tenant.length > SEALED_TENANT_MAX) no("site.tenant", `must be at most ${SEALED_TENANT_MAX} characters: the gateway's account, folder and Colima VM carry it`);
+  // The gateway's account and folder carry the tenant, and the VM's socket paths have a length limit.
+  if (typeof t.tenant === "string" && t.tenant.length > SEALED_TENANT_MAX) no("site.tenant", `must be at most ${SEALED_TENANT_MAX} characters: the gateway's account and folder carry it`);
+  if (typeof t.tenant === "string" && t.tenant) {
+    const g = sealedGateway(site);
+    for (const e of colimaPathErrors("site.tenant", g.home, g.profile)) errs.push(`site.sealed: ${e}`);
+  }
   if (t.gateway_local_port === undefined) no("site.gateway_local_port", "must be set: a sealed stack's gateway listens there, on 127.0.0.1 only (gateway/install-sealed.sh)");
   if (t.cloud_models?.allowed === true) no("site.cloud_models.allowed", "must not be true: a sealed stack uses the cluster's models only");
   if (site.model_keys !== undefined) no("model_keys", "must be left out: a sealed stack has no cloud key");
@@ -807,11 +813,13 @@ export function rcInstance(rc = {}) {
     log: `/var/log/recursicachat${suffix}`,
     account: name ? `_recursicachat_${name}` : "_recursicachat",
     label: `io.recursica.recursicachat${suffix}`,
-    profile: `recursicachat${suffix}`,
+    // The first server keeps its profile; another server's is short, because the VM's socket paths
+    // have a length limit (kit/colima-paths.mjs).
+    profile: name ? "rc" : "recursicachat",
     // The server account's home, which holds its Colima VM, and the Docker socket of that VM: the
     // skills step of circlechat/rc-sync.sh runs its containers there.
     home: `${base}/home`,
-    socket: `${base}/home/.colima/recursicachat${suffix}/docker.sock`,
+    socket: `${base}/home/.colima/${name ? "rc" : "recursicachat"}/docker.sock`,
     // The server's build account, which rc-deploy builds as, and its home, where it builds: never
     // root, never a person, and in no folder a person's account can write (recursicachat/install.sh).
     buildAccount: `${name ? `_recursicachat_${name}` : "_recursicachat"}_build`,
@@ -832,6 +840,10 @@ function rcInstanceErrors(rc) {
   const glp = rc.gateway_listener_port;
   if (glp !== undefined && !(Number.isInteger(glp) && glp >= 1024 && glp <= 65535)) errs.push("recursicachat.gateway_listener_port must be a port from 1024 to 65535");
   if (rc.instance === undefined) return errs;
+  if (typeof rc.instance === "string" && RC_INSTANCE.test(rc.instance)) {
+    const n = rcInstance(rc);
+    errs.push(...colimaPathErrors("recursicachat.instance", n.home, n.profile));
+  }
   if (rc.backups !== false) errs.push("recursicachat.instance: a named server runs no backups yet, so set recursicachat.backups to false");
   if (typeof rc.url !== "string" || !/^http:\/\/127\.0\.0\.1:[0-9]{4,5}\/?$/.test(rc.url)) errs.push("recursicachat.instance: a named server needs its own recursicachat.url, http://127.0.0.1:<port>, a port no other server uses");
   else if (rcPort(rc) === rcPort({})) errs.push(`recursicachat.instance: recursicachat.url's port ${rcPort(rc)} is the first server's port`);

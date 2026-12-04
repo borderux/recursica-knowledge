@@ -1122,7 +1122,7 @@ The names, from `site.tenant` (`kit/render.mjs`, `sealedGateway`). A dash in the
 | state (`GW_STATE`) | `/opt/gateway-acme/home/state`               |
 | logs               | `/opt/gateway-acme/home/logs`                |
 | VM's launchd job   | `io.recursica.gateway-acme-colima`           |
-| Colima profile     | `gateway-acme`                               |
+| Colima profile     | `gw`, short for its socket paths             |
 | containers         | `cc-litellm-acme` and `cc-gateway-acme`      |
 
 Install or update it from root's kit checkout, from the owner's account:
@@ -2355,7 +2355,7 @@ One Mac can run a second server beside the first, for a stack whose data must st
 
 A client or demo stack (one with `site.tenant`) may have a RecursicaChat 2.0 server only if it names its own this way, since the first server serves the cluster's own stack. Such a stack may then set `site.gateway_local_port`, the port on the Mac's 127.0.0.1 where its server reaches its own gateway. Pick a port no other stack's gateway uses.
 
-Every name then carries the instance. For `acme`, those names are:
+Every name but the Colima profile then carries the instance. For `acme`, those names are:
 
 | What                        | The first server                        | The `acme` server                                 |
 | --------------------------- | --------------------------------------- | ------------------------------------------------- |
@@ -2364,10 +2364,12 @@ Every name then carries the instance. For `acme`, those names are:
 | Logs of rc-deploy, rc-clear | `/var/log/recursicachat`                | `/var/log/recursicachat-acme`                     |
 | Account                     | `_recursicachat`                        | `_recursicachat_acme`                             |
 | launchd jobs                | `io.recursica.recursicachat`, `-colima` | `io.recursica.recursicachat-acme`, `-acme-colima` |
-| Colima profile              | `recursicachat`                         | `recursicachat-acme`                              |
+| Colima profile              | `recursicachat`                         | `rc`                                              |
 | Commands                    | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`       |
 | Build account               | `_recursicachat_build`                  | `_recursicachat_acme_build`                       |
 | Build account's home        | `/opt/recursicachat-build`              | `/opt/recursicachat-acme-build`                   |
+
+**A named server's Colima profile is `rc`, short on purpose.** Lima keeps a VM's sockets in `<home>/.colima/_lima/colima-<profile>/`, and the longest, ssh's control socket, adds 16 characters after `ssh.sock.`. A Mac refuses a socket path of 104 characters or more, and the VM then never starts: Colima retries every 30 seconds and logs that the instance name is too long. With the profile `recursicachat-<name>`, a 9-letter name reached 104. A profile names a VM only inside its own account's home, and each server has its own account, so every named server can use `rc`. A named Forgejo's profile is `fj`, and a sealed stack's gateway's is `gw`. The first server and the first Forgejo keep the profiles they have, so their VMs stay the same VMs. `kit/colima-paths.mjs` works out the longest socket path, and the render fails, naming the path and its length, when one would pass 99 characters. With a 16-letter name, the longest path is 90 characters.
 
 `recursicachat/render.mjs` writes the names to `instance.env`. `install.sh` reads that file line by line, takes only the names it expects, and refuses any other line, so nothing in the file runs. Without `instance`, every file renders as before, and each server works as before.
 
@@ -2386,7 +2388,7 @@ sudo OWNER=$(id -un) SITE="$HOME/tenants/acme/stack/site.json" RC_CHECK_EMAIL=ag
 - **`setup-host.sh` runs them the same way.** For the stack, it runs the sync with sudo, installs the hourly sync and the session job as root, and sets up the services, each with the stack's own `CC_DIR` and `SITE`.
 - **The gateway keys go to the stack's own gateway.** `GW_STATE`, the gateway's state folder, is the caller's `GW_STATE` when set, then `$CC_DIR/gateway-state` when the caller sets `CC_DIR`, and otherwise the `gateway-state` folder beside the stack's site.json. It is never the cluster's own stack's folder by default. A stack whose gateway state is somewhere else, such as one whose files the owner doesn't own, passes `GW_STATE`. The gateway's address comes from the stack's `site.gateway_local_port`, as for the first server.
 - **`install.sh` takes the same `GW_STATE`.** It copies the gateway listener's key, `rc-tasks.key`, from that folder, and from `$CC_DIR/gateway-state` when the caller doesn't set it, as before. For a stack whose gateway state is somewhere else, run `sudo GW_STATE=<the folder> SITE=<the stack's site.json> circlechat/recursicachat/install.sh`.
-- **The skills step uses the named server's own Colima VM**, at `/opt/recursicachat-acme/home/.colima/recursicachat-acme/docker.sock`.
+- **The skills step uses the named server's own Colima VM**, at `/opt/recursicachat-acme/home/.colima/rc/docker.sock`.
 - **The kit adds no agent to a named server, and signs in to it as no one.** Only an admin adds an agent, on the server's Add an agent form. For an agent in site.json that isn't on the server yet, `rc-sync.sh` prints what the admin enters, then skips the agent with no provider, key or setting. The lines name the agent's name and handle, the engine, the model with its provider and models, the sandbox, how much it does on its own, and the monthly budget, which is on the agent's page. A skipped agent is no failure. Once the agent is on the server, the next sync gives it its own provider and gateway key, marks it managed, and sets its five settings and starters.
 - **An admin sets up the knowledge MCP server too.** The sync never signs in as the knowledge block's `builder`. With a `recursicachat` caller in the stack's `knowledge` block, it reads the server's database as root and prints each step an admin takes in Settings > MCP servers. The admin adds the server at that block's port, with the key in the file the step names, and grants it to the caller's agents alone. The kit can't see a key an admin entered, so after a new key the admin replaces the server's AUTHORIZATION secret.
 - **Sessions are for member accounts only.** `rc-session.sh` and `rc-check-agent.sh` read the account's role from the server's database as root (`kit/rc-member.mjs`). They make no session for a builder, an admin or an owner. `rc-service.sh` still makes a program's service account and token through the server's CLI, for agents already on the server.
@@ -2727,7 +2729,7 @@ Set it up in site.json:
 }
 ```
 
-- `instance` is optional. Every name carries it: `/opt/forgejo-acme`, `/etc/forgejo-acme`, the account `_forgejo_acme`, the VM `forgejo-acme`, and the job `io.recursica.forgejo-acme-colima`.
+- `instance` is optional. Every name but the VM's carries it: `/opt/forgejo-acme`, `/etc/forgejo-acme`, the account `_forgejo_acme`, and the job `io.recursica.forgejo-acme-colima`. The VM's profile is `fj`, short for its socket paths, as a named server's is `rc`.
 - `port` is Forgejo's port on the Mac's 127.0.0.1. Point the Tailscale Service for `url` at it.
 - `admins` are made before their first sign-in, with a random 64-character password that is never shown and can't sign in. Each admin's Google account links to the admin by address on the first sign-in. Each address must be in `google_domain`.
 - `vm` is the VM's size: cores, then GiB of memory and of disk. Each is read only when the VM is first made.
