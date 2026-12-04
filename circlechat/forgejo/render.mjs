@@ -114,6 +114,9 @@ export function values(site) {
     FJ_BASE: n.base, FJ_ETC: n.etc, FJ_ACCOUNT: n.account, FJ_LABEL: n.label, FJ_PROFILE: n.profile,
     FJ_URL: f.url.replace(/\/+$/, "") + "/",
     FJ_DOMAIN: f.google_domain,
+    // The bot users' address domain, <instance>.invalid (forgejo.invalid with no instance): a caller
+    // that makes a bot user gives it <user>@<this domain>, which app.ini's allowlist takes.
+    FJ_BOT_DOMAIN: `${n.name || "forgejo"}.invalid`,
     FJ_HOST: new URL(f.url).hostname,
     FJ_PORT: String(f.port),
     FJ_CLIENT_ID: f.google_client_id,
