@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, MAC_VM_TOOLS, newestStatic, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
+import { brewUpdates, decide, holdUntilQuiet, parseAptUpgradable, cvesInChangelog, parseSoftwareUpdate, SOAK_MS, toolVersion, vmToolLines, VM_TOOLS, MAC_VM_TOOLS, newestStatic, WINDOWS_SEARCH, WINDOWS_REBOOT_PENDING } from "./updates.mjs";
 import { ROOT_TOOLS, VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
 
 test("an update waits 7 days from first sight, then installs; a reboot update is held", () => {
@@ -128,13 +128,13 @@ test("a new release of a Mac pin posts once in Slack after 7 days, with the pin 
 });
 
 test("an update that interrupts work waits for a quiet RecursicaChat, announced once; a quiet update installs at once", () => {
-  const due = [{ key: "colima@1.2", name: "colima", version: "1.2" }, { key: "gh@2.9", name: "gh", version: "2.9" }, { key: "tailscale@1.9", name: "tailscale", version: "1.9" }];
+  const due = [{ key: "colima@1.2", name: "colima", version: "1.2" }, { key: "gh@2.9", name: "gh", version: "2.9" }, { key: "lima@2.4", name: "lima", version: "2.4" }];
   const seen = {};
   const busy = { quiet: false, why: "1 service request(s) open for a driven agent" };
   let r = holdUntilQuiet(due, busy, seen, 1000);
   assert.deepEqual(r.install.map((u) => u.name), ["gh"]);
-  assert.deepEqual(r.waiting.map((u) => u.name), ["colima", "tailscale"]);
-  assert.match(r.line, /colima 1\.2, tailscale 1\.9 wait to install.*Now: 1 service request/);
+  assert.deepEqual(r.waiting.map((u) => u.name), ["colima", "lima"]);
+  assert.match(r.line, /colima 1\.2, lima 2\.4 wait to install.*Now: 1 service request/);
   assert.match(r.line, /quiet, with no agent turn running or queued and no service run open\./);
   assert.doesNotMatch(r.line, /online/, "a person online doesn't hold an update");
   r = holdUntilQuiet(due, busy, seen, 2000);
@@ -142,9 +142,25 @@ test("an update that interrupts work waits for a quiet RecursicaChat, announced 
   r = holdUntilQuiet(due, busy, seen, 1000 + 24 * 3600_000 - 1);
   assert.equal(r.line, "", "not again within 24 hours");
   r = holdUntilQuiet(due, busy, seen, 1000 + 24 * 3600_000);
-  assert.match(r.line, /colima 1\.2, tailscale 1\.9 wait to install/, "24 hours later, the updates that still wait are announced again");
+  assert.match(r.line, /colima 1\.2, lima 2\.4 wait to install/, "24 hours later, the updates that still wait are announced again");
   r = holdUntilQuiet(due, { quiet: true, why: "" }, seen, 3000);
-  assert.deepEqual(r.install.map((u) => u.name), ["colima", "gh", "tailscale"]);
+  assert.deepEqual(r.install.map((u) => u.name), ["colima", "gh", "lima"]);
+});
+
+test("a Homebrew formula the owner pinned waits for the owner: the check leaves it out", () => {
+  const outdated = { formulae: [
+    { name: "gh", installed_versions: ["2.80.0"], current_version: "2.81.0", pinned: false, pinned_version: null },
+    { name: "tailscale", installed_versions: ["1.104.7"], current_version: "1.106.4", pinned: true, pinned_version: "1.104.7" },
+  ] };
+  assert.deepEqual(brewUpdates(outdated), [{ key: "gh@2.81.0", name: "gh", version: "2.81.0", reboot: false }]);
+  assert.deepEqual(brewUpdates({}), []);
+  assert.deepEqual(brewUpdates(null), []);
+});
+
+test("root never runs Homebrew's Tailscale: the update job runs no tailscaled, and a Homebrew Tailscale update interrupts no work", () => {
+  const code = fs.readFileSync(new URL("./updates.mjs", import.meta.url), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*)/.test(l)).join("\n");
+  assert.doesNotMatch(code, /tailscaled|install-system-daemon|"tailscale"/);
+  assert.doesNotMatch(code, /afterBrewUpgrade/);
 });
 
 test("macOS and Windows updates go to a person: read once a day, never installed by the check", () => {

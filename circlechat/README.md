@@ -1515,14 +1515,14 @@ The update job reads the pending updates once a day, at its first run of each da
 
 #### Updates that interrupt work
 
-**Four Homebrew updates and every image pin that moves wait until RecursicaChat 2.0 on the computer is quiet.** Each one interrupts work:
+**Two Homebrew updates and every image pin that moves wait until RecursicaChat 2.0 on the computer is quiet.** Each one interrupts work:
 
 | Update                  | What it interrupts                                               |
 | ----------------------- | ---------------------------------------------------------------- |
-| `tailscale`             | The update job reinstalls `tailscaled`, which restarts Tailscale |
-| `ollama`                | The kit's Ollama service restarts, and the model reloads         |
-| `colima`, `lima`        | The tools that run the Docker VMs change                         |
+| `colima`, `lima`        | The tools that run the owner's Docker VM change                  |
 | An image pin that moves | `setup-host.sh --upgrade` recreates the gateway, with held steps |
+
+Homebrew's `tailscale` and `ollama` are only the owner's own clients, so their updates install as any other. The tailscale daemon and the kit's Ollama service run copies of their own, which no Homebrew update touches.
 
 **Quiet means no agent work.** An open web app and a person online don't count. The update job reads the server's database as root, read-only, each hour (`cluster/quiet.mjs`). Agent work is either:
 
@@ -1712,7 +1712,7 @@ sudo bash -c 'set -a; . /etc/agent-cluster.conf; set +a; node "$KIT_RUN/circlech
 - The command prints `sudo launchctl bootstrap system <plist>` for each daemon it booted out. Run those lines to start the VMs again without a restart.
 - Restart soon after the command. A setup or install run, such as the update job's, starts a booted-out daemon again. At the next start-up, launchd starts each VM.
 
-**After Homebrew upgrades tailscale on a Mac, at a quiet hour, the update job runs `tailscaled install-system-daemon` again.** The tailscale daemon runs a copy of the `tailscaled` binary in `/usr/local/bin`. The upgrade replaces only Homebrew's binary. The daemon keeps the old version until the copy is made again.
+**Root never runs Homebrew's Tailscale.** The tailscale daemon runs a root-owned copy of `tailscaled` in `/usr/local/bin`. Homebrew's Tailscale belongs to the account that installed Homebrew, so the update job never runs Homebrew's `tailscaled install-system-daemon` as root to copy it again. A Homebrew upgrade of tailscale replaces only the owner's own copy, and the daemon keeps running its copy. A formula the owner pins with `brew pin` waits for the owner: the update job leaves it out.
 
 **A new kit reaches the two commands that are root-owned copies of kit files.** Root owns each copy. The account that runs the command cannot change the command.
 
