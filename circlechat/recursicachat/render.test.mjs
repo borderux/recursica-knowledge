@@ -59,6 +59,25 @@ test("recursicachat.archive_only: true makes the server refuse every delete in r
   assert.match(render({ recursicachat: { ...SITE.recursicachat, archive_only: false } }, DIRS)["run.sh"], /^ARCHIVE_ONLY=0$/m);
 });
 
+// The label lands in single quotes in run.sh. bash reads the rendered line back exactly as site.json
+// wrote the label, with its spaces and its &.
+const labelInShell = (run) => {
+  const line = run.split("\n").find((l) => l.startsWith("ENVIRONMENT_LABEL="));
+  return execFileSync("bash", ["-c", `set -euo pipefail; ${line}; printf %s "$ENVIRONMENT_LABEL"`], { encoding: "utf8" });
+};
+
+test("recursicachat.environment_label: run.sh hands the label to the server; left out, the label is empty", () => {
+  const files = render(SITE, DIRS);
+  assert.match(files["run.sh"], /^ENVIRONMENT_LABEL=''$/m, "empty when the setting is left out");
+  assert.match(files["run.sh"], /^export CIRCLECHAT_ENVIRONMENT_LABEL="\$ENVIRONMENT_LABEL"$/m);
+  assert.equal(labelInShell(files["run.sh"]), "");
+  const label = "Example Co & Sons (EU) - v1.2_b";
+  const run = render({ recursicachat: { ...SITE.recursicachat, environment_label: label } }, DIRS)["run.sh"];
+  assert.ok(run.includes(`\nENVIRONMENT_LABEL='${label}'\n`), "the label as written, in single quotes");
+  assert.equal(labelInShell(run), label, "spaces and & reach the server as written");
+  assert.equal(labelInShell(render({ recursicachat: { ...SITE.recursicachat, environment_label: "x".repeat(40) } }, DIRS)["run.sh"]), "x".repeat(40), "40 characters is the most");
+});
+
 // The contract between the kit and the server: the task-settings file's exact shape.
 test("task-settings.json declares the Model use setting, exactly as the server reads it, with the stall", () => {
   const want = {
@@ -241,6 +260,17 @@ test("a missing or badly shaped value is refused", () => {
     [{ ...SITE.recursicachat, agent_direct_messages: 0 }, "agent_direct_messages"],
     [{ ...SITE.recursicachat, archive_only: "yes" }, "archive_only"],
     [{ ...SITE.recursicachat, archive_only: 1 }, "archive_only"],
+    [{ ...SITE.recursicachat, environment_label: "x".repeat(41) }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: "" }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: " Staging" }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: "Staging " }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: "it's" }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: 'a"b' }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: "a$b" }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: "$(id)" }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: "a\nb" }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: "a\\b" }, "environment_label"],
+    [{ ...SITE.recursicachat, environment_label: 1 }, "environment_label"],
   ];
   for (const [rc, key] of bad) {
     const { errs } = values({ recursicachat: rc }, DIRS);
@@ -414,6 +444,14 @@ test("a named server: its own names in every file, its own port, and no backup j
   assert.match(files["rc-deploy.sh"], /^BASE=\/opt\/recursicachat-acme$/m);
   assert.match(files["rc-deploy.sh"], /^BUILD_ACCOUNT=_recursicachat_acme_build$/m, "a build account of its own, apart from the first server's");
   assert.match(files["rc-deploy.sh"], /^BUILD_HOME=\/opt\/recursicachat-acme-build$/m);
+});
+
+test("a named server gets its own recursicachat.environment_label in its run.sh", () => {
+  assert.match(render(NAMED, DIRS)["run.sh"], /^ENVIRONMENT_LABEL=''$/m, "empty when the setting is left out");
+  const run = render({ recursicachat: { ...NAMED.recursicachat, environment_label: "Acme & Co" } }, DIRS)["run.sh"];
+  assert.match(run, /^ENVIRONMENT_LABEL='Acme & Co'$/m);
+  assert.match(run, /^export CIRCLECHAT_ENVIRONMENT_LABEL="\$ENVIRONMENT_LABEL"$/m);
+  assert.equal(labelInShell(run), "Acme & Co");
 });
 
 test("a named server's settings are checked before any name is made", () => {

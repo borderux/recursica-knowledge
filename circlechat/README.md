@@ -2110,6 +2110,7 @@ The `recursicachat` block in site.json:
 | `agent_direct_messages` | `true`                    | `false` turns direct messages to agents off, `CIRCLECHAT_AGENT_DIRECT_MESSAGES=off`: people talk to an agent in a channel with it |
 | `work_roles`            | none                      | The work roles people can hold, and the roles each new account gets; see "Work roles on RecursicaChat 2.0"                        |
 | `archive_only`          | `false`                   | `true` makes the server refuse every delete, `CIRCLECHAT_ARCHIVE_ONLY=1`: nothing is deleted, only archived                       |
+| `environment_label`     | none                      | The browser tab shows `Recursica Chat - <label>`, `CIRCLECHAT_ENVIRONMENT_LABEL`: 1 to 40 letters, digits, spaces and `.-&()_`    |
 
 **The vault key reaches the CLI only through root.** The CLI opens the server's database, which
 needs the vault key. With `vault_key_file`, root reads the file and hands the key to the CLI in

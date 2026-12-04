@@ -798,6 +798,10 @@ export const RC_DEFAULTS = { url: "http://127.0.0.1:3100", app: "/opt/recursicac
 // is today's. A named server sets its own url and gateway_listener_port, and runs no backups yet:
 // the backup jobs would write to the same repository as the first server's.
 export const RC_INSTANCE = /^[a-z][a-z0-9]{1,15}$/;
+// The label the server's browser tab shows after "Recursica Chat - " (recursicachat.environment_label).
+// run.sh holds the label in single quotes, so the label takes no quote, $ or backslash: 1 to 40
+// letters, digits, spaces and . - & ( ) _, with no space first or last.
+export const RC_ENVIRONMENT_LABEL = /^(?=.{1,40}$)[A-Za-z0-9.&()_-]([A-Za-z0-9 .&()_-]*[A-Za-z0-9.&()_-])?$/;
 // Names that would give a server's own job the label of the first server's other jobs, or its folder
 // and account the names of the first server's build account (rcInstance buildHome, buildAccount).
 const RC_INSTANCE_RESERVED = ["colima", "backup", "build"];
@@ -1051,6 +1055,7 @@ export function recursicachatErrors(site = {}) {
   errs.push(...rcInstanceErrors(rc));
   if (rc.agent_direct_messages !== undefined && typeof rc.agent_direct_messages !== "boolean") errs.push("recursicachat.agent_direct_messages must be true or false: false turns direct messages to agents off");
   if (rc.archive_only !== undefined && typeof rc.archive_only !== "boolean") errs.push("recursicachat.archive_only must be true or false: true makes the server refuse every delete, so nothing is ever deleted, only archived");
+  if (rc.environment_label !== undefined && (typeof rc.environment_label !== "string" || !RC_ENVIRONMENT_LABEL.test(rc.environment_label))) errs.push("recursicachat.environment_label must be 1 to 40 letters, digits, spaces and . - & ( ) _, with no space first or last, such as Staging: the browser tab shows Recursica Chat - <label>");
   const serverDir = String(rc.app ?? rcInstance(rc).app).replace(/\/[^/]*\/?$/, "");
   if (typeof rc.node === "string" && serverDir && (rc.node + "/").startsWith(serverDir + "/")) errs.push(`recursicachat.node must be a Node outside the server's folder (${serverDir}), such as root's Node 24 in /opt/node`);
   if (synced.length && site.site?.gateway_local_port === undefined) errs.push("recursicachat needs site.gateway_local_port: the server reaches each agent's gateway handle there");
