@@ -131,6 +131,8 @@ The check prints `ok`, `mismatch` or `missing` for each file, and exits nonzero 
 
 A compressed working memory, `"q8_0"` or `"q4_0"`, needs Ollama's flash attention. The kit then turns on `OLLAMA_FLASH_ATTENTION` too.
 
+**Ollama's cloud features stay off on every Ollama server the kit runs.** With cloud on, a cloud model or a web search sends the prompt to ollama.com. The kit's Ollama service runs with `OLLAMA_NO_CLOUD=1`, on a Mac control computer and on a Linux helper computer. No setting in `site.json` turns cloud on. After the service starts, the setup asks the server for the server's cloud status, at Ollama's `/api/status`, and prints the answer (`kit/lib.sh`, `ollama_cloud_check`). The setup stops when the server has cloud on, gives no answer, or answers without a cloud status. The check asks up to 30 times, 2 seconds apart, while the server starts.
+
 ```json
 {
   "id": "ollama",
@@ -271,7 +273,7 @@ Each firewall on the computer already refuses every source outside Tailscale. Ol
 
 1. **The pinned release.** The script downloads Ollama's Linux archive, version 0.40.15. The script checks the archive's SHA-256 against the hash pinned in `kit/ollama.mjs` before unpacking the archive. A different hash stops the script, and nothing is installed. The release goes to `/opt/recursica-ollama/<version>`, owned by root. Version 0.40.15 supports NVIDIA's GeForce RTX 50 series (Blackwell) with driver 550 or newer.
 2. **The account.** A system account, `recursica-ollama`, has no login shell. The account owns `/var/lib/recursica-ollama`, mode 700, which holds the models. No other account can write there. On a computer with the `video` or `render` group, the account joins the group, so the account can use the GPU.
-3. **The service.** The systemd service `recursica-ollama` runs `ollama serve` as the account, on `listen` and the port, with the server's settings. The service can write only to the account's folder.
+3. **The service.** The systemd service `recursica-ollama` runs `ollama serve` as the account, on `listen` and the port, with the server's settings and with cloud off. The service can write only to the account's folder. Once the server answers, the script checks that the server has cloud off, as "Model servers" describes.
 4. **The models.** The script pulls each model the server lists, when the server lacks the model. The script removes no model, including a model site.json no longer lists.
 
 **The script stops, and changes nothing, beside another Ollama.** Another Ollama is an `ollama.service` from Ollama's own installer, or another program on the server's port. The message names the commands that retire the other service. The script also needs `curl` and `zstd`, and names the command that installs a missing tool.
@@ -442,11 +444,12 @@ To move an existing install, clone this repo to `~/recursica-knowledge`. Then re
 - **Colima, right after the install:** the daemon first stops a VM that runs outside the daemon, such as a VM started by hand, and that VM answers Docker until the VM stops. So `setup-host.sh` waits for the daemon's own `colima start`, then for Docker on the VM's own context. Docker answering alone proves nothing. When launchd stops the daemon, the script runs `colima stop`, then ends `colima start -f`. `colima start -f` keeps running after the VM stops. Without that step, the daemon never exits.
 - **Colima, when the VM stops another way:** `colima-service.sh` checks the VM every 15 seconds. A VM that ran and then stopped, such as after `colima stop` by hand, ends the daemon, and launchd starts the VM again. `colima start -f` gets 10 seconds to end after the daemon stops `colima start -f`, then gets SIGKILL. The daemon never hangs on a stopped VM.
 - **Ollama:** the daemon runs `ollama serve` on `127.0.0.1`. The port is the port of the control computer's Ollama server in site.json. The daemon runs with the server's settings from site.json ("Model servers"). With no Ollama server in site.json, no Ollama daemon is installed. Quit the Ollama app and remove the app from the login items. The app otherwise takes the same port.
-- **Ollama's own account:** every prompt to a local model passes through the server. Homebrew's Ollama belongs to the account that installed Homebrew, so that account could change the server's program. So `setup-host.sh` takes four steps, in `kit/ollama-mac.sh`:
+- **Ollama's own account:** every prompt to a local model passes through the server. Homebrew's Ollama belongs to the account that installed Homebrew, so that account could change the server's program. So `setup-host.sh` takes five steps, in `kit/ollama-mac.sh`:
   1. **The pinned release.** The script downloads Ollama's macOS archive, at the version pinned in `kit/ollama.mjs` (`OLLAMA_MAC_RELEASE`). The script checks the archive's SHA-256 against the pinned hash before unpacking the archive. A different hash stops the script, and nothing is installed. The release goes to `/opt/recursica-ollama/<version>`, owned by root. A release already there, with the pinned hash, is not downloaded again.
   2. **The account.** A hidden account, `_recursicaollama`, has no login shell and no password.
   3. **The models.** The account owns `/var/lib/recursica-ollama`, mode 700, which holds the models. The first run moves the models the owner's Ollama pulled, `~/.ollama/models`, into that folder, with one rename. The server stops first, and a live model run stops the setup before the move (`kit/live-runs.mjs`). Nothing is downloaded again. When the two folders sit on different disks, the script moves nothing and names the commands to move the folder by hand.
-  4. **The daemon.** `io.recursica.ollama` runs the release's `ollama serve` as the account.
+  4. **The daemon.** `io.recursica.ollama` runs the release's `ollama serve` as the account, with cloud off.
+  5. **The cloud check.** The script checks that the running server has cloud off, as "Model servers" describes.
 - **The owner's `ollama` command still works.** The command is a client: `ollama pull`, `ollama list` and `ollama run` talk to the server on its port, so a pulled model goes to the server's folder. Set `OLLAMA_HOST=127.0.0.1:<port>` when the server's port is not 11434.
 - **A newer Ollama:** change the version, the URL and the hash in `OLLAMA_MAC_RELEASE` in `kit/ollama.mjs`, from the release's `sha256sum.txt`. Then run `setup-host.sh`. A Homebrew upgrade of Ollama changes only the owner's client, so the update job restarts nothing.
 

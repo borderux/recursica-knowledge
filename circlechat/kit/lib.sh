@@ -534,6 +534,44 @@ mac_services() {
   fi
 }
 
+# The check that an Ollama server the kit runs has Ollama's cloud features off. With cloud on, a
+# cloud model or a web search sends the prompt to ollama.com. The kit's Ollama service sets
+# OLLAMA_NO_CLOUD=1 (kit/ollama-mac.sh, kit/setup-ollama.sh). The check asks the server itself:
+# Ollama's GET /api/status answers {"cloud":{"disabled":true,"source":"env"}} (Ollama 0.40.15 and
+# 0.40.16: server/routes.go StatusHandler). The check waits for an answer, up to
+# OLLAMA_START_TRIES tries 2 seconds apart. Cloud on fails the check. No answer, or an answer
+# without the cloud status, fails the check too. The check prints the address and the answer.
+#   ollama_cloud_check <address:port> <the command that shows the server's log>
+ollama_cloud_check() {
+  local addr="$1" log="$2" tries="${OLLAMA_START_TRIES:-30}" answer="" state i
+  for i in $(seq 1 "$tries"); do
+    answer="$(curl -fsS --max-time 5 "http://$addr/api/status" 2>/dev/null || true)"
+    [ -n "$answer" ] && break
+    [ "$i" = "$tries" ] || sleep 2
+  done
+  if [ -z "$answer" ]; then
+    echo "Ollama cloud check failed: the Ollama server on $addr gave no answer at /api/status, so the check can't tell whether cloud is off. Read the server's log with: $log"
+    return 1
+  fi
+  state="$(printf '%s' "$answer" | node -e '
+    let b = "";
+    process.stdin.on("data", (d) => { b += d; }).on("end", () => {
+      let c;
+      try { c = JSON.parse(b).cloud; } catch {}
+      if (typeof c?.disabled === "boolean") process.stdout.write(c.disabled ? "off" : "on");
+    });')"
+  case "$state" in
+    off) echo "Ollama cloud check: the Ollama server on $addr has cloud off. GET /api/status answers $answer" ;;
+    on)
+      echo "Ollama cloud check failed: the Ollama server on $addr has cloud on. GET /api/status answers $answer"
+      echo "The kit's Ollama service sets OLLAMA_NO_CLOUD=1. Check that the server on $addr is the kit's service, and read the server's log with: $log"
+      return 1 ;;
+    *)
+      echo "Ollama cloud check failed: the Ollama server on $addr answers $answer at /api/status, with no cloud status, so the check can't tell whether cloud is off. Read the server's log with: $log"
+      return 1 ;;
+  esac
+}
+
 # The outgoing filter's image, built once for each version of circlechat/egress. The tag carries a
 # hash of the folder's files, so setup-host.sh and setup-node.sh use the same image, and a second
 # build never moves the tag away from a running filter. Prints the tag.

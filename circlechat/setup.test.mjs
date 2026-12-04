@@ -18,6 +18,11 @@ import { OLLAMA_MAC_RELEASE } from "./kit/ollama.mjs";
 // RECURSICA_RUNS_DIR again.
 process.env.RECURSICA_RUNS_DIR = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "setup-runs-")), "none");
 
+// On a Mac, the kit's Ollama server answers the cloud check's request with cloud off, as Ollama
+// does with OLLAMA_NO_CLOUD=1 (kit/lib.sh ollama_cloud_check). The pattern matches curl's arguments.
+const OLLAMA_STATUS_URL = "http://127.0.0.1:*/api/status";
+const OLLAMA_CLOUD_OFF = `echo '{"cloud":{"disabled":true,"source":"env"}}'; exit 0`;
+
 // A computer with stand-ins for docker, sudo and the rest.
 //   layout: "new", the stack's folder ~/recursica-stack, or "old", CircleChat 1.x's ~/circlechat
 //   networks: the Docker networks that exist, such as CircleChat 1.x's circlechat_models
@@ -39,13 +44,15 @@ function sandbox(site, { tenant, system, dockerContext = "default", layout = "ne
   const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, RECURSICA_RUNS_DIR: path.join(home, "runs"), KEV_CODE_ROOT: path.join(home, "opt-kev"), ...(tenant ? { TENANT: tenant } : {}) };
   // On a Mac, the kit's Ollama server runs its own pinned release (kit/ollama-mac.sh). The release is
   // already in a temp folder, with its .sha256, so nothing is downloaded, and the server's account
-  // already exists.
+  // already exists. curl's stand-in answers the cloud check, and sends every other request to the
+  // real curl.
   if (system === "Darwin") {
     const release = path.join(home, "opt-ollama", OLLAMA_MAC_RELEASE.version);
     fs.mkdirSync(release, { recursive: true });
     fs.writeFileSync(path.join(release, ".sha256"), `${OLLAMA_MAC_RELEASE.sha256}\n`);
     Object.assign(env, { OLLAMA_MAC_ROOT: path.dirname(release), OLLAMA_MAC_STATE: path.join(home, "ollama-state"), OLLAMA_OLD_MODELS: path.join(home, ".ollama", "models") });
     stub("id", `[ "$1 $2" = "-u _recursicaollama" ] && { echo 450; exit 0; }; PATH=/usr/bin:/bin exec id "$@"`);
+    stub("curl", `case "$*" in *${OLLAMA_STATUS_URL}) ${OLLAMA_CLOUD_OFF} ;; esac; PATH=/usr/bin:/bin exec curl "$@"`);
   }
   // The cluster's own site.json, which a client or demo stack's computers are checked against.
   if (tenant) { fs.mkdirSync(path.join(home, own), { recursive: true }); fs.writeFileSync(path.join(home, own, "site.json"), JSON.stringify(example)); }
@@ -601,7 +608,7 @@ function colimaMac({ site = example, serveStatus = siteServe({ TCP: { 4000: { TC
   const s = sandbox(site, { system: "Darwin", dockerContext: "colima" });
   s.stub("tailscale", `[ "$1 $2" = "serve status" ] && echo '${JSON.stringify(serveStatus)}'; exit 0`);
   s.stub("ifconfig", `printf 'lo0: flags\\n\\tinet 127.0.0.1 netmask 0xff000000\\nen0: flags\\n\\tinet 192.168.1.20 netmask 0xffffff00\\nutun4: flags\\n\\tinet 100.64.0.1 --> 100.64.0.1\\n'`);
-  s.stub("curl", `case "$*" in *127.0.0.1:4001*) printf ${jobsAnswer} ;; *192.168.1.20*) ${officeAnswers ? "printf 401" : "printf 000; exit 7"} ;; *) printf 000; exit 7 ;; esac`);
+  s.stub("curl", `case "$*" in *${OLLAMA_STATUS_URL}) ${OLLAMA_CLOUD_OFF} ;; *127.0.0.1:4001*) printf ${jobsAnswer} ;; *192.168.1.20*) ${officeAnswers ? "printf 401" : "printf 000; exit 7"} ;; *) printf 000; exit 7 ;; esac`);
   s.stub("sleep", "");
   return s;
 }
@@ -744,7 +751,7 @@ test("on a Mac, the full setup runs Colima and Ollama as the kit's services, wit
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(fs.existsSync(path.join(s.units, "io.recursica.colima.plist")));
   assert.match(fs.readFileSync(path.join(s.units, "io.recursica.ollama.plist"), "utf8"),
-    / OLLAMA_HOST=127\.0\.0\.1:11434 OLLAMA_MODELS=\S+\/ollama-state\/models OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec \S+\/opt-ollama\/[0-9.]+\/ollama serve/);
+    / OLLAMA_HOST=127\.0\.0\.1:11434 OLLAMA_MODELS=\S+\/ollama-state\/models OLLAMA_NO_CLOUD=1 OLLAMA_CONTEXT_LENGTH=131072 OLLAMA_NUM_PARALLEL=4 OLLAMA_KEEP_ALIVE=-1 exec \S+\/opt-ollama\/[0-9.]+\/ollama serve/);
 });
 
 test("on a Mac whose Colima VM is stopped, with only the default Docker context, the full setup installs the kit's Colima service for the VM in ~/.colima", () => {
