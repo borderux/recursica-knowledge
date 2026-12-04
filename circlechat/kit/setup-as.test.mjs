@@ -65,7 +65,7 @@ function sandbox({ system = "Darwin", root = true } = {}) {
 test("started by the owner on a Mac, as before: as_root is sudo, and as_owner runs the command as it is", () => {
   const s = sandbox({ root: false });
   try {
-    const r = s.run(["setup-host.sh", s.checkout], { STEPS: "as_root true; as_owner docker ps; type -t docker || echo no-function" });
+    const r = s.run(["setup-host.sh", s.checkout], { STEPS: "as_root true; as_owner docker ps; declare -F docker >/dev/null || echo no-function" });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(s.value(r, "OWNER"), me);
     assert.equal(s.value(r, "OWNER_HOME"), s.home);
