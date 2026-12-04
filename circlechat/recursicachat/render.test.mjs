@@ -241,7 +241,7 @@ test("the PDF text reader: built and recorded by build-pdftext.sh, checked by ru
   assert.match(build, /DOCKER_HOST="unix:\/\/\$SOCK"/, "on the server's own VM");
   assert.match(build, /ID_FILE="\$BASE\/pdftext\.image-id"/);
   assert.match(build, /^dk run --rm --network none --user 65534:65534/m, "the tools answer, with no network");
-  assert.match(build, /^dk\(\) \{ \/usr\/bin\/sudo -u "\$ACCOUNT" -H env [^\n]*\/opt\/homebrew\/bin\/docker "\$@"; \}$/m, "docker runs as the server's account, never as root");
+  assert.match(build, /^dk\(\) \{ \/usr\/bin\/sudo -u "\$ACCOUNT" -H env [^\n]*\/opt\/recursica-tools\/bin\/docker "\$@"; \}$/m, "docker runs as the server's account, never as root");
   assert.match(build, /^ACCOUNT=_recursicachat$/m);
   const run = files["run.sh"];
   assert.match(run, /^PDF_ID_FILE=\/opt\/recursicachat\/pdftext\.image-id$/m);

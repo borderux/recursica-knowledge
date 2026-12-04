@@ -190,9 +190,6 @@ dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" PA
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out
-  # Root's docker comes with recursicachat/install.sh. Until a person reruns the installer, the step
-  # can't reach the server's Docker, and says so.
-  if [ ! -x "$VM_DOCKER" ]; then echo "skills: FAILED: $VM_DOCKER is not installed. Run sudo circlechat/recursicachat/install.sh once to install root's Colima, Lima and Docker's command"; FAILED=1; return; fi
   # stdout is the reason the server is busy, or nothing; stderr goes to the job's log
   why="$(as_root "$KIT_NODE" --input-type=module -e '
     const { serverQuiet } = await import(process.argv[1]);
@@ -203,6 +200,9 @@ skills_step() {
   # stdout only: Node's warnings, such as SQLite's ExperimentalWarning, go to the terminal, never into
   # the plan, where a warning line read as an agent with no volume.
   plan="$(as_root "$KIT_NODE" "$HERE/kit/rc-skills.mjs" plan "$RC_DATA/circlechat.db" "$SITE")" || { echo "skills: FAILED: the plan could not be made (the lines above say why)"; FAILED=1; return; }
+  # Root's docker comes with recursicachat/install.sh. Until a person reruns the installer, a plan with
+  # an agent in it can't reach the server's Docker, and the step says so.
+  if grep -q . <<<"$plan" && [ ! -x "$VM_DOCKER" ]; then echo "skills: FAILED: $VM_DOCKER is not installed. Run sudo circlechat/recursicachat/install.sh once to install root's Colima, Lima and Docker's command"; FAILED=1; return; fi
   while IFS=$'\t' read -r -u 4 h vol allow; do
     [ -n "$h" ] || continue
     found="$(dk run --rm --network none --read-only --user 0:0 -v "$vol:/v:ro" --entrypoint /bin/sh "$HERMES_IMAGE" -c 'cd /v/home/skills 2>/dev/null || exit 0; cat .bundled_manifest 2>/dev/null; echo ---; find . -name SKILL.md' 2>&1)" ||

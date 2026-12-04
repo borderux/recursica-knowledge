@@ -365,7 +365,8 @@ test("rc-sync.sh: as root, a named server syncs with its own folders, and its ga
 test("rc-sync.sh takes the Docker socket and the knowledge record from the server's own names", () => {
   const script = fs.readFileSync(path.join(here, "../rc-sync.sh"), "utf8");
   // Docker's command runs as the server's account, never as root (root-tools.test.mjs).
-  assert.match(script, /^dk\(\) \{ \(cd \/ && as_root \/usr\/bin\/sudo -u "\$RC_ACCOUNT" -H env HOME="\$RC_HOME" DOCKER_HOST="unix:\/\/\$RC_SOCK" \/opt\/homebrew\/bin\/docker "\$@"\); \}$/m);
+  assert.match(script, /^dk\(\) \{ \(cd \/ && as_root \/usr\/bin\/sudo -u "\$RC_ACCOUNT" -H env HOME="\$RC_HOME" PATH=\/opt\/recursica-tools\/bin:\/opt\/recursica-tools\/lima\/bin:\/usr\/bin:\/bin:\/usr\/sbin:\/sbin DOCKER_HOST="unix:\/\/\$RC_SOCK" "\$VM_DOCKER" "\$@"\); \}$/m);
+  assert.match(script, /^VM_DOCKER=\/opt\/recursica-tools\/bin\/docker$/m, "root's own docker, which the server's account runs");
   assert.match(script, /local key="\$RC_KNOWLEDGE_KEY" record="\$RC_KNOWLEDGE_RECORD"/);
   assert.doesNotMatch(script.split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n"), /\/opt\/recursicachat|\/var\/lib\/recursica-knowledge/, "no server path is written into the script");
 });
