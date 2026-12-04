@@ -198,3 +198,35 @@ test("the updater posts the summary each hour it is due, before it saves its sta
   assert.match(src, /services: control \? healthServices\(site\) : \[\]/, "notes on the control computer only");
   assert.match(src, /console\.log\(`\$\{new Date\(\)\.toISOString\(\)\} updater: done`\)/);
 });
+
+test("updates to install by hand: one line under the job lines, posted even with no jobs; a failed read says so", async () => {
+  const dir = folder();
+  writeStatus(dir, "recursicachat-backup", true, "snapshot f5bb9946, 120 archive entries", at("2026-11-23T08:30:00Z"));
+  const env = { COMPUTER: "machine-1" };
+  const installed = (label) => label === "io.recursica.recursicachat-backup";
+  const line = ":package: *Updates to install by hand at machine-1:* Example OS 2.1 (restart, ready Nov 30). The commands are in the post from Nov 23.";
+  const posts = [];
+  const post = async (t) => (posts.push(t), { ok: true });
+  assert.equal(await dailySummary({ env, state: {}, now: NOW, dir, installed, post, log: () => {}, osUpdates: () => line, tz: TZ }), "posted");
+  assert.equal(posts.at(-1), [
+    ":sunrise: Morning check on machine-1: nothing needs a look.",
+    ":white_check_mark: RecursicaChat backup: 03:30, snapshot f5bb9946, 120 archive entries",
+    "",
+    line,
+  ].join("\n"));
+  const state = {};
+  assert.equal(await dailySummary({ env, state, now: NOW, dir, installed: () => false, post, log: () => {}, osUpdates: () => line, tz: TZ }), "posted");
+  assert.equal(posts.at(-1), line, "a computer with no jobs posts the line alone");
+  assert.equal(state.summaryDay, "2026-11-23");
+  const quiet = {};
+  assert.equal(await dailySummary({ env, state: quiet, now: NOW, dir, installed: () => false, post, log: () => {}, osUpdates: () => null, tz: TZ }), "none", "nothing pending, nothing else: no post");
+  assert.equal(quiet.summaryDay, undefined);
+  assert.equal(await dailySummary({ env, state: {}, now: NOW, dir, installed, post, log: () => {}, osUpdates: () => { throw new Error("bad file"); }, tz: TZ }), "posted");
+  assert.match(posts.at(-1), /\n\n:warning: \*Updates to install by hand:\* the check failed \(bad file\)\.$/);
+});
+
+test("the updater passes each computer's pending updates to the summary", () => {
+  const src = fs.readFileSync(path.join(here, "updater.mjs"), "utf8");
+  assert.match(src, /dailySummary\(\{[^\n]*osUpdates, tz \}\)/);
+  assert.match(src, /reminderText\(readPending\(path\.dirname\(stateFile\)\)\.items/);
+});

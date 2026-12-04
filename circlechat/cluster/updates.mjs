@@ -7,6 +7,9 @@
 //   - An update that fixes a flaw on CISA's Known Exploited Vulnerabilities list installs at once.
 //   - An update with no reboot installs, and the check posts what it installed.
 //   - An update that needs a reboot is held, and Slack gets the reboot buttons.
+//   - macOS updates, and the Windows updates that restart the computer, are read once a day. A
+//     person installs each one by hand: each new update posts once, with the commands to run, and
+//     the morning summary repeats a short line while the update is pending (os-update-notices.mjs).
 //   - An update that interrupts work (quiet.mjs DISRUPTIVE_BREWS: Tailscale, Colima, Lima)
 //     waits, after its 7 days, until RecursicaChat 2.0 on this computer is quiet. The cluster's
 //     channel hears that it waits, and why, once, then again every 24 hours while it waits.
@@ -21,11 +24,18 @@ import { stopColimaVms } from "./colima.mjs";
 import { IS_MAC, IS_WSL } from "./platform.mjs";
 import { disruptive, serverQuiet } from "./quiet.mjs";
 import { REPEAT_MS } from "./notice.mjs";
+import { clusterTz } from "./actions.mjs";
+import { macItems, notifyStep, readPending, windowsItems, writePending } from "./os-update-notices.mjs";
 import { siteFile } from "../kit/stack-paths.mjs";
 import { isMain } from "../kit/main-module.mjs";
 
 const exec = promisify(execFile);
 const sh = async (cmd, args, opts = {}) => { try { return (await exec(cmd, args, { maxBuffer: 64 << 20, timeout: 30 * 60_000, ...opts })).stdout; } catch (e) { return e.stdout ?? ""; } };
+// A command's exit code and output, never a throw.
+const runCode = async (cmd, args) => {
+  try { return { code: 0, stdout: (await exec(cmd, args, { maxBuffer: 64 << 20, timeout: 30 * 60_000 })).stdout }; }
+  catch (e) { return { code: typeof e.code === "number" ? e.code : 1, stdout: e.stdout ?? "" }; }
+};
 export const SOAK_MS = 7 * 24 * 3600_000;
 const REBOOT_APT = /^(linux-(image|modules|headers|generic|virtual)|libc6|systemd|dbus|libssl3|openssl)(\b|-)/;
 
@@ -133,6 +143,15 @@ const siteQuiet = (env) => {
   return serverQuiet(site);
 };
 
+// The Windows update search, as JSON for os-update-notices.mjs windowsItems: each pending update's
+// title, KB numbers, RebootBehavior, whether Microsoft marks the update as a security update, and
+// the release day, if the update has one.
+export const WINDOWS_SEARCH = "$s=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher(); $r=$s.Search('IsInstalled=0 and IsHidden=0'); " +
+  "[pscustomobject]@{ pending=@($r.Updates | ForEach-Object { $u=$_; [pscustomobject]@{ title=$u.Title; kb=@($u.KBArticleIDs); reboot=[int]$u.InstallationBehavior.RebootBehavior; " +
+  "security=([bool]$u.MsrcSeverity -or (@($u.Categories | Where-Object { $_.Name -eq 'Security Updates' }).Count -gt 0)); released=$(if ($u.LastDeploymentChangeTime) { $u.LastDeploymentChangeTime.ToString('yyyy-MM-dd') }) } }) } | ConvertTo-Json -Compress -Depth 4";
+// Whether Windows has installed updates and waits for a restart.
+export const WINDOWS_REBOOT_PENDING = "Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired'";
+
 async function kevList() {
   try {
     const r = await fetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", { signal: AbortSignal.timeout(30_000) });
@@ -146,6 +165,8 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
   const kev = await kevList();
   const lines = [], held = [];
   const computer = env.COMPUTER;
+  const tz = clusterTz(env);
+  const pending = readPending(stateDir);
 
   if (!IS_MAC) {
     await sh("apt-get", ["update", "-qq"]);
@@ -161,17 +182,14 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
   }
 
   if (IS_MAC) {
-    const major = Number((await sh("sw_vers", ["-productVersion"])).split(".")[0]);
-    const ups = parseSoftwareUpdate(await sh("softwareupdate", ["-l"]), major);
-    for (const u of ups) u.cves = u.rapid ? ["rapid-security-response"] : [];
-    const d = decide(ups, seen, new Set([...kev, "rapid-security-response"]), now);
-    // macOS on Apple silicon asks for an administrator's password to install a system update,
-    // so macOS's own automatic updates install these overnight, with an authenticated restart.
-    // The check reports each one.
-    const all = [...d.install, ...d.hold];
-    const seenMac = all.filter((u) => seen[`reported:${u.key}`] === undefined);
-    for (const u of seenMac) seen[`reported:${u.key}`] = now;
-    if (seenMac.length) lines.push(`macOS updates ready: ${seenMac.map((u) => `${u.name} ${u.version}${u.reboot ? " (restart)" : ""}`).join(", ")}. macOS installs these overnight on its own.`);
+    // macOS updates: a person installs each one at the computer (os-update-notices.mjs). The list
+    // is read once a day, and each new update posts once, with the commands to run.
+    await notifyStep({ store: pending, computer, now, tz, post: (text) => post("info", text),
+      list: async () => {
+        const major = Number((await sh("sw_vers", ["-productVersion"])).split(".")[0]);
+        const r = await runCode("softwareupdate", ["--list"]);
+        return r.code === 0 && major > 0 ? macItems(parseSoftwareUpdate(r.stdout, major)) : null;
+      } });
     if (env.OWNER) {
       const outdated = JSON.parse((await sh("sudo", ["-u", env.OWNER, "-H", "brew", "outdated", "--json=v2"])) || "{}");
       const brews = (outdated.formulae ?? []).map((f) => ({ key: `${f.name}@${f.current_version}`, name: f.name, version: f.current_version, reboot: false }));
@@ -188,15 +206,16 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
   }
 
   if (IS_WSL) {
-    const ps = "$s=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher(); $r=$s.Search('IsInstalled=0 and IsHidden=0'); $p=Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired'; [pscustomobject]@{ pending=@($r.Updates | ForEach-Object { $_.Title }); reboot=$p } | ConvertTo-Json -Compress";
-    let w = {}; try { w = JSON.parse(await sh("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps])); } catch {}
-    const pending = [].concat(w.pending ?? []);
-    const newWin = pending.filter((t) => seen[`reported:${t}`] === undefined);
-    for (const t of newWin) seen[`reported:${t}`] = now;
-    if (newWin.length) lines.push(`Windows updates waiting (Windows installs them after its 7-day deferral): ${newWin.join("; ")}.`);
-    if (w.reboot) held.push({ kind: "windows", name: "Windows updates installed and waiting for a restart" });
+    // Windows updates that restart the computer: Windows installs each one on its own 7 days after
+    // the release, so each new one posts once, with the day, and what to do to install it sooner.
+    // The search runs once a day. An update installed and waiting for a restart asks for a time.
+    await notifyStep({ store: pending, computer, now, tz, post: (text) => post("info", text),
+      list: async () => windowsItems((await runCode("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SEARCH])).stdout) });
+    const r = await runCode("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_REBOOT_PENDING]);
+    if (/^True\s*$/m.test(r.stdout)) held.push({ kind: "windows", name: "Windows updates installed and waiting for a restart" });
   }
 
+  if (IS_MAC || IS_WSL) writePending(stateDir, pending);
   fs.writeFileSync(seenFile, JSON.stringify(seen), { mode: 0o600 });
   // The check runs hourly: a reboot request goes to Slack only when the held updates change.
   let before = "[]"; try { before = fs.readFileSync(heldFile, "utf8"); } catch {}

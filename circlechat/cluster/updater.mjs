@@ -10,6 +10,11 @@
 //   - Everything else: after 7 days, or right away for a flaw on CISA's Known Exploited
 //     Vulnerabilities list. Operating system packages are checked each hour (updates.mjs);
 //     container images once a day per stack (images.mjs).
+//   - macOS updates, and the Windows updates that restart the computer, install by hand: each Mac
+//     keeps macOS's automatic installs off, because an unattended restart stops at the FileVault
+//     screen. The list is read once a day, each new update posts once with the commands to run at
+//     the computer, and the morning summary repeats a short line while one waits
+//     (os-update-notices.mjs).
 //   - An update that needs a reboot asks for a time in Slack.
 //   - An update that interrupts work waits until RecursicaChat 2.0 on this computer is quiet
 //     (quiet.mjs): a Tailscale, Ollama, Colima or Lima update, and an image pin that recreates the
@@ -278,7 +283,10 @@ async function main() {
   const { replyCapSection } = await import("./reply-cap-note.mjs");
   const spendLog = path.join(stackDir(env.OWNER_HOME), "gateway-logs/spend.jsonl");
   const replyCaps = control ? (day) => replyCapSection({ spendLog, day, tz }) : null;
-  await dailySummary({ env, state, post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text), services: control ? healthServices(site) : [], inventory, replyCaps, tz }).catch((e) => console.error(`daily summary: ${e.message}`));
+  // On each computer, the operating system updates that wait for a person (os-update-notices.mjs).
+  const { readPending, reminderText } = await import("./os-update-notices.mjs");
+  const osUpdates = () => reminderText(readPending(path.dirname(stateFile)).items, { computer: env.COMPUTER || "this computer", now: Date.now(), tz });
+  await dailySummary({ env, state, post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text), services: control ? healthServices(site) : [], inventory, replyCaps, osUpdates, tz }).catch((e) => console.error(`daily summary: ${e.message}`));
   // The kit checkout follows main. The step runs last, so the update job loads no module from the new commit.
   if (followsMain(site)) await followStep({ env, site, control, stacks, chat, state, kitRepo }).catch((e) => console.error(`kit follows main: ${e.message}`));
   // Root's own copy follows the checkout's commit, with either updates.follow setting, before the
