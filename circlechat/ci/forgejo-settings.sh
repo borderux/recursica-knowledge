@@ -43,6 +43,17 @@ start() {
 start fj-ci 3300 "$dir/out/app.ini"
 docker exec -u git fj-ci forgejo --config /data/gitea/conf/app.ini admin auth list
 bash "$HERE/forgejo/check.sh" 3300
+# A bot user, the way a caller makes one: its address at the bot domain, forgejo.invalid with no
+# instance, which app.ini's allowlist takes. An address at any other domain is refused, so the
+# allowlist still holds people to the Google domain.
+docker exec -u git fj-ci forgejo --config /data/gitea/conf/app.ini admin user create --username bot-a --email bot-a@forgejo.invalid \
+  --random-password --random-password-length 64 --must-change-password=false >/dev/null || { echo "FAILED: Forgejo refused a bot user at forgejo.invalid"; exit 1; }
+echo "ok: a bot user at forgejo.invalid is made"
+if docker exec -u git fj-ci forgejo --config /data/gitea/conf/app.ini admin user create --username bot-b --email bot-b@other.example \
+  --random-password --random-password-length 64 --must-change-password=false >/dev/null 2>&1; then
+  echo "FAILED: Forgejo made a user at other.example, outside the allowlist"; exit 1
+fi
+echo "ok: a user at other.example is refused"
 
 sed -e 's/^ENABLE_INTERNAL_SIGNIN = false$/ENABLE_INTERNAL_SIGNIN = true/' -e 's/^REQUIRE_SIGNIN_VIEW = true$/REQUIRE_SIGNIN_VIEW = false/' \
   -e 's/^ENABLE_BASIC_AUTHENTICATION = false$/ENABLE_BASIC_AUTHENTICATION = true/' "$dir/out/app.ini" >"$dir/open.ini"

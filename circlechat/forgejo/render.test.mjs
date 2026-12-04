@@ -35,6 +35,9 @@ test("no instance gives the plain names; an instance puts itself in every name",
   assert.match(plist, /<key>UserName<\/key><string>_forgejo_acme<\/string>/);
   assert.match(plist, /<string>\/opt\/forgejo-acme\/bin\/colima-service\.sh<\/string>\s*<string>fj<\/string>/);
   for (const [name, text] of Object.entries(files)) assert.doesNotMatch(text, /@[A-Z_]+@/, name);
+  // A named Forgejo's bot users have addresses at <instance>.invalid, and its allowlist takes them.
+  assert.match(files["forgejo.env"], /^FJ_BOT_DOMAIN=acme\.invalid$/m);
+  assert.match(files["app.ini"], /^EMAIL_DOMAIN_ALLOWLIST = example\.com, acme\.invalid$/m);
 });
 
 test("app.ini: Google only, for the domain; nothing visible without signing in; nothing leaves the computer", () => {
@@ -46,7 +49,7 @@ test("app.ini: Google only, for the domain; nothing visible without signing in; 
     "service.ALLOW_ONLY_EXTERNAL_REGISTRATION": "true",
     "service.SHOW_REGISTRATION_BUTTON": "false",
     "service.REQUIRE_SIGNIN_VIEW": "true",
-    "service.EMAIL_DOMAIN_ALLOWLIST": "example.com",
+    "service.EMAIL_DOMAIN_ALLOWLIST": "example.com, forgejo.invalid",
     "service.explore.REQUIRE_SIGNIN_VIEW": "true",
     "openid.ENABLE_OPENID_SIGNIN": "false",
     "openid.ENABLE_OPENID_SIGNUP": "false",
@@ -84,6 +87,7 @@ test("forgejo.env: the names and values install.sh reads, each a shape its reade
   assert.equal(v.FJ_ACCOUNT, "_forgejo");
   assert.equal(v.FJ_PORT, "3300");
   assert.equal(v.FJ_DOMAIN, "example.com");
+  assert.equal(v.FJ_BOT_DOMAIN, "forgejo.invalid");
   assert.equal(v.FJ_ADMINS, "person-a@example.com");
   assert.equal(v.FJ_IMAGE, IMAGE);
   assert.deepEqual([v.FJ_CPU, v.FJ_MEMORY, v.FJ_DISK], ["2", "4", "40"]);

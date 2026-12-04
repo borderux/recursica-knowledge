@@ -50,16 +50,16 @@ if grep -l -E '@[A-Z_]+@' "$OUT"/* >/dev/null; then fail "a rendered file still 
 for f in "$OUT"/*.plist; do plutil -lint -s "$f" || fail "$(basename "$f") is not a valid plist"; done
 
 # The names and values (render.mjs forgejo.env). Each line is read as text and checked, never run.
-FJ_BASE="" FJ_ETC="" FJ_ACCOUNT="" FJ_LABEL="" FJ_PROFILE="" FJ_URL="" FJ_DOMAIN="" FJ_HOST="" FJ_PORT="" FJ_CLIENT_ID="" FJ_ADMINS="" FJ_CPU="" FJ_MEMORY="" FJ_DISK="" FJ_IMAGE=""
+FJ_BASE="" FJ_ETC="" FJ_ACCOUNT="" FJ_LABEL="" FJ_PROFILE="" FJ_URL="" FJ_DOMAIN="" FJ_BOT_DOMAIN="" FJ_HOST="" FJ_PORT="" FJ_CLIENT_ID="" FJ_ADMINS="" FJ_CPU="" FJ_MEMORY="" FJ_DISK="" FJ_IMAGE=""
 while IFS= read -r l; do
   [[ "$l" =~ ^(FJ_[A-Z_]+)=([A-Za-z0-9._/:@+\ -]*)$ ]] || fail "forgejo.env has a line it shouldn't: $l"
   case "${BASH_REMATCH[1]}" in
-    FJ_BASE | FJ_ETC | FJ_ACCOUNT | FJ_LABEL | FJ_PROFILE | FJ_URL | FJ_DOMAIN | FJ_HOST | FJ_PORT | FJ_CLIENT_ID | FJ_ADMINS | FJ_CPU | FJ_MEMORY | FJ_DISK | FJ_IMAGE) ;;
+    FJ_BASE | FJ_ETC | FJ_ACCOUNT | FJ_LABEL | FJ_PROFILE | FJ_URL | FJ_DOMAIN | FJ_BOT_DOMAIN | FJ_HOST | FJ_PORT | FJ_CLIENT_ID | FJ_ADMINS | FJ_CPU | FJ_MEMORY | FJ_DISK | FJ_IMAGE) ;;
     *) fail "forgejo.env names ${BASH_REMATCH[1]}, which this script doesn't take" ;;
   esac
   printf -v "${BASH_REMATCH[1]}" '%s' "${BASH_REMATCH[2]}"
 done < "$OUT/forgejo.env"
-for v in FJ_BASE FJ_ETC FJ_ACCOUNT FJ_LABEL FJ_PROFILE FJ_PORT FJ_CLIENT_ID FJ_DOMAIN FJ_ADMINS FJ_IMAGE; do [ -n "${!v}" ] || fail "forgejo.env has no $v"; done
+for v in FJ_BASE FJ_ETC FJ_ACCOUNT FJ_LABEL FJ_PROFILE FJ_PORT FJ_CLIENT_ID FJ_DOMAIN FJ_BOT_DOMAIN FJ_ADMINS FJ_IMAGE; do [ -n "${!v}" ] || fail "forgejo.env has no $v"; done
 HOME_DIR="$FJ_BASE/home"
 SOCK="$HOME_DIR/.colima/$FJ_PROFILE/docker.sock"
 SECRET="$FJ_ETC/google-client-secret"
@@ -173,3 +173,4 @@ done
 # 9. The check.
 bash "$HERE/check.sh" "$FJ_PORT"
 echo "Forgejo answers on 127.0.0.1:$FJ_PORT. People open $FJ_URL: point the Tailscale Service for $FJ_HOST at that port."
+echo "Bot users made from the CLI take addresses at $FJ_BOT_DOMAIN, which app.ini's allowlist takes."
