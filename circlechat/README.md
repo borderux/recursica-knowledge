@@ -411,6 +411,14 @@ The refusal names the file and the command that fixes the checkout.
 
 A root-owned folder with the sticky bit, such as `/tmp`, passes above a checkout. Other accounts cannot rename or delete the owner's folder there.
 
+**Root's installers take the owner from the cluster's settings, not from the account that ran sudo.** `recursicachat/install.sh`, `forgejo/install.sh` and `gateway/install-sealed.sh` read the owner from the one `OWNER=` line of `/etc/agent-cluster.conf`, which `install-cluster.sh` writes (`kit/cluster-owner.sh`). So any admin may run them with sudo, and the owner's account doesn't need to be an admin.
+
+- The file must be a plain file, not a link, root's, with no write for its group or others, and it must name one account other than root. Otherwise the installer stops before it changes anything.
+- An `OWNER` given to the installer must be that same account.
+- Before `install-cluster.sh` has written the file, on a first install, the owner is the account that ran sudo.
+- A person must run the installer with sudo. The installer says which account ran it, when that account isn't the owner.
+- `rc-sync.sh`, `rc-service.sh`, `rc-session.sh` and `rc-check-agent.sh`, run as root with `OWNER`, refuse an `OWNER` that isn't the account the file names.
+
 **Root's copy of the kit is checked as root's, not the owner's.** A script root runs from `/opt/recursica-kit/<commit>`, such as `gateway/install-sealed.sh` and `recursicachat/install.sh` when a sealed stack's setup runs them from the copy, passes the check when the copy's `.kit-export.json` names the copy's commit, root owns every file and folder in the copy and each folder above it, and neither the group nor other accounts can change one. Anything there that another account owns, the owner's account included, fails the check. The refusal never says to give the copy to another account: run `setup-host.sh` to write the copy again. A checkout keeps the three rules above.
 
 **The workspace keeps its own checkout of the app the preview serves.** The workspace holds no knowledge checkout and no copy of Kev. Every agent and program reads the skills from the knowledge MCP server, and Kev runs from the server's export. See "The knowledge MCP server".

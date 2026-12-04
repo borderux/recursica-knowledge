@@ -63,6 +63,12 @@ rc_reader() {
   local kit="$1" p bad
   if [ -n "${OWNER:-}" ]; then
     [ "$OWNER" != root ] || { echo "As root, set OWNER to the account that owns the stacks, or leave it unset for a stack whose files are root's alone."; exit 2; }
+    # The cluster's owner, when /etc/agent-cluster.conf names one: root reads site.json as no other account.
+    local from
+    # shellcheck source=circlechat/kit/cluster-owner.sh
+    . "$kit/kit/cluster-owner.sh"
+    from="$(cluster_conf_owner)" || exit 2
+    [ -z "$from" ] || [ "$OWNER" = "$from" ] || { echo "As root, OWNER must be the cluster's owner, $from ($CLUSTER_CONF), not $OWNER."; exit 2; }
     as_owner() { sudo -u "$OWNER" -H "$@"; }
     return 0
   fi

@@ -39,8 +39,11 @@ KIT="$(cd "$HERE/.." && pwd)"
 fail() { echo "gateway/install-sealed.sh: $1" >&2; exit 1; }
 [ "$(uname -s)" = Darwin ] || fail "a sealed stack's gateway installs on a Mac only"
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
-OWNER="${SUDO_USER:-}"
-[ -n "$OWNER" ] && [ "$OWNER" != root ] || fail "run it with sudo from the owner's account"
+# The cluster's owner: the account /etc/agent-cluster.conf names, never the account that ran sudo,
+# so any admin may run this (kit/cluster-owner.sh).
+# shellcheck source=circlechat/kit/cluster-owner.sh
+. "$KIT/kit/cluster-owner.sh"
+cluster_owner gateway/install-sealed.sh
 SITE="${SITE:-}"
 [ -n "$SITE" ] && [ -f "$SITE" ] || fail "set SITE to the sealed stack's site.json, such as sudo SITE=/path/site.json $0"
 # A Node only root can change: root runs the render with it.
