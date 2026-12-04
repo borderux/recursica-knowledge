@@ -161,11 +161,13 @@ test("install-cluster.sh makes root's copy of the kit, then runs each root servi
     assert.ok(exportAt < calls.indexOf("cluster-agent"), `${system}: the export runs before the units`);
     const conf = s.written("agent-cluster.conf");
     assert.match(conf, /^KIT_RUN=\/opt\/recursica-kit\/current$/m, system);
-    // Root's PATH starts with root's Node's folder, and every folder another account can change comes after the system's.
+    // Root's PATH starts with root's Node's folder and holds only the system's folders after it: never
+    // Homebrew's, or any folder another account can change.
     const p = (/^PATH=(.*)$/m.exec(conf) ?? [])[1] ?? "";
     assert.ok(p.startsWith(`${path.dirname(process.execPath)}:`), `${system}: ${p}`);
     const dirs = p.split(":");
-    if (dirs.includes("/opt/homebrew/bin")) assert.ok(dirs.indexOf("/opt/homebrew/bin") > dirs.indexOf("/usr/bin"), `${system}: ${p}`);
+    assert.ok(!dirs.includes("/opt/homebrew/bin"), `${system}: ${p}`);
+    for (const d of dirs.slice(1)) assert.ok(["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"].includes(d), `${system}: ${d} in root's PATH`);
     for (const svc of ["agent", "updater", "bot"]) {
       const unit = s.unitText(system, svc === "agent" ? "cluster-agent" : svc === "updater" ? "cluster-updater" : "cluster-bot");
       if (svc === "bot" && !unit) continue;

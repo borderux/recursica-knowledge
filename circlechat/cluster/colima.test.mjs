@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { environmentVms, parseColimaDaemon, parseColimaList, sampleJob, stopColimaVms, stopCommand, STOP_WAIT_MS } from "./colima.mjs";
+import { colimaRunner, environmentVms, parseColimaDaemon, parseColimaList, sampleJob, stopColimaVms, stopCommand, STOP_WAIT_MS } from "./colima.mjs";
 import { afterBrewUpgrade, installHeld } from "./updates.mjs";
+import { ownerPath } from "./owner-path.mjs";
+import { VM_TOOLS_PATH } from "../kit/root-tools.mjs";
 
-// An environment's VM job, as recursicachat/, forgejo/ and gateway/ render it from the template.
-const envPlist = (label, account, home, profile) => `<?xml version="1.0" encoding="UTF-8"?>
+// An environment's VM job, as recursicachat/, forgejo/ and gateway/ render it from the template: root's
+// Colima, Lima and Docker's command on its PATH. A jobPath of null leaves PATH out.
+const envPlist = (label, account, home, profile, jobPath = VM_TOOLS_PATH) => `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
   <key>Label</key><string>${label}</string>
   <key>UserName</key><string>${account}</string>
@@ -20,8 +23,7 @@ const envPlist = (label, account, home, profile) => `<?xml version="1.0" encodin
   </array>
   <key>EnvironmentVariables</key><dict>
     <key>HOME</key><string>${home}</string>
-    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin</string>
-  </dict>
+${jobPath === null ? "" : `    <key>PATH</key><string>${jobPath}</string>\n`}  </dict>
   <key>KeepAlive</key><true/>
 </dict></plist>
 `;
@@ -94,7 +96,7 @@ test("a VM that never stops holds the restart for 2 minutes, no longer", async (
 
 test("an environment's VM job names the account, the home and the profile; any other plist names no VM", () => {
   assert.deepEqual(parseColimaDaemon(envPlist("io.recursica.forgejo-colima", "_forgejo", "/opt/forgejo/home", "forgejo")),
-    { label: "io.recursica.forgejo-colima", account: "_forgejo", home: "/opt/forgejo/home", path: "/opt/homebrew/bin:/usr/bin:/bin", profile: "forgejo" });
+    { label: "io.recursica.forgejo-colima", account: "_forgejo", home: "/opt/forgejo/home", path: VM_TOOLS_PATH, profile: "forgejo" });
   assert.equal(parseColimaDaemon("<plist><dict><key>Label</key><string>io.recursica.jobd</string></dict></plist>"), null, "no colima-service.sh");
   assert.equal(parseColimaDaemon(envPlist("io.recursica.forgejo-colima", "_forgejo", "home", "forgejo")), null, "a home that is not an absolute path");
   assert.equal(parseColimaDaemon(envPlist("io.recursica.forgejo-colima", "_forgejo", "/opt/forgejo/home", "a b")), null, "a profile with a space");
@@ -123,12 +125,25 @@ test("before a Mac restart: each environment's daemon is booted out, and each en
   assert.deepEqual(bootouts.slice().sort(), plists.map((p) => `launchctl bootout system ${p}`).sort());
   assert.deepEqual(m.calls.slice(0, bootouts.length), bootouts, "every daemon goes first, so launchd never starts a VM again");
   assert.ok(!m.calls.some((c) => c.includes("recursicachat-backup")), "a job that runs no VM stays");
-  const as = (account, home) => `sudo -u ${account} -H env HOME=${home} PATH=/opt/homebrew/bin:/usr/bin:/bin COLIMA_HOME=${home}/.colima colima`;
+  const as = (account, home) => `sudo -u ${account} -H env HOME=${home} PATH=${VM_TOOLS_PATH} COLIMA_HOME=${home}/.colima colima`;
   assert.ok(m.calls.includes(`${as("_recursicachat", "/opt/recursicachat/home")} stop --profile recursicachat`));
   assert.ok(m.calls.includes(`${as("_forgejo_example", "/opt/forgejo-example/home")} stop --profile fj`));
   assert.ok(m.calls.includes(`${as("_gateway_acme", "/opt/gateway-acme/home")} stop --profile gw`));
   assert.ok(m.calls.includes(`sudo -u owner -H env PATH=/opt/homebrew/bin:/usr/bin COLIMA_HOME=${m.home}/.colima colima stop --profile default`), "the cluster's own VM stops as before");
   assert.ok(m.calls.lastIndexOf(`${as("_gateway_acme", "/opt/gateway-acme/home")} list --json`) > m.calls.indexOf(`${as("_gateway_acme", "/opt/gateway-acme/home")} stop --profile gw`), "the wait reads each environment's VM too");
+});
+
+test("an environment's VM job with no PATH runs root's Colima, Lima and Docker's command; the owner's VMs run with the owner's PATH", async () => {
+  const calls = [];
+  const colima = colimaRunner({ run: async (cmd, args) => { calls.push([cmd, ...args].join(" ")); return ""; }, owner: "owner", envPath: ownerPath() });
+  const vm = parseColimaDaemon(envPlist("io.recursica.forgejo-example-colima", "_forgejo_example", "/opt/forgejo-example/home", "fj", null));
+  assert.equal(vm.path, undefined, "the job names no PATH");
+  await colima(vm, ["list", "--json"]);
+  await colima({ home: "/Users/owner/.colima" }, ["list", "--json"]);
+  assert.deepEqual(calls, [
+    `sudo -u _forgejo_example -H env HOME=/opt/forgejo-example/home PATH=${VM_TOOLS_PATH} COLIMA_HOME=/opt/forgejo-example/home/.colima colima list --json`,
+    `sudo -u owner -H env PATH=${ownerPath()} COLIMA_HOME=/Users/owner/.colima colima list --json`,
+  ]);
 });
 
 test("an environment's VM that never stops holds the restart for 2 minutes, and the list names the account", async () => {
@@ -184,7 +199,7 @@ test("after Homebrew upgrades tailscale, the daemon's copy comes from the new Ho
   const calls = [];
   const run = async (cmd, args) => { calls.push([cmd, ...args].join(" ")); return args.includes("--prefix") ? "/opt/homebrew/opt/tailscale\n" : ""; };
   await afterBrewUpgrade(["git", "tailscale"], { owner: "owner", run });
-  assert.deepEqual(calls, ["sudo -u owner -H brew --prefix tailscale", "/opt/homebrew/opt/tailscale/bin/tailscaled install-system-daemon"]);
+  assert.deepEqual(calls, [`sudo -u owner -H env PATH=${ownerPath()} brew --prefix tailscale`, "/opt/homebrew/opt/tailscale/bin/tailscaled install-system-daemon"]);
   calls.length = 0;
   await afterBrewUpgrade(["git"], { owner: "owner", run });
   assert.deepEqual(calls, []);

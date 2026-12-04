@@ -183,9 +183,10 @@ HERMES_IMAGE=circlechat/engine-hermes:latest
 # The server's own Colima VM: /opt/recursicachat/home/.colima/recursicachat/docker.sock for the first
 # server, and the named server's own for a named one (kit/render.mjs rcInstance). Docker runs as the
 # server's account, RC_ACCOUNT, which owns the VM's socket, from /, a folder the account can read.
-# The docker command is Homebrew's, and the account that installed Homebrew could change the
-# command, so root never runs the command.
-dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" DOCKER_HOST="unix://$RC_SOCK" /opt/homebrew/bin/docker "$@"); }
+# The docker command is root's own copy (kit/root-tools.mjs), which recursicachat/install.sh installs.
+# Root never runs the command: the account runs the command.
+VM_DOCKER=/opt/recursica-tools/bin/docker
+dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$RC_SOCK" "$VM_DOCKER" "$@"); }
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out
@@ -199,6 +200,9 @@ skills_step() {
   # stdout only: Node's warnings, such as SQLite's ExperimentalWarning, go to the terminal, never into
   # the plan, where a warning line read as an agent with no volume.
   plan="$(as_root "$KIT_NODE" "$HERE/kit/rc-skills.mjs" plan "$RC_DATA/circlechat.db" "$SITE")" || { echo "skills: FAILED: the plan could not be made (the lines above say why)"; FAILED=1; return; }
+  # Root's docker comes with recursicachat/install.sh. Until a person reruns the installer, a plan with
+  # an agent in it can't reach the server's Docker, and the step says so.
+  if grep -q . <<<"$plan" && [ ! -x "$VM_DOCKER" ]; then echo "skills: FAILED: $VM_DOCKER is not installed. Run sudo circlechat/recursicachat/install.sh once to install root's Colima, Lima and Docker's command"; FAILED=1; return; fi
   while IFS=$'\t' read -r -u 4 h vol allow; do
     [ -n "$h" ] || continue
     found="$(dk run --rm --network none --read-only --user 0:0 -v "$vol:/v:ro" --entrypoint /bin/sh "$HERMES_IMAGE" -c 'cd /v/home/skills 2>/dev/null || exit 0; cat .bundled_manifest 2>/dev/null; echo ---; find . -name SKILL.md' 2>&1)" ||

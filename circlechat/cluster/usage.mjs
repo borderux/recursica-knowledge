@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { colimaRunner, environmentVms, sampleJob, sealedGateway } from "./colima.mjs";
+import { ownerPath } from "./owner-path.mjs";
 
 export const USAGE_EVERY_MS = 5 * 60_000;
 export const KEEP_DAYS = 15;
@@ -58,7 +59,7 @@ export function usedFromMeminfo(text) {
 // The sampler runs no command inside a sealed stack's gateway: the gateway's VM has only what colima
 // list reports from outside, its status and size, and used_gb null.
 //   run(cmd, args): the command's output, or null on a failure
-export async function readVms({ run, owner, ownerHome, envPath = process.env.PATH, daemonDir = "/Library/LaunchDaemons" }) {
+export async function readVms({ run, owner, ownerHome, envPath = ownerPath(), daemonDir = "/Library/LaunchDaemons" }) {
   const colima = colimaRunner({ run, owner, envPath });
   const read = async (where, extra, inside = true) => {
     const list = await colima(where, ["list", "--json"]);

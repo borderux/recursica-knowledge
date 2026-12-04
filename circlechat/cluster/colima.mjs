@@ -17,6 +17,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { isMain } from "../kit/main-module.mjs";
+import { ownerPath } from "./owner-path.mjs";
+import { VM_TOOLS_PATH } from "../kit/root-tools.mjs";
 
 export const STOP_WAIT_MS = 2 * 60_000;
 const DAEMON = /^io\.recursica\.colima.*\.plist$/;
@@ -86,17 +88,19 @@ export const sealedGateway = (label) => SEALED_GATEWAY.test(label ?? "");
 export const vmName = (v) => (v.account ? `${v.name} (${v.account})` : v.name);
 
 // Each Colima command for one folder of VMs: as the owner for the owner's folders, or as an
-// environment's account, with the account's own home and PATH from the environment's plist.
+// environment's account, with the account's own home and PATH from the environment's plist, or root's
+// own Colima, Lima and Docker's command (kit/root-tools.mjs VM_TOOLS_PATH) for a plist with no PATH.
+// The owner's Colima runs with the owner's PATH (owner-path.mjs): root's PATH holds no Homebrew.
 export function colimaRunner({ run, owner, envPath, timeout }) {
   return (where, args) => where.account
-    ? run("sudo", ["-u", where.account, "-H", "env", `HOME=${where.home}`, `PATH=${where.path ?? envPath}`, `COLIMA_HOME=${path.join(where.home, ".colima")}`, "colima", ...args], { timeout })
+    ? run("sudo", ["-u", where.account, "-H", "env", `HOME=${where.home}`, `PATH=${where.path ?? VM_TOOLS_PATH}`, `COLIMA_HOME=${path.join(where.home, ".colima")}`, "colima", ...args], { timeout })
     : run("sudo", ["-u", owner, "-H", "env", `PATH=${envPath}`, `COLIMA_HOME=${where.home}`, "colima", ...args], { timeout });
 }
 
 //   run(cmd, args, opts): the command's output, or "" on a failure
 //   log(line): each step, for the command by hand
 // Returns { running, daemons }: each VM still running after the wait, and each plist booted out.
-export async function stopColimaVms({ owner, ownerHome, run, envPath = process.env.PATH, daemonDir = "/Library/LaunchDaemons",
+export async function stopColimaVms({ owner, ownerHome, run, envPath = ownerPath(), daemonDir = "/Library/LaunchDaemons",
   waitMs = STOP_WAIT_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, log = () => {} } = {}) {
   let owned = []; try { owned = fs.readdirSync(daemonDir).filter((f) => DAEMON.test(f)).map((f) => path.join(daemonDir, f)); } catch {}
   const envs = environmentVms(daemonDir);
@@ -125,7 +129,7 @@ export async function stopCommand({ env = process.env, run, out = console.log, m
   if (!mac) { out("Only a Mac runs the kit's Colima VMs. Nothing to stop."); return 0; }
   if (!root) { out("Run it as root: sudo bash -c 'set -a; . /etc/agent-cluster.conf; set +a; node \"$KIT_RUN/circlechat/cluster/colima.mjs\" stop'"); return 2; }
   if (!env.OWNER || !env.OWNER_HOME) { out("OWNER and OWNER_HOME are not set. Read them from /etc/agent-cluster.conf, which install-cluster.sh writes."); return 2; }
-  const { running, daemons } = await stopColimaVms({ owner: env.OWNER, ownerHome: env.OWNER_HOME, run, envPath: env.PATH, log: out, ...opts });
+  const { running, daemons } = await stopColimaVms({ owner: env.OWNER, ownerHome: env.OWNER_HOME, run, envPath: ownerPath(), log: out, ...opts });
   const again = daemons.map((p) => `  sudo launchctl bootstrap system ${p}`);
   if (running.length) {
     out(`Not safe to restart: ${running.length} Colima VM${running.length === 1 ? " is" : "s are"} still running after 2 minutes: ${running.map(vmName).join(", ")}.`);

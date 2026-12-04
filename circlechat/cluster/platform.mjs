@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { stopColimaVms, vmName } from "./colima.mjs";
 import { rootTool } from "./kit-export.mjs";
 import { stackDir, tenantStacks } from "../kit/stack-paths.mjs";
+import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
 
 const exec = promisify(execFile);
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -134,7 +135,7 @@ export function makePlatform(env = process.env) {
         fs.writeFileSync(sealFile, JSON.stringify(modes), { mode: 0o600 });
         if (IS_MAC && fs.existsSync(path.join(home, "tenants"))) {
           for (const t of fs.readdirSync(path.join(home, "tenants"))) {
-            await sh("sudo", ["-u", owner, "-H", "bash", path.join(kit, "circlechat/tenant/disk-image.sh"), "lock", t]);
+            await sh("sudo", [...asOwnerArgs(owner), "bash", path.join(kit, "circlechat/tenant/disk-image.sh"), "lock", t]);
           }
         }
       } else {
@@ -254,7 +255,7 @@ export function makePlatform(env = process.env) {
       if (IS_WSL) await sh("shutdown.exe", ["/r", "/t", "60", "/c", "Agent cluster: installing updates"]);
       else if (IS_MAC) {
         // Each Colima VM stops cleanly before the restart, each environment's too (colima.mjs).
-        const { running } = await stopColimaVms({ owner, ownerHome: home, run: sh, envPath: env.PATH });
+        const { running } = await stopColimaVms({ owner, ownerHome: home, run: sh, envPath: ownerPath() });
         if (running.length) console.error(`Colima VMs still running after 2 minutes: ${running.map(vmName).join(", ")}`);
         await sh("shutdown", ["-r", "+1"]);
       } else await sh("shutdown", ["-r", "+1"]);

@@ -87,7 +87,7 @@ Install Node 24 from nodejs.org into /opt/node/<version>, owned by root (circlec
 # GitHub's check, for CI's commit, which isn't on main yet.
 #   kit_export_once <kit folder> <root's node> [<kit repo>]
 kit_export_once() {
-  sudo env OWNER="$(id -un)" KIT="$1" ${3:+KIT_REPO="$3"} ${KIT_EXPORT_UNVERIFIED:+KIT_EXPORT_UNVERIFIED=1} COMPUTER="${COMPUTER:-$(hostname -s)}" PATH="$(dirname "$2"):/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin" \
+  sudo env OWNER="$(id -un)" KIT="$1" ${3:+KIT_REPO="$3"} ${KIT_EXPORT_UNVERIFIED:+KIT_EXPORT_UNVERIFIED=1} COMPUTER="${COMPUTER:-$(hostname -s)}" PATH="$(dirname "$2"):/usr/bin:/bin:/usr/sbin:/sbin" \
     "$2" "$1/circlechat/cluster/kit-export.mjs" once
 }
 

@@ -13,8 +13,8 @@
 # at each start, and hands the server that exact image ID (CIRCLECHAT_PDF_IMAGE).
 #
 # Docker runs as the server's account, @RC_ACCOUNT@, which owns the VM and its socket. The docker
-# command is Homebrew's, and the account that installed Homebrew could change the command, so root
-# never runs the command. Root only checks the Dockerfile and writes the ID.
+# command is root's own copy in /opt/recursica-tools/bin (kit/root-tools.mjs), and root never runs the
+# command. Root only checks the Dockerfile and writes the ID.
 set -euo pipefail
 umask 022
 
@@ -39,7 +39,7 @@ unpinned="$(printf '%s\n' "$froms" | grep -vE '^FROM [^ ]+@sha256:[0-9a-f]{64}( 
 
 # docker as the server's account, from /, a folder the account can read
 cd /
-dk() { /usr/bin/sudo -u "$ACCOUNT" -H env HOME="$HOME_DIR" PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" /opt/homebrew/bin/docker "$@"; }
+dk() { /usr/bin/sudo -u "$ACCOUNT" -H env HOME="$HOME_DIR" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" /opt/recursica-tools/bin/docker "$@"; }
 dk info >/dev/null 2>&1 || fail "the server VM's Docker at $SOCK does not answer"
 dk build --pull=false -q -t "$TAG" "$DIR" >/dev/null || fail "the image did not build"
 id="$(dk image inspect -f '{{.Id}}' "$TAG")"

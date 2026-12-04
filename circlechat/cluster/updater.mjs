@@ -53,6 +53,7 @@ import { clusterStackName, followsMain } from "../kit/render.mjs";
 import { siteFile, stackDir, tenantOf, tenantStacks, workspaceDir } from "../kit/stack-paths.mjs";
 import { noticeDue, notice } from "./notice.mjs";
 import { isMain } from "../kit/main-module.mjs";
+import { ownerPath } from "./owner-path.mjs";
 
 const DAY = 24 * 3600_000;
 
@@ -247,7 +248,7 @@ async function main() {
   const { serverQuiet } = await import("./quiet.mjs");
   const q = await serverQuiet(site);
   const asOwner = (ccDir, script) => spawnSync("sudo", ["-u", env.OWNER, "-H", "env", `CC_DIR=${ccDir}`, `WS=${workspaceDir(env.OWNER_HOME, tenantOf(env.OWNER_HOME, ccDir))}`,
-    `SITE=${path.join(ccDir, "site.json")}`, `COMPUTER=${env.COMPUTER}`, `PATH=${env.PATH}`, `SERVER_QUIET=${q.quiet ? "yes" : "no"}`, `SERVER_BUSY=${q.why}`, process.execPath, script], { stdio: "inherit" });
+    `SITE=${path.join(ccDir, "site.json")}`, `COMPUTER=${env.COMPUTER}`, `PATH=${ownerPath()}`, `SERVER_QUIET=${q.quiet ? "yes" : "no"}`, `SERVER_BUSY=${q.why}`, process.execPath, script], { stdio: "inherit" });
   const { WAITING } = await import("./images.mjs");
   for (const p of plan(stacks, state)) {
     const st = stacks.find((s) => s.name === p.name);

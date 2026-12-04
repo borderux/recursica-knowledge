@@ -91,8 +91,12 @@ done < "$OUT/gateway.env"
 for v in GW_TENANT GW_SUFFIX GW_BASE GW_HOME GW_STATE GW_LOGS GW_APP GW_ACCOUNT GW_LABEL GW_PROFILE GW_PORT GW_CPU GW_MEMORY GW_DISK GW_LITELLM_IMAGE GW_NODE_IMAGE; do [ -n "${!v}" ] || fail "gateway.env has no $v"; done
 [[ "$GW_PORT" =~ ^[0-9]{4,5}$ ]] || fail "gateway.env's GW_PORT is not a port"
 [[ "$GW_BASE" == /opt/gateway-* ]] && [ "$GW_HOME" = "$GW_BASE/home" ] || fail "gateway.env's folders are not the gateway's"
-COLIMA=/opt/homebrew/bin/colima DOCKER=/opt/homebrew/bin/docker
-[ -x "$COLIMA" ] && [ -x "$DOCKER" ] || fail "Colima and Docker's command must be in /opt/homebrew/bin"
+# Root's own Colima, Lima and Docker's command, pinned releases checked against kit/root-tools.mjs
+# (kit/root-tools.sh). Homebrew's belong to the account that installed Homebrew, which could change
+# them. An archive whose SHA-256 differs from the pin installs nothing.
+bash "$KIT/kit/root-tools.sh" "$NODE" || fail "root's Colima, Lima and Docker's command are not installed (the lines above say why)"
+COLIMA=/opt/recursica-tools/bin/colima DOCKER=/opt/recursica-tools/bin/docker
+[ -x "$COLIMA" ] && [ -x "$DOCKER" ] && [ -x /opt/recursica-tools/lima/bin/limactl ] || fail "root's Colima, Lima and Docker's command must be in /opt/recursica-tools"
 SOCK="$GW_HOME/.colima/$GW_PROFILE/docker.sock"
 PLIST="/Library/LaunchDaemons/$GW_LABEL-colima.plist"
 LOCK="$GW_BASE/images.lock"
@@ -117,7 +121,7 @@ if ! id -u "$GW_ACCOUNT" >/dev/null 2>&1; then
   dscl . -create "/Users/$GW_ACCOUNT" Password '*'
   echo "made the account $GW_ACCOUNT"
 fi
-as_gw() { /usr/bin/sudo -u "$GW_ACCOUNT" -H env HOME="$GW_HOME" PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
+as_gw() { /usr/bin/sudo -u "$GW_ACCOUNT" -H env HOME="$GW_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
 
 # 2. The folders. Inside the home folder, the files the containers read are 644 and the folders 755:
 # a container's own user need not be the account inside the VM's shared folder. The home folder's

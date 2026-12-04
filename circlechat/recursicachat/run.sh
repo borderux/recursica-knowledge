@@ -45,7 +45,8 @@ WORK_ROLES_FILE=@RC_ETC@/work-roles.json
 HOME_DIR=@RC_BASE@/home
 # The server's own Colima VM's Docker socket, never the default VM's.
 SOCK="$HOME_DIR/.colima/@RC_PROFILE@/docker.sock"
-PATH_SAFE=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+# Root's own Colima, Lima and Docker's command (kit/root-tools.mjs VM_TOOLS_PATH), never Homebrew's.
+PATH_SAFE=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin
 
 fail() { echo "run.sh: $1" >&2; exit 1; }
 

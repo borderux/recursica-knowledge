@@ -20,6 +20,7 @@ import { checkLiveRuns } from "../kit/live-runs.mjs";
 import { stackSlack } from "../kit/slack.mjs";
 import { tenantOf, workspaceDir } from "../kit/stack-paths.mjs";
 import { TAG, approvals } from "./release-gate.mjs";
+import { ownerPath } from "./owner-path.mjs";
 
 // The owner can change the stack's folder. The state folder must be a real folder, and each file is
 // written as a new file that replaces the old one, so root never writes through a link. On a Mac,
@@ -111,7 +112,7 @@ export async function runUpgrade({ env, ccDir, ref = "", approved = Object.keys(
   const stateFile = path.join(ccDir, "kit-out/upgrade-state.json");
   const started = now();
   const child = spawnFn("sudo", ["-u", env.OWNER, "-H", "env", "KIT_ROOT_STEPS=1", `KIT_APPROVED=${approved.filter((t) => TAG.test(t)).join(",")}`, "KIT_HOLD_NETWORK=1", `CC_DIR=${ccDir}`, `WS=${ws}`, `SITE=${path.join(ccDir, "site.json")}`,
-    `COMPUTER=${env.COMPUTER}`, `PATH=${env.PATH}`, ...liveEnv, process.execPath, path.join(env.KIT, "circlechat/kit/upgrade.mjs"), ...(ref ? [ref] : [])],
+    `COMPUTER=${env.COMPUTER}`, `PATH=${ownerPath()}`, ...liveEnv, process.execPath, path.join(env.KIT, "circlechat/kit/upgrade.mjs"), ...(ref ? [ref] : [])],
     { stdio: ["pipe", "inherit", "inherit"] });
   child.stdin.end();
   await new Promise((resolve) => child.on("close", resolve));

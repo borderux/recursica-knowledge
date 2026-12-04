@@ -32,6 +32,7 @@ import { rootTool } from "./kit-export.mjs";
 import { siteFile, stackDir, tenantStacks } from "../kit/stack-paths.mjs";
 import { UsageSampler, readModels, readVms, takeSample } from "./usage.mjs";
 import { isMain } from "../kit/main-module.mjs";
+import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
 
 //   services(): [{ name, state }] of this computer's kit services, for /status; restarts: RestartWatch
 //   barb(): Barb's state on the control computer's RecursicaChat server (quiet.mjs agentState), for
@@ -183,9 +184,9 @@ if (isMain(import.meta.url)) {
   const checks = () => serviceChecks(site() ?? {}, env.COMPUTER, { mac: IS_MAC });
   // Docker as root only when root alone can change the docker command, as on Linux. On a Mac, the
   // docker command is Homebrew's, and the containers run in the owner's Colima VM, so docker runs as
-  // the owner.
+  // the owner, with the owner's PATH (owner-path.mjs): root's PATH holds no Homebrew.
   const rootDocker = rootTool("docker");
-  const docker = (args) => (rootDocker ? run(rootDocker, args) : run("sudo", ["-u", env.OWNER, "-H", "docker", ...args]));
+  const docker = (args) => (rootDocker ? run(rootDocker, args) : run("sudo", [...asOwnerArgs(env.OWNER), "docker", ...args]));
   const running = async (c) => (await docker(["inspect", "-f", "{{.State.Running}}", c])).trim() === "true";
   const restarts = new RestartWatch({ computer: env.COMPUTER, stateFile: path.join(stateDir, "restarts.json"), post: (text) => chat.post(env.SLACK_CHANNEL_ID, "info", text),
     read: () => restartCounts(checks(), { run: (cmd, args) => (cmd === "docker" ? docker(args) : run(cmd, args)), mac: IS_MAC }) });
@@ -196,7 +197,7 @@ if (isMain(import.meta.url)) {
   const runOrNull = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { timeout: 30_000 }, (err, out) => resolve(err ? null : out)));
   const usage = new UsageSampler({ dir: path.join(stateDir, "usage"), tz: clusterTz(env), control,
     sample: (s, t) => takeSample({ now: t,
-      vms: () => (IS_MAC ? readVms({ run: runOrNull, owner: env.OWNER, ownerHome: env.OWNER_HOME, envPath: env.PATH }) : null),
+      vms: () => (IS_MAC ? readVms({ run: runOrNull, owner: env.OWNER, ownerHome: env.OWNER_HOME, envPath: ownerPath() }) : null),
       models: () => readModels({ port: ollamaService(s)?.port }) }) });
   // The stacks this computer is the control computer of, each checked on this computer.
   const agent = makeAgent({ env, platform, guard, post, stateDir, monitor, stacks: () => localStacks(env.OWNER_HOME, { computer: env.COMPUTER }),

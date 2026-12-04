@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { KIT_SERVICES, importClosure, instances, realRestartDeps, restartStep, staleServices, stackContainers } from "./restarts.mjs";
+import { ownerPath } from "./owner-path.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const kitRoot = path.join(here, "../..");
@@ -142,5 +143,5 @@ test("the gateway's copy is compared with the kit's files, copied again before t
   w.deps.restart(gateway);
   const [cp, restart] = w.calls.slice(-2);
   assert.match(cp, /^sudo -u owner -H cp \S+\/circlechat\/gateway\/keys\.mjs \S+\/circlechat\/gateway\/package\.json \S+\/circlechat\/gateway\/router\.mjs \S+\/gateway-app\/$/);
-  assert.equal(restart, "sudo -u owner -H env PATH=/usr/bin DOCKER_CONTEXT=colima docker restart cc-gateway");
+  assert.equal(restart, `sudo -u owner -H env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-gateway`);
 });

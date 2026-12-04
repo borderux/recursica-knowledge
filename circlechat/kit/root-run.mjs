@@ -92,3 +92,68 @@ export function homebrewProblems(text) {
   }
   return [...new Set(problems)];
 }
+
+// The folders root's PATH may hold, as written: the system's folders and root's own tools. Root's Node's
+// folder, $(dirname "$<node>"), passes too: each script checks the Node is root's alone first.
+export const ROOT_ONLY_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/recursica-tools/bin", "/opt/recursica-tools/lima/bin"];
+
+/** The text after NAME= up to the end of the shell word: quotes and $( ), nested, kept whole. */
+function shellWord(l, i) {
+  const stack = [];
+  let out = "";
+  for (; i < l.length; i++) {
+    const c = l[i], top = stack.at(-1);
+    if (top === "'") { out += c; if (c === "'") stack.pop(); continue; }
+    if (c === "\\") { out += c + (l[i + 1] ?? ""); i++; continue; }
+    if (c === "$" && l[i + 1] === "(") { stack.push("("); out += "$("; i++; continue; }
+    if (top === "(" && c === ")") { stack.pop(); out += c; continue; }
+    if (c === '"') { if (top === '"') stack.pop(); else stack.push('"'); out += c; continue; }
+    if (c === "'" && top !== '"') { stack.push("'"); out += c; continue; }
+    if (!stack.length && /[\s;&|<]/.test(c)) break;
+    out += c;
+  }
+  return out;
+}
+/** A PATH value's folders: split at each : outside $( ) and quotes, with the quotes around the whole value taken off. */
+export function pathParts(value) {
+  const v = /^"[^"]*"$|^"\$\(/.test(value) && value.endsWith('"') ? value.slice(1, -1) : value;
+  const parts = [];
+  let depth = 0, quote = "", cur = "";
+  for (let i = 0; i < v.length; i++) {
+    const c = v[i];
+    if (quote) { cur += c; if (c === quote) quote = ""; continue; }
+    if (depth > 0 && (c === '"' || c === "'")) { quote = c; cur += c; continue; }
+    if (c === "$" && v[i + 1] === "(") { depth++; cur += "$("; i++; continue; }
+    if (c === ")" && depth > 0) depth--;
+    if (c === ":" && depth === 0) { parts.push(cur); cur = ""; continue; }
+    cur += c;
+  }
+  parts.push(cur);
+  return parts;
+}
+
+/**
+ * The folders of a root PATH in a script or a LaunchDaemon that another account could change: each
+ * PATH (or ROOT_PATH) that root's own commands use, so not one after sudo -u in the same command.
+ * A folder passes when it is in ROOT_ONLY_DIRS, is root's Node's folder ($(dirname "$<var>")), is
+ * root's PATH itself ($PATH, $ROOT_PATH, or the PATH line of /etc/agent-cluster.conf), or is a loop's
+ * $d on a line that first checks root_only_path "$d" (not ! root_only_path "$d"). Comments are skipped. Returns "<line>: <folder>".
+ */
+export function rootPathProblems(text) {
+  const lines = text.replace(/\\\n/g, " ").split("\n").filter((l) => !/^\s*(#|<!--)/.test(l));
+  const ok = (part, line) => ROOT_ONLY_DIRS.includes(part)
+    || /^\$\(dirname "?\$\{?\w+\}?"?\)$/.test(part)
+    || /^\$\{?(PATH|ROOT_PATH)\}?$/.test(part)
+    || /^\$\(sed -n 's\/\^PATH=\/\/p' /.test(part)
+    || (part === "$d" && /(?<!!\s*)\broot_only_path "\$d" &&/.test(line));
+  const problems = [];
+  for (const l of lines) {
+    for (const m of l.matchAll(/(?<![\w^/-])(ROOT_PATH|PATH)=|<key>PATH<\/key>\s*<string>([^<]*)<\/string>/g)) {
+      const before = l.slice(Math.max(...[";", "&", "|", "("].map((c) => l.lastIndexOf(c, m.index - 1))) + 1, m.index);
+      if (/\bsudo -u\b/.test(before)) continue;
+      const value = m[2] ?? shellWord(l, m.index + m[0].length);
+      for (const part of pathParts(value)) if (!ok(part, l)) problems.push(`${l.trim()}: ${part}`);
+    }
+  }
+  return problems;
+}
