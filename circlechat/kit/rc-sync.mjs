@@ -68,12 +68,13 @@ export function wrapperSettings(site) {
 // rc-sync.sh's skills step; the server's address, for rc-check-agent.sh; and the knowledge MCP
 // server's key for RecursicaChat and the record of what the sync registered on this server, for
 // rc-sync.sh's knowledge step. Each server keeps a record of its own: rc-registered.json for the
-// first, rc-registered-<instance>.json for a named one. Empty lines without a recursicachat block.
+// first, rc-registered-<instance>.json for a named one. Last, the server's account, which runs
+// Docker's command for rc-sync.sh's skills step. Empty lines without a recursicachat block.
 export function serverSettings(site) {
   const rc = site.recursicachat;
-  if (rc === undefined) return ["", "", "", "", "", ""];
+  if (rc === undefined) return ["", "", "", "", "", "", ""];
   const i = rcInstance(rc);
-  return [i.name, i.home, i.socket, i.url, RC_KEY_FILE, `${KNOWLEDGE_STATE}/rc-registered${i.suffix}.json`];
+  return [i.name, i.home, i.socket, i.url, RC_KEY_FILE, `${KNOWLEDGE_STATE}/rc-registered${i.suffix}.json`, i.account];
 }
 
 // Each member session circlechat/rc-session.sh keeps fresh: the email, the account and the file.

@@ -53,9 +53,9 @@ KEEP_DAYS=7
 STOP_WAIT=30
 HEALTH_WAIT=180
 # The server's own Docker, where each agent's engine runs, and Hermes's own image, for the short
-# containers that read and empty a Hermes home. Root uses the socket, as build-pdftext.sh does.
-DOCKER=/opt/homebrew/bin/docker
-DOCKER_ENV=(HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock)
+# containers that read and empty a Hermes home. Docker runs as the server's account, which owns the
+# VM's socket, as build-pdftext.sh does. The docker command is Homebrew's, and the account that
+# installed Homebrew could change the command, so root never runs the command (dk below).
 HERMES_IMAGE=circlechat/engine-hermes:latest
 if [ -n "${RC_CLEAR_TEST:-}" ]; then
   # The kit's tests, as any account, with stand-ins for launchctl and curl: never the real server's
@@ -64,13 +64,15 @@ if [ -n "${RC_CLEAR_TEST:-}" ]; then
   BASE="$RC_CLEAR_BASE" NODE="$RC_CLEAR_NODE" TOOL="$RC_CLEAR_TOOL" LABEL=test.rc-clear URL=http://127.0.0.1:9
   DAEMONS="$RC_CLEAR_BASE/daemons" COPIES="$RC_CLEAR_BASE/copies" LOG="$RC_CLEAR_BASE/rc-clear.log"
   PROGRAMS="${RC_CLEAR_PROGRAMS:-}" STOP_WAIT="${RC_CLEAR_STOP_WAIT:-3}" HEALTH_WAIT="${RC_CLEAR_HEALTH_WAIT:-4}"
-  DOCKER="${RC_CLEAR_DOCKER:-}" DOCKER_ENV=(RC_CLEAR_TEST=1)
   as() { shift; "$@"; }
+  dk() { as "$ACCOUNT" env RC_CLEAR_TEST=1 "${RC_CLEAR_DOCKER:-}" "$@"; }
 elif [ "$(id -u)" = 0 ]; then
   export PATH=/usr/bin:/bin:/usr/sbin:/sbin
   TOOL="$BASE/bin/rc-clear.mjs"
   # Runs a command as an account: as <account> <command> [args...]
   as() { local who="$1"; shift; sudo -u "$who" -H "$@"; }
+  # Runs Docker's command as the server's account: dk <docker arguments...>
+  dk() { sudo -u "$ACCOUNT" -H env HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock /opt/homebrew/bin/docker "$@"; }
   mkdir -p "$(dirname "$LOG")"
 else
   echo "rc-clear: run it with sudo"
@@ -78,7 +80,6 @@ else
 fi
 DATA="$BASE/data"
 DB="$DATA/circlechat.db"
-dk() { env "${DOCKER_ENV[@]}" "$DOCKER" "$@"; }
 # A short container on a Hermes volume, with no network: hermes_in <volume> <ro|rw> <script> [args...].
 # The volume is mounted at /v, so the home is /v/home. The script reads its arguments as "$@".
 hermes_in() {

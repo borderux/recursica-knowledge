@@ -22,9 +22,14 @@ TAG=recursicachat-trial  # the restic repository and tag the backups already hav
 OWNER_HOME=@OWNER_HOME@
 KIT=@KIT@
 CC_DIR=@CC_DIR@
-# The system's own tools come first. Homebrew's folder belongs to the account that installed it,
-# so it comes last, only for restic and rclone. Node is always $NODE, which only root can change.
-export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin
+# The system's own tools only. restic and rclone are root's pinned copies (kit/root-tools.mjs), which
+# install.sh installs, never Homebrew's: the account that installed Homebrew could change those.
+# Node is always $NODE, which only root can change.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+RESTIC=/opt/recursica-tools/bin/restic
+RCLONE=/opt/recursica-tools/bin/rclone
+# An account must be able to read the folder its commands start in, rclone's account included.
+cd /
 HOST="$(hostname -s)"
 
 say() {
@@ -55,6 +60,17 @@ BACKUP_REMOTE="$(
 export RESTIC_REPOSITORY="rclone:$BACKUP_REMOTE/$TAG"
 export RESTIC_PASSWORD_FILE="$PW_FILE"
 export RCLONE_CONFIG="$OWNER_HOME/.config/rclone/rclone.conf"
+
+STEP="root's restic and rclone"
+[ -x "$RESTIC" ]
+[ -x "$RCLONE" ]
+# restic runs as root, and starts rclone as the owner, the account whose home holds the rclone
+# settings. An rclone remote can name a command to run, so root never runs rclone. rclone sees only
+# what restic has encrypted.
+RCLONE_OWNER="$(stat -f %Su "$OWNER_HOME")"
+[ -n "$RCLONE_OWNER" ]
+[ "$RCLONE_OWNER" != root ]
+restic() { "$RESTIC" -o rclone.program="/usr/bin/sudo -u $RCLONE_OWNER -H /usr/bin/env RCLONE_CONFIG=$RCLONE_CONFIG $RCLONE" "$@"; }
 
 STEP="work folder"
 rm -rf "$WORK"

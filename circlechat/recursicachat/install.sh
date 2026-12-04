@@ -19,6 +19,9 @@
 #                             rc-clear.sh, linked as /usr/local/bin/rc-clear, with
 #                             rc-clear.mjs (644), its database work, and
 #                             build-pdftext.sh, which builds the PDF text reader's image
+#   /opt/recursica-tools/bin/ restic and rclone, for a server that runs backups: the   root:wheel 755
+#                             pinned releases from each tool's own GitHub release,
+#                             checked against kit/root-tools.mjs (kit/root-tools.sh)
 #   /Library/LaunchDaemons/   the four io.recursica.recursicachat*.plist, and         root:wheel 644
 #                             io.recursica.stack-backup and -restore-test
 #   /etc/recursicachat/       task-settings.json, the task settings the server offers  root:_recursicachat 440
@@ -101,6 +104,9 @@ if [ -f "$OUT/backup.sh" ] || [ -f "$OUT/stack-backup.sh" ]; then
   for f in kit/slack.mjs kit/job-status.mjs kit/env-file.sh kit/render.mjs; do
     root_only_path "$KIT_COPY/$f" || fail "$KIT_COPY/$f is missing, or another account can change it. The backup jobs run the kit from root's own copy: run setup-host.sh, which makes the copy, then this script again"
   done
+  # Root's pinned restic and rclone in /opt/recursica-tools/bin, before any backup script that runs them
+  # is installed (kit/root-tools.sh). An archive whose SHA-256 differs from the pin installs nothing.
+  bash "$KIT/kit/root-tools.sh" "$NODE" || fail "root's restic and rclone are not installed (the lines above say why). Nothing else changed"
 fi
 for f in "$OUT"/*.plist; do plutil -lint -s "$f" || fail "$(basename "$f") is not a valid plist"; done
 for f in "$OUT"/*.sh; do bash -n "$f" || fail "$(basename "$f") is not valid bash"; done

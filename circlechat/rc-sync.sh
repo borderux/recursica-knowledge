@@ -181,8 +181,11 @@ done 3<<<"$AGENTS"
 # names. Each folder is ./<names>/ inside the skills folder, which rc-skills.mjs checks.
 HERMES_IMAGE=circlechat/engine-hermes:latest
 # The server's own Colima VM: /opt/recursicachat/home/.colima/recursicachat/docker.sock for the first
-# server, and the named server's own for a named one (kit/render.mjs rcInstance).
-dk() { as_root env HOME="$RC_HOME" DOCKER_HOST="unix://$RC_SOCK" /opt/homebrew/bin/docker "$@"; }
+# server, and the named server's own for a named one (kit/render.mjs rcInstance). Docker runs as the
+# server's account, RC_ACCOUNT, which owns the VM's socket, from /, a folder the account can read.
+# The docker command is Homebrew's, and the account that installed Homebrew could change the
+# command, so root never runs the command.
+dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" DOCKER_HOST="unix://$RC_SOCK" /opt/homebrew/bin/docker "$@"); }
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out

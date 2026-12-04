@@ -328,9 +328,9 @@ test("rc-sync.sh changes nothing while a model run is live, and --check still re
 
 test("serverSettings: the first server's names as before, and a named server's own", async () => {
   // The values rc-sync.sh named itself before: the first server's home, socket and knowledge files.
-  assert.deepEqual(serverSettings(site()), ["", "/opt/recursicachat/home", "/opt/recursicachat/home/.colima/recursicachat/docker.sock", "http://127.0.0.1:3100", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered.json"]);
-  assert.deepEqual(serverSettings(site({ recursicachat: NAMED })), ["acme", "/opt/recursicachat-acme/home", "/opt/recursicachat-acme/home/.colima/rc/docker.sock", "http://127.0.0.1:3200", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered-acme.json"]);
-  assert.deepEqual(serverSettings({}), ["", "", "", "", "", ""]);
+  assert.deepEqual(serverSettings(site()), ["", "/opt/recursicachat/home", "/opt/recursicachat/home/.colima/recursicachat/docker.sock", "http://127.0.0.1:3100", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered.json", "_recursicachat"]);
+  assert.deepEqual(serverSettings(site({ recursicachat: NAMED })), ["acme", "/opt/recursicachat-acme/home", "/opt/recursicachat-acme/home/.colima/rc/docker.sock", "http://127.0.0.1:3200", "/var/lib/recursica-knowledge/recursicachat.key", "/var/lib/recursica-knowledge/rc-registered-acme.json", "_recursicachat_acme"]);
+  assert.deepEqual(serverSettings({}), ["", "", "", "", "", "", ""]);
   assert.deepEqual(wrapperSettings(site({ recursicachat: NAMED })), ["/opt/recursicachat-acme/app", "/opt/recursicachat-acme/data", "", "", "http://127.0.0.1:4005/v1", ""], "the named server's own folders");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-server-"));
   const file = path.join(dir, "site.json");
@@ -364,7 +364,8 @@ test("rc-sync.sh: as root, a named server syncs with its own folders, and its ga
 
 test("rc-sync.sh takes the Docker socket and the knowledge record from the server's own names", () => {
   const script = fs.readFileSync(path.join(here, "../rc-sync.sh"), "utf8");
-  assert.match(script, /^dk\(\) \{ as_root env HOME="\$RC_HOME" DOCKER_HOST="unix:\/\/\$RC_SOCK" \/opt\/homebrew\/bin\/docker "\$@"; \}$/m);
+  // Docker's command runs as the server's account, never as root (root-tools.test.mjs).
+  assert.match(script, /^dk\(\) \{ \(cd \/ && as_root \/usr\/bin\/sudo -u "\$RC_ACCOUNT" -H env HOME="\$RC_HOME" DOCKER_HOST="unix:\/\/\$RC_SOCK" \/opt\/homebrew\/bin\/docker "\$@"\); \}$/m);
   assert.match(script, /local key="\$RC_KNOWLEDGE_KEY" record="\$RC_KNOWLEDGE_RECORD"/);
   assert.doesNotMatch(script.split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n"), /\/opt\/recursicachat|\/var\/lib\/recursica-knowledge/, "no server path is written into the script");
 });

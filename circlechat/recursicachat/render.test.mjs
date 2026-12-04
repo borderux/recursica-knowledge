@@ -240,7 +240,9 @@ test("the PDF text reader: built and recorded by build-pdftext.sh, checked by ru
   assert.match(build, /has a base image not pinned by digest/, "it refuses an unpinned base");
   assert.match(build, /DOCKER_HOST="unix:\/\/\$SOCK"/, "on the server's own VM");
   assert.match(build, /ID_FILE="\$BASE\/pdftext\.image-id"/);
-  assert.match(build, /docker run --rm --network none --user 65534:65534/, "the tools answer, with no network");
+  assert.match(build, /^dk run --rm --network none --user 65534:65534/m, "the tools answer, with no network");
+  assert.match(build, /^dk\(\) \{ \/usr\/bin\/sudo -u "\$ACCOUNT" -H env [^\n]*\/opt\/homebrew\/bin\/docker "\$@"; \}$/m, "docker runs as the server's account, never as root");
+  assert.match(build, /^ACCOUNT=_recursicachat$/m);
   const run = files["run.sh"];
   assert.match(run, /^PDF_ID_FILE=\/opt\/recursicachat\/pdftext\.image-id$/m);
   assert.match(run, /is not the recorded image \(have: \$\{pdf_have:-none\}\); run sudo \/opt\/recursicachat\/bin\/build-pdftext\.sh/);
@@ -471,12 +473,13 @@ test("with no instance the files render as they did: the first server's names an
 
 // The backups and restore tests run as root, so they run nothing the owner's account can change: the
 // kit from root's own copy (install.sh renders KIT as /opt/recursica-kit/current/circlechat), Node from
-// the server's root-only folder, and the system's tools before Homebrew's, whose folder the owner owns.
-test("the backups and restore tests run the kit from root's copy, on the server's Node, with Homebrew last on PATH", () => {
+// the server's root-only folder, the system's tools, and root's pinned restic and rclone
+// (kit/root-tools.mjs). Homebrew's folder, which the owner owns, is not on PATH.
+test("the backups and restore tests run the kit from root's copy, on the server's Node, with no Homebrew on PATH", () => {
   for (const file of ["backup.sh", "stack-backup.sh", "restore-test.sh", "stack-restore-test.sh"]) {
     const t = readFileSync(join(here, file), "utf8");
     assert.match(t, /^NODE=\/opt\/recursicachat\/node\/v[0-9.]+\/bin\/node$/m, `${file}: NODE is the server's Node`);
-    assert.match(t, /^export PATH=\/usr\/bin:\/bin:\/usr\/sbin:\/sbin:\/opt\/homebrew\/bin$/m, `${file}: Homebrew comes last`);
+    assert.match(t, /^export PATH=\/usr\/bin:\/bin:\/usr\/sbin:\/sbin$/m, `${file}: no Homebrew on PATH`);
     assert.ok(t.indexOf("NODE=") < t.indexOf("say() {"), `${file}: NODE is set before say() uses it`);
     // every Node call names $NODE or the full path; none finds `node` on PATH
     const code = t.split("\n").filter((l) => !/^\s*(#|\/\/)/.test(l)).join("\n");
