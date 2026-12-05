@@ -1077,6 +1077,28 @@ export function recursicachatErrors(site = {}) {
   return errs;
 }
 
+// security.serve: the list of what tailscale serve may serve on the control computer, which the
+// nightly security check compares with tailscale serve status (cluster/security-check.mjs). Each
+// entry is { "name": "svc:<service>" or "tcp:<port>", "to": "<the proxy or TCP forward target>" },
+// each name once. Left out, the check has no list to compare with, and fails.
+export const SERVE_NAME = /^(svc:[a-z0-9-]+|tcp:[0-9]{1,5})$/;
+export function serveListErrors(serve) {
+  if (serve === undefined) return [];
+  if (!Array.isArray(serve)) return ["security.serve must be a list of { name, to }"];
+  const errs = [], seen = new Set();
+  serve.forEach((e, i) => {
+    const at = `security.serve[${i}]`;
+    if (!e || typeof e !== "object" || Array.isArray(e)) { errs.push(`${at} must be { "name": ..., "to": ... }`); return; }
+    for (const k of Object.keys(e)) if (!["name", "to"].includes(k)) errs.push(`${at}.${k} is not a setting. An entry holds name and to`);
+    if (typeof e.name !== "string" || !SERVE_NAME.test(e.name)) errs.push(`${at}.name must be svc:<service>, lowercase letters, digits and hyphens, or tcp:<port>`);
+    else if (e.name.startsWith("tcp:") && !(Number(e.name.slice(4)) >= 1 && Number(e.name.slice(4)) <= 65535)) errs.push(`${at}.name: ${e.name} is not a port from 1 to 65535`);
+    else if (seen.has(e.name)) errs.push(`${at}.name: ${e.name} is listed twice`);
+    else seen.add(e.name);
+    if (typeof e.to !== "string" || !e.to.trim()) errs.push(`${at}.to must be the target tailscale serve sends to, such as http://127.0.0.1:8080`);
+  });
+  return errs;
+}
+
 export function validate(site, { cluster } = {}) {
   const errs = [];
   const nodes = site.nodes ?? [];
@@ -1119,6 +1141,9 @@ export function validate(site, { cluster } = {}) {
   // Evidence from a lockdown is encrypted to this public key (age). The private key stays in the
   // password manager, so no computer can read the evidence it uploads.
   if (site.security?.evidence_recipient !== undefined && !/^age1[0-9a-z]{58}$/.test(site.security.evidence_recipient)) errs.push("security.evidence_recipient must be an age public key (age1...)");
+  // What tailscale serve may serve on the control computer, for the nightly security check
+  // (cluster/security-check.mjs).
+  errs.push(...serveListErrors(site.security?.serve));
   // Nightly backups: restic, through an rclone remote such as "gdrive-backups:agent-backups".
   // Settings that differ by client: the git host, how agents get access to a repo, the HTTPS
   // address in front of the app preview, and automatic upgrades.

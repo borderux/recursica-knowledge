@@ -1,6 +1,7 @@
 #!/bin/bash
 # Install the cluster's services on one computer: the firewall rules, the decoys (OpenCanary),
-# the cluster agent, the hourly update job, and on the control computer the Slack app. Run as the account that owns the stacks, after setup-host.sh or setup-node.sh. Safe to
+# the cluster agent, the hourly update job, on the control computer the Slack app, and on the
+# control Mac the nightly security check. Run as the account that owns the stacks, after setup-host.sh or setup-node.sh. Safe to
 # rerun.
 #
 #   ./circlechat/cluster/install-cluster.sh <computer name from site.json>
@@ -208,6 +209,15 @@ if [ "$ROLE" = control ]; then
 else
   # Only the control computer runs the Slack app; a computer that becomes a helper drops it.
   uninstall_unit cluster-bot >/dev/null
+fi
+# The nightly security check, on the control Mac only, at 05:30: it reads root's PATH and jobs, root's
+# tools, the firewall, the sealed checks, tailscale serve, Ollama and RustDesk, the owner's home,
+# sudoers and root's copies, posts one message and fixes nothing (security-check.mjs). The job's log
+# lists paths in the owner's home, so the log goes to root's own folder, never to /tmp.
+if [ "$OS" = Darwin ] && [ "$ROLE" = control ]; then
+  UNIT_LOG_DIR=/var/lib/agent-cluster install_unit cluster-security-check "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/security-check.mjs" / root "*-*-* 05:30"
+else
+  uninstall_unit cluster-security-check >/dev/null
 fi
 setup_applied install-cluster.sh
 echo "Cluster services installed on $NODE ($ROLE). Deploy the secrets of the cluster's own stack, so the agent and the Slack app can reach Slack."

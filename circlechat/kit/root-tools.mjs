@@ -21,6 +21,16 @@
 // A service account's VM runs the same versions Homebrew had when the copies came in, so a VM
 // keeps its disk, its Lima files and its Docker engine across the switch.
 //
+// Each archive's pin also holds the SHA-256 of what root-tools.sh installs from the archive:
+//   program  a single-file tool's program, /opt/recursica-tools/bin/<name>. Colima's archive is the
+//            program itself, so the two hashes are equal.
+//   tree     Lima's whole release, /opt/recursica-tools/lima, as treeHash below gives it.
+// The nightly security check (cluster/security-check.mjs) compares the installed copies with these
+// pins. To move to a newer release, work the two values out from the new archive, after its
+// archive hash matches the release's checksum file: unpack the archive as root-tools.sh does, then
+// take the SHA-256 of the program (shasum -a 256), or, for Lima, the unpacked release's treeHash
+// (node kit/root-tools.mjs tree-hash <folder>).
+//
 //   node kit/root-tools.mjs lines <arm64|amd64>
 //     prints one line for each tool: <name> <kind> <member> <sha256> <url>. The kind says how the
 //     archive holds the program:
@@ -35,6 +45,9 @@
 //     (listingProblems). Prints each problem and exits 1 on any.
 //   node kit/root-tools.mjs check-tree <folder>
 //     checks the unpacked tree (treeProblems). Prints each problem and exits 1 on any.
+//   node kit/root-tools.mjs tree-hash <folder>
+//     prints the folder's treeHash, the value of a tree pin.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { isMain } from "./main-module.mjs";
@@ -58,40 +71,40 @@ export const ROOT_TOOLS = {
     version: "0.20.0",
     kind: "bz2",
     archives: {
-      arm64: { url: gh("restic/restic", "v0.20.0", "restic_0.20.0_darwin_arm64.bz2"), sha256: "0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7" },
-      amd64: { url: gh("restic/restic", "v0.20.0", "restic_0.20.0_darwin_amd64.bz2"), sha256: "21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5" },
+      arm64: { url: gh("restic/restic", "v0.20.0", "restic_0.20.0_darwin_arm64.bz2"), sha256: "0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7", program: "9263cc41641f056b32a09ac133974bed8359d3310d2f42f9e9e46b19760d80bf" },
+      amd64: { url: gh("restic/restic", "v0.20.0", "restic_0.20.0_darwin_amd64.bz2"), sha256: "21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5", program: "cfa2b8cba3f554fcb70c216fcd2fd39fe62dfbd3927f8daa1cea816f8e3202ed" },
     },
   },
   rclone: {
     version: "1.76.0",
     kind: "zip",
     archives: {
-      arm64: { url: gh("rclone/rclone", "v1.76.0", "rclone-v1.76.0-osx-arm64.zip"), sha256: "e72dc90b70f4947a7b72b61bde4a4fbba5777b2874fb448951ffdde67ebd0ab7", member: "rclone-v1.76.0-osx-arm64/rclone" },
-      amd64: { url: gh("rclone/rclone", "v1.76.0", "rclone-v1.76.0-osx-amd64.zip"), sha256: "4f5835733d52b818340f97b1fc0348a70461534d123363a183ca2b660219595a", member: "rclone-v1.76.0-osx-amd64/rclone" },
+      arm64: { url: gh("rclone/rclone", "v1.76.0", "rclone-v1.76.0-osx-arm64.zip"), sha256: "e72dc90b70f4947a7b72b61bde4a4fbba5777b2874fb448951ffdde67ebd0ab7", member: "rclone-v1.76.0-osx-arm64/rclone", program: "da7c43d491e41966f4af7f5f4ac34f7dac2c8866e3675393ef0316ebc57ccd42" },
+      amd64: { url: gh("rclone/rclone", "v1.76.0", "rclone-v1.76.0-osx-amd64.zip"), sha256: "4f5835733d52b818340f97b1fc0348a70461534d123363a183ca2b660219595a", member: "rclone-v1.76.0-osx-amd64/rclone", program: "bb30e446216e1d9f2a3121ea81e61e0627672087d0445be91e120373cd4968cf" },
     },
   },
   colima: {
     version: "0.10.3",
     kind: "file",
     archives: {
-      arm64: { url: gh("abiosoft/colima", "v0.10.3", "colima-Darwin-arm64"), sha256: "980ad8bf61a4ca370243f4cb41401a61276dcd2c2502bee7b9b86f9250169f34" },
-      amd64: { url: gh("abiosoft/colima", "v0.10.3", "colima-Darwin-x86_64"), sha256: "3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b" },
+      arm64: { url: gh("abiosoft/colima", "v0.10.3", "colima-Darwin-arm64"), sha256: "980ad8bf61a4ca370243f4cb41401a61276dcd2c2502bee7b9b86f9250169f34", program: "980ad8bf61a4ca370243f4cb41401a61276dcd2c2502bee7b9b86f9250169f34" },
+      amd64: { url: gh("abiosoft/colima", "v0.10.3", "colima-Darwin-x86_64"), sha256: "3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b", program: "3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b" },
     },
   },
   lima: {
     version: "2.3.0",
     kind: "tree",
     archives: {
-      arm64: { url: gh("lima-vm/lima", "v2.3.0", "lima-2.3.0-Darwin-arm64.tar.gz"), sha256: "b7af444bd8f91d3c307477e562f2cf3bd7595d62b9429185e4fa841563578cfc" },
-      amd64: { url: gh("lima-vm/lima", "v2.3.0", "lima-2.3.0-Darwin-x86_64.tar.gz"), sha256: "d58bc7d6b8158d638720d8c8fdb17eb58527dfead6a29a5b60f48a35ee4a65a6" },
+      arm64: { url: gh("lima-vm/lima", "v2.3.0", "lima-2.3.0-Darwin-arm64.tar.gz"), sha256: "b7af444bd8f91d3c307477e562f2cf3bd7595d62b9429185e4fa841563578cfc", tree: "b0d406b040b322dac06d78697ca99a67a0cd4a22e92fafea1aee8f66a0b1588f" },
+      amd64: { url: gh("lima-vm/lima", "v2.3.0", "lima-2.3.0-Darwin-x86_64.tar.gz"), sha256: "d58bc7d6b8158d638720d8c8fdb17eb58527dfead6a29a5b60f48a35ee4a65a6", tree: "9fb5fcfd1f22ce64e522394e75f708d6e46a3e93621436ef4157eaca4f07b6eb" },
     },
   },
   docker: {
     version: "29.10.1",
     kind: "tgz",
     archives: {
-      arm64: { url: "https://download.docker.com/mac/static/stable/aarch64/docker-29.10.1.tgz", sha256: "c4fc3a3afe720b76a23d499a8f43d5b9774a09f7b85f1af75d9005b32a7b2cf4", member: "docker/docker" },
-      amd64: { url: "https://download.docker.com/mac/static/stable/x86_64/docker-29.10.1.tgz", sha256: "3dc940c19679e254a9d03930af5fa03aeff14b35200b0d5945e1b018eba60e7f", member: "docker/docker" },
+      arm64: { url: "https://download.docker.com/mac/static/stable/aarch64/docker-29.10.1.tgz", sha256: "c4fc3a3afe720b76a23d499a8f43d5b9774a09f7b85f1af75d9005b32a7b2cf4", member: "docker/docker", program: "c71b695e8ef2a3ca5c7d4e74988b68b111729dc2229a9d4da4b74a1419fe90a3" },
+      amd64: { url: "https://download.docker.com/mac/static/stable/x86_64/docker-29.10.1.tgz", sha256: "3dc940c19679e254a9d03930af5fa03aeff14b35200b0d5945e1b018eba60e7f", member: "docker/docker", program: "910797c2a20f29ea9c805b93ec49a6d5d6a63f92d76125c6dedcfe6e8b41a30d" },
     },
   },
 };
@@ -144,16 +157,47 @@ export function treeProblems(dir, fsx = fs) {
   return problems;
 }
 
+const sha256hex = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * One line for each entry of a tree, depth first, each folder's names in Array.sort's default order:
+ *   a link:   L <the link's target> <rel>
+ *   a folder: D <rel>, then the folder's own lines
+ *   a file:   F <SHA-256 of the file's bytes> <rel>
+ *   other:    ? <rel>
+ * rel is the entry's path from the tree's top, joined with "/". The top itself has no line.
+ *   fsx: { readdirSync, lstatSync, readlinkSync, readFileSync } for the tests
+ */
+export function treeLines(root, fsx = fs) {
+  const out = [];
+  const walk = (rel) => {
+    for (const name of fsx.readdirSync(rel ? path.join(root, rel) : root).sort()) {
+      const r = rel ? `${rel}/${name}` : name, p = path.join(root, r), st = fsx.lstatSync(p);
+      if (st.isSymbolicLink()) out.push(`L ${fsx.readlinkSync(p)} ${r}`);
+      else if (st.isDirectory()) { out.push(`D ${r}`); walk(r); }
+      else if (st.isFile()) out.push(`F ${sha256hex(fsx.readFileSync(p))} ${r}`);
+      else out.push(`? ${r}`);
+    }
+  };
+  walk("");
+  return out;
+}
+
+/** A tree's hash: the SHA-256 of treeLines, each line ended by a line break. The tree pin. */
+export const treeHash = (root, fsx = fs) => sha256hex(treeLines(root, fsx).join("\n") + "\n");
+
 if (isMain(import.meta.url)) {
   const [cmd, arg] = process.argv.slice(2);
   if (cmd === "lines" && arg) {
     try { console.log(toolLines(arg).join("\n")); } catch (e) { console.error(e.message); process.exit(1); }
+  } else if (cmd === "tree-hash" && arg) {
+    console.log(treeHash(arg));
   } else if ((cmd === "check-listing" || cmd === "check-tree") && arg) {
     const problems = cmd === "check-listing" ? listingProblems(fs.readFileSync(arg, "utf8")) : treeProblems(arg);
     for (const p of problems) console.log(p);
     process.exit(problems.length ? 1 : 0);
   } else {
-    console.error("usage: node root-tools.mjs lines <arm64|amd64> | check-listing <file> | check-tree <folder>");
+    console.error("usage: node root-tools.mjs lines <arm64|amd64> | check-listing <file> | check-tree <folder> | tree-hash <folder>");
     process.exit(2);
   }
 }

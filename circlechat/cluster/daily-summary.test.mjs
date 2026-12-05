@@ -83,6 +83,7 @@ test("the summary: a head line that says whether anything needs a look, then one
     "stack-backup": { ok: true, at: at("2026-11-23T09:00:00Z"), detail: "snapshot 3e0d9b01, 1852 files" },
     "recursicachat-restore-test": { ok: true, at: at("2026-11-01T10:00:00Z"), detail: "newest backup restored" },
     "stack-restore-test": { ok: true, at: at("2026-11-01T10:30:00Z"), detail: "newest backup restored, 1852 files" },
+    "security-check": { ok: true, at: at("2026-11-23T10:30:00Z"), detail: "8 of 8 checks pass, 4210 items" },
   };
   const all = summaryText({ computer: "machine-1", jobs: JOBS, statuses, now: NOW, tz: TZ, since: NOW });
   assert.equal(
@@ -93,10 +94,11 @@ test("the summary: a head line that says whether anything needs a look, then one
       ":white_check_mark: Stack files backup: 04:00, snapshot 3e0d9b01, 1852 files",
       ":white_check_mark: RecursicaChat restore test: Nov 1, 05:00, newest backup restored",
       ":white_check_mark: Stack files restore test: Nov 1, 05:30, newest backup restored, 1852 files",
+      ":white_check_mark: Security check: 05:30, 8 of 8 checks pass, 4210 items",
     ].join("\n"),
   );
   const one = summaryText({ computer: "machine-1", jobs: JOBS, statuses: { ...statuses, "stack-backup": { ok: false, at: at("2026-11-23T09:00:00Z"), detail: "at step: restic backup" } }, now: NOW, tz: TZ, since: NOW });
-  assert.match(one, /^:sunrise: Morning check on machine-1: 1 of 4 jobs need a look\.$/m);
+  assert.match(one, /^:sunrise: Morning check on machine-1: 1 of 5 jobs need a look\.$/m);
 });
 
 test("dailySummary: only the jobs installed here, none on a computer without them, and a failed post tries again next hour", async () => {
