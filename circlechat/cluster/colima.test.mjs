@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { colimaRunner, environmentVms, parseColimaDaemon, parseColimaList, sampleJob, stopColimaVms, stopCommand, STOP_WAIT_MS } from "./colima.mjs";
-import { afterBrewUpgrade, installHeld } from "./updates.mjs";
+import { installHeld } from "./updates.mjs";
 import { ownerPath } from "./owner-path.mjs";
 import { VM_TOOLS_PATH } from "../kit/root-tools.mjs";
 
@@ -195,21 +195,3 @@ test("installHeld stops each Colima VM on a Mac, and on Linux runs no colima com
   }
 });
 
-test("after Homebrew upgrades tailscale, the daemon's copy comes from the new Homebrew binary", async () => {
-  const calls = [];
-  const run = async (cmd, args) => { calls.push([cmd, ...args].join(" ")); return args.includes("--prefix") ? "/opt/homebrew/opt/tailscale\n" : ""; };
-  await afterBrewUpgrade(["git", "tailscale"], { owner: "owner", run });
-  assert.deepEqual(calls, [`sudo -u owner -H env PATH=${ownerPath()} brew --prefix tailscale`, "/opt/homebrew/opt/tailscale/bin/tailscaled install-system-daemon"]);
-  calls.length = 0;
-  await afterBrewUpgrade(["git"], { owner: "owner", run });
-  assert.deepEqual(calls, []);
-});
-
-// The kit's Ollama service runs its own pinned release, so Homebrew's Ollama is only a client.
-test("after Homebrew upgrades ollama or colima, nothing restarts", async () => {
-  const calls = [];
-  const run = async (cmd, args) => { calls.push([cmd, ...args].join(" ")); return ""; };
-  await afterBrewUpgrade(["git", "ollama"], { owner: "owner", run });
-  await afterBrewUpgrade(["git", "colima"], { owner: "owner", run });
-  assert.deepEqual(calls, []);
-});

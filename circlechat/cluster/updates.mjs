@@ -10,7 +10,7 @@
 //   - macOS updates, and the Windows updates that restart the computer, are read once a day. A
 //     person installs each one by hand: each new update posts once, with the commands to run, and
 //     the morning summary repeats a short line while the update is pending (os-update-notices.mjs).
-//   - An update that interrupts work (quiet.mjs DISRUPTIVE_BREWS: Tailscale, Colima, Lima)
+//   - An update that interrupts work (quiet.mjs DISRUPTIVE_BREWS: Colima, Lima)
 //     waits, after its 7 days, until RecursicaChat 2.0 on this computer is quiet. The cluster's
 //     channel hears that it waits, and why, once, then again every 24 hours while it waits.
 //
@@ -149,6 +149,11 @@ const latestRelease = async (repo) => {
   } catch { return null; }
 };
 
+// The Homebrew updates in brew outdated --json=v2's answer. A formula the owner pinned (brew pin)
+// waits for the owner: brew upgrade skips it, so it is left out here.
+export const brewUpdates = (outdated) => (outdated?.formulae ?? []).filter((f) => !f.pinned)
+  .map((f) => ({ key: `${f.name}@${f.current_version}`, name: f.name, version: f.current_version, reboot: false }));
+
 // The updates due now that may install now: all of them when RecursicaChat is quiet, and otherwise
 // only those that interrupt no work. Each update that waits is announced once, then again 24 hours
 // after the last announcement while the update still waits (seen["waiting:<key>"] holds the time).
@@ -219,14 +224,13 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
     lines.push(...vmToolLines(await vmToolsFound(sh, latestRelease, MAC_VM_TOOLS), seen, now));
     if (env.OWNER) {
       const outdated = JSON.parse((await sh("sudo", [...asOwnerArgs(env.OWNER), "brew", "outdated", "--json=v2"])) || "{}");
-      const brews = (outdated.formulae ?? []).map((f) => ({ key: `${f.name}@${f.current_version}`, name: f.name, version: f.current_version, reboot: false }));
+      const brews = brewUpdates(outdated);
       const bd = decide(brews, seen, kev, now);
       const q = bd.install.some((u) => disruptive(u.name)) ? await quiet() : { quiet: true, why: "" };
       const go = holdUntilQuiet(bd.install, q, seen, now);
       if (go.line) lines.push(go.line);
       if (go.install.length) {
         await sh("sudo", [...asOwnerArgs(env.OWNER), "brew", "upgrade", ...go.install.map((u) => u.name)]);
-        await afterBrewUpgrade(go.install.map((u) => u.name), { owner: env.OWNER, run: sh });
         lines.push(`Installed ${go.install.length} Homebrew update(s): ${go.install.map((u) => `${u.name} ${u.version}`).join(", ")}.`);
       }
     }
@@ -253,18 +257,6 @@ export async function check({ env = process.env, post, stateDir = "/var/lib/agen
     await post("reboot", `:warning: ${computer} has updates that need a reboot: ${held.map((h) => `${h.name}${h.version ? ` ${h.version}` : ""}${h.exploited?.length ? ` (fixes actively exploited ${h.exploited.join(", ")})` : ""}`).join(", ")}. Pick a time to install and reboot. With no answer, nothing happens until the next check.`, ref);
   }
   return { lines, held };
-}
-
-// The tailscale daemon runs a copy of the tailscaled binary, which tailscaled install-system-daemon
-// makes in /usr/local/bin. After Homebrew upgrades tailscale, the copy is replaced from Homebrew's
-// new binary. The new binary is named by its Homebrew folder: tailscaled on the PATH is the old copy.
-// A Homebrew upgrade of ollama restarts nothing: the kit's Ollama service runs its own pinned release
-// (kit/ollama-mac.sh), and a new Ollama comes with a new pin in kit/ollama.mjs.
-export async function afterBrewUpgrade(names, { owner, run }) {
-  if (names.includes("tailscale")) {
-    const prefix = (await run("sudo", [...asOwnerArgs(owner), "brew", "--prefix", "tailscale"])).trim();
-    if (prefix) await run(path.join(prefix, "bin/tailscaled"), ["install-system-daemon"]);
-  }
 }
 
 // Runs before each reboot the kit starts. On a Mac, each Colima VM stops cleanly first (colima.mjs).
