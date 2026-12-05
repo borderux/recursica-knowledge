@@ -378,8 +378,8 @@ test('skill_text returns the whole SKILL.md, frontmatter included', async () => 
 })
 
 test('agent_prompt serves only the allowed agents', async () => {
-  assert.deepEqual(AGENT_PROMPTS, ['barb', 'betty', 'checker', 'comparer', 'feisty'])
-  for (const name of ['checker', 'comparer']) {
+  assert.deepEqual(AGENT_PROMPTS, ['barb', 'betty', 'checker', 'comparer', 'feisty', 'intake'])
+  for (const name of ['checker', 'comparer', 'intake']) {
     const ok = await callTool('agent_prompt', { name })
     assert.equal(ok.isError, undefined, name)
     assert.equal(ok.structuredContent.path, `portable/claude-code/agents/${name}.md`)

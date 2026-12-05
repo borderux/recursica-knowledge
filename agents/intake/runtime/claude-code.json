@@ -1,0 +1,7 @@
+{
+  "$comment": "Claude Code runtime settings for the intake prompt. The prompt is portable/claude-code/agents/intake.md. A harness reads the prompt from the knowledge MCP server and gives the model no tools; this file holds only what the Claude Code front matter needs.",
+  "route": "fast",
+  "tools": ["Read"],
+  "$toolsComment": "The intake step reads the message it is given and writes nothing. A Claude Code agent file with no tools line inherits the session's tools, so the list holds one read-only tool.",
+  "$routeComment": "fast because the step picks one of three replies from a short menu. In a harness, the agent that reads the message uses the agent's own route, not this one. An agent never names a model: the route names a role, and the stack's site.json maps the role to a model. The Claude Code artifact says `model: inherit`."
+}
