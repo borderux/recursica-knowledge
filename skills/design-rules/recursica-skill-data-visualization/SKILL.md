@@ -4,7 +4,7 @@ description: House rules for charts — whether to chart at all, choosing the ch
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # Data visualization
