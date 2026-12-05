@@ -213,7 +213,7 @@ test("setup-host starts no gateway for a sealed stack, keeps no gateway file in 
 test("setup-host passes a sealed stack's own state folder to the RecursicaChat steps, and nothing new for any other stack", () => {
   const text = fs.readFileSync(path.join(here, "setup-host.sh"), "utf8");
   assert.match(text, /if \[ "\$\{SEALED:-off\}" = on \]; then\n  GW_STATE="\$GATEWAY_STATE"\n  SEALED_ENVS=" GW_STATE=\$GW_STATE"\nfi/);
-  assert.match(text, /^ENVS=".*OWNER_HOME=\$HOME\$SEALED_ENVS"$/m);
+  assert.match(text, /^ENVS=".*OWNER_HOME=\$OWNER_HOME\$SEALED_ENVS"$/m);
   assert.match(text, /CC_DIR="\$CC_DIR" SITE="\$SITE" GW_STATE="\$GW_STATE" "\$HERE\/rc-sync\.sh"/);
   assert.match(text, /GW_STATE="\$GW_STATE" KIT_NODE="\$ROOT_NODE" \/bin\/bash "\$KIT_RUN_SH" \/bin\/bash circlechat\/rc-service\.sh/);
   // Any other stack keeps the state folder in the stack's folder, as before.

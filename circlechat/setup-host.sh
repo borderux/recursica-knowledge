@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Set up (or update: safe to rerun) the CONTROL machine of a deployment: the model gateway, the
 # agents' shared workspace with the app preview, the knowledge MCP server, and the background jobs
 # that keep it all current, the RecursicaChat 2.0 server's jobs included. Linux or macOS. Everything specific to the
@@ -22,6 +22,12 @@
 # <project>_default and <project>_models. Every mode uses those names while they exist, and moves
 # nothing. A person moves them once with circlechat/migrate-off-1x.sh. Only the full setup removes
 # 1.x's jobs, in a held step.
+#
+# On a Mac, a person runs the full setup as root, once, from any admin's account, with one password:
+#   sudo /opt/recursica-kit/current/circlechat/setup-host.sh
+# Root takes the root steps, and the owner's steps run as the cluster's owner (kit/setup-as.sh). The
+# owner's account need not be an admin. A run the owner starts still works as before, and on Linux
+# nothing changes.
 set -euo pipefail
 # --upgrade: the upgrade job's mode, after a new release is checked out. Changes only what needs
 # no sudo: the rendered config, the gateway and the job filter's image.
@@ -41,20 +47,26 @@ if [ -n "${KIT_ROOT_STEPS:-${KIT_SECRETS_HELPER:-}}" ]; then
   HELPER=true; IFS= read -r _ || true; exec </dev/null
 fi
 
+# Started by root on a Mac, the system's folders only, before the first command: sudo keeps the
+# admin's PATH, which can hold folders the owner can change, such as Homebrew's (kit/setup-as.sh).
+[ "$(/usr/bin/id -u)" != 0 ] || [ "$(/usr/bin/uname -s)" != Darwin ] || export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 HERE="$(cd "$(dirname "$0")" && pwd)"
-# shellcheck source=circlechat/kit/stack-paths.sh
-. "$HERE/kit/stack-paths.sh"
-CC_DIR="${CC_DIR:-$(stack_dir "$HOME" "${TENANT:-}")}"
-WS="${WS:-$(workspace_dir "$HOME" "${TENANT:-}")}"
-SITE="${SITE:-$CC_DIR/site.json}"
 . "$HERE/kit/lib.sh"
+# Who runs each step: the owner, or, on a Mac, root, with the owner's steps as the owner
+# (kit/setup-as.sh). Sets OWNER, OWNER_HOME and KIT_CHECKOUT, the owner's kit checkout.
+setup_as setup-host.sh "$HERE/.." "$@"
+CC_DIR="${CC_DIR:-$(stack_dir "$OWNER_HOME" "${TENANT:-}")}"
+WS="${WS:-$(workspace_dir "$OWNER_HOME" "${TENANT:-}")}"
+SITE="${SITE:-$CC_DIR/site.json}"
+# The owner's jobs run from the owner's checkout.
+OWNER_HERE="$KIT_CHECKOUT/circlechat"
 # Every mode installs jobs that root runs from this checkout. The checkout must sit outside the
 # agents' workspace.
-require_kit "$HERE/.."
+require_kit "$HERE/.." ${KIT_ROOT_STARTED:+"$OWNER" "$OWNER_HOME"}
 
 [ -f "$SITE" ] || { echo "No $SITE. Copy circlechat/site.example.json there and fill it in."; exit 1; }
-command -v docker >/dev/null || { echo "Docker is not installed (Linux: Docker Engine; macOS: Colima or OrbStack)."; exit 1; }
-command -v node >/dev/null   || { echo "Node 20+ is not installed."; exit 1; }
+owner_command docker >/dev/null || { echo "Docker is not installed (Linux: Docker Engine; macOS: Colima or OrbStack)."; exit 1; }
+owner_command node >/dev/null   || { echo "Node 20+ is not installed."; exit 1; }
 # Every mode restarts a service: the model gateway at least, and in the full setup Colima, Ollama,
 # the knowledge server, the jobs and the agents. A live model run stops the setup here, before
 # anything changes (kit/lib.sh live_runs_check).
@@ -87,7 +99,7 @@ fi
 # stack's computers are checked against the cluster's own site.json, and each model that does not
 # fit the stack's computers is left out, with a line that says so.
 KIT_OUT="$CC_DIR/kit-out"
-CLUSTER_SITE_FILE="$(stack_dir "$HOME")/site.json"
+CLUSTER_SITE_FILE="$(stack_dir "$OWNER_HOME")/site.json"
 if [ -n "${TENANT:-}" ] && [ -f "$CLUSTER_SITE_FILE" ]; then export CLUSTER_SITE="$CLUSTER_SITE_FILE"; fi
 node "$HERE/kit/render.mjs" "$SITE" "$KIT_OUT"
 load_env_file "$KIT_OUT/app.env"
@@ -118,15 +130,19 @@ JOBS_LOCAL_PORT=$((GATEWAY_PORT + 1))
 TS_HOST="$(site_get site.public_host)"
 APP_REPO_URL="$(site_get repos.app)"
 
-mkdir -p "$CC_DIR"
+as_owner mkdir -p "$CC_DIR"
 cd "$CC_DIR"
-touch .env
-set_env() { sedi "/^$1=/d" .env; echo "$1=$2" >> .env; }   # replace or append, never duplicate
+as_owner touch "$CC_DIR/.env"
+# .env is the owner's file: each change runs as the owner (kit/setup-as.sh).
+env_drop() {
+  if [ -n "$KIT_ROOT_STARTED" ]; then as_owner sed -i '' "$1" "$CC_DIR/.env"; else sedi "$1" .env; fi
+}
+set_env() { env_drop "/^$1=/d"; echo "$1=$2" | as_owner /bin/sh -c 'cat >> "$1"' sh "$CC_DIR/.env"; }   # replace or append, never duplicate
 env_has() { grep -q "^$1=." .env; }
 # The stack's own Slack channel, for every post from this stack (the Slack app's bot token comes
 # from the secrets helper).
 SLACK_CHANNEL_ID="$(site_get site.slack_channel_id)"
-if [ -n "$SLACK_CHANNEL_ID" ]; then set_env SLACK_CHANNEL "$SLACK_CHANNEL_ID"; else sedi "/^SLACK_CHANNEL=/d" .env; fi
+if [ -n "$SLACK_CHANNEL_ID" ]; then set_env SLACK_CHANNEL "$SLACK_CHANNEL_ID"; else env_drop "/^SLACK_CHANNEL=/d"; fi
 
 # The model gateway's Docker networks. LiteLLM, which holds the cloud keys, and the router in front
 # of LiteLLM share the models' network, gateway-models. Nothing else joins it, except the masking
@@ -170,34 +186,34 @@ if [ "${SEALED:-off}" = on ]; then
 fi
 # With the secrets helper, the helper made the secrets file and the state folder as root.
 if [ "$HELPER" = false ] && [ "${SEALED:-off}" != on ]; then
-  sudo test -f "$MODEL_KEYS" || sudo install -m 600 /dev/null "$MODEL_KEYS"
-  sudo mkdir -p "$GW_STATE" && sudo chmod 700 "$GW_STATE"
+  as_root test -f "$MODEL_KEYS" || as_root install -m 600 /dev/null "$MODEL_KEYS"
+  as_root mkdir -p "$GW_STATE" && as_root chmod 700 "$GW_STATE"
   # LiteLLM's master key: only the router uses the key, so the key lives in the gateway's state
   # folder, never in .env. Agents use their own gateway keys.
-  sudo test -s "$GW_STATE/litellm-master.key" || echo "sk-$(openssl rand -hex 24)" | sudo tee "$GW_STATE/litellm-master.key" >/dev/null
+  as_root test -s "$GW_STATE/litellm-master.key" || echo "sk-$(openssl rand -hex 24)" | as_root tee "$GW_STATE/litellm-master.key" >/dev/null
   # The key of the RecursicaChat 2.0 server's gateway listener: the gateway asks the server for each
   # task's Model use setting with it (gateway/rc-tasks.mjs). The kit's recursicachat/install.sh
   # copies it into the server's own key file, /etc/recursicachat/gateway.key.
-  sudo test -s "$GW_STATE/rc-tasks.key" || echo "rct_$(openssl rand -hex 24)" | sudo tee "$GW_STATE/rc-tasks.key" >/dev/null
+  as_root test -s "$GW_STATE/rc-tasks.key" || echo "rct_$(openssl rand -hex 24)" | as_root tee "$GW_STATE/rc-tasks.key" >/dev/null
   # Kev-engine's key, for a program whose gateway block lists Kev's computers (gateway.kev): the
   # router sends that program's Kev-engine requests with this key (gateway/router.mjs). It is
   # KEV_ENGINE_KEY from .env. The router reads the file at each request; the secrets helper writes
   # it too when the key changes.
   if env_has KEV_ENGINE_KEY; then
-    sed -n 's/^KEV_ENGINE_KEY=//p' .env | tail -n 1 | sudo tee "$GW_STATE/kev-engine.key" >/dev/null
-    sudo chmod 600 "$GW_STATE/kev-engine.key"
+    sed -n 's/^KEV_ENGINE_KEY=//p' .env | tail -n 1 | as_root tee "$GW_STATE/kev-engine.key" >/dev/null
+    as_root chmod 600 "$GW_STATE/kev-engine.key"
   fi
   # On a Mac, the owner owns both, so the gateway's containers can mount them (kit/lib.sh).
   own_for_docker "$MODEL_KEYS" "$GW_STATE"
 fi
-sedi '/^LITELLM_MASTER_KEY=/d' .env
+env_drop '/^LITELLM_MASTER_KEY=/d'
 # With KIT_ROOT_STEPS, the move needs root: the secrets helper removes ANTHROPIC_API_KEY from .env
 # before this run, and after an upgrade the next full setup moves the key.
 if [ "$HELPER" = false ] && env_has ANTHROPIC_API_KEY; then
-  if ! sudo grep -q '^MODEL_KEY_DEFAULT=.' "$MODEL_KEYS"; then
-    sed -n 's/^ANTHROPIC_API_KEY=/MODEL_KEY_DEFAULT=/p' .env | tail -1 | sudo tee -a "$MODEL_KEYS" >/dev/null
+  if ! as_root grep -q '^MODEL_KEY_DEFAULT=.' "$MODEL_KEYS"; then
+    sed -n 's/^ANTHROPIC_API_KEY=/MODEL_KEY_DEFAULT=/p' .env | tail -1 | as_root tee -a "$MODEL_KEYS" >/dev/null
   fi
-  sedi '/^ANTHROPIC_API_KEY=/d' .env
+  env_drop '/^ANTHROPIC_API_KEY=/d'
   echo "Moved ANTHROPIC_API_KEY from .env to the gateway's secrets file, as the default key. In GitHub, rename the secret to MODEL_KEY_DEFAULT."
 fi
 for k in OPENAI_API_KEY XAI_API_KEY GEMINI_API_KEY AZURE_API_KEY AWS_SECRET_ACCESS_KEY OPENROUTER_API_KEY; do
@@ -213,12 +229,15 @@ refresh_job_filter() { [ "$EGRESS" = on ] || return 0; refresh_egress "$(egress_
 # On a Mac with Colima: tailscale serve passes site.gateway_port on the Tailscale address to the
 # router's port for port jobs, on 127.0.0.1. The other modes run without a sudo password, so they
 # try sudo only where sudo asks for nothing.
+# A setup root started on a Mac asks the owner's tailscale alone: root runs no tailscale from the
+# owner's Homebrew (kit/setup-as.sh).
 # One tailscale serve rule: as the owner, then with sudo where sudo asks for nothing, then, in the
 # full setup only, with sudo. Each caller starts with network_held (kit/lib.sh).
 # network-step begin: tailscale serve for the gateway's port for port jobs
 ts_serve() {
+  if [ -n "$KIT_ROOT_STARTED" ]; then tailscale serve --bg "$@" >/dev/null; return; fi
   tailscale serve --bg "$@" >/dev/null 2>&1 || sudo -n tailscale serve --bg "$@" >/dev/null 2>&1 \
-    || { [ "$SECRETS_ONLY" = false ] && sudo tailscale serve --bg "$@" >/dev/null; }
+    || { [ "$SECRETS_ONLY" = false ] && as_root tailscale serve --bg "$@" >/dev/null; }
 }
 gateway_serve() {
   network_held "tailscale serve for the gateway's port for port jobs" && return 0
@@ -314,8 +333,8 @@ start_gateway() {
   # VM, which does not hold the Mac's Tailscale address. Docker then publishes port 4001 on
   # 127.0.0.1:<gateway port + 1>, and tailscale serve passes the Tailscale port to that local port.
   docker rm -f "cc-gateway$SUFFIX" >/dev/null 2>&1 || true
-  mkdir -p "$CC_DIR/gateway-app" "$CC_DIR/gateway-logs"
-  cp "$HERE"/gateway/*.mjs "$HERE/gateway/package.json" "$CC_DIR/gateway-app/"
+  as_owner mkdir -p "$CC_DIR/gateway-app" "$CC_DIR/gateway-logs"
+  as_owner cp "$HERE"/gateway/*.mjs "$HERE/gateway/package.json" "$CC_DIR/gateway-app/"
   local publish=()
   [ "$EGRESS" = on ] || publish+=(-p "127.0.0.1:$GATEWAY_PORT:4000")
   # site.gateway_local_port: the agents' port, on 127.0.0.1 only, for a RecursicaChat 2.0 server on
@@ -352,7 +371,7 @@ if [ "$SECRETS_ONLY" = true ]; then
   exit 0
 fi
 
-mkdir -p "$WS"
+as_owner mkdir -p "$WS"
 # The workspace's checkouts. The setup clones each one once, when nothing is at its path, and never
 # runs git in a checkout after that.
 clone_once() { [ -e "$2" ] || [ -L "$2" ] || git clone "${@:3}" "$1" "$2"; }
@@ -383,11 +402,11 @@ start_gateway
 refresh_job_filter
 
 # Background jobs, the native way for this OS (systemd on Linux, launchd on macOS).
-ENVS="CC_DIR=$CC_DIR WS=$WS SITE=$SITE OWNER=$(id -un) OWNER_HOME=$HOME$SEALED_ENVS"
+ENVS="CC_DIR=$CC_DIR WS=$WS SITE=$SITE OWNER=$OWNER OWNER_HOME=$OWNER_HOME$SEALED_ENVS"
 # Root's jobs below run from root's own copy of the kit, /opt/recursica-kit/current, through
 # cluster/kit-run.sh, with a Node only root can change (kit/lib.sh root_node, kit_export_once). The
 # owner's account can change this checkout and Homebrew's files, so root runs neither. The copy is
-# made once per run, from this checkout's commit, which must be on main and verified by GitHub.
+# made once per run, from the owner's checkout's commit, which must be on main and verified by GitHub.
 # Without the copy, each root job keeps the unit it had, and the setup says so.
 ROOT_KIT_READY=""
 root_kit_ready() {
@@ -397,13 +416,13 @@ root_kit_ready() {
   local repo
   repo="$(node --input-type=module -e 'import fs from "node:fs"; const { siteKitRepo } = await import(process.argv[2]); console.log(siteKitRepo(JSON.parse(fs.readFileSync(process.argv[1], "utf8"))));' "$SITE" "$HERE/cluster/kit-repo.mjs")" || return 1
   [ -n "$repo" ] || { echo "repos.knowledge in site.json is off GitHub, so root's jobs can't run from a verified copy of the kit."; return 1; }
-  kit_export_once "$(cd "$HERE/.." && pwd)" "$ROOT_NODE" "$repo" >/dev/null || return 1
+  kit_export_once "$KIT_CHECKOUT" "$ROOT_NODE" "$repo" >/dev/null || return 1
   ROOT_KIT_READY=yes
 }
 ROOT_KIT_HELD="Root's copy of the kit failed (the lines above say why), so this root job keeps its old unit. Put the kit checkout on a verified commit of main, then run setup-host.sh again:"
 # A client stack's folder sits inside an encrypted disk image, which the "Unlock stack" workflow
 # opens after a restart.
-[ -n "$TENANT" ] && export UNIT_LOG_DIR="$HOME/tenants/$TENANT/logs"
+[ -n "$TENANT" ] && export UNIT_LOG_DIR="$OWNER_HOME/tenants/$TENANT/logs"
 # network-step begin: remove CircleChat 1.x's jobs
 # CircleChat 1.x's jobs: its boot job, its backup and test restore, its release watcher and the
 # hourly sync of its agents' skills. Removing a job can stop work that runs, so the step waits for
@@ -431,12 +450,19 @@ fi
 # A server named by recursicachat.instance is synced as root only (kit/rc-server.sh).
 if [ -n "$(site_get recursicachat.instance)" ]; then
   if root_kit_ready; then
-    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-sync.sh ||
+    as_root env OWNER="$OWNER" CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-sync.sh ||
       echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
     install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-sync.sh" "$CC_DIR" root hourly
   else echo "$ROOT_KIT_HELD rc-sync$SUFFIX"; fi
 elif [ -n "$(site_get recursicachat)" ]; then
-  CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" "$HERE/rc-sync.sh" || echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
+  # Started by root, the sync runs as root from root's copy, as the hourly job runs it, with the owner's
+  # reads as the owner (rc-sync.sh). Otherwise as the owner, as before.
+  if [ -z "$KIT_ROOT_STARTED" ]; then
+    CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" "$HERE/rc-sync.sh" || echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
+  elif root_kit_ready; then
+    as_root env OWNER="$OWNER" CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-sync.sh ||
+      echo "The RecursicaChat sync failed (the lines above say why). The hourly job tries again."
+  fi
   if root_kit_ready; then install_unit "rc-sync$SUFFIX" "$ENVS KIT_NODE=$ROOT_NODE /bin/bash $KIT_RUN_SH /bin/bash circlechat/rc-sync.sh" "$CC_DIR" root hourly
   else echo "$ROOT_KIT_HELD rc-sync$SUFFIX"; fi
 else
@@ -457,7 +483,7 @@ fi
 # the server's CLI and write the program's file.
 if [ "$(site_get recursicachat.services)" != "" ] && [ "$(site_get recursicachat.services)" != "[]" ]; then
   if root_kit_ready; then
-    sudo OWNER="$(id -un)" CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-service.sh ||
+    as_root env OWNER="$OWNER" CC_DIR="$CC_DIR" SITE="$SITE" GW_STATE="$GW_STATE" KIT_NODE="$ROOT_NODE" /bin/bash "$KIT_RUN_SH" /bin/bash circlechat/rc-service.sh ||
       echo "Setting up a RecursicaChat service failed (the lines above say why). Fix it, then run setup-host.sh again."
   else echo "$ROOT_KIT_HELD the RecursicaChat services (rc-service.sh)"; fi
 fi
@@ -466,8 +492,8 @@ fi
 # request for a person to review. Each night, the reviewed labels and notes come from the repo's
 # main branch, for Kev's training. Without data.repo, neither job runs.
 if [ -n "$(site_get data.repo)" ]; then
-  install_unit "kev-data-push$SUFFIX" "$ENVS $HERE/kit/push-data.sh" "$CC_DIR" "$(id -un)" hourly
-  install_unit "kev-notes-pull$SUFFIX" "$ENVS $HERE/kit/pull-kev-notes.sh" "$CC_DIR" "$(id -un)" "*-*-* 01:30"
+  install_unit "kev-data-push$SUFFIX" "$ENVS $OWNER_HERE/kit/push-data.sh" "$CC_DIR" "$OWNER" hourly
+  install_unit "kev-notes-pull$SUFFIX" "$ENVS $OWNER_HERE/kit/pull-kev-notes.sh" "$CC_DIR" "$OWNER" "*-*-* 01:30"
 else
   uninstall_unit "kev-data-push$SUFFIX" >/dev/null
   uninstall_unit "kev-notes-pull$SUFFIX" >/dev/null
@@ -486,7 +512,7 @@ if [ "$GITHUB_APPS" = on ]; then
   [ -n "$a" ] && TOKEN_HOSTS="$TOKEN_HOSTS,$a"
   # The service restarts when the kit's version changes, so a new release's code runs.
   if root_kit_ready; then
-    UNIT_SETTINGS="$(cd "$HERE/.." && pwd)/package.json" install_unit "github-tokens$SUFFIX" "KIT=$(cd "$HERE/.." && pwd) OWNER=$(id -un) OWNER_HOME=$HOME WS=$WS CC_DIR=$CC_DIR STACK=$GH_ENV TOKEN_HOSTS=$TOKEN_HOSTS TOKEN_PORT=$GITHUB_TOKEN_PORT /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/github/token-service.mjs" "$CC_DIR" root
+    UNIT_SETTINGS="$KIT_CHECKOUT/package.json" install_unit "github-tokens$SUFFIX" "KIT=$KIT_CHECKOUT OWNER=$OWNER OWNER_HOME=$OWNER_HOME WS=$WS CC_DIR=$CC_DIR STACK=$GH_ENV TOKEN_HOSTS=$TOKEN_HOSTS TOKEN_PORT=$GITHUB_TOKEN_PORT /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/github/token-service.mjs" "$CC_DIR" root
   else echo "$ROOT_KIT_HELD github-tokens$SUFFIX"; fi
 else
   uninstall_unit "github-tokens$SUFFIX" >/dev/null
@@ -528,7 +554,7 @@ retired_leftovers() {
   names="$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)"
   grep -qx "betty-proto$SUFFIX" <<<"$names" \
     && echo "  The container betty-proto$SUFFIX is still there. Remove it: docker rm -f betty-proto$SUFFIX"
-  command -v tailscale >/dev/null && tailscale serve status --json 2>/dev/null | node -e '
+  owner_command tailscale >/dev/null && tailscale serve status --json 2>/dev/null | node -e '
     const s = JSON.parse(require("fs").readFileSync(0, "utf8") || "{}");
     if (Object.keys(s.Web ?? {}).some((k) => k.endsWith(`:${process.argv[1]}`)) || s.TCP?.[process.argv[1]])
       console.log(`  tailscale serve still passes HTTPS port ${process.argv[1]}. Turn it off: tailscale serve --https=${process.argv[1]} off`);
@@ -545,7 +571,7 @@ elif [ "$PROXY" = other ]; then
   ADDRESS="Point an HTTPS reverse proxy on this computer at http://127.0.0.1:$PREVIEW_PORT for the app preview."
 elif network_held "tailscale serve for the app preview"; then
   ADDRESS="tailscale serve for the app preview waits for a person: run setup-host.sh by hand."
-elif ! command -v tailscale >/dev/null; then
+elif ! owner_command tailscale >/dev/null; then
   ADDRESS="Tailscale is not installed. Install Tailscale, then run: tailscale serve --bg --https=$PREVIEW_PORT http://127.0.0.1:$PREVIEW_PORT"
 else
   ts_serve "--https=$PREVIEW_PORT" "http://127.0.0.1:$PREVIEW_PORT" \
@@ -555,7 +581,7 @@ else
   ADDRESS="tailscale serve, tailnet only: https://$TS_HOST:$PREVIEW_PORT passes to http://127.0.0.1:$PREVIEW_PORT for the app preview."
 fi
 # network-step end
-network_applied setup-host.sh
+setup_applied setup-host.sh
 cat << MSG
 
 Done${TENANT:+ (stack: $TENANT)}. $ADDRESS

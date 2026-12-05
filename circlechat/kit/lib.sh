@@ -8,19 +8,23 @@ OS="$(uname -s)"   # Linux | Darwin
 # stack_dir and workspace_dir: the stack's folders, new names first (kit/stack-paths.sh).
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$(dirname "${BASH_SOURCE[0]}")/stack-paths.sh"
+# setup_as, as_root and as_owner: who runs a setup's steps, the owner or, on a Mac, root (kit/setup-as.sh).
+# shellcheck source=circlechat/kit/setup-as.sh
+. "$(dirname "${BASH_SOURCE[0]}")/setup-as.sh"
 
 # In-place sed that works with both GNU sed and BSD sed (macOS).
 sedi() { if sed --version >/dev/null 2>&1; then sed -i "$@"; else sed -i '' "$@"; fi; }
-sudo_sedi() { if sed --version >/dev/null 2>&1; then sudo sed -i "$@"; else sudo sed -i '' "$@"; fi; }
+sudo_sedi() { if sed --version >/dev/null 2>&1; then as_root sed -i "$@"; else as_root sed -i '' "$@"; fi; }
 
 # Give the files a container mounts to the stack's owner, on a Mac only. Docker on a Mac runs in a
 # VM, such as Colima's, and the VM reads the Mac's files as the owner, never as root. A file that
 # root owns with mode 600 cannot be mounted there. On Linux, Docker runs as root, and root keeps the
 # files. The modes stay the same. -h changes a symlink itself, never the file the symlink names.
-# A script that runs as root, such as backup.sh, sets DOCKER_OWNER to the stack's owner. chown is
+# A script that runs as root, such as backup.sh, sets DOCKER_OWNER to the stack's owner, and a setup
+# started by root gives the cluster's owner (kit/setup-as.sh). chown is
 # called by its full path, because macOS keeps chown in /usr/sbin and a job's PATH can leave
 # /usr/sbin out. The tests set CHOWN to a stand-in.
-own_for_docker() { [ "$OS" = Darwin ] || return 0; sudo "${CHOWN:-/usr/sbin/chown}" -h -R "${DOCKER_OWNER:-$(id -un)}" "$@"; }
+own_for_docker() { [ "$OS" = Darwin ] || return 0; as_root "${CHOWN:-/usr/sbin/chown}" -h -R "${DOCKER_OWNER:-$(kit_user)}" "$@"; }
 
 # Stop unless the kit checkout is one root may run: outside the agents' workspace, and changed by
 # the owner only (kit/check-kit.sh). Every script that runs as root, or installs a command that root
@@ -82,13 +86,15 @@ Install Node 24 from nodejs.org into /opt/node/<version>, owned by root (circlec
 }
 
 # Root's first export of the kit, or the export of the checkout's new commit: the checkout's commit
-# must be on main and verified by GitHub (cluster/kit-export.mjs). Runs the export code in the checkout
-# as root, once, from a setup a person runs. Prints the export's folder. KIT_EXPORT_UNVERIFIED=1 skips
-# GitHub's check, for CI's commit, which isn't on main yet.
-#   kit_export_once <kit folder> <root's node> [<kit repo>]
+# must be on main and verified by GitHub (cluster/kit-export.mjs). Runs the export code as root, once,
+# from a setup a person runs: the code beside this file. A setup the owner starts runs it from the
+# checkout, as before. A setup started by root runs it from root's copy, and only before root's
+# first copy from the checkout (kit/setup-as.sh). Prints the export's folder. KIT_EXPORT_UNVERIFIED=1
+# skips GitHub's check, for CI's commit, which isn't on main yet.
+#   kit_export_once <the owner's kit checkout> <root's node> [<kit repo>]
 kit_export_once() {
-  sudo env OWNER="$(id -un)" KIT="$1" ${3:+KIT_REPO="$3"} ${KIT_EXPORT_UNVERIFIED:+KIT_EXPORT_UNVERIFIED=1} COMPUTER="${COMPUTER:-$(hostname -s)}" PATH="$(dirname "$2"):/usr/bin:/bin:/usr/sbin:/sbin" \
-    "$2" "$1/circlechat/cluster/kit-export.mjs" once
+  as_root env OWNER="$(kit_user)" KIT="$1" ${3:+KIT_REPO="$3"} ${KIT_EXPORT_UNVERIFIED:+KIT_EXPORT_UNVERIFIED=1} COMPUTER="${COMPUTER:-$(hostname -s)}" PATH="$(dirname "$2"):/usr/bin:/bin:/usr/sbin:/sbin" \
+    "$2" "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/cluster/kit-export.mjs" once
 }
 
 # Stop while a model run is live, before any step restarts a service (kit/live-runs.mjs). A service
@@ -96,10 +102,12 @@ kit_export_once() {
 # The check prints each live run and the override, RECURSICA_IGNORE_LIVE_RUNS=1, and exits. A marker
 # whose process no longer runs is ignored. KIT_NODE names the Node for a job whose PATH has none.
 # A root job passes a command that runs the check as the owner, such as rc-sync.sh's as_owner, and
-# the two settings go with the check through sudo.
+# the two settings go with the check through sudo. A setup started by root runs the check as the
+# owner (kit/setup-as.sh as_owner).
 #   live_runs_check <what restarts> [<command to run the check as>...]
 live_runs_check() {
   local what="$1"; shift
+  if [ $# -eq 0 ] && [ -n "$KIT_ROOT_STARTED" ]; then set -- as_owner; fi
   "$@" env RECURSICA_RUNS_DIR="${RECURSICA_RUNS_DIR:-}" RECURSICA_IGNORE_LIVE_RUNS="${RECURSICA_IGNORE_LIVE_RUNS:-}" \
     "${KIT_NODE:-node}" "$(dirname "${BASH_SOURCE[0]}")/live-runs.mjs" check "$what" || exit 1
 }
@@ -205,17 +213,17 @@ write_unit() {
   local old
   old="$(cat "$1" 2>/dev/null)" || old=""
   [ "$old" = "$2" ] && return 1
-  printf '%s\n' "$2" | sudo tee "$1" >/dev/null
+  printf '%s\n' "$2" | as_root tee "$1" >/dev/null
   if [ -n "$old" ] && [ "$(grep -v '^Description=' <<<"$old")" = "$(grep -v '^Description=' <<<"$2")" ]; then return 2; fi
   return 0
 }
 
-# A fingerprint of the files a service reads at the start. A missing file counts as empty. sudo
+# A fingerprint of the files a service reads at the start. A missing file counts as empty. Root
 # reads each file, since a secrets file can belong to root.
 #   settings_fingerprint <file>...
 settings_fingerprint() {
   local f
-  for f in "$@"; do printf '%s\0' "$f"; sudo cat "$f" 2>/dev/null || true; printf '\0'; done \
+  for f in "$@"; do printf '%s\0' "$f"; as_root cat "$f" 2>/dev/null || true; printf '\0'; done \
     | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16
 }
 
@@ -235,8 +243,9 @@ settings_fingerprint() {
 # program that keeps a cache in the home folder, such as restic in the backup, finds one.
 # With UNIT_HOLD=1, a long-running service that runs keeps running with the old unit when the unit
 # would change: nothing is written or restarted, and UNIT_HELD names what changed (unit_held).
+# The folder and the account default to the owner's (kit/setup-as.sh kit_home, kit_user).
 install_unit() {
-  local name="$1" cmd="$2" dir="${3:-$HOME}" user="${4:-$(id -un)}" sched="${5:-}" stamp=""
+  local name="$1" cmd="$2" dir="${3:-$(kit_home)}" user="${4:-$(kit_user)}" sched="${5:-}" stamp=""
   # shellcheck disable=SC2034 # the caller reads UNIT_HELD and UNIT_HELD_WANT
   UNIT_HELD="" UNIT_HELD_WANT=""
   [ -n "${UNIT_SETTINGS:-}" ] && stamp="settings $(settings_fingerprint $UNIT_SETTINGS)"
@@ -263,8 +272,8 @@ ExecStart=/bin/bash -lc '$cmd'
 WantedBy=multi-user.target
 UNIT
 )" && changed=1 || { [ $? != 2 ] || relabel=1; }
-      if [ -n "$changed$relabel" ]; then sudo systemctl daemon-reload; fi
-      sudo systemctl enable --quiet "$name.service"
+      if [ -n "$changed$relabel" ]; then as_root systemctl daemon-reload; fi
+      as_root systemctl enable --quiet "$name.service"
     elif [ -z "$sched" ]; then
       local text; text="$(cat <<UNIT
 [Unit]
@@ -287,15 +296,15 @@ UNIT
       if [ -n "${UNIT_HOLD:-}" ] && unit_held "$name" "$unit" "$text"; then return 0; fi
       write_unit "$unit" "$text" && changed=1 || { [ $? != 2 ] || relabel=1; }
       if [ -n "$changed" ]; then
-        sudo systemctl daemon-reload
-        sudo systemctl enable --quiet "$name.service"
+        as_root systemctl daemon-reload
+        as_root systemctl enable --quiet "$name.service"
         # restart starts a stopped service too.
-        sudo systemctl restart "$name.service"
+        as_root systemctl restart "$name.service"
         echo "$name changed: restarted"; return 0
       fi
       # A new description alone needs a reload, and the service keeps running.
-      if [ -n "$relabel" ]; then sudo systemctl daemon-reload; fi
-      sudo systemctl enable --quiet --now "$name.service"
+      if [ -n "$relabel" ]; then as_root systemctl daemon-reload; fi
+      as_root systemctl enable --quiet --now "$name.service"
       echo "$name is running and unchanged${relabel:+, with a new description}"; return 0
     else
       write_unit "$unit" "$(cat <<UNIT
@@ -322,8 +331,8 @@ Persistent=true
 WantedBy=timers.target
 UNIT
 )" && changed=1 || { [ $? != 2 ] || relabel=1; }
-      if [ -n "$changed$relabel" ]; then sudo systemctl daemon-reload; fi
-      sudo systemctl enable --quiet --now "$name.timer"
+      if [ -n "$changed$relabel" ]; then as_root systemctl daemon-reload; fi
+      as_root systemctl enable --quiet --now "$name.timer"
     fi
     [ -n "$changed" ] || { echo "$name is unchanged"; return 0; }
   elif [ "$OS" = Darwin ]; then
@@ -356,17 +365,17 @@ ${stamp:+  <!-- $stamp -->
 </dict></plist>
 PLIST
 )"
-    if [ "$(sudo cat "$plist" 2>/dev/null)" = "$body" ] && sudo launchctl print "system/$label" >/dev/null 2>&1; then
+    if [ "$(as_root cat "$plist" 2>/dev/null)" = "$body" ] && as_root launchctl print "system/$label" >/dev/null 2>&1; then
       echo "$name is running and unchanged"; return 0
     fi
     if [ -z "$sched" ] && [ -n "${UNIT_HOLD:-}" ] && unit_held "$name" "$plist" "$body"; then return 0; fi
-    printf '%s\n' "$body" | sudo tee "$plist" >/dev/null
+    printf '%s\n' "$body" | as_root tee "$plist" >/dev/null
     # bootout stops a loaded service, and bootstrap starts the service with the new plist.
-    if sudo launchctl bootout system "$plist" 2>/dev/null; then
-      sudo launchctl bootstrap system "$plist"
+    if as_root launchctl bootout system "$plist" 2>/dev/null; then
+      as_root launchctl bootstrap system "$plist"
       echo "$name changed: restarted"; return 0
     fi
-    sudo launchctl bootstrap system "$plist"
+    as_root launchctl bootstrap system "$plist"
   else
     echo "install_unit: unsupported OS $OS. Set up '$name' by hand: $cmd" >&2
     return 1
@@ -385,7 +394,7 @@ PLIST
 #   unit_held <service name> <unit file> <the unit's new text>
 unit_held() {
   local old what="" part
-  old="$(sudo cat "$2" 2>/dev/null)" || old=""
+  old="$(as_root cat "$2" 2>/dev/null)" || old=""
   [ -n "$old" ] || return 1
   [ "$(grep -v '^Description=' <<<"$old")" != "$(grep -v '^Description=' <<<"$3")" ] || return 1
   unit_running "$1" || return 1
@@ -413,8 +422,8 @@ unit_part() {
 # launchd has the service loaded.
 #   unit_running <service name>
 unit_running() {
-  if [ "$OS" = Linux ]; then sudo systemctl is-active --quiet "$1.service"
-  else sudo launchctl print "system/io.recursica.$1" >/dev/null 2>&1; fi
+  if [ "$OS" = Linux ]; then as_root systemctl is-active --quiet "$1.service"
+  else as_root launchctl print "system/io.recursica.$1" >/dev/null 2>&1; fi
 }
 
 # The label of each LaunchDaemon outside the kit whose program runs <command>, such as local.colima
@@ -440,7 +449,7 @@ foreign_daemons() {
 #     and the function says so on stderr and returns 1.
 #   colima_profile
 colima_profile() {
-  local ctx dir="${COLIMA_HOME:-$HOME/.colima}" d found=() kept
+  local ctx dir="${COLIMA_HOME:-$(kit_home)/.colima}" d found=() kept
   ctx="$(docker context show 2>/dev/null || true)"
   case "$ctx" in
     colima) echo default; return 0 ;;
@@ -500,23 +509,26 @@ mac_services_check() {
 # (kit/ollama-mac.sh). A LaunchAgent starts only when the owner logs in. A LaunchDaemon
 # starts at each start-up, and the kit stops the daemon before each restart (cluster/colima.mjs).
 # Ollama listens on 127.0.0.1 only, with the settings from site.json (kit/render.mjs ollamaService).
+# Colima's daemon runs the owner's colima-service.sh, from the owner's checkout, as the owner. Lima's
+# override is the owner's file, written as the owner (kit/setup-as.sh as_owner).
 #   mac_services <Colima profile, or empty for none> <Ollama port, or empty for none> [NAME=value ...]
 mac_services() {
   [ "$OS" = Darwin ] || return 0
-  local profile="$1" port="$2" bin kit i ctx
+  local profile="$1" port="$2" bin kit own i ctx home
   shift 2
   kit="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  own="$(owner_kit)/kit" home="$(kit_home)"
   if [ -n "$profile" ]; then
-    bin="$(command -v colima)" || { echo "Colima is not installed. Install Colima with: brew install colima"; return 1; }
+    bin="$(owner_command colima)" || { echo "Colima is not installed. Install Colima with: brew install colima"; return 1; }
     if brew services list 2>/dev/null | awk '$1 == "colima" && $2 != "none" { f = 1 } END { exit !f }'; then
       colima stop --profile "$profile" || true
       brew services stop colima
     fi
     # The ports the VM forwards to the Mac: 127.0.0.1 only, and none below 1024 (kit/lima-override.yaml).
     # Lima reads the file at each start of the VM; a running VM keeps its forwards until it restarts.
-    "$kit/lima-override.sh" || return 1
+    as_owner "$kit/lima-override.sh" || return 1
     # colima stop can take a minute, and launchd's default wait is 20 seconds.
-    UNIT_EXIT_TIMEOUT=150 install_unit colima "HOME=$HOME PATH=$(dirname "$bin"):/usr/bin:/bin:/usr/sbin:/sbin exec $kit/colima-service.sh $profile" "$HOME" "$(id -un)"
+    UNIT_EXIT_TIMEOUT=150 install_unit colima "HOME=$home PATH=$(dirname "$bin"):/usr/bin:/bin:/usr/sbin:/sbin exec $own/colima-service.sh $profile" "$home" "$(kit_user)"
     # The wait is for the service's own VM. A VM that runs outside the service answers until the
     # service stops that VM, so Docker answering alone proves nothing. colima start activates the
     # VM's Docker context, colima or colima-<profile>, which the rest of the setup uses.
@@ -632,17 +644,17 @@ refresh_egress() {
 # Remove a service or scheduled job that install_unit installed. Safe when the unit does not exist.
 uninstall_unit() {
   local name="$1"
-  # A unit that was never installed needs no sudo, and no password.
+  # A unit that was never installed needs no root step, and no password.
   if [ "$OS" = Linux ] && [ ! -e "/etc/systemd/system/$name.service" ] && [ ! -e "/etc/systemd/system/$name.timer" ]; then return 0; fi
   if [ "$OS" = Darwin ] && [ ! -e "/Library/LaunchDaemons/io.recursica.$name.plist" ]; then return 0; fi
   if [ "$OS" = Linux ]; then
-    sudo systemctl disable --now "$name.service" "$name.timer" >/dev/null 2>&1 || true
-    sudo rm -f "/etc/systemd/system/$name.service" "/etc/systemd/system/$name.timer"
-    sudo systemctl daemon-reload
+    as_root systemctl disable --now "$name.service" "$name.timer" >/dev/null 2>&1 || true
+    as_root rm -f "/etc/systemd/system/$name.service" "/etc/systemd/system/$name.timer"
+    as_root systemctl daemon-reload
   elif [ "$OS" = Darwin ]; then
     local plist="/Library/LaunchDaemons/io.recursica.$name.plist"
-    sudo launchctl bootout system "$plist" >/dev/null 2>&1 || true
-    sudo rm -f "$plist"
+    as_root launchctl bootout system "$plist" >/dev/null 2>&1 || true
+    as_root rm -f "$plist"
   fi
   echo "removed $name"
 }
@@ -653,7 +665,7 @@ uninstall_unit() {
 # version only after the newer version has been out for 7 days.
 pin_image() {
   local tag="$1" lock="${IMAGES_LOCK:-$CC_DIR/images.lock}" ref
-  [ -f "$lock" ] || echo '{}' > "$lock"
+  [ -f "$lock" ] || echo '{}' | owner_write "$lock"
   ref="$(node -e 'const l = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(l[process.argv[2]]?.ref ?? "")' "$lock" "$tag")"
   if [ -z "$ref" ]; then
     docker pull -q "$tag" >/dev/null

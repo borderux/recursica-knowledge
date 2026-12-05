@@ -25,8 +25,10 @@
 // 24 hours after the last post (notice.mjs).
 //
 // The full setups call sudo as the owner. A setup runs again only when the owner has password-free
-// sudo. Otherwise the channel's line names the command to run by hand. On the control computer,
+// sudo. Otherwise the channel's line names the command to run by hand (setupCommand): on a Mac, the
+// setup started by root from root's copy of the kit, which any admin runs. On the control computer,
 // setup-host.sh --upgrade still runs, with root's own steps (root-steps.mjs), and needs no sudo.
+// The step itself never runs a setup as root.
 //
 // A failed setup posts the last lines of the setup's output. The checkout stays at the new commit
 // for a person to look at, and the next update waits for a newer commit on main. That update runs
@@ -74,6 +76,18 @@ export const SETUPS = {
   "install-cluster.sh": ["circlechat/cluster/install-cluster.sh", "circlechat/kit/lib.sh", "circlechat/cluster/firewall/", "circlechat/cluster/canary-keys.sh"],
 };
 const ORDER = Object.keys(SETUPS);
+
+// Root's copy of the kit (kit-export.mjs EXPORT_ROOT and CURRENT).
+export const ROOT_KIT = "/opt/recursica-kit/current";
+// The command a person runs for a setup. On a Mac: the setup started by root, from root's copy of the
+// kit, from any admin's account, so the owner's account need not be an admin (kit/setup-as.sh). On
+// Linux: the setup from the kit checkout, as the owner, as before, or from ./ with no kit folder.
+//   kit: the kit checkout's folder; platform: process.platform
+export function setupCommand(setup, { computer, kit = "", platform }) {
+  const rel = { "setup-host.sh": "circlechat/setup-host.sh", "setup-node.sh": `circlechat/setup-node.sh ${computer}`, "install-cluster.sh": `circlechat/cluster/install-cluster.sh ${computer}` }[setup];
+  if (platform === "darwin") return `sudo ${ROOT_KIT}/${rel}`;
+  return kit ? `${kit.replace(/\/+$/, "")}/${rel}` : `./${rel}`;
+}
 
 // The network steps: each step that can cut remote access or interrupt running work. Two kinds of
 // kit file hold network steps:
@@ -244,7 +258,7 @@ export function mergeWaiting(waiting = {}, changes = []) {
 //   checkout has the operating system's apply script (APPLY_WITH_UNDO)
 export function networkCommands({ waiting, computer, kit, platform, applyScript }) {
   const k = kit.replace(/\/+$/, "");
-  const script = { "setup-host.sh": `${k}/circlechat/setup-host.sh`, "setup-node.sh": `${k}/circlechat/setup-node.sh ${computer}`, "install-cluster.sh": `${k}/circlechat/cluster/install-cluster.sh ${computer}` };
+  const script = Object.fromEntries(ORDER.map((s) => [s, setupCommand(s, { computer, kit: k, platform })]));
   return ORDER.filter((s) => waiting[s]).map((setup) => {
     const w = waiting[setup];
     const apply = APPLY_WITH_UNDO[platform];
@@ -461,11 +475,11 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
       if (!r.ok) { failed = { setup: "setup-host.sh --upgrade", output: r.output }; break; }
       ran.push("setup-host.sh --upgrade");
       if (r.problems?.length) hostNote = `After setup-host.sh --upgrade, ${r.problems.join(", and ")}.`;
-      if (UNIT_LINE.test(g("diff", "-U0", head, target, "--", "circlechat/setup-host.sh", "circlechat/kit/lib.sh").out)) manual.push({ setup: "setup-host.sh", command: "./circlechat/setup-host.sh" });
+      if (UNIT_LINE.test(g("diff", "-U0", head, target, "--", "circlechat/setup-host.sh", "circlechat/kit/lib.sh").out)) manual.push({ setup: "setup-host.sh", command: setupCommand("setup-host.sh", { computer, platform }) });
       continue;
     }
     if (!free) {
-      manual.push({ setup: s, command: s === "setup-node.sh" ? `./circlechat/setup-node.sh ${computer}` : `./circlechat/cluster/install-cluster.sh ${computer}` });
+      manual.push({ setup: s, command: setupCommand(s, { computer, platform }) });
       continue;
     }
     const r = await setup(s);

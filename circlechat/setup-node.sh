@@ -1,8 +1,13 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Set up the services one machine in site.json runs (a Kev-engine, a model server, ...), as
 # start-at-boot services: systemd on Linux, launchd on macOS. Run it on that machine. Safe to rerun.
 #
 #   SITE=/path/to/site.json ./circlechat/setup-node.sh <node name>
+#
+# On a Mac, a person runs it as root instead, from any admin's account, with one password:
+#   sudo /opt/recursica-kit/current/circlechat/setup-node.sh <node name>
+# The owner's account need not be an admin: the owner's steps run as the cluster's owner, and each
+# service runs as the owner, from the owner's checkout, as before (kit/setup-as.sh).
 #
 # Secrets a service needs (its "secret_env" names, e.g. KEV_API_KEY) are read from
 # ~/.recursica-node.env on this machine, never from site.json or the repository.
@@ -34,26 +39,37 @@
 #   node ./circlechat/kit/kev-engine.mjs check "$SITE" <node name>
 set -euo pipefail
 NODE="${1:?usage: setup-node.sh <node name from site.json>}"
+# Started by root on a Mac, the system's folders only, before the first command: sudo keeps the
+# admin's PATH, which can hold folders the owner can change, such as Homebrew's (kit/setup-as.sh).
+[ "$(/usr/bin/id -u)" != 0 ] || [ "$(/usr/bin/uname -s)" != Darwin ] || export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/kit/lib.sh"
 # shellcheck source=circlechat/kit/kev-engine.sh
 . "$HERE/kit/kev-engine.sh"
+# Who runs each step: the owner, or, on a Mac, root, with the owner's steps as the owner
+# (kit/setup-as.sh). Sets OWNER, OWNER_HOME and KIT_CHECKOUT, the owner's kit checkout.
+setup_as setup-node.sh "$HERE/.." "$@"
+# The owner's services run from the owner's checkout.
+OWNER_HERE="$KIT_CHECKOUT/circlechat"
 # The stack's site.json: ~/recursica-stack/site.json, or ~/circlechat/site.json on a computer that
 # keeps CircleChat 1.x's folder name (kit/stack-paths.sh). With TENANT=<name>, the stack's own
 # site.json and secrets file: ~/tenants/<name>/stack/site.json and ~/tenants/<name>/node.env, both
 # inside the client's encrypted disk image on a Mac. A job runner then serves that stack alone,
 # with its job folder and logs inside the image too.
 if [ -n "${TENANT:-}" ]; then
-  SECRETS="${SECRETS:-$HOME/tenants/$TENANT/node.env}"
-  export UNIT_LOG_DIR="$HOME/tenants/$TENANT/logs"
+  SECRETS="${SECRETS:-$OWNER_HOME/tenants/$TENANT/node.env}"
+  export UNIT_LOG_DIR="$OWNER_HOME/tenants/$TENANT/logs"
 fi
-DEFAULT_SITE="$(stack_dir "$HOME" "${TENANT:-}")/site.json"
+DEFAULT_SITE="$(stack_dir "$OWNER_HOME" "${TENANT:-}")/site.json"
 SITE="${SITE:-$DEFAULT_SITE}"
-SECRETS="${SECRETS:-$HOME/.recursica-node.env}"
+SECRETS="${SECRETS:-$OWNER_HOME/.recursica-node.env}"
 [ -f "$SITE" ] || { echo "No $SITE. Copy this deployment's site.json here (it holds no secrets)."; exit 1; }
 
-OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
-CLUSTER_SITE_FILE="$(stack_dir "$HOME")/site.json"
+# The render's folder is the owner's, since the render runs as the owner. Started by root, the list of
+# refused Kev engines stays in a file of root's own.
+OUT="$(as_owner mktemp -d)"; REFUSED="$OUT/kev-refused"
+if [ -n "$KIT_ROOT_STARTED" ]; then REFUSED="$(mktemp)"; trap 'rm -rf "$OUT" "$REFUSED"' EXIT; else trap 'rm -rf "$OUT"' EXIT; fi
+CLUSTER_SITE_FILE="$(stack_dir "$OWNER_HOME")/site.json"
 if [ -n "${TENANT:-}" ] && [ -f "$CLUSTER_SITE_FILE" ]; then export CLUSTER_SITE="$CLUSTER_SITE_FILE"; fi
 node "$HERE/kit/render.mjs" "$SITE" "$OUT" >/dev/null
 SPEC="$OUT/services/$NODE.json"
@@ -93,9 +109,9 @@ kev_restart() { [ "${KIT_RESTART_KEV:-}" = 1 ] && [ "${KIT_HOLD_NETWORK:-}" != 1
 # record: the update job runs the setup for the cluster's own stack only.
 #   kev_held <service name> <the settings file the engine reads, or empty>
 kev_held() {
-  local dir="${HELD_RESTARTS_DIR:-$HOME/.recursica-kit/held-restarts}" what="" part apply
+  local dir="${HELD_RESTARTS_DIR:-$OWNER_HOME/.recursica-kit/held-restarts}" what="" part apply
   if [ -z "$UNIT_HELD" ]; then
-    [ -n "${TENANT:-}" ] || rm -f "$dir/$1"
+    [ -n "${TENANT:-}" ] || as_owner rm -f "$dir/$1"
     return 0
   fi
   for part in ${UNIT_HELD//,/ }; do
@@ -108,10 +124,10 @@ kev_held() {
   done
   apply="KIT_RESTART_KEV=1 ${TENANT:+TENANT=$TENANT }"
   [ "$SITE" = "$DEFAULT_SITE" ] || apply="${apply}SITE=$SITE "
-  apply="$apply$HERE/setup-node.sh $NODE"
+  apply="$(setup_command "$apply" setup-node.sh "$NODE")"
   echo "Held for a person: $1 runs, and the unit of $1 would change ($what). setup-node.sh never stops a Kev engine on its own, so $1 keeps running with the old unit. To restart $1 with the change, when the engine is idle, run: $apply"
   [ -n "${TENANT:-}" ] && return 0
-  mkdir -p "$dir" && printf 'want=%s\nwhat=%s\n' "$UNIT_HELD_WANT" "$UNIT_HELD" > "$dir/$1"
+  as_owner mkdir -p "$dir" && printf 'want=%s\nwhat=%s\n' "$UNIT_HELD_WANT" "$UNIT_HELD" | owner_write "$dir/$1"
 }
 
 # One line per service: name<TAB>dir<TAB>command-with-env. A Kev engine's folder and command come
@@ -129,13 +145,13 @@ node --input-type=module -e '
   # A Kev engine installs only from a good copy of the Kev code, with checked model files. A refused
   # engine is listed in $OUT/kev-refused, and the setup exits nonzero after the other services.
   if is_kev "$name"; then
-    kev_engine "$name" </dev/null || { [ $? = 2 ] || echo "$name" >> "$OUT/kev-refused"; continue; }
+    kev_engine "$name" </dev/null || { [ $? = 2 ] || echo "$name" >> "$REFUSED"; continue; }
   fi
   [ -d "$dir" ] || { echo "$name: $dir does not exist on this machine; install it first."; continue; }
   # A service that reads the secrets file restarts when the file changes.
   settings=""; case "$cmd" in *"$SECRETS"*) settings="$SECRETS" ;; esac
   hold=""; is_kev "$name" && ! kev_restart && hold=1
-  UNIT_HOLD="$hold" UNIT_SETTINGS="$settings" install_unit "$name" "$cmd" "$dir" "$(id -un)"
+  UNIT_HOLD="$hold" UNIT_SETTINGS="$settings" install_unit "$name" "$cmd" "$dir" "$OWNER"
   if is_kev "$name"; then kev_held "$name" "$settings"; fi
 done
 # The kit's Ollama server on a Linux helper, when the node has an `ollama` block (kit/setup-ollama.sh).
@@ -171,9 +187,9 @@ if [ -n "$JOBS" ]; then
     docker network inspect "$JNET" >/dev/null 2>&1 || docker network create --internal "$JNET" >/dev/null
     EGRESS_IMAGE="$(egress_image)"
     # The rendered files in $OUT go away when this script ends, so the filter gets a copy.
-    [ -n "${TENANT:-}" ] && JBASE="$HOME/tenants/$TENANT/jobs-egress" || JBASE="$HOME/.recursica-jobs-egress"
-    mkdir -p "$JBASE/conf" "$JBASE/logs" && chmod 777 "$JBASE/logs"
-    cp "$OUT/egress/"* "$JBASE/conf/"
+    [ -n "${TENANT:-}" ] && JBASE="$OWNER_HOME/tenants/$TENANT/jobs-egress" || JBASE="$OWNER_HOME/.recursica-jobs-egress"
+    as_owner mkdir -p "$JBASE/conf" "$JBASE/logs" && as_owner chmod 777 "$JBASE/logs"
+    as_owner cp "$OUT/egress/"* "$JBASE/conf/"
     docker rm -f "cc-jobs-egress$SUFFIX" >/dev/null 2>&1 || true
     docker run -d --name "cc-jobs-egress$SUFFIX" --restart unless-stopped --add-host host.docker.internal:host-gateway \
       -v "$JBASE/conf":/etc/egress:ro -v "$JBASE/logs":/var/log/egress "$EGRESS_IMAGE" >/dev/null
@@ -189,7 +205,7 @@ if [ -n "$JOBS" ]; then
     fi
   fi
   # One job runner per stack: its own unit, port, job folder, secrets and Docker VM.
-  if [ -n "${TENANT:-}" ]; then JOBS_DIR="$HOME/tenants/$TENANT/jobs"; else JOBS_DIR="$HOME/.recursica-jobs"; fi
+  if [ -n "${TENANT:-}" ]; then JOBS_DIR="$OWNER_HOME/tenants/$TENANT/jobs"; else JOBS_DIR="$OWNER_HOME/.recursica-jobs"; fi
   # jobd listens on loopback and this computer's Tailscale addresses, never on the office network.
   JOBD_HOST="127.0.0.1"
   for v in 4 6; do
@@ -198,11 +214,11 @@ if [ -n "$JOBS" ]; then
   done
   [ "$JOBD_HOST" != 127.0.0.1 ] || echo "No Tailscale address found: the job runner listens on 127.0.0.1 only, so other computers cannot reach the job runner."
   # jobd restarts when the secrets file or the kit's version changes.
-  UNIT_SETTINGS="$SECRETS $ROOT/package.json" install_unit "jobd$SUFFIX" "set -a; . \"$SECRETS\"; set +a; ${DCTX}${JOBS_NET_ARGS}JOBD_HOST=$JOBD_HOST JOBD_PORT=$(jget port) JOBD_SLOTS=$(jget slots) JOBD_MEMORY_GB=$(jget memory_gb) JOBD_CPUS=$(jget cpus) JOBD_NODE_NAME=$NODE JOBD_GATEWAY_URL=$GATEWAY_URL JOBD_GITHUB_TOKEN_URL=$(jget github_token_url) JOBD_ALLOWED_REPOS=${JOBD_ALLOWED_REPOS:-} JOBD_DIR=$JOBS_DIR node $HERE/jobd/jobd.mjs" "$HOME" "$(id -un)"
+  UNIT_SETTINGS="$SECRETS $KIT_CHECKOUT/package.json" install_unit "jobd$SUFFIX" "set -a; . \"$SECRETS\"; set +a; ${DCTX}${JOBS_NET_ARGS}JOBD_HOST=$JOBD_HOST JOBD_PORT=$(jget port) JOBD_SLOTS=$(jget slots) JOBD_MEMORY_GB=$(jget memory_gb) JOBD_CPUS=$(jget cpus) JOBD_NODE_NAME=$NODE JOBD_GATEWAY_URL=$GATEWAY_URL JOBD_GITHUB_TOKEN_URL=$(jget github_token_url) JOBD_ALLOWED_REPOS=${JOBD_ALLOWED_REPOS:-} JOBD_DIR=$JOBS_DIR node $OWNER_HERE/jobd/jobd.mjs" "$OWNER_HOME" "$OWNER"
 fi
-network_applied setup-node.sh
-if [ -s "$OUT/kev-refused" ]; then
-  echo "Refused: $(tr '\n' ' ' < "$OUT/kev-refused")on $NODE. The lines above say why. The other services are installed."
+setup_applied setup-node.sh
+if [ -s "$REFUSED" ]; then
+  echo "Refused: $(tr '\n' ' ' < "$REFUSED")on $NODE. The lines above say why. The other services are installed."
   exit 1
 fi
 echo "$NODE: services installed. Check reachability from the control machine with the addresses in site.json."

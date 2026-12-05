@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # The knowledge MCP server as a service on the control computer, from site.json's knowledge block
 # (kit/knowledge.mjs; circlechat/README.md, "The knowledge MCP server"). setup-host.sh runs it as the
 # owner, who has sudo. Safe to rerun: what exists is kept.
@@ -22,11 +22,17 @@
 # knowledge.instance, only when no other account can change the site.json, its folder, the Node or
 # the kit's files, and never makes the first export, which reads the kit's repo as the owner: the
 # exports are the first server's, made by the hourly update job.
+# On a Mac, a person may also set up the first server as root, from any admin's account, with no
+# KIT_NODE: sudo /opt/recursica-kit/current/circlechat/knowledge-mcp.sh. The owner's steps then run as
+# the cluster's owner (kit/setup-as.sh), and setup-host.sh started by root runs it this way.
 # Without a knowledge block, the service is removed. The accounts, exports and key files stay.
 #
 #   knowledge-mcp.sh                 make what is missing
 #   knowledge-mcp.sh --rotate <name> also a new key for the caller <name>
 set -euo pipefail
+# Started by root on a Mac, the system's folders only, before the first command: sudo keeps the
+# admin's PATH, which can hold folders the owner can change, such as Homebrew's (kit/setup-as.sh).
+[ "$(/usr/bin/id -u)" != 0 ] || [ "$(/usr/bin/uname -s)" != Darwin ] || export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROTATE=()
 if [ "${1:-}" = --rotate ]; then ROTATE=(--rotate "${2:?usage: knowledge-mcp.sh [--rotate <caller>]}")
@@ -34,16 +40,21 @@ elif [ -n "${1:-}" ]; then echo "usage: knowledge-mcp.sh [--rotate <caller>]"; e
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/kit/stack-paths.sh"
 SITE_GIVEN="${SITE:-}"
-CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
 # shellcheck source=circlechat/kit/lib.sh
 . "$HERE/kit/lib.sh"
+# The owner, or root on a Mac with no KIT_NODE: who runs each step (kit/setup-as.sh). Root with
+# KIT_NODE sets up a second server alone, below.
+if [ "$(id -u)" != 0 ] || { [ "$OS" = Darwin ] && [ -z "${KIT_NODE:-}" ]; }; then
+  setup_as knowledge-mcp.sh "$HERE/.." "$@"
+fi
+CC_DIR="${CC_DIR:-$(stack_dir "$(kit_home)")}"
+SITE="${SITE:-$CC_DIR/site.json}"
 EXPORTS=/opt/recursica-knowledge
 # The export account's work folder, the same for every server.
 SHARED_STATE=/var/lib/recursica-knowledge
 
 AS_ROOT=""
-if [ "$(id -u)" = 0 ]; then
+if [ "$(id -u)" = 0 ] && [ -z "$KIT_ROOT_STARTED" ]; then
   # Root reads only what no other account can change: root's, with no write for the group or others.
   roots_alone() { [ -e "$1" ] && [ ! -L "$1" ] && [ -n "$(find "$1" -maxdepth 0 -user 0 ! -perm -g+w ! -perm -o+w 2>/dev/null)" ]; }
   KIT_NODE="${KIT_NODE:-}"
@@ -93,18 +104,18 @@ make_account() {
       if [ -z "$(dscl . -search /Users UniqueID "$n")" ] && [ -z "$(dscl . -search /Groups PrimaryGroupID "$n")" ]; then uid=$n; break; fi
     done
     [ -n "$uid" ] || { echo "No free id from 401 to 499 for $name."; return 1; }
-    sudo dscl . -create "/Groups/$name" PrimaryGroupID "$uid"
-    sudo dscl . -create "/Groups/$name" RealName "$real"
-    sudo dscl . -create "/Users/$name"
-    sudo dscl . -create "/Users/$name" UniqueID "$uid"
-    sudo dscl . -create "/Users/$name" PrimaryGroupID "$uid"
-    sudo dscl . -create "/Users/$name" UserShell /usr/bin/false
-    sudo dscl . -create "/Users/$name" NFSHomeDirectory /var/empty
-    sudo dscl . -create "/Users/$name" RealName "$real"
-    sudo dscl . -create "/Users/$name" IsHidden 1
-    sudo dscl . -create "/Users/$name" Password '*'
+    as_root dscl . -create "/Groups/$name" PrimaryGroupID "$uid"
+    as_root dscl . -create "/Groups/$name" RealName "$real"
+    as_root dscl . -create "/Users/$name"
+    as_root dscl . -create "/Users/$name" UniqueID "$uid"
+    as_root dscl . -create "/Users/$name" PrimaryGroupID "$uid"
+    as_root dscl . -create "/Users/$name" UserShell /usr/bin/false
+    as_root dscl . -create "/Users/$name" NFSHomeDirectory /var/empty
+    as_root dscl . -create "/Users/$name" RealName "$real"
+    as_root dscl . -create "/Users/$name" IsHidden 1
+    as_root dscl . -create "/Users/$name" Password '*'
   else
-    sudo useradd --system --user-group --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin "$name"
+    as_root useradd --system --user-group --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin "$name"
   fi
   echo "made the account $name"
 }
@@ -113,8 +124,8 @@ make_account "$EXPORTER" "Recursica knowledge export"
 
 # 2. The folders.
 ROOT_GROUP=root; [ "$OS" = Darwin ] && ROOT_GROUP=wheel
-sudo install -d -m 755 -o root -g "$ROOT_GROUP" "$EXPORTS" "$SHARED_STATE" "$STATE"
-sudo install -d -m 700 -o "$EXPORTER" -g "$EXPORTER" "$SHARED_STATE/export-home"
+as_root install -d -m 755 -o root -g "$ROOT_GROUP" "$EXPORTS" "$SHARED_STATE" "$STATE"
+as_root install -d -m 700 -o "$EXPORTER" -g "$EXPORTER" "$SHARED_STATE/export-home"
 
 # 3. The first export.
 # Every account can read the exports, so the checks need no sudo.
@@ -122,13 +133,13 @@ if [ ! -e "$EXPORTS/current" ] && [ -n "$AS_ROOT" ]; then
   echo "The knowledge MCP server waits for the first export of the knowledge repo, which the first server's hourly update job makes; then run this again."
   exit 1
 elif [ ! -e "$EXPORTS/current" ]; then
-  sudo env OWNER="$(id -un)" OWNER_HOME="$HOME" KIT="$(cd "$HERE/.." && pwd)" COMPUTER="$(hostname -s)" PATH="$(dirname "$NODE"):/usr/bin:/bin:/usr/sbin:/sbin" \
+  as_root env OWNER="$OWNER" OWNER_HOME="$OWNER_HOME" KIT="$KIT_CHECKOUT" COMPUTER="$(hostname -s)" PATH="$(dirname "$NODE"):/usr/bin:/bin:/usr/sbin:/sbin" \
     "$NODE" "$HERE/cluster/knowledge-export.mjs" once ||
     echo "The first export of the knowledge repo failed (the lines above say why). The hourly update job tries again."
 fi
 
 # 4. The keys.
-"$NODE" "$HERE/kit/knowledge.mjs" callers "$SITE" | sudo env KNOWLEDGE_STATE_DIR="$STATE" "$NODE" "$HERE/kit/knowledge-keys.mjs" --group "$SERVER" ${ROTATE[@]+"${ROTATE[@]}"} ||
+as_owner "$NODE" "$HERE/kit/knowledge.mjs" callers "$SITE" | as_root env KNOWLEDGE_STATE_DIR="$STATE" "$NODE" "$HERE/kit/knowledge-keys.mjs" --group "$SERVER" ${ROTATE[@]+"${ROTATE[@]}"} ||
   echo "A key for the knowledge MCP server is missing (the lines above say why). Fix it, then run setup-host.sh again."
 
 # 5. The service.

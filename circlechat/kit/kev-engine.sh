@@ -15,16 +15,21 @@
 # A person's run builds a missing or changed copy and downloads missing model files. The update
 # job's run, with KIT_HOLD_NETWORK=1, builds and downloads nothing: the run checks the copy and the
 # files, and prints the command a person runs.
+#
+# In a setup started by root on a Mac (kit/setup-as.sh), the owner's account builds the copy and
+# downloads the model files, as the owner, and root takes the copy. Root runs no git, uv or Python of
+# the owner's.
 
 # The folder of the copies. The tests set another folder, and KEV_CODE_OWNER to the account that
 # runs the tests.
 KEV_CODE_ROOT="${KEV_CODE_ROOT:-/opt/recursica-kev}"
 
-# uv, for the build only: on PATH, or where uv's installer and Homebrew put uv.
+# uv, for the build only: on the owner's PATH, or where uv's installer and Homebrew put uv.
 kev_uv() {
-  local f
-  command -v uv && return 0
-  for f in "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv; do
+  local f home
+  owner_command uv && return 0
+  home="$(kit_home)"
+  for f in "$home/.local/bin/uv" "$home/.cargo/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv; do
     [ -x "$f" ] && { echo "$f"; return 0; }
   done
   return 1
@@ -43,9 +48,9 @@ kev_code_ok() {
   [ -z "$bad" ] || return 1
   bad="$(find "$d" ! -type l \( ! -user "$owner" -o -perm -020 -o -perm -002 \) -print -quit)" || return 1
   [ -z "$bad" ] || return 1
-  head="$(sudo git --no-optional-locks -c core.fsmonitor=false -C "$d/src" rev-parse HEAD)" || return 1
+  head="$(as_root git --no-optional-locks -c core.fsmonitor=false -C "$d/src" rev-parse HEAD)" || return 1
   [ "$head" = "$c" ] || return 1
-  changes="$(sudo git --no-optional-locks -c core.fsmonitor=false -C "$d/src" status --porcelain)" || return 1
+  changes="$(as_root git --no-optional-locks -c core.fsmonitor=false -C "$d/src" status --porcelain)" || return 1
   [ -z "$changes" ]
 }
 
@@ -58,8 +63,8 @@ kev_code_build() {
   [[ "$c" =~ ^[0-9a-f]{40}$ ]] && [ "$d" = "$KEV_CODE_ROOT/$c" ] || { echo "kev_code_build: $d is not a copy's folder"; return 1; }
   uv="$(kev_uv)" || { echo "No uv on this computer. Install uv (https://docs.astral.sh/uv/), then rerun."; return 1; }
   [ "$OS" = Darwin ] && group=wheel
-  sudo mkdir -p "$KEV_CODE_ROOT" && sudo chown "root:$group" "$KEV_CODE_ROOT" && sudo chmod 755 "$KEV_CODE_ROOT" || return 1
-  sudo rm -rf "$d" && sudo mkdir "$d" && sudo chown "$(id -un)" "$d" || return 1
+  as_root mkdir -p "$KEV_CODE_ROOT" && as_root chown "root:$group" "$KEV_CODE_ROOT" && as_root chmod 755 "$KEV_CODE_ROOT" || return 1
+  as_root rm -rf "$d" && as_root mkdir "$d" && as_root chown "$(kit_user)" "$d" || return 1
   git clone --quiet "$repo" "$d/src" || return 1
   # A commit outside the branches git clone fetched, such as a pull request's.
   git -C "$d/src" cat-file -e "$c^{commit}" 2>/dev/null || git -C "$d/src" fetch --quiet origin "$c" || return 1
@@ -69,16 +74,22 @@ kev_code_build() {
   # Only the lock's packages, copied into the venv (no links into the person's uv cache), with uv's
   # own Python in the copy, and each package compiled now, since the engine's account can't write
   # in the copy later.
-  (cd "$d/src" && UV_PROJECT_ENVIRONMENT="$d/venv" UV_PYTHON_INSTALL_DIR="$d/python" UV_PYTHON_PREFERENCE=only-managed \
-    UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 "$uv" sync --frozen --extra serve) || return 1
-  sudo chown -R -h "root:$group" "$d" && sudo chmod -R go-w "$d"
+  if [ -n "$KIT_ROOT_STARTED" ]; then
+    as_owner /bin/sh -c 'cd "$1" && shift && exec "$@"' sh "$d/src" env UV_PROJECT_ENVIRONMENT="$d/venv" UV_PYTHON_INSTALL_DIR="$d/python" \
+      UV_PYTHON_PREFERENCE=only-managed UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 "$uv" sync --frozen --extra serve || return 1
+  else
+    (cd "$d/src" && UV_PROJECT_ENVIRONMENT="$d/venv" UV_PYTHON_INSTALL_DIR="$d/python" UV_PYTHON_PREFERENCE=only-managed \
+      UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 "$uv" sync --frozen --extra serve) || return 1
+  fi
+  as_root chown -R -h "root:$group" "$d" && as_root chmod -R go-w "$d"
 }
 
-# The command that applies what the update job holds: this setup, run by hand.
+# The command that applies what the update job holds: this setup, run by hand (kit/setup-as.sh
+# setup_command: on a Mac, started by root from root's copy).
 kev_setup_command() {
   local apply="${TENANT:+TENANT=$TENANT }"
   [ "$SITE" = "$DEFAULT_SITE" ] || apply="${apply}SITE=$SITE "
-  printf '%s' "$apply$HERE/setup-node.sh $NODE"
+  setup_command "$apply" setup-node.sh "$NODE"
 }
 
 # Get one Kev engine ready to install: the copy, the model files and the offline check. Returns 0
@@ -108,7 +119,7 @@ kev_engine() {
       return 2
     fi
     echo "$name: downloading the missing model files into $hf/hub."
-    HF_HOME="$hf" HF_HUB_CACHE="$hf/hub" "$py" -I "$HERE/kit/kev-hub.py" fill "${refs[@]}" || { echo "$name: the download failed. The unit of $name stays as it was."; return 1; }
+    as_owner env HF_HOME="$hf" HF_HUB_CACHE="$hf/hub" "$py" -I "$HERE/kit/kev-hub.py" fill "${refs[@]}" || { echo "$name: the download failed. The unit of $name stays as it was."; return 1; }
     out="$(node "$HERE/kit/kev-engine.mjs" check "$SPEC" --service "$name" --problems)" && rc=0 || rc=$?
   fi
   if [ "$rc" != 0 ]; then
@@ -116,7 +127,7 @@ kev_engine() {
     echo "$name: refused: the model files above are missing or differ from the SHA-256 in site.json. The unit of $name stays as it was."
     return 1
   fi
-  out="$(HF_HOME="$hf" HF_HUB_CACHE="$hf/hub" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 "$py" -I "$HERE/kit/kev-hub.py" offline "${refs[@]}")" || {
+  out="$(as_owner env HF_HOME="$hf" HF_HUB_CACHE="$hf/hub" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 "$py" -I "$HERE/kit/kev-hub.py" offline "${refs[@]}")" || {
     printf '%s\n' "$out"
     echo "$name: refused: the models don't resolve from $hf/hub with HF_HUB_OFFLINE=1. The unit of $name stays as it was."
     return 1

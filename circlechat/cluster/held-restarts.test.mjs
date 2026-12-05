@@ -34,8 +34,15 @@ test("the job reads each record in the folder, and skips a link, a hard link, a 
 });
 
 test("the post names the computer, what would change and the command a person runs", () => {
-  const text = heldPost({ computer: "machine-1", kit: "/home/owner/recursica-knowledge/", held: { service: "kev-engine", want: WANT, what: ["command", "settings"] } });
+  const text = heldPost({ computer: "machine-1", kit: "/home/owner/recursica-knowledge/", held: { service: "kev-engine", want: WANT, what: ["command", "settings"] }, platform: "linux" });
   assert.equal(text, ":warning: kev-engine on machine-1 waits for a person: the unit of kev-engine would change (the command and the secrets file the engine reads), and kev-engine keeps running with the old unit. The kit never stops a Kev engine on its own. To restart kev-engine with the change, run `KIT_RESTART_KEV=1 /home/owner/recursica-knowledge/circlechat/setup-node.sh machine-1` on machine-1, as the owner, when the engine is idle. The engine stops while the engine loads the model again.");
+});
+
+// On a Mac, an admin runs the setup as root, from root's copy of the kit (kit/setup-as.sh).
+test("on a Mac, the post names the setup started by root from root's copy", () => {
+  const text = heldPost({ computer: "machine-1", kit: "/Users/person-a/recursica-knowledge", held: { service: "kev-engine", want: WANT, what: ["settings"] }, platform: "darwin" });
+  assert.match(text, /To restart kev-engine with the change, run `sudo KIT_RESTART_KEV=1 \/opt\/recursica-kit\/current\/circlechat\/setup-node\.sh machine-1` on machine-1, from an admin's account, when the engine is idle\./);
+  assert.doesNotMatch(text, /person-a|as the owner/);
 });
 
 test("a held change posts once, again for a new change or after 24 hours, and a cleared record clears the notice", async () => {
@@ -44,7 +51,7 @@ test("a held change posts once, again for a new change or after 24 hours, and a 
   const post = async (text) => { posts.push(text); return { ok }; };
   const state = {};
   const t = Date.parse("2026-11-23T10:00:00Z");
-  const tell = (held, h) => tellHeld({ computer: "machine-1", kit: "/kit", held, state, post, now: t + h * 3600_000 });
+  const tell = (held, h) => tellHeld({ computer: "machine-1", kit: "/kit", held, state, post, now: t + h * 3600_000, platform: "linux" });
   const held = [{ service: "kev-engine", want: WANT, what: ["settings"] }];
   assert.deepEqual(await tell(held, 0), ["kev-engine"]);
   for (const h of [1, 12, 23]) assert.deepEqual(await tell(held, h), [], `${h} hours later`);

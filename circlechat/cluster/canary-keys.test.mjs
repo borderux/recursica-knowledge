@@ -111,8 +111,8 @@ test("a key folder that is a link stops the script", () => {
 
 test("install-cluster.sh runs the script before OpenCanary's settings, and OpenCanary starts with umask 077", () => {
   const install = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
-  const move = install.indexOf('sudo bash "$HERE/canary-keys.sh" /var/tmp "$CANARY_KEYS"');
-  const conf = install.indexOf("sudo tee /etc/opencanaryd/opencanary.conf");
+  const move = install.indexOf('as_root bash "$HERE/canary-keys.sh" /var/tmp "$CANARY_KEYS"');
+  const conf = install.indexOf("as_root tee /etc/opencanaryd/opencanary.conf");
   assert.ok(move > 0 && move < conf, "the keys move before the settings change restarts OpenCanary");
   assert.match(install, /^CANARY_KEYS=\/var\/lib\/opencanary$/m);
   assert.match(install, /^ {2}"ssh\.key_path": "\$CANARY_KEYS",$/m);

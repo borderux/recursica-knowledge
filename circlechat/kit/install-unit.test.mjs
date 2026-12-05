@@ -257,7 +257,7 @@ test("macOS: with UNIT_HOLD=1, a loaded service whose plist would change keeps r
 test("the setup scripts pass each service's settings files", () => {
   const node = fs.readFileSync(path.join(here, "../setup-node.sh"), "utf8");
   assert.match(node, /UNIT_SETTINGS="\$settings" install_unit "\$name"/);
-  assert.match(node, /UNIT_SETTINGS="\$SECRETS \$ROOT\/package\.json" install_unit "jobd\$SUFFIX"/);
+  assert.match(node, /UNIT_SETTINGS="\$SECRETS \$KIT_CHECKOUT\/package\.json" install_unit "jobd\$SUFFIX"/);
   const host = fs.readFileSync(path.join(here, "../setup-host.sh"), "utf8");
-  assert.match(host, /UNIT_SETTINGS="\$\(cd "\$HERE\/\.\." && pwd\)\/package\.json" install_unit "github-tokens\$SUFFIX"/);
+  assert.match(host, /UNIT_SETTINGS="\$KIT_CHECKOUT\/package\.json" install_unit "github-tokens\$SUFFIX"/);
 });

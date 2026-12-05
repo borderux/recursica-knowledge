@@ -115,7 +115,7 @@ test("each kit script that restarts a service checks for a live run before its f
   before("rc-sync.sh", "live_runs_check rc-sync.sh as_owner\n", "\nwhile IFS=");
   before("setup-node.sh", "\nlive_runs_check setup-node.sh\n", "install_unit \"$name\"");
   before("setup-node.sh", "\nlive_runs_check setup-node.sh\n", "kit/setup-ollama.sh\" \"$SPEC\"");
-  before("cluster/install-cluster.sh", "\nlive_runs_check install-cluster.sh\n", "\nsudo mkdir -p /var/lib/agent-cluster");
+  before("cluster/install-cluster.sh", "\nlive_runs_check install-cluster.sh\n", "\nas_root mkdir -p /var/lib/agent-cluster");
 });
 
 test("checkLiveRuns reads the folder and the override from the settings it gets, for a script in Node", () => {

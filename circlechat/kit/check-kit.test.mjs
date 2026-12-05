@@ -100,13 +100,13 @@ test("each root script and each installer of one checks the kit first", () => {
     "circlechat/deploy/install-secrets-helper.sh": /check-kit\.sh" "\$KIT"/,
     "circlechat/deploy/apply-secrets.sh": /check-kit\.sh" "\$KIT"/,
     "circlechat/tenant/setup-pc.sh": /check-kit\.sh" "\$HERE\/\.\.\/\.\."/,
-    "circlechat/cluster/install-cluster.sh": /require_kit "\$KIT"/,
+    "circlechat/cluster/install-cluster.sh": /require_kit "\$RUN_KIT"/,
   };
   for (const [file, guard] of Object.entries(scripts)) {
     const text = fs.readFileSync(path.join(repo, file), "utf8");
     const at = text.search(guard);
     assert.ok(at > 0, `${file} checks the kit`);
-    const first = text.search(/^[^#\n]*\b(sudo|install_unit|install -m|rm -rf|tee) /m);
+    const first = text.search(/^[^#\n]*\b(sudo|as_root|install_unit|install -m|rm -rf|tee) /m);
     assert.ok(first < 0 || at < first, `${file} checks the kit before the first change`);
   }
   assert.match(fs.readFileSync(path.join(repo, "circlechat/cluster/agent.mjs"), "utf8"), /requireKit\(env\.KIT, env\)/);

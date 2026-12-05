@@ -33,8 +33,13 @@ const read = (f) => fs.readFileSync(f, "utf8");
 const OWNER_HOMEBREW = [
   {
     file: "kit/kev-engine.sh",
-    line: /^\s*for f in "\$HOME\/\.local\/bin\/uv" "\$HOME\/\.cargo\/bin\/uv" \/opt\/homebrew\/bin\/uv \/usr\/local\/bin\/uv; do$/,
-    why: "kev-engine.sh runs as the owner, and finds the owner's uv",
+    line: /^\s*for f in "\$home\/\.local\/bin\/uv" "\$home\/\.cargo\/bin\/uv" \/opt\/homebrew\/bin\/uv \/usr\/local\/bin\/uv; do$/,
+    why: "kev-engine.sh finds the owner's uv, which runs as the owner",
+  },
+  {
+    file: "kit/setup-as.sh",
+    line: /^\s*KIT_OWNER_PATH="\/usr\/local\/bin:\/usr\/sbin:\/usr\/bin:\/sbin:\/bin:\/opt\/homebrew\/bin"$/,
+    why: "the owner's PATH, as cluster/owner-path.mjs gives it, used only by as_owner, after sudo -u <owner>",
   },
   {
     file: "cluster/owner-path.mjs",
