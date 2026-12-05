@@ -544,6 +544,14 @@ rewrite against the old version for rules that were lost, narrowed, widened or a
 fixes each one before the pull request opens. Edie changes wording, never rules, and never
 merges. Built for Claude Code only for now; see [agents/edie/PORTING.md](agents/edie/PORTING.md).
 
+**`agents/intake/` is a shared harness step, not an agent anyone talks to.** The intake prompt reads
+one new chat message to an agent, with the agent's menu of actions and the recent messages, and
+replies with one JSON object: do one action from the menu, answer in the chat, or ask one question
+back. The harness gives the menu and the messages in the message and checks the reply with the
+agent's own code. The intake prompt is built for the claude-code target only. The knowledge MCP
+server serves the intake prompt with `agent_prompt` and no target, like the comparer. No agent
+dispatches the intake prompt, and `agents:install` does not install the intake prompt.
+
 Which skills apply to a screen is **computed, not judged**:
 
 ```bash

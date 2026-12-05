@@ -72,8 +72,11 @@ const SHA = /^[0-9a-f]{40}$/
 
 // The agent prompts agent_prompt serves, per target. The claude-code target serves the design
 // reviewer's and the designer's, the review's checkers, and Edie's comparer. The comparer reads only
-// two versions of one knowledge file and touches no client data. Every other agent's claude-code
-// prompt is refused, because several of them work on client data and their prompts describe that
+// two versions of one knowledge file and touches no client data. It also serves the intake prompt,
+// which decides an agent's next step from one chat message and the agent's menu of actions. The
+// intake prompt is method only: the harness gives the menu and the messages in the message, and the
+// prompt names no agent, store or tool. Every other agent's claude-code prompt is refused,
+// because several of them work on client data and their prompts describe that
 // data's fences: Claire's and her subagents' claude-code prompts name the stores, tools and tokens
 // of the client's data.
 //
@@ -97,7 +100,7 @@ const SHA = /^[0-9a-f]{40}$/
 // the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
 // her stages. Barb's barb-theme, a scaffold too, checks that each token on a settled version's screens
 // is used for the token's stated purpose, after code's own token checks.
-export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty']
+export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty', 'intake']
 export const HARNESS_PROMPTS = [
   'analyst',
   'barb-theme',
