@@ -177,6 +177,28 @@ test("install-cluster.sh makes root's copy of the kit, then runs each root servi
   }
 });
 
+test("install-cluster.sh installs the nightly security check on the control Mac only, at 05:30, from root's copy", () => {
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const s = sandbox("Darwin");
+  const r = s.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[0].name);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const unit = s.unitText("Darwin", "cluster-security-check");
+  assert.match(unit, /<key>Label<\/key><string>io\.recursica\.cluster-security-check<\/string>/);
+  assert.match(unit, /<key>UserName<\/key><string>root<\/string>/);
+  assert.match(unit, /<key>StartCalendarInterval<\/key><dict><key>Hour<\/key><integer>5<\/integer><key>Minute<\/key><integer>30<\/integer><\/dict>/);
+  assert.match(unit, new RegExp(`/bin/bash /opt/recursica-kit/current/circlechat/cluster/kit-run\\.sh ${esc(process.execPath)} circlechat/cluster/security-check\\.mjs`));
+  assert.match(unit, /\. \/etc\/agent-cluster\.conf; \. \/etc\/agent-cluster\.env;/, "the job reads the cluster's settings and secrets, for the Slack post");
+  assert.match(unit, /<key>StandardOutPath<\/key><string>\/var\/lib\/agent-cluster\/cluster-security-check\.log<\/string>/, "the log, with paths in the owner's home, is root's alone");
+  // A helper Mac and a Linux control computer get no security check.
+  const helper = sandbox("Darwin");
+  assert.equal(helper.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[1].name).status, 0);
+  assert.equal(helper.unitText("Darwin", "cluster-security-check"), "");
+  const linux = sandbox("Linux");
+  assert.equal(linux.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[0].name).status, 0);
+  assert.equal(linux.unitText("Linux", "cluster-security-check"), "");
+  assert.doesNotMatch(linux.calls(), /cluster-security-check/);
+});
+
 // Started by root on a Mac, from any admin's account (kit/setup-as.sh): the owner comes from the
 // cluster's settings, and the settings install-cluster.sh writes keep that owner and the owner's
 // home folder, never root or the admin who ran sudo. Root's steps run with no sudo, and each owner's

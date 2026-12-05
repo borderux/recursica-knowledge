@@ -1275,13 +1275,14 @@ On a Mac, launchd gives a job no `HOME`. Each job that runs as root, such as a b
 
 ## Security services
 
-`~/recursica-knowledge/circlechat/cluster/install-cluster.sh <computer>` installs the security services on one computer. Run the script on each computer, after `setup-host.sh` or `setup-node.sh`. The script installs five parts:
+`~/recursica-knowledge/circlechat/cluster/install-cluster.sh <computer>` installs the security services on one computer. Run the script on each computer, after `setup-host.sh` or `setup-node.sh`. The script installs six parts:
 
 - **Firewall rules:** each new incoming connection is refused, except from the computer itself, Tailscale, Docker's internal networks and allowed sources. The rules load at every start-up. On macOS the guard's rules sit in the `agentguard` anchor, and they apply only while the main pf rules use that anchor. A macOS update replaces `/etc/pf.conf` with Apple's own, which doesn't use it, so each start-up builds the main rules again from `/etc/pf.conf` with `firewall/pf-main.sh`. Each minute the guard checks that the main rules use the anchor, and posts one loud alert when they don't. On Linux, the rules delete the `agentguard` table and make the table again, which empties the blocked and allowed sets. So `install-cluster.sh` and the start-up job load the rules with `firewall/nft-load.sh`, which adds each set's addresses back in the same `nft -f`, and a rerun unblocks nothing. The start-up job runs a root-owned copy in `/var/lib/agent-cluster`, made when a person applies the firewall rules, so a kit update changes it only then. The firewall keeps the blocked and allowed addresses in memory only, so a restart empties both lists. The guard writes each list to a root-only file, `/var/lib/agent-cluster/blocked-sources.json` and `allowed-sources.json`, whenever the guard blocks or allows an address. After the rules, `install-cluster.sh` and the start-up job load both files with `/var/lib/agent-cluster/lists.mjs`, a root-owned copy of `cluster/firewall/lists.mjs` made in the same held step, never the kit checkout's file. The copy imports nothing from the kit, only node's own modules. The loader sits in `firewall/`, so the update job holds a change to the loader and posts it as a network change, with `install-cluster.sh` to run by hand. An entry that isn't an address is skipped with one log line, and the other entries still load. On Windows, run `circlechat/cluster/windows/install-windows-guard.ps1` once in an Administrator PowerShell, after Tailscale is up.
 - **Decoys:** OpenCanary runs a fake SSH login, FTP server and web page on ports 2222, 2121 and 8088. Nobody legitimate touches a decoy, so any touch starts a lockdown. The fake SSH login's host keys live in `/var/lib/opencanary`, a folder only root reads, each key mode 600. `install-cluster.sh` moves keys an earlier install left in `/var/tmp` (`cluster/canary-keys.sh`), so the decoy keeps the decoy's fingerprint.
 - **The cluster agent:** each minute, the agent checks incoming connections, the decoys and the other computers' stacks. The agent also runs each scheduled reboot.
 - **The update job,** hourly: one job for every kind of update.
 - **The Slack app,** on the control computer only.
+- **The nightly security check,** on the control Mac only ("The nightly security check").
 
 ### Firewall rules on a Mac and on Windows
 
@@ -1483,6 +1484,46 @@ An incoming connection that no rule allows, or a touch on a decoy, starts a lock
 5. Each evidence file gets a SHA-256 fingerprint and a UTC time in `manifest.json`. The evidence is encrypted to `security.evidence_recipient`, an age public key, and uploaded to the backups remote. The private key stays in the password manager.
 
 "Release lockdown" and "Allow this source" need a 6-digit authenticator code. Three wrong codes lock both buttons for an hour. The guard records only traffic to the cluster's own computers, and never acts against the source.
+
+### The nightly security check
+
+**Each day at 05:30, the control Mac checks its own security settings** (`cluster/security-check.mjs`). A root job, `cluster-security-check`, runs the check from root's copy of the kit. `install-cluster.sh` installs the job on the control Mac only, and removes the job from every other computer. The check reads and compares. The check fixes nothing.
+
+The check runs eight checks. Each check counts the items the check looked at. A check that looked at no item fails, so a check that silently reads nothing never passes.
+
+1. **Root's PATH and jobs.** Each folder on root's PATH in `/etc/agent-cluster.conf`, and each folder above the folder, belongs to root, with no group or other write and no link. No LaunchDaemon that runs as root names Homebrew's folder in the job's program, arguments or PATH.
+2. **Root's tools.** Each tool in `/opt/recursica-tools` matches the tool's two pins in `kit/root-tools.mjs`: the hash of the release's archive, and the hash of the installed program. Lima's pin is a hash of the whole release folder. Every file and folder there belongs to root and group wheel, with no group or other write.
+3. **The firewall.** pf is on, the main rules use the `agentguard` anchor, and the anchor holds exactly the rules of `/var/lib/agent-cluster/pf-base.conf`. The lockdown rules in the anchor fail the check. `/etc/pf.conf` matches the accepted baseline, and still loads the anchor.
+4. **Sealed checks.** `cluster/sealed-check.mjs` passes for each `/opt/*-environment/sealed-check.conf` ("The sealed stack check").
+5. **Tailscale serve.** `tailscale serve status --json`, run as the owner, never as root, lists only what `security.serve` in the cluster's `site.json` lists, with the same targets. Every entry in `security.serve` must be served. Funnel must be off everywhere.
+6. **Ollama and RustDesk.** The control computer's Ollama server answers that cloud is off. Neither the owner's RustDesk settings nor the copy the RustDesk service keeps in root's home turns on direct IP access (`direct-server = 'Y'`). A missing settings file is only logged. Nothing listens on ports 21118 to 21120, the ports `remote_access.direct_ip: false` keeps closed.
+7. **The owner's home and sudoers.** No file or folder in the owner's home, up to 4 levels deep, belongs to root. `/etc/sudoers` and each file in `/etc/sudoers.d` match the accepted baseline: a changed, added or removed file fails.
+8. **Root's copies.** `/opt/recursica-kit`, `/opt/recursica-harness-deploy`, `/opt/recursica-kev`, `/opt/recursica-ollama` and `/opt/node` belong to root, with no group or other write, and none is a link. GitHub shows the kit copy's commit as verified and on main. The harness copy's commit is on main in the harness build account's mirror. Each Kev copy's commit is on `origin/main` in the copy's own clone. The check reads only the owners and modes of Ollama's and Node's releases.
+
+**One post in the cluster's channel each night.** The post says how many checks pass and how many items the checks covered, such as `:white_check_mark: Security check on node-a: 8 of 8 checks pass (5120 items).` A failed check adds one line for each problem. A line names a system path, a count, a port or a commit, never a file's contents or a secret. A path in the owner's home never reaches Slack, because a folder name there could name a client: the post gives the count of root's files, and root's log, `/var/lib/agent-cluster/cluster-security-check.log`, lists the paths. Only root can open that folder. The job also records the run for the morning summary, where the line "Security check" shows the last result ("Posts, results and the morning summary").
+
+`security.serve` in `site.json` lists each entry tailscale serve may serve:
+
+```json
+"security": {
+  "serve": [
+    { "name": "svc:demo", "to": "http://127.0.0.1:5400/demo/" },
+    { "name": "tcp:443", "to": "http://127.0.0.1:8080" },
+    { "name": "tcp:4000", "to": "127.0.0.1:4001" }
+  ]
+}
+```
+
+`name` is `svc:<service>` for a Tailscale Service, or `tcp:<port>` for one of the computer's own ports. `to` is the proxy's address, or the TCP forward's address. A Service on more than one port, or a port with more than one web path, lists each part as `<port> <target>` or `<path> <target>`, joined with `, `. The check's log in root's log shows each entry as the check reads the entry.
+
+**A person accepts a change to sudoers or to `/etc/pf.conf`.** The baseline holds the hashes of the accepted files, in `/var/lib/agent-cluster/security-baseline.json`, root's alone. The nightly run never writes the file. After an intended change, such as a macOS update that replaces `/etc/pf.conf`, run:
+
+```sh
+sudo /opt/node/<version>/bin/node /opt/recursica-kit/current/circlechat/cluster/security-check.mjs --accept sudoers
+sudo /opt/node/<version>/bin/node /opt/recursica-kit/current/circlechat/cluster/security-check.mjs --accept pf-conf
+```
+
+The command prints each changed, added or removed file with the old and new hash prefixes, then records the new hashes. Until the first `--accept`, the sudoers part and the `/etc/pf.conf` part fail with the command to run.
 
 ### The Slack app
 
@@ -2504,7 +2545,8 @@ detail such as the snapshot and the file count.
 
 **Each morning, the updater posts a summary in the cluster's channel** (`cluster/daily-summary.mjs`),
 at its first hourly run from 07:00 in the cluster's time zone: the night's two backups with their
-snapshots and times, the last two restore tests, and each job that failed or didn't run on time. A
+snapshots and times, the last two restore tests, on the control Mac the night's security check
+("The nightly security check"), and each job that failed or didn't run on time. A
 daily job is late after 27 hours, a monthly one after 31 days and 3 hours. A missing summary means
 posting broke. Only the jobs installed on the computer are listed, so a computer without them posts
 none. On the control computer, the summary also adds the note of each program with

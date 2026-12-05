@@ -623,6 +623,24 @@ test("the evidence key must be an age public key", () => {
   assert.deepEqual(validate(s), []);
 });
 
+test("security.serve: a list of svc:<service> or tcp:<port> names, each with a target, each name once", () => {
+  const s = clone();
+  s.security = { serve: [{ name: "svc:demo", to: "http://127.0.0.1:5400/demo/" }, { name: "tcp:4000", to: "127.0.0.1:4001" }] };
+  assert.deepEqual(validate(s), []);
+  s.security.serve = [];
+  assert.deepEqual(validate(s), [], "an empty list expects nothing served");
+  const refused = (serve, re) => { s.security = { serve }; assert.match(validate(s).join("\n"), re, JSON.stringify(serve)); };
+  refused({ name: "svc:demo" }, /security\.serve must be a list/);
+  refused([{ name: "svc:Demo", to: "http://127.0.0.1:1" }], /security\.serve\[0\]\.name must be svc:/);
+  refused([{ name: "web:443", to: "http://127.0.0.1:1" }], /security\.serve\[0\]\.name must be svc:/);
+  refused([{ name: "tcp:70000", to: "127.0.0.1:1" }], /not a port from 1 to 65535/);
+  refused([{ name: "tcp:443", to: "" }], /security\.serve\[0\]\.to must be the target/);
+  refused([{ name: "tcp:443" }], /security\.serve\[0\]\.to must be the target/);
+  refused([{ name: "svc:demo", to: "http://127.0.0.1:1" }, { name: "svc:demo", to: "http://127.0.0.1:2" }], /svc:demo is listed twice/);
+  refused([{ name: "svc:demo", to: "http://127.0.0.1:1", funnel: true }], /security\.serve\[0\]\.funnel is not a setting/);
+  refused(["svc:demo"], /security\.serve\[0\] must be/);
+});
+
 test("the outgoing filter allows GitHub, the registries and the stack's computers, and never a model provider", () => {
   const r = render(example);
   assert.match(r.egress.allow, /^\.github\.com$/m);

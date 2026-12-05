@@ -4,8 +4,8 @@
 // summary each morning, a quiet channel means all fine, and a missing summary means posting broke.
 //
 // Each job records its last result (kit/job-status.mjs): the RecursicaChat server's backup at 03:30
-// and the stack's backup at 04:00 with their snapshots, and the two monthly restore tests. A job is
-// late once its last result is older than its interval plus 3 hours. A job with no result yet is
+// and the stack's backup at 04:00 with their snapshots, the two monthly restore tests, and on the
+// control Mac the nightly security check at 05:30 (security-check.mjs). A job is late once its last result is older than its interval plus 3 hours. A job with no result yet is
 // late only once the summary has waited that long since it first ran on this computer.
 //
 // Only the jobs installed on this computer are listed (their LaunchDaemon). A computer with none
@@ -44,6 +44,7 @@ export const JOBS = [
   { job: "stack-backup", label: "io.recursica.stack-backup", name: "Stack files backup", every: DAY },
   { job: "recursicachat-restore-test", label: "io.recursica.recursicachat-restore-test", name: "RecursicaChat restore test", every: 31 * DAY },
   { job: "stack-restore-test", label: "io.recursica.stack-restore-test", name: "Stack files restore test", every: 31 * DAY },
+  { job: "security-check", label: "io.recursica.cluster-security-check", name: "Security check", every: DAY },
 ];
 
 /** The day (YYYY-MM-DD) and the hour (0-23) in the time zone. */
