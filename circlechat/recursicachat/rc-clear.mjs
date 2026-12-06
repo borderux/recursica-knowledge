@@ -37,6 +37,7 @@ export const WORK = [
   ["task_status_by"], // the person who last set a task's status, and when
   ["task_comments"], // the comments people and agents left on a task
   ["task_answered"], // the answer that moved a task from Needs you on, and when
+  ["task_details"], // a task's description and the plan group it was added to from the board
   ["plan_group_namings"], // a person asked to name a plan group, the message it started from, and the answer
   ["plan_group_plans"], // which plan group each plan is in
   ["plan_groups"], // the groups of plans for one piece of work, such as one prototype or one study
