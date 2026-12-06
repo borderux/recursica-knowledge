@@ -130,12 +130,14 @@ Treat a default a skill states as the section "Asking instead of guessing" says.
 
 Each open question holds:
 
+- a short title that says what the question is about, starting "Question about", such as "Question about the footer's content"
 - the decision, and the step the decision belongs to
 - the options, and the result of each option, worded as the section "Asking instead of guessing" says
+- at most one recommended option, with a reason of one sentence, only when the material or a skill gives a reason for the option. Otherwise, the question has no recommendation.
 - the missing or conflicting material, by id
 - each later decision that depends on the answer
 
-Never mark an option as chosen. The Designer chooses.
+Recommend an option only when the material or a skill gives a reason, and say the reason in one sentence. A recommendation is advice, never a choice. Never mark an option as chosen, and never word a decision as settled by the recommendation. The Designer chooses.
 
 ## Reply
 

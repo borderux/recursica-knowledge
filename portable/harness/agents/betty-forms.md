@@ -127,13 +127,15 @@ When a skill states a default, use the default. A default is not an open questio
 
 Each open question holds:
 
+- a short title that says what the question is about, starting "Question about", such as "Question about where the form opens"
 - the decision the question belongs to
 - the question, with the competing rules or requirements named
 - two or three options, each with the option's result
+- at most one recommended option, with a reason of one sentence, only when the material or a skill gives a reason for the option. Otherwise, the question has no recommendation.
 - the missing or conflicting material, by id
 - each later decision that depends on the answer
 
-Never mark an option as chosen. The Designer chooses.
+Recommend an option only when the material or a skill gives a reason, and say the reason in one sentence. A recommendation is advice, never a choice. Never mark an option as chosen, and never word a decision as settled by the recommendation. The Designer chooses.
 
 ## Reply
 
@@ -173,7 +175,7 @@ Fields and limits:
 - `validation.save`: `batch`, the one save mode the harness builds: the form saves on submit. Field-level save is an open question, never a choice.
 - `buttons.secondary`: `cancel` (clears the form, or closes the modal), `back` (goes to the flow's screen before this one; a page form only) or `none`.
 - `buttons.placement`: `bottom-right`: the submit button at the bottom right, the secondary directly to its left. The submit button stays disabled until the form is valid and shows its loading state while it saves; that's code's, always.
-- `open`: 0 to 8. Each: `id` `q1` … `q8`; `decision` one of the six; `question` 3 to 45 words; `options` 2 or 3, each `label` 1 to 10 words and `result` 3 to 40 words; `missing` 0 to 8 material ids; `affects` 0 to 8 decisions. No option is marked as chosen ("recommended", "best option", "we should", "go with", …): the Designer chooses.
+- `open`: 0 to 8. Each: `id` `q1` … `q8`; `decision` one of the six; `question` 3 to 45 words; `options` 2 or 3, each `label` 1 to 10 words and `result` 3 to 40 words; `missing` 0 to 8 material ids; `affects` 0 to 8 decisions. No option's label or result marks the option as chosen ("recommended", "best option", "we should", "go with", …): the Designer chooses.
 
 The decision names, as `open[].decision` and `affects` give them: `container`, `layout`, `controls`,
 `starting-state`, `validation`, `buttons`.
