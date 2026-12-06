@@ -837,15 +837,17 @@ test("the harness prompts are Claire's, four of her subagents', porter-adapter's
 
 /**
  * Betty's specialists are harness-only: each is built for the harness and for nothing else, so no
- * session, plugin or per-client template gets a specialist by default. betty-frame is written in
- * full. Each of the other eleven says the method is a scaffold, and every one ends its turn with open
- * questions for the Designer rather than a guess.
+ * session, plugin or per-client template gets a specialist by default. betty-frame, betty-forms,
+ * betty-data-display, betty-states and betty-responsive are written in full. Each of the other seven
+ * says the method is a scaffold, and every one ends its turn with open questions for the Designer
+ * rather than a guess.
  */
-test("Betty's twelve specialists are built for the harness only, and only betty-frame is more than a scaffold", () => {
+test("Betty's twelve specialists are built for the harness only, and five are more than a scaffold", () => {
   const subs = path.join(agentsDir, "betty", "subagents");
   const names = fs.readdirSync(subs).filter((d) => fs.statSync(path.join(subs, d)).isDirectory()).sort();
   assert.deepEqual(names, ["betty-accessibility", "betty-copy", "betty-data-display", "betty-dialogs", "betty-flows", "betty-forms", "betty-frame", "betty-mock-data", "betty-objects", "betty-responsive", "betty-screens", "betty-states"]);
   const scaffold = "This method is a scaffold: its steps are filled in when its harness pass is built.";
+  const full = ["betty-frame", "betty-forms", "betty-data-display", "betty-states", "betty-responsive"];
   for (const name of names) {
     const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8");
     for (const other of ["claude-code", "grok", "opencode"])
@@ -853,7 +855,7 @@ test("Betty's twelve specialists are built for the harness only, and only betty-
     assert.match(built, new RegExp(`^You are ${name}, the specialist that proposes `, "m"), name);
     assert.match(built, /open question/i, `${name}: reports what it cannot settle`);
     assert.match(built, /Never approve the (frame|proposal)\./, `${name}: never approves its own proposal`);
-    if (name === "betty-frame") assert.ok(!built.includes(scaffold), "betty-frame is written in full");
+    if (full.includes(name)) assert.ok(!built.includes(scaffold), `${name} is written in full`);
     else assert.ok(built.includes(scaffold), `${name} says it is a scaffold`);
   }
 });

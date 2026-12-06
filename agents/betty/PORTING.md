@@ -27,7 +27,7 @@ grant to save a message.
 | `buzz-agents/agents/betty/SYSTEM_PROMPT.md` | the Buzz prompt |
 | `portable/recursicachat/agents/betty/INSTRUCTIONS.md` | RecursicaChat 2.0: see below |
 | `agents/betty/runtime/recursicachat.json` | her autonomy, sandbox and starters on RecursicaChat 2.0 |
-| `portable/harness/agents/betty-*.md` | Her twelve specialists for a harness, such as `betty-frame` for the app's shell. The knowledge MCP server serves each with `agent_prompt` and the target `harness`. Code gives each one a slice of the brief, map and research in the message. Only `betty-frame` is written in full. The other eleven are scaffolds until each harness pass is built. |
+| `portable/harness/agents/betty-*.md` | Her twelve specialists for a harness, such as `betty-frame` for the app's shell. The knowledge MCP server serves each with `agent_prompt` and the target `harness`. Code gives each one a slice of the brief, map and research in the message. `betty-frame`, `betty-forms`, `betty-data-display`, `betty-states` and `betty-responsive` are written in full. The other seven are scaffolds until each harness pass is built. |
 
 Both prompt files are generated from `agents/betty/SKILL.md` by
 `node scripts/build-agents.mjs`. Edit the source, not the artifact. The build overwrites the
