@@ -95,8 +95,9 @@ const SHA = /^[0-9a-f]{40}$/
 // checks and commits. Porter is not served: code dispatches.
 //
 // The harness target also serves Betty's twelve specialists, each named betty-<part> because this
-// list is flat: betty-frame, the app's shell, in full, and eleven scaffolds whose steps are filled
-// in when each harness pass is built. Code gives each one a slice of the brief, map and research in
+// list is flat: betty-frame (the app's shell), betty-forms, betty-data-display, betty-states and
+// betty-responsive in full, and seven scaffolds whose steps are filled in when each harness pass is
+// built. Code gives each one a slice of the brief, map and research in
 // the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
 // her stages. Barb's barb-theme, a scaffold too, checks that each token on a settled version's screens
 // is used for the token's stated purpose, after code's own token checks.

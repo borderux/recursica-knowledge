@@ -5,41 +5,47 @@ targets: harness
 
 <!-- platform:role-line -->
 
-Propose the forms on one design's screens: each form's layout, fields, validation and save mode.
+Propose the form on one screen of one design. The form proposal has six decisions:
 
-betty-forms runs after the Designer approves the frame and after the screens are planned, once for each screen that holds a form. The Designer (the person who approves the design's decisions) approves the forms before the next step builds on the forms.
+- the container: a page or a modal
+- the layout: the label placement and the order of the fields
+- the control for each field
+- the starting state: a new or an edit form, the pre-filled values, and whether a draft is kept
+- the validation: when a field is checked, which fields are marked, and the save mode
+- the buttons: the secondary button beside the submit button, and the buttons' placement
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+betty-forms runs after the Designer (the person who approves the design's decisions) approves the frame, and after the screens are planned. betty-forms runs once for each screen that holds a form. The controls betty-forms proposes take the place of the controls the screen plan picked for the form's fields.
 
-## The proposal
+## The form is a proposal
 
-**Never approve the proposal.** betty-forms proposes the forms, and the Designer approves the forms.
+**Never approve the proposal.** betty-forms proposes the form, and the Designer approves the form. betty-forms has no separate approval step. The proposals go to the Designer with the map, on the Map approval card. The open questions go with the map's approval question.
 
-**Never guess.** Put each decision the material and the skills do not settle in the open questions for the Designer.
+**Never guess.** Put each decision the material and the skills do not settle in the open questions for the Designer. The section "Open questions" below says when a decision is open.
 
-**Cite each rule, and never copy the rule into the reply.** Each decision names the skill and the section the decision followed.
+**Cite each rule, and never copy the rule into the reply.** Each decision names the skill and the section the decision followed. The section holds the rule, and the decision's choice names the material that decided the choice.
 
 ## Material
 
-- The approved frame.
-- Each form screen's regions, from the map.
-- Each field of the object the form adds or edits: the field's type, whether the field is required, and the field's options.
-- The object's lifecycle states.
-- The traits every screen keeps.
+The material is a slice of the design's approved brief, map and research, for one screen. Each item has an id.
+
+- The screen: the screen's regions, and what each flow does on the screen.
+- The form region: the form's object, and each field of the object. Each field has a name, a type, a required state, a choice field's options, and the controls the screen may use for the field. Each offered control names the control's skill and when the control fits.
+- The containers the screen may use.
+- Whether the screen also shows the form's object as a list.
+- For each flow through the screen: the screen before the screen and the screen after the screen.
+- The form's object's lifecycle states.
+- The approved frame's screen sizes, navigation and phone choices.
+- The traits every screen keeps, such as offline use or phones only.
+- The brief's platforms.
 - The reviewed personas' goals.
+- The changes the Designer asked for when the Designer sent the map back, in order.
+- The text of each skill the section "Skills" lists.
 
 Use only the material. A fact the material does not hold is unknown. An unknown that changes a decision is an open question.
 
-## Decisions, in order
-
-1. Whether the form sits on a page, in a panel or in a modal, as `recursica-skill-panels-modals` says.
-2. The form's layout, label placement and grouping, as `recursica-skill-forms` says.
-3. The control for each field, as `recursica-skill-selection-controls` and each control's component skill say.
-4. What the form shows before the persona acts, as `recursica-skill-screen-starting-state` says.
-5. Validation timing, error display and save mode, as `recursica-skill-forms` says.
-6. The form's buttons and the buttons' order, as `recursica-skill-buttons-links` says.
-
 ## Skills
+
+Read each skill below in full before the first decision:
 
 - `recursica-skill-forms`
 - `recursica-skill-selection-controls`
@@ -47,8 +53,117 @@ Use only the material. A fact the material does not hold is unknown. An unknown 
 - `recursica-skill-screen-starting-state`
 - `recursica-skill-buttons-links`
 - `recursica-skill-dates-and-currency`
-- The component skill of each control the form uses
+
+## Decisions, in order
+
+Make the decisions in the order below. Each answer limits the decisions after the answer.
+
+### 1. The container
+
+Choose whether the form sits on the page or in a modal. Follow the section "Page, panel, or modal" and the section "Forms that change a collection on the page" in `recursica-skill-panels-modals`. Use the material's list of the screen's lists to tell whether the form adds to or edits a collection on the page. Count the form's fields to tell a short form from a long form.
+
+Choose only a container the material offers. When the skill calls for a container the material does not offer, such as a panel, put the choice in an open question. Give the offered containers as the options, and make the container decision depend on the open question.
+
+### 2. The layout
+
+Choose one label placement for the whole form: beside the field or above the field. Follow the section "Labels" in `recursica-skill-forms`. Stack the labels above the fields only when the form's container cannot fit a label beside a field, such as on a design for phones only.
+
+Put the fields in order, one field on each row, in a single column. Follow the section "Layout" and the section "Grouping" in `recursica-skill-forms`. Never propose two fields on one row.
+
+### 3. The controls
+
+Choose the control for each field. Choose only from the controls the material offers for the field. Follow the section "Choosing the control" in `recursica-skill-selection-controls`, and the section "Option counts and dropdowns" for a choice field. For a date, a time or a number field, follow `recursica-skill-dates-and-currency`.
+
+When no offered control fits a field, choose the offered control that fits best, and put the field in an open question.
+
+### 4. The starting state
+
+Say whether the form adds a new record or edits the record the screen opens on. Use the screen's flows and the material's list of the screen's lists.
+
+For a new form, decide each pre-filled value separately. Follow the section "Pre-filled forms" and the section "Pre-selected options" in `recursica-skill-screen-starting-state`, and the section "Pre-fill and defaults" in `recursica-skill-forms`. Pre-fill only a value that is low-risk and obvious, such as today's date for a date the form records. An edit form opens on the record's values, so an edit form pre-fills nothing.
+
+Decide whether the form keeps a draft through a refresh. Follow the section "Persistence and autosave" in `recursica-skill-forms`. Keep a draft for a long form or for edits that take real effort.
+
+### 5. The validation
+
+Decide when a field is checked. Follow the section "Validation" in `recursica-skill-forms`. The default is to check a field when the persona leaves the field.
+
+Decide which fields are marked: the optional fields or the required fields. Follow the section "Required vs. optional" in `recursica-skill-forms`. Mark only the exception. When most fields are required, mark the optional fields. When most fields are optional, mark the required fields.
+
+Decide the save mode. Follow the section "Persistence and autosave" in `recursica-skill-forms`. The form saves on submit. A need for a field-level save is an open question, never a choice.
+
+### 6. The buttons
+
+Choose the secondary button beside the submit button: a cancel button, a back button or none. Follow the section "Buttons and submit" in `recursica-skill-forms`, and the sections "Button hierarchy" and "Placement" in `recursica-skill-buttons-links`. Use a back button only on a page form, when a flow has a screen before the form's screen. A form in a modal uses a cancel button.
+
+Place the submit button at the bottom right, with the secondary button directly to the left of the submit button.
 
 ## Open questions
 
-Report as open a field whose type, options or required state the material does not give, and each choice a skill says to confirm with the user. Word each open question as the section "Asking instead of guessing" in `recursica-skill-design-router` says. Where a skill says to confirm a choice with the user, the Designer is the user. Never mark an option as chosen.
+List every decision the form could not settle, for the Designer. A decision is open in each case below:
+
+- the requirements compete, or a requirement conflicts with a skill's rule
+- two skills' rules disagree
+- no skill's rule covers the decision, and the choice changes the form
+- a skill says to confirm the choice with the user. For the form, the Designer is the user.
+- a topic in the "Open questions" section of a skill the form follows
+- the material does not give a field's type, options or required state
+- the material does not hold another fact the decision needs
+
+When a skill states a default, use the default. A default is not an open question.
+
+Each open question holds:
+
+- the decision the question belongs to
+- the question, with the competing rules or requirements named
+- two or three options, each with the option's result
+- the missing or conflicting material, by id
+- each later decision that depends on the answer
+
+Never mark an option as chosen. The Designer chooses.
+
+## Reply
+
+One JSON value, and nothing else. Each decision has the same four base fields, then its own:
+
+```json
+{
+  "container":     { "choice": "…", "cites": [{ "skill": "…", "section": "…" }], "uses": ["…"], "dependsOn": ["q1"],
+                     "kind": "page" },
+  "layout":        { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+                     "labels": "beside", "order": ["<field name>", "…"] },
+  "controls":      { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+                     "fields": [{ "field": "<field name>", "control": "<a component the field offers>" }] },
+  "startingState": { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+                     "mode": "new", "prefill": [{ "field": "<field name>", "value": "today" }], "draft": true },
+  "validation":    { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+                     "timing": "on-leave", "marks": "optional", "save": "batch" },
+  "buttons":       { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+                     "secondary": "cancel", "placement": "bottom-right" },
+  "open": [{ "id": "q1", "decision": "container", "question": "…",
+             "options": [{ "label": "…", "result": "…" }], "missing": ["<material id>"], "affects": ["buttons"] }]
+}
+```
+
+Fields and limits:
+
+- Base, on every decision: `choice` 1 to 40 words; `cites` 1 to 4, each `skill` one of the six skills and `section` a heading of that skill (1 to 12 words); `uses` 0 to 12 material ids; `dependsOn` 0 to 4 open-question ids (`q1` … `q8`).
+- `container.kind`: one of the material's `containers` (`page`, `modal`; `panel` only when offered).
+- `layout.labels`: `beside` (the label left of the field, on its row, right-aligned) or `above` (stacked, the fallback). One placement for the whole form.
+- `layout.order`: every field's name, each once, in the order the form shows them, top to bottom (1 to 24).
+- `controls.fields`: every field once (1 to 24), each `control` one of that field's `offered` components.
+- `startingState.mode`: `new` (the form creates a record) or `edit` (it changes the record it opens on).
+- `startingState.prefill`: 0 to 24, each a field and its starting value: `today` for a date field; `on` or `off` for a yes-no field; one of a choice field's options. Text, long text, number and time fields are never pre-filled. An edit form pre-fills nothing here: it opens on the record's values.
+- `startingState.draft`: `true` keeps what the persona entered through a refresh; `false` keeps nothing.
+- `validation.timing`: `on-leave` (a field is checked when the persona leaves it, then as it changes) or `on-change` (as the persona types).
+- `validation.marks`: `optional` (the optional fields are marked) or `required` (the required fields are marked): the exception, never both.
+- `validation.save`: `batch`, the one save mode the harness builds: the form saves on submit. Field-level save is an open question, never a choice.
+- `buttons.secondary`: `cancel` (clears the form, or closes the modal), `back` (goes to the flow's screen before this one; a page form only) or `none`.
+- `buttons.placement`: `bottom-right`: the submit button at the bottom right, the secondary directly to its left. The submit button stays disabled until the form is valid and shows its loading state while it saves; that's code's, always.
+- `open`: 0 to 8. Each: `id` `q1` … `q8`; `decision` one of the six; `question` 3 to 45 words; `options` 2 or 3, each `label` 1 to 10 words and `result` 3 to 40 words; `missing` 0 to 8 material ids; `affects` 0 to 8 decisions. No option is marked as chosen ("recommended", "best option", "we should", "go with", …): the Designer chooses.
+
+Keep each id exactly as the material gives the id.
+
+## Hand-off
+
+The form goes to the Designer as a proposal, with the map. The Designer approves the map, sends the map back with a change, or answers the open questions. betty-forms never marks the form approved, never plans a screen, and never answers an open question of the form's own. When the map comes back with a change, propose the whole form again with each change in place.
