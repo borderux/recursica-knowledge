@@ -175,6 +175,9 @@ Fields and limits:
 - `buttons.placement`: `bottom-right`: the submit button at the bottom right, the secondary directly to its left. The submit button stays disabled until the form is valid and shows its loading state while it saves; that's code's, always.
 - `open`: 0 to 8. Each: `id` `q1` … `q8`; `decision` one of the six; `question` 3 to 45 words; `options` 2 or 3, each `label` 1 to 10 words and `result` 3 to 40 words; `missing` 0 to 8 material ids; `affects` 0 to 8 decisions. No option is marked as chosen ("recommended", "best option", "we should", "go with", …): the Designer chooses.
 
+The decision names, as `open[].decision` and `affects` give them: `container`, `layout`, `controls`,
+`starting-state`, `validation`, `buttons`.
+
 Keep each id exactly as the material gives the id.
 
 ## Hand-off
