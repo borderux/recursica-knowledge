@@ -5,7 +5,8 @@
 // folder belongs to the owner, so a root script that called a tool by its bare name could reach a
 // program the owner's account can change: that is how the backups once ran Homebrew's restic. So
 // Homebrew's folder is never on root's PATH. A call that runs as the owner sets this PATH itself,
-// with env, in the same command: sudo -u <owner> -H env PATH=<this> <program> ...
+// with env, in the same command: sudo -u <owner> -H /usr/bin/env PATH=<this> <program> ... env goes by
+// its full path, so sudo never looks it up on the PATH of the account that runs sudo.
 //
 // The order matches root's PATH before Homebrew left it: root's Node, the system's folders, then
 // Homebrew's, last, so a system program still wins over Homebrew's.
@@ -18,4 +19,4 @@ export const ownerPath = (node = process.execPath) =>
   `${path.dirname(node)}:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${HOMEBREW_BIN}`;
 
 /** The start of a command that runs as the owner with the owner's PATH: sudo's arguments. */
-export const asOwnerArgs = (owner, node = process.execPath) => ["-u", owner, "-H", "env", `PATH=${ownerPath(node)}`];
+export const asOwnerArgs = (owner, node = process.execPath) => ["-u", owner, "-H", "/usr/bin/env", `PATH=${ownerPath(node)}`];

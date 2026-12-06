@@ -243,7 +243,7 @@ export function makePlatform(env = process.env) {
       const out = `${dir}.tgz.age`;
       await exec("bash", ["-c", `tar czf - -C "$1" . | "$4" -r "$2" -o "$3"`, "_", dir, env.EVIDENCE_RECIPIENT, out, age]);
       if (!env.BACKUP_REMOTE) return false;
-      await exec("bash", ["-c", `sudo -u "$1" -H rclone rcat "$2" < "$3"`, "_", env.OWNER, `${env.BACKUP_REMOTE}/evidence/${path.basename(out)}`, out]);
+      await exec("bash", ["-c", `sudo -u "$1" -H /usr/bin/env PATH="$4" rclone rcat "$2" < "$3"`, "_", env.OWNER, `${env.BACKUP_REMOTE}/evidence/${path.basename(out)}`, out, ownerPath()]);
       return true;
     },
     async shutDown() {

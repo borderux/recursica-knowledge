@@ -91,7 +91,7 @@ if ! id -u "$FJ_ACCOUNT" >/dev/null 2>&1; then
   dscl . -create "/Users/$FJ_ACCOUNT" Password '*'
   echo "made the account $FJ_ACCOUNT"
 fi
-as_fj() { /usr/bin/sudo -u "$FJ_ACCOUNT" -H env HOME="$HOME_DIR" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
+as_fj() { /usr/bin/sudo -u "$FJ_ACCOUNT" -H /usr/bin/env HOME="$HOME_DIR" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
 
 # 2. The folders and the keys.
 install -d -m 755 -o root -g wheel "$FJ_BASE" "$FJ_BASE/bin"

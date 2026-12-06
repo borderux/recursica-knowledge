@@ -124,7 +124,7 @@ if ! id -u "$GW_ACCOUNT" >/dev/null 2>&1; then
   dscl . -create "/Users/$GW_ACCOUNT" Password '*'
   echo "made the account $GW_ACCOUNT"
 fi
-as_gw() { /usr/bin/sudo -u "$GW_ACCOUNT" -H env HOME="$GW_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
+as_gw() { /usr/bin/sudo -u "$GW_ACCOUNT" -H /usr/bin/env HOME="$GW_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" "$@"; }
 
 # 2. The folders. Inside the home folder, the files the containers read are 644 and the folders 755:
 # a container's own user need not be the account inside the VM's shared folder. The home folder's

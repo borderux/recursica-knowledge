@@ -403,7 +403,7 @@ test("a deploy needs no sudo from the owner: root prepares the gateway's files, 
     assert.ok(!fs.existsSync(path.join(t.home, "circlechat", "cloud-approvals")), "no secrets for cloud-model requests");
     const calls = t.calls();
     // The owner's run: the Docker steps only, from /, in the stack's folder, with nothing on stdin.
-    assert.match(calls, /^sudo -u \S+ -H env KIT_ROOT_STEPS=1 .* bash \S+\/setup-host\.sh --secrets-only$/m);
+    assert.match(calls, /^sudo -u \S+ -H \/usr\/bin\/env KIT_ROOT_STEPS=1 .* \/bin\/bash \S+\/setup-host\.sh --secrets-only$/m);
     assert.match(calls, new RegExp(`^setup-host --secrets-only helper=1 pwd=/ cc=${path.join(t.home, "circlechat").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "m"));
     assert.match(calls, /^setup-host stdin=$/m);
     // No database dump and no key check: both belonged to CircleChat 1.x.

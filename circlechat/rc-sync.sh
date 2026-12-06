@@ -186,7 +186,7 @@ HERMES_IMAGE=circlechat/engine-hermes:latest
 # The docker command is root's own copy (kit/root-tools.mjs), which recursicachat/install.sh installs.
 # Root never runs the command: the account runs the command.
 VM_DOCKER=/opt/recursica-tools/bin/docker
-dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$RC_SOCK" "$VM_DOCKER" "$@"); }
+dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H /usr/bin/env HOME="$RC_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$RC_SOCK" "$VM_DOCKER" "$@"); }
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out

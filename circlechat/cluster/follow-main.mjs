@@ -508,7 +508,7 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
   const asOwner = (args, opts = {}) => spawn("sudo", ["-u", env.OWNER, "-H", ...args], { encoding: "utf8", maxBuffer: 64 << 20, ...opts });
   const kit = env.KIT;
   const site = siteFile(env.OWNER_HOME);
-  const ownerEnv = (extra = {}) => ["env", ...Object.entries({ PATH: ownerPath(), SITE: site, KIT_HOLD_NETWORK: "1", ...extra }).map(([k, v]) => `${k}=${v}`)];
+  const ownerEnv = (extra = {}) => ["/usr/bin/env", ...Object.entries({ PATH: ownerPath(), SITE: site, KIT_HOLD_NETWORK: "1", ...extra }).map(([k, v]) => `${k}=${v}`)];
   const tryRead = (f) => { try { return read(f); } catch { return ""; } };
   const output = (r) => `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
   const show = (r) => { process.stdout.write(output(r)); return r; };
@@ -531,7 +531,7 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
-    sudoFree: () => asOwner(["sudo", "-n", "true"], { stdio: "ignore", timeout: 30_000 }).status === 0,
+    sudoFree: () => asOwner(["/usr/bin/sudo", "-n", "/usr/bin/true"], { stdio: "ignore", timeout: 30_000 }).status === 0,
     setup: (name) => {
       const script = { "setup-host.sh": "circlechat/setup-host.sh", "setup-node.sh": "circlechat/setup-node.sh", "install-cluster.sh": "circlechat/cluster/install-cluster.sh" }[name];
       const args = name === "setup-host.sh" ? [] : [env.COMPUTER];

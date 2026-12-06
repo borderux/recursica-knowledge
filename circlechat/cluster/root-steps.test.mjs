@@ -118,7 +118,7 @@ test("the upgrade runs as the owner with nothing on stdin", async () => {
     const r = await runUpgrade({ env: env(home), ccDir, ref: "@recursica/knowledge@1.2.3", approved: ["@recursica/knowledge@1.2.3", "not a tag"], mac: false, spawnFn: s.spawnFn, run: f.run, post: async (t) => { posts.push(t); } });
     assert.equal(s.seen.stdin, undefined);
     assert.equal(s.seen.cmd, "sudo");
-    assert.deepEqual(s.seen.args.slice(0, 5), ["-u", "owner", "-H", "env", "KIT_ROOT_STEPS=1"]);
+    assert.deepEqual(s.seen.args.slice(0, 5), ["-u", "owner", "-H", "/usr/bin/env", "KIT_ROOT_STEPS=1"]);
     assert.equal(s.seen.args[5], "KIT_APPROVED=@recursica/knowledge@1.2.3", "only the approved release tags reach the upgrade");
     assert.equal(s.seen.args[6], "KIT_HOLD_NETWORK=1", "the upgrade applies no network step");
     assert.deepEqual(s.seen.args.slice(-2), ["/kit/circlechat/kit/upgrade.mjs", "@recursica/knowledge@1.2.3"]);
