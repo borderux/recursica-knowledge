@@ -41,6 +41,7 @@ CREATE TABLE task_setting_changes (id TEXT PRIMARY KEY, task_id TEXT, key TEXT, 
 CREATE TABLE task_cloud_switches (task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE, n INTEGER, reason TEXT, at INTEGER, PRIMARY KEY (task_id, n));
 CREATE TABLE task_status_by (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, status TEXT NOT NULL, by_type TEXT NOT NULL, by_id TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE task_comments (id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, author_type TEXT NOT NULL CHECK (author_type IN ('user','agent')), author_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, deleted_at INTEGER, deleted_by TEXT NOT NULL DEFAULT '');
+CREATE TABLE task_answered (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, answer_id TEXT NOT NULL, status TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE plan_groups (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
 CREATE TABLE plan_group_plans (plan_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, chat_id TEXT NOT NULL, added_at INTEGER NOT NULL);
 CREATE TABLE plan_group_namings (group_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, message_id TEXT NOT NULL, chat_id TEXT NOT NULL, suggested TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, answered_at INTEGER);
@@ -78,6 +79,7 @@ INSERT INTO task_setting_changes VALUES ('tc_1', 't_1', 'speed', 'slow', 'fast',
 INSERT INTO task_cloud_switches VALUES ('t_1', 1, 'stalled', 2);
 INSERT INTO task_status_by VALUES ('t_1', 'cancelled', 'user', 'u_1', 3);
 INSERT INTO task_comments VALUES ('tcm_1', 't_1', 'user', 'u_1', 'Use the blue palette.', 4, NULL, ''), ('tcm_2', 't_1', 'agent', 'a_1', '', 5, 6, 'u_1');
+INSERT INTO task_answered VALUES ('t_1', 'tcm_1', 'working', 7);
 INSERT INTO plan_groups VALUES ('pg_1', 'design:example-app', 'Example app', 'sv_1', 1);
 INSERT INTO plan_group_plans VALUES ('p_1', 'pg_1', 'c_1', 2);
 INSERT INTO plan_group_namings VALUES ('pg_1', 'u_1', 'msg_1', 'c_1', 'Example app', 'hello', 'pending', 3, NULL);
@@ -761,6 +763,21 @@ test("a task's comments are work: cleared before the task, and their authors sta
   assert.equal(count(db, "task_comments"), 0);
   assert.equal(count(db, "users"), 2, "the person who wrote one stays");
   assert.equal(count(db, "agents"), 1, "the agent who wrote one stays");
+  db.close();
+});
+
+// The server records the answer that moved a task from Needs you on, in a table of its own. It goes
+// with its task.
+test("the answer that moved a task on is work: cleared before the task", () => {
+  const i = WORK.findIndex(([t]) => t === "task_answered");
+  assert.ok(i >= 0 && i < WORK.findIndex(([t]) => t === "tasks"), "task_answered is work, before tasks");
+  assert.deepEqual(unlistedTables(["tasks", "task_answered"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  assert.deepEqual(refusals(db), []);
+  assert.equal(count(db, "task_answered"), 1);
+  clear(db);
+  assert.equal(count(db, "task_answered"), 0);
+  assert.equal(count(db, "users"), 2, "the person who answered stays");
   db.close();
 });
 
