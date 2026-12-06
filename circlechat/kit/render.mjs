@@ -261,8 +261,9 @@ export function taskSettings(site = {}) {
 // Work roles on the RecursicaChat 2.0 server, such as Designer or Researcher: an admin gives each
 // person any number of them on the People page, and a service's question can name the roles that
 // may answer it. They are apart from an account's access role (owner, admin, builder or member).
-// site.json's recursicachat.work_roles lists them: roles, and new_people, the roles each new account
-// gets. The kit writes them to the server's work-roles file (workRoles, which recursicachat/install.sh
+// site.json's recursicachat.work_roles lists them: roles; new_people, the roles each new account
+// gets; and unlisted, roles that answer the questions they're on like any other but are never shown on
+// a task, such as a role every question lists. The kit writes them to the server's work-roles file (workRoles, which recursicachat/install.sh
 // installs as /etc/recursicachat/work-roles.json, CIRCLECHAT_WORK_ROLES_FILE). With no block, the
 // server shows no roles. The checks are the server's own: the server turns the roles off on a bad file.
 export const WORK_ROLES_MAX = 32;
@@ -271,9 +272,9 @@ export function workRolesErrors(rc = {}) {
   const w = rc.work_roles;
   if (w === undefined) return [];
   const at = "recursicachat.work_roles";
-  if (!isPlainObject(w)) return [`${at} must be an object: roles, the work roles people can hold, and new_people, the roles each new account gets`];
+  if (!isPlainObject(w)) return [`${at} must be an object: roles, the work roles people can hold, new_people, the roles each new account gets, and unlisted, the roles never shown on a task`];
   const errs = [];
-  for (const k of Object.keys(w)) if (!["roles", "new_people"].includes(k)) errs.push(`${at}.${k} is not a setting: roles and new_people`);
+  for (const k of Object.keys(w)) if (!["roles", "new_people", "unlisted"].includes(k)) errs.push(`${at}.${k} is not a setting: roles, new_people and unlisted`);
   if (!Array.isArray(w.roles) || w.roles.length < 1 || w.roles.length > WORK_ROLES_MAX) {
     errs.push(`${at}.roles must list 1 to ${WORK_ROLES_MAX} work roles, such as ["Designer", "Researcher"]`);
     return errs;
@@ -298,6 +299,17 @@ export function workRolesErrors(rc = {}) {
       });
     }
   }
+  if (w.unlisted !== undefined) {
+    if (!Array.isArray(w.unlisted)) errs.push(`${at}.unlisted must list roles from roles, such as ["Designer"], or be left out for none`);
+    else {
+      const given = new Set();
+      w.unlisted.forEach((r, i) => {
+        if (typeof r !== "string" || !w.roles.includes(r)) errs.push(`${at}.unlisted[${i}] ${JSON.stringify(r)} is not in roles: each role kept off tasks is one of roles, spelled the same way`);
+        else if (given.has(r)) errs.push(`${at}.unlisted[${i}] ${JSON.stringify(r)} is listed twice`);
+        else given.add(r);
+      });
+    }
+  }
   return errs;
 }
 // The work-roles file's text, exactly as the server reads it, or null with no block: run.sh then
@@ -305,7 +317,8 @@ export function workRolesErrors(rc = {}) {
 export function workRoles(site = {}) {
   const w = site.recursicachat?.work_roles;
   if (w === undefined) return null;
-  return { roles: [...w.roles], newPeople: [...(w.new_people ?? [])] };
+  // unlisted only when given, so a file without it reads exactly as before
+  return { roles: [...w.roles], newPeople: [...(w.new_people ?? [])], ...(w.unlisted?.length ? { unlisted: [...w.unlisted] } : {}) };
 }
 // The gateway's side: the server's gateway listener, on the Mac's 127.0.0.1, as the gateway's
 // container reaches it (host.docker.internal, as LiteLLM reaches the Mac's Ollama), the key file in
