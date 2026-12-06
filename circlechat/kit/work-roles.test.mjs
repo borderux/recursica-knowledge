@@ -10,14 +10,18 @@ const ROLES = { roles: ["Role A", "Role B", "Role C"], new_people: ["Role A"] };
 test("workRoles: the file's text, with newPeople, or null with no block", () => {
   assert.deepEqual(workRoles({ recursicachat: { work_roles: ROLES } }), { roles: ["Role A", "Role B", "Role C"], newPeople: ["Role A"] });
   assert.deepEqual(workRoles({ recursicachat: { work_roles: { roles: ["Role A"] } } }), { roles: ["Role A"], newPeople: [] }, "new_people left out: none");
+  assert.deepEqual(workRoles({ recursicachat: { work_roles: { ...ROLES, unlisted: ["Role C"] } } }), { roles: ["Role A", "Role B", "Role C"], newPeople: ["Role A"], unlisted: ["Role C"] }, "unlisted, when given");
+  assert.equal("unlisted" in workRoles({ recursicachat: { work_roles: { ...ROLES, unlisted: [] } } }), false, "unlisted empty: left out of the file");
   assert.equal(workRoles({ recursicachat: {} }), null);
   assert.equal(workRoles({}), null);
 });
 
-test("workRolesErrors: 1 to 32 roles, each 1 to 40 characters, each once in any case, and new_people from roles", () => {
+test("workRolesErrors: 1 to 32 roles, each 1 to 40 characters, each once in any case, and new_people and unlisted from roles", () => {
   assert.deepEqual(workRolesErrors({}), [], "no block: the roles are off");
   assert.deepEqual(workRolesErrors({ work_roles: ROLES }), []);
   assert.deepEqual(workRolesErrors({ work_roles: { roles: ["Role A"], new_people: [] } }), []);
+  assert.deepEqual(workRolesErrors({ work_roles: { ...ROLES, unlisted: ["Role C"] } }), []);
+  assert.deepEqual(workRolesErrors({ work_roles: { ...ROLES, unlisted: [] } }), []);
   assert.deepEqual(workRolesErrors({ work_roles: { roles: Array.from({ length: WORK_ROLES_MAX }, (_, i) => `Role ${i}`) } }), [], "32 roles");
   assert.deepEqual(workRolesErrors({ work_roles: { roles: ["x".repeat(WORK_ROLE_MAX_LENGTH), "y"] } }), [], "40 characters");
 
@@ -27,7 +31,7 @@ test("workRolesErrors: 1 to 32 roles, each 1 to 40 characters, each once in any 
   };
   bad(["Role A"], /^recursicachat\.work_roles must be an object/);
   bad(null, /^recursicachat\.work_roles must be an object/);
-  bad({ roles: ["Role A"], newPeople: ["Role A"] }, /^recursicachat\.work_roles\.newPeople is not a setting: roles and new_people$/);
+  bad({ roles: ["Role A"], newPeople: ["Role A"] }, /^recursicachat\.work_roles\.newPeople is not a setting: roles, new_people and unlisted$/);
   bad({}, /^recursicachat\.work_roles\.roles must list 1 to 32 work roles/);
   bad({ roles: [] }, /^recursicachat\.work_roles\.roles must list 1 to 32 work roles/);
   bad({ roles: "Role A" }, /^recursicachat\.work_roles\.roles must list 1 to 32 work roles/);
@@ -42,6 +46,9 @@ test("workRolesErrors: 1 to 32 roles, each 1 to 40 characters, each once in any 
   bad({ roles: ["Role A"], new_people: ["Role B"] }, /^recursicachat\.work_roles\.new_people\[0\] "Role B" is not in roles/);
   bad({ roles: ["Role A"], new_people: ["role a"] }, /new_people\[0\] "role a" is not in roles: each role a new account gets is one of roles, spelled the same way/);
   bad({ roles: ["Role A"], new_people: ["Role A", "Role A"] }, /^recursicachat\.work_roles\.new_people\[1\] "Role A" is listed twice$/);
+  bad({ roles: ["Role A"], unlisted: "Role A" }, /^recursicachat\.work_roles\.unlisted must list roles from roles/);
+  bad({ roles: ["Role A"], unlisted: ["Role B"] }, /^recursicachat\.work_roles\.unlisted\[0\] "Role B" is not in roles: each role kept off tasks is one of roles, spelled the same way$/);
+  bad({ roles: ["Role A"], unlisted: ["Role A", "Role A"] }, /^recursicachat\.work_roles\.unlisted\[1\] "Role A" is listed twice$/);
 });
 
 test("the site check and validate run it", () => {
