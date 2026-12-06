@@ -53,6 +53,8 @@ CREATE TABLE service_replies (delivery_id TEXT PRIMARY KEY, service_id TEXT NOT 
 CREATE TABLE approvals (id TEXT PRIMARY KEY, chat_id TEXT NOT NULL DEFAULT '');
 CREATE TABLE agent_sessions (agent_id TEXT NOT NULL, scope TEXT NOT NULL);
 CREATE TABLE trigger_runs (id TEXT PRIMARY KEY, trigger_id TEXT NOT NULL, payload TEXT NOT NULL DEFAULT '');
+CREATE TABLE agent_status (message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, service_id TEXT NOT NULL, agent_id TEXT NOT NULL, chat_id TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE agent_status_requests (message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE, helper_id TEXT NOT NULL, request TEXT NOT NULL CHECK (request IN ('stop','background')), by_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (message_id, helper_id));
 `;
 const ROWS = `
 INSERT INTO settings VALUES ('workspace', 'acme');
@@ -88,6 +90,8 @@ INSERT INTO service_replies VALUES ('d_1', 'sv_1', 'c_1', 'a reply for the servi
 INSERT INTO approvals VALUES ('ap_1', 'c_1');
 INSERT INTO agent_sessions VALUES ('a_1', 'c_1');
 INSERT INTO trigger_runs VALUES ('tr_run_1', 'tr_gone', 'what the trigger was given');
+INSERT INTO agent_status VALUES ('msg_2', 'sv_1', 'a_1', 'c_1', 7);
+INSERT INTO agent_status_requests VALUES ('msg_2', 'h_1', 'stop', 'u_1', 8), ('msg_2', 'h_2', 'background', 'u_1', 9);
 `;
 // A kept table whose rows name a chat, for the tests of a delete that fails or reaches too far.
 const USAGE = "CREATE TABLE usage (agent_id TEXT NOT NULL, day TEXT NOT NULL);";
@@ -186,7 +190,7 @@ test("clear refuses a table rc-clear does not list, and deletes nothing", () => 
 
 test("a table the server has not made yet is no problem", () => {
   const schema = SCHEMA.split("\n")
-    .filter((l) => !/CREATE TABLE (file_texts|service_requests|service_instructions|service_replies|service_accounts|bridges) /.test(l))
+    .filter((l) => !/CREATE TABLE (file_texts|service_requests|service_instructions|service_replies|service_accounts|bridges|agent_status|agent_status_requests) /.test(l))
     .join("\n");
   const db = new DatabaseSync(path.join(tmp(), "t.db"));
   db.exec(schema);
@@ -683,6 +687,33 @@ test("a task's progress line is work: cleared with its task, before the task", (
   assert.equal(count(db, "task_progress"), 1);
   clear(db);
   assert.equal(count(db, "task_progress"), 0);
+  db.close();
+});
+
+// rc-deploy warned "723940a creates tables rc-clear.mjs doesn't list (agent_status, agent_status_requests)",
+// so sudo rc-clear refused the database. An agent's status message and the Stop and Background requests
+// people made on it belong to the message, so they are work: cleared before the messages, and the
+// people and agents stay. The server makes both tables on first use, so a database may have neither.
+test("agents' status messages and people's Stop and Background requests are work: cleared before the messages", () => {
+  const messages = WORK.findIndex(([t]) => t === "messages");
+  for (const t of ["agent_status_requests", "agent_status"]) {
+    const i = WORK.findIndex(([w]) => w === t);
+    assert.ok(i >= 0 && i < messages, `${t} is work, before messages`);
+    assert.ok(!KEPT.includes(t), `${t} is not kept`);
+  }
+  assert.deepEqual(unlistedTables(["messages", "agent_status", "agent_status_requests"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  assert.deepEqual(refusals(db), []);
+  assert.equal(count(db, "agent_status"), 1);
+  assert.equal(count(db, "agent_status_requests"), 2);
+  assert.deepEqual(clear(db), { emptied: WORK_LINE, kept: KEPT_LINE });
+  assert.equal(count(db, "agent_status"), 0);
+  assert.equal(count(db, "agent_status_requests"), 0);
+  assert.equal(count(db, "messages"), 0);
+  assert.equal(count(db, "users"), 2, "the person who asked stays");
+  assert.equal(count(db, "agents"), 1, "the agent stays");
+  assert.equal(count(db, "service_accounts"), 1, "the service stays");
+  assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
   db.close();
 });
 

@@ -27,6 +27,8 @@ import { join } from "node:path";
 export const WORK = [
   ["file_texts"], // the text read from each uploaded file, by the file's id
   ["files"],
+  ["agent_status_requests"], // a person's Stop or Background request for a helper, on an agent's status message
+  ["agent_status"], // which messages are agents' status messages: the service, agent and chat of each
   ["messages"],
   ["task_progress"], // a task's progress line, such as "Step 17 of 43", which goes with the task
   ["task_settings"], // a task's choice for each task setting, such as Model use
