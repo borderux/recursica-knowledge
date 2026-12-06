@@ -531,7 +531,7 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
-    sudoFree: () => asOwner(["sudo", "-n", "true"], { stdio: "ignore", timeout: 30_000 }).status === 0,
+    sudoFree: () => asOwner(["/usr/bin/sudo", "-n", "/usr/bin/true"], { stdio: "ignore", timeout: 30_000 }).status === 0,
     setup: (name) => {
       const script = { "setup-host.sh": "circlechat/setup-host.sh", "setup-node.sh": "circlechat/setup-node.sh", "install-cluster.sh": "circlechat/cluster/install-cluster.sh" }[name];
       const args = name === "setup-host.sh" ? [] : [env.COMPUTER];

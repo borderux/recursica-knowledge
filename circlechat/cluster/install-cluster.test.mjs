@@ -111,6 +111,39 @@ test("the guard loads the installed Linux lockdown rules, or the kit's own file 
   assert.equal(nftLockdownFile(() => false), path.join(here, "firewall/nft-lockdown.nft"));
 });
 
+// macOS's sudo sets no secure_path, so a bare program after sudo was found on the caller's PATH.
+test("on a Mac, install-cluster.sh sets sudo's secure_path in a file visudo checks first; on Linux it leaves sudoers alone", () => {
+  const mac = sandbox("Darwin");
+  const r = mac.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(mac.written("agent-cluster-secure-path.new"), /^Defaults secure_path="\/usr\/bin:\/bin:\/usr\/sbin:\/sbin(:\/usr\/local\/bin)?"\n$/);
+  const calls = mac.calls().split("\n");
+  const at = (re) => calls.findIndex((l) => re.test(l));
+  const write = at(/^sudo tee \/etc\/sudoers\.d\/agent-cluster-secure-path\.new$/);
+  const mode = at(/^sudo chmod 440 \/etc\/sudoers\.d\/agent-cluster-secure-path\.new$/);
+  const check = at(/^sudo \/usr\/sbin\/visudo -cf \/etc\/sudoers\.d\/agent-cluster-secure-path\.new$/);
+  const move = at(/^sudo mv -f \/etc\/sudoers\.d\/agent-cluster-secure-path\.new \/etc\/sudoers\.d\/agent-cluster-secure-path$/);
+  assert.ok(write >= 0 && write < mode && mode < check && check < move, calls.join("\n"));
+  assert.match(r.stdout, /^sudo's secure_path is now \S+ \(\/etc\/sudoers\.d\/agent-cluster-secure-path\)\. .* --accept sudoers$/m);
+  const linux = sandbox("Linux");
+  assert.equal(linux.run({ KIT_HOLD_NETWORK: "1" }).status, 0);
+  assert.doesNotMatch(linux.calls(), /sudoers|secure_path/);
+});
+
+test("a secure_path file that fails visudo's check is removed, never moved into place, and the script stops", () => {
+  const s = sandbox("Darwin");
+  s.stub("sudo", 'case "$1" in tee) cat > /dev/null ;; /usr/sbin/visudo) exit 1 ;; esac; exit 0');
+  const r = s.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /failed visudo's check, so it was removed, and sudoers is unchanged/);
+  const calls = s.calls().split("\n");
+  const check = calls.findIndex((l) => l.startsWith("sudo /usr/sbin/visudo -cf "));
+  const removed = calls.findLastIndex((l) => l === "sudo rm -f /etc/sudoers.d/agent-cluster-secure-path.new");
+  assert.ok(check >= 0 && removed > check, calls.join("\n"));
+  assert.ok(!calls.some((l) => l.startsWith("sudo mv -f /etc/sudoers.d/")), "nothing moves into place");
+  assert.ok(!calls.some((l) => l.includes("cluster-agent")), "nothing after the step runs");
+});
+
 test("install-cluster.sh writes each computer's cluster agent at the computer's Tailscale address", () => {
   const s = sandbox("Linux");
   const r = s.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[1].name);

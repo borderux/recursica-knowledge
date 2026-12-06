@@ -17,8 +17,10 @@
 //      the cluster's site.json, and Funnel is off.
 //   6. Ollama and RustDesk: the control computer's Ollama server has cloud off, no RustDesk settings
 //      file turns direct IP access on, and nothing listens on RustDesk's direct ports, 21118-21120.
-//   7. The owner's home and sudoers: no entry in the owner's home, 4 levels deep, is root's, and
-//      /etc/sudoers and each file in /etc/sudoers.d match the accepted baseline.
+//   7. The owner's home and sudoers: no entry in the owner's home, 4 levels deep, is root's,
+//      /etc/sudoers and each file in /etc/sudoers.d match the accepted baseline, and sudo sets a
+//      secure_path whose folders, and each folder above them, are root's with no group or other
+//      write (install-cluster.sh writes it).
 //   8. Root's copies: the kit's, the harness's, Kev's, Ollama's and Node's folders in /opt are
 //      root's, with no group or other write, and each copy's commit is on its repo's main.
 //
@@ -568,6 +570,31 @@ export function sudoersHashes(fsx) {
   return { hashes, problems };
 }
 
+// How sudo -V, run by root, names secure_path. Without secure_path the line is missing, and a program
+// named by its bare name after sudo is found on the PATH of the account that ran sudo.
+const SECURE_PATH_LINE = /^Value to override user's \$PATH with: (.*)$/m;
+
+/** sudo's secure_path from what sudo -V prints to root, or null when sudo sets none. */
+export function securePath(text) {
+  const m = SECURE_PATH_LINE.exec(String(text));
+  return m && m[1].trim() ? m[1].trim() : null;
+}
+
+/** The problems with sudo's secure_path: { covered, problems }. Each folder and each folder above it is root's alone. */
+export function securePathProblems(sys) {
+  const out = sys.run(SUDO, ["-V"], { timeout: 30_000 });
+  if (failed(out)) return { covered: 0, problems: [`sudo -V ${failed(out)}, so sudo's secure_path can't be read`] };
+  const value = securePath(out.stdout);
+  if (!value) return { covered: 0, problems: ["sudo sets no secure_path: a program named by its bare name after sudo is found on the PATH of the account that ran sudo"] };
+  const problems = [];
+  const dirs = value.split(":");
+  for (const d of dirs) {
+    if (!path.isAbsolute(d)) { problems.push("sudo's secure_path holds a folder that is not a full path"); continue; }
+    for (const p of chainProblems(d, sys.fs)) problems.push(`sudo's secure_path: ${p}`);
+  }
+  return { covered: dirs.length, problems };
+}
+
 /** The files whose hash changed, the files added and the files removed, against a baseline. */
 export function hashChanges(before, now) {
   const changed = [], added = [], removed = [];
@@ -618,6 +645,9 @@ export function checkHome({ sys, conf, baseline }) {
       ...c.removed.map((f) => `${f} was removed since the accepted baseline`),
     );
   }
+  const secure = securePathProblems(sys);
+  r.covered += secure.covered;
+  r.failures.push(...secure.problems);
   return r;
 }
 

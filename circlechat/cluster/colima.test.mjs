@@ -80,7 +80,7 @@ test("before a Mac restart: Colima's LaunchDaemon is booted out, then each VM st
   const daemon = m.calls.indexOf(`launchctl bootout system ${path.join(m.home, "LaunchDaemons/io.recursica.colima.plist")}`);
   assert.equal(daemon, 0, "the daemon goes first, so launchd never starts the VM again");
   assert.ok(!m.calls.some((c) => c.includes("io.recursica.jobd")), "other services stay");
-  const owner = "sudo -u owner -H env PATH=/opt/homebrew/bin:/usr/bin";
+  const owner = "sudo -u owner -H /usr/bin/env PATH=/opt/homebrew/bin:/usr/bin";
   assert.ok(m.calls.includes(`${owner} COLIMA_HOME=${m.home}/.colima colima stop --profile default`));
   assert.ok(m.calls.includes(`${owner} COLIMA_HOME=${m.home}/tenants/acme/colima colima stop --profile acme`), "an unlocked client stack's VM stops too");
   assert.ok(!m.calls.some((c) => c.includes("tenants/locked")), "a locked stack has no Colima folder to read");
@@ -125,11 +125,11 @@ test("before a Mac restart: each environment's daemon is booted out, and each en
   assert.deepEqual(bootouts.slice().sort(), plists.map((p) => `launchctl bootout system ${p}`).sort());
   assert.deepEqual(m.calls.slice(0, bootouts.length), bootouts, "every daemon goes first, so launchd never starts a VM again");
   assert.ok(!m.calls.some((c) => c.includes("recursicachat-backup")), "a job that runs no VM stays");
-  const as = (account, home) => `sudo -u ${account} -H env HOME=${home} PATH=${VM_TOOLS_PATH} COLIMA_HOME=${home}/.colima colima`;
+  const as = (account, home) => `sudo -u ${account} -H /usr/bin/env HOME=${home} PATH=${VM_TOOLS_PATH} COLIMA_HOME=${home}/.colima colima`;
   assert.ok(m.calls.includes(`${as("_recursicachat", "/opt/recursicachat/home")} stop --profile recursicachat`));
   assert.ok(m.calls.includes(`${as("_forgejo_example", "/opt/forgejo-example/home")} stop --profile fj`));
   assert.ok(m.calls.includes(`${as("_gateway_acme", "/opt/gateway-acme/home")} stop --profile gw`));
-  assert.ok(m.calls.includes(`sudo -u owner -H env PATH=/opt/homebrew/bin:/usr/bin COLIMA_HOME=${m.home}/.colima colima stop --profile default`), "the cluster's own VM stops as before");
+  assert.ok(m.calls.includes(`sudo -u owner -H /usr/bin/env PATH=/opt/homebrew/bin:/usr/bin COLIMA_HOME=${m.home}/.colima colima stop --profile default`), "the cluster's own VM stops as before");
   assert.ok(m.calls.lastIndexOf(`${as("_gateway_acme", "/opt/gateway-acme/home")} list --json`) > m.calls.indexOf(`${as("_gateway_acme", "/opt/gateway-acme/home")} stop --profile gw`), "the wait reads each environment's VM too");
 });
 
@@ -141,8 +141,8 @@ test("an environment's VM job with no PATH runs root's Colima, Lima and Docker's
   await colima(vm, ["list", "--json"]);
   await colima({ home: "/Users/owner/.colima" }, ["list", "--json"]);
   assert.deepEqual(calls, [
-    `sudo -u _forgejo_example -H env HOME=/opt/forgejo-example/home PATH=${VM_TOOLS_PATH} COLIMA_HOME=/opt/forgejo-example/home/.colima colima list --json`,
-    `sudo -u owner -H env PATH=${ownerPath()} COLIMA_HOME=/Users/owner/.colima colima list --json`,
+    `sudo -u _forgejo_example -H /usr/bin/env HOME=/opt/forgejo-example/home PATH=${VM_TOOLS_PATH} COLIMA_HOME=/opt/forgejo-example/home/.colima colima list --json`,
+    `sudo -u owner -H /usr/bin/env PATH=${ownerPath()} COLIMA_HOME=/Users/owner/.colima colima list --json`,
   ]);
 });
 
