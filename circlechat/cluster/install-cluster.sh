@@ -99,10 +99,12 @@ if [ "$OS" = Darwin ]; then
   SUDO_PATH=/usr/bin:/bin:/usr/sbin:/sbin
   if [ -d /usr/local/bin ] && root_only_path /usr/local/bin; then SUDO_PATH="$SUDO_PATH:/usr/local/bin"; fi
   SUDOERS_PATH_FILE=/etc/sudoers.d/agent-cluster-secure-path
+  # KIT_VISUDO is for the tests alone, as KIT_SETUP_ROOT_PATH is: sudo's env_reset drops it.
+  VISUDO="${KIT_VISUDO:-/usr/sbin/visudo}"
   as_root rm -f "$SUDOERS_PATH_FILE.new"
   printf 'Defaults secure_path="%s"\n' "$SUDO_PATH" | as_root tee "$SUDOERS_PATH_FILE.new" >/dev/null
   as_root chown root:wheel "$SUDOERS_PATH_FILE.new" && as_root chmod 440 "$SUDOERS_PATH_FILE.new"
-  if ! as_root /usr/sbin/visudo -cf "$SUDOERS_PATH_FILE.new" >/dev/null; then
+  if ! as_root "$VISUDO" -cf "$SUDOERS_PATH_FILE.new" >/dev/null; then
     as_root rm -f "$SUDOERS_PATH_FILE.new"
     echo "sudo's secure_path: the new $SUDOERS_PATH_FILE failed visudo's check, so it was removed, and sudoers is unchanged. Nothing after this step ran."
     exit 1

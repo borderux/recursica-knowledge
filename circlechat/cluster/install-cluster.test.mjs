@@ -253,9 +253,14 @@ test("started by root on a Mac, install-cluster.sh writes the cluster's owner, n
   rootStep("chmod", "/bin/chmod");
   rootStep("install", "/usr/bin/install");
   rootStep("tee", "/usr/bin/tee");
+  // sudo's secure_path file (install-cluster.sh): its moves land in the test's folder, and visudo passes it.
+  rootStep("rm", "/bin/rm");
+  rootStep("chown", "\"$(PATH=/usr/bin:/bin:/usr/sbin:/sbin command -v chown)\""); // /usr/sbin on a Mac, /usr/bin on Linux
+  rootStep("mv", "/bin/mv");
+  s.stub("visudo", "exit 0");
   s.stub("env", `case "$*" in *kit-export.mjs*) echo "no copy of the kit in a test" >&2; exit 1 ;; esac\nexec /usr/bin/env "$@"`);
   const r = s.run({
-    CLUSTER_CONF: conf, CLUSTER_CONF_ROOT_UID: String(process.getuid()), SUDO_USER: "admin-b",
+    CLUSTER_CONF: conf, CLUSTER_CONF_ROOT_UID: String(process.getuid()), SUDO_USER: "admin-b", KIT_VISUDO: path.join(s.bin, "visudo"),
     KIT_SETUP_COPIES: path.join(s.dir, "no-copies"), KIT_SETUP_ROOT_PATH: `${s.bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
     KIT_OWNER_PATH: `${s.bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
   });
