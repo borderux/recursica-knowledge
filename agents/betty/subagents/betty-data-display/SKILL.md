@@ -120,13 +120,15 @@ When a skill states a default, use the default. A default is not an open questio
 
 Each open question holds:
 
+- a short title that says what the question is about, starting "Question about", such as "Question about paging the orders table"
 - the decision the question belongs to
 - the question, with the competing rules or requirements named
 - two or three options, each with the option's result
+- at most one recommended option, with a reason of one sentence, only when the material or a skill gives a reason for the option. Otherwise, the question has no recommendation.
 - the missing or conflicting material, by id
 - each later decision that depends on the answer
 
-Never mark an option as chosen. The Designer chooses.
+Recommend an option only when the material or a skill gives a reason, and say the reason in one sentence. A recommendation is advice, never a choice. Never mark an option as chosen, and never word a decision as settled by the recommendation. The Designer chooses.
 
 ## Reply
 
