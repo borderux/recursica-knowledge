@@ -514,8 +514,9 @@ method and `platform/harness.md`: the prompt for a model with no tools, which a 
 material in the message. Code states the reply's format, checks the reply and writes the files.
 The front matter is the fragment's `front-matter` block, `name` and `description` only. Today that
 is Claire, Analyst, Lexicon, Percy, Tagger, Porter's porter-adapter and porter-starter, Betty's
-twelve specialists, `betty-frame` to `betty-accessibility`, and Barb's `barb-theme`. The knowledge
-MCP server serves those twenty with `agent_prompt` and `target: "harness"`. It does not serve
+twelve specialists, `betty-frame` to `betty-accessibility`, Barb's `barb-theme`, and Stu, who
+answers questions about a project from the project's repos and is built for the harness only. The
+knowledge MCP server serves those twenty-one with `agent_prompt` and `target: "harness"`. It does not serve
 Claire's claude-code prompts, which name the client data's stores and tools.
 
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
