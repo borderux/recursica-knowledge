@@ -924,17 +924,17 @@ test("porter-starter is built for the harness only, and its prompt says the docu
 });
 
 /**
- * Stu answers questions about a project from the project's repos, and has a harness build only. Code
- * gives the question and numbered evidence records in the message, checks every quote word for
- * word, and adds the links and the approved or draft labels. The old role, launching an app on a
- * person's machine, has no build left.
+ * Stu answers questions about a project from the project's repos, and has a harness build and a
+ * RecursicaChat build only. Code gives the question and numbered evidence records in the message,
+ * checks every quote word for word, and adds the links and the approved or draft labels. The old
+ * role, launching an app on a person's machine, has no build left.
  */
-test("Stu is built for the harness only, and his prompt answers from quoted evidence and nothing else", () => {
+test("Stu is built for the harness and RecursicaChat only, and his prompt answers from quoted evidence and nothing else", () => {
   const file = path.join(repoRoot, "portable", "harness", "agents", "stu.md");
   assert.ok(fs.existsSync(file), "the build writes portable/harness/agents/stu.md");
   const text = fs.readFileSync(file, "utf8");
   assert.equal(frontmatter(file).name, "stu");
-  assert.match(frontmatter(path.join(agentsDir, "stu", "SKILL.md")).targets, /^harness$/);
+  assert.match(frontmatter(path.join(agentsDir, "stu", "SKILL.md")).targets, /^harness, recursicachat$/);
   assert.match(text, /Stu calls no tool, reads no store and writes no file\./);
   assert.match(text, /\*\*Use only the evidence given\.\*\*/);
   assert.match(text, /\*\*Back each claim with 1 to 3 exact quotes\.\*\*/);
@@ -946,8 +946,8 @@ test("Stu is built for the harness only, and his prompt answers from quoted evid
   for (const target of ["claude-code", "grok", "opencode"]) {
     assert.ok(!fs.existsSync(path.join(repoRoot, "portable", target, "agents", "stu.md")), `Stu has no ${target} build`);
   }
-  assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "platform")), ["harness.md"], "his one platform file is the harness note");
-  assert.ok(!fs.existsSync(path.join(agentsDir, "stu", "runtime")), "a model with no tools has no runtime settings");
+  assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "platform")).sort(), ["harness.md", "recursicachat.md"], "the harness note and the RecursicaChat block");
+  assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "runtime")), ["recursicachat.json"], "runtime settings for RecursicaChat alone: the harness's model has no tools");
 });
 
 /**
