@@ -47,7 +47,7 @@ npm run mcp:install:check                     # report, change nothing
 
 The server runs from this folder, so it stays current as long as this checkout does.
 
-Claire, Stu and Janice are not installed this way: they work with client data, and the protection around it cannot travel in a copied file. Loki, who makes synthetic transcripts, runs on RecursicaChat 2.0 only. Agents running elsewhere update elsewhere — Buzz Desktop with `node buzz-agents/scripts/sync-prompts.mjs`, a RecursicaChat 2.0 server with `circlechat/rc-sync.sh`, and instructions pasted into a Claude app Project by hand.
+Claire, Stu and Janice are not installed this way: they work with client data, and the protection around it cannot travel in a copied file. Loki, who makes synthetic transcripts, runs on RecursicaChat 2.0 only. Stu, who answers questions about a project from the project's repos, runs in a harness only, and the knowledge MCP server serves his instructions. Agents running elsewhere update elsewhere — Buzz Desktop with `node buzz-agents/scripts/sync-prompts.mjs`, a RecursicaChat 2.0 server with `circlechat/rc-sync.sh`, and instructions pasted into a Claude app Project by hand.
 
 ---
 
