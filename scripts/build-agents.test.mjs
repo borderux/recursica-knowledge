@@ -949,3 +949,22 @@ test("Stu is built for the harness only, and his prompt answers from quoted evid
   assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "platform")), ["harness.md"], "his one platform file is the harness note");
   assert.ok(!fs.existsSync(path.join(agentsDir, "stu", "runtime")), "a model with no tools has no runtime settings");
 });
+
+/**
+ * Stu's harness drives him on RecursicaChat 2.0: it answers each message to @stu as Stu, and the
+ * server's engine runs no turn of his. His instructions there are SKILL.md with the RecursicaChat
+ * identity block, so the agent's page shows the messages people send and his method word for word,
+ * and the harness prompt stays the method with the harness block.
+ */
+test("Stu's RecursicaChat instructions are his method with the RecursicaChat block: his messages, the same rules", () => {
+  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "stu", "INSTRUCTIONS.md"), "utf8");
+  assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
+  assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
+  const method = fs.readFileSync(path.join(agentsDir, "stu", "SKILL.md"), "utf8").split("<!-- platform:identity -->")[1].trim();
+  assert.ok(raw.includes(method), "the method follows word for word");
+  const built = raw.replace(/\s+/g, " ");
+  for (const m of ["@stu <question>", "@stu <record id>", "@stu"]) assert.ok(built.includes(`\`${m}\``), `the message ${m}`);
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentsDir, "stu", "runtime", "recursicachat.json"), "utf8"));
+  assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
+  assert.ok(runtime.starters.every((s) => s.startsWith("@stu")), "every starter mentions @stu, so the harness gets it");
+});
