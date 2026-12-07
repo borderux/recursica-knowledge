@@ -109,9 +109,8 @@ for f in ~/.buzz/.secrets/*.json; do
 done
 ```
 
-The filename proves nothing about what is inside it — `bin/stu:112` builds the path from the
-slug alone, and a key downloaded from the console arrives named after the *project*, not the
-account. `client_email` is the only answer.
+The filename proves nothing about what is inside it — a key downloaded from the console
+arrives named after the *project*, not the account. `client_email` is the only answer.
 
 Expect one honest surprise here: on an installation that predates this guide, the
 `claire-tag-dictionary-reader.json` slot can hold a key for a differently-named account —
@@ -163,10 +162,9 @@ Project is `{{BQ_PROJECT}}` throughout.
 
 **Pick the slug before Step 2, and keep it.** A service account cannot be renamed once
 created, so shortening the slug afterwards leaves the account named for the old one forever.
-That is survivable — set `sa_slug` on the channel canvas to the account's real name, and pass
-`--sa-slug` to `bin/stu`, which is where the key path is derived. The dataset, the MCP servers
-and the subagents all keep following `slug`. But it is a permanent wart, and picking once
-avoids it.
+That is survivable — set `sa_slug` on the channel canvas to the account's real name. The
+dataset, the MCP servers and the subagents all keep following `slug`. But it is a permanent
+wart, and picking once avoids it.
 
 ---
 

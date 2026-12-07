@@ -26,7 +26,7 @@ const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+([A-Za-z]{2,}))/g;
 
 /**
  * Top-level domains an address can end in. Without this, SQL like `name@dataset.table` reads
- * as an address — the stu app has dozens. Two letters is any country code.
+ * as an address. Two letters is any country code.
  */
 const ADDRESS_TLDS = new Set([
   "com",

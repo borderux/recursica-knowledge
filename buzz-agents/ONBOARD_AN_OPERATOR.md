@@ -1,7 +1,7 @@
 # Onboarding an operator
 
 For the **community owner**. What you hand a new teammate so they can run their own Claire,
-Stu, Janice and Alan, and what you must not hand them.
+Janice and Alan, and what you must not hand them.
 
 They do the installing — see [INSTALL.md](INSTALL.md), or they just ask their Fizz. Your job
 is this handoff, and it is the only part that cannot be automated, because it is the part

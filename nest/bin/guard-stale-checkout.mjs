@@ -119,10 +119,7 @@ const tool = input?.tool_name ?? "";
 const ti = input?.tool_input ?? {};
 
 function reasonFor(name) {
-  const hint =
-    name === "stu-explorer"
-      ? `The explorer that runs is named on the \`APP=\` line of \`${path.join(BUZZ_HOME, "bin", "stu")}\` — read that line and use the path it gives.`
-      : `Find the tree that is a repository — a launcher script under \`${path.join(BUZZ_HOME, "bin")}\` usually names the live path — and read that one.`;
+  const hint = `Find the tree that is a repository — a launcher script under \`${path.join(BUZZ_HOME, "bin")}\` usually names the live path — and read that one.`;
   return (
     `\`REPOS/${name}\` has no \`.git\`: it is a leftover copy, not a checkout, and nothing runs it. ` +
     `Source read from there is stale, and line numbers cited from it point at code that is not deployed. ` +

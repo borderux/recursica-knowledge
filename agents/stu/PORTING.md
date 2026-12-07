@@ -31,7 +31,7 @@ On a RecursicaChat 2.0 server Stu is an agent like the others, and his harness d
 Before 1.0.0, Stu launched a local app for checking a research dataset. He was built for Buzz and for Claude Code. The new role needs code to give the evidence and check the quotes, so neither build carries over:
 
 - `portable/claude-code/agents/stu.md`, `platform/buzz.md`, `platform/session.md` and both runtime files are removed.
-- `buzz-agents/agents/stu/` keeps the 0.1.2 Buzz prompt and the app's source, and `nest/bin/stu` keeps the app's launcher. No build writes them now. They stay until a separate change removes them.
+- `buzz-agents/agents/stu/`, which held the 0.1.2 Buzz prompt and the app's source, and `nest/bin/stu`, the app's launcher, were removed in a later change.
 
 ## Rebuilding
 
