@@ -542,6 +542,73 @@ test("a restore whose start fails leaves the restored files, and exits 3", () =>
   assert.deepEqual(r.calls, [...STOPPED, "bootstrap test.rc-snapshot"], "the programs wait for the server");
 });
 
+/**
+ * The same server as a named one, instance acme, an environment's: its pause and its programs' marks in
+ * runs/acme/, and its save's folder in saves/acme/.
+ */
+function named() {
+  const s = setup();
+  const own = path.join(s.runs, "acme");
+  fs.mkdirSync(own);
+  for (const f of ["pause", "example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.runs, f), path.join(own, f));
+  fs.mkdirSync(path.join(s.saves, "acme"), { mode: 0o700 });
+  const save = path.join(s.saves, "acme", "demo-1");
+  fs.mkdirSync(save, { mode: 0o700 });
+  fs.chmodSync(save, 0o700);
+  const run = (args = ["save", save, ...LISTED], extra = {}) => s.run(args, { RC_SNAPSHOT_INSTANCE: "acme", ...extra });
+  return { ...s, own, save, run };
+}
+
+test("a named server is an environment's: its own pause, or the Mac's, its programs' marks in its own folder, and its saves in their own folder", () => {
+  const s = named();
+  const saved = s.run();
+  assert.equal(saved.r.status, 0, saved.out + saved.log);
+  assert.ok(fs.existsSync(path.join(s.save, "rc", "manifest.txt")));
+  s.demo();
+  // the Mac's pause holds every program, so it counts too; the marks are still the environment's
+  fs.renameSync(path.join(s.own, "pause"), path.join(s.runs, "pause"));
+  const restored = s.run(["restore", s.save, ...LISTED]);
+  assert.equal(restored.r.status, 0, restored.out + restored.log);
+});
+
+test("a named server refuses another environment's pause, marks outside its own folder, and a save outside its own saves", () => {
+  const s = named();
+  const before = s.now();
+  fs.rmSync(path.join(s.own, "pause"));
+  fs.mkdirSync(path.join(s.runs, "globex"));
+  fs.writeFileSync(path.join(s.runs, "globex", "pause"), "");
+  const other = s.run();
+  assert.equal(other.r.status, 1, other.out);
+  assert.match(other.out, /There is no pause: \S+\/acme\/pause is missing/);
+
+  fs.writeFileSync(path.join(s.own, "pause"), "");
+  for (const f of ["example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.own, f), path.join(s.runs, f));
+  const marks = s.run();
+  assert.equal(marks.r.status, 1, marks.out);
+  assert.match(marks.out, /example-one has not paused yet: there is no \S+\/acme\/example-one\.paused/);
+  for (const f of ["example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.runs, f), path.join(s.own, f));
+
+  const cluster = path.join(s.saves, "demo-2");
+  fs.mkdirSync(cluster, { mode: 0o700 });
+  const outside = s.run(["save", cluster, ...LISTED]);
+  assert.equal(outside.r.status, 1, outside.out);
+  assert.match(outside.out, /REFUSED\. \S+\/demo-2 is not a folder in \S+\/saves\/acme\./);
+
+  for (const r of [other, marks, outside]) assert.deepEqual(r.calls, [], "nothing is stopped");
+  assert.deepEqual(s.now(), before);
+});
+
+test("a pause file with a second name, a hard link to a file of root's, pauses nothing", () => {
+  const s = setup();
+  fs.rmSync(path.join(s.runs, "pause"));
+  fs.writeFileSync(path.join(s.dir, "elsewhere"), "");
+  fs.linkSync(path.join(s.dir, "elsewhere"), path.join(s.runs, "pause"));
+  const r = s.run();
+  assert.equal(r.r.status, 1, r.out);
+  assert.match(r.out, /pause has a second name, a hard link, so it pauses nothing\. Nothing changed\./);
+  assert.deepEqual(r.calls, []);
+});
+
 test("rc-snapshot needs sudo", { skip: process.getuid() === 0 && "root" }, () => {
   const plain = spawnSync("/bin/bash", [path.join(here, "rc-snapshot.sh"), "save", "/tmp/x", "example-one"], { env: { ...process.env, RC_SNAPSHOT_TEST: "" }, encoding: "utf8" });
   assert.equal(plain.status, 2);

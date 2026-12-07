@@ -432,6 +432,11 @@ test("instance.env holds today's names when no instance is set", () => {
   assert.equal(render(SITE, DIRS)["instance.env"], "RC_BASE=/opt/recursicachat\nRC_ETC=/etc/recursicachat\nRC_LOG=/var/log/recursicachat\nRC_ACCOUNT=_recursicachat\nRC_LABEL=io.recursica.recursicachat\nRC_PROFILE=recursicachat\nRC_SUFFIX=\nRC_BUILD_ACCOUNT=_recursicachat_build\nRC_BUILD_HOME=/opt/recursicachat-build\n");
 });
 
+test("rc-snapshot knows a named server's instance, for its environment's pause and saves, and the first server has none", () => {
+  assert.ok(render(NAMED, DIRS)["rc-snapshot.sh"].split("\n").includes('INSTANCE="-acme"'));
+  assert.ok(render(SITE, DIRS)["rc-snapshot.sh"].split("\n").includes('INSTANCE=""'));
+});
+
 test("a named server: its own names in every file, its own port, and no backup jobs", () => {
   const files = render(NAMED, DIRS);
   assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=rc\nRC_SUFFIX=-acme\nRC_BUILD_ACCOUNT=_recursicachat_acme_build\nRC_BUILD_HOME=/opt/recursicachat-acme-build\n");

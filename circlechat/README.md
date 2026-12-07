@@ -2453,16 +2453,22 @@ sudo rc-snapshot restore /var/root/demo-saves/<name> <program>...
 ```
 
 - **The save's folder** is a real folder directly in `/var/root/demo-saves`, root's own, mode 700.
-  The save is `<folder>/rc`. A save goes only into a folder with no `rc` yet.
+  The save is `<folder>/rc`. A save goes only into a folder with no `rc` yet. On a named server,
+  instance `<inst>`, the command is `rc-snapshot-<inst>`, and the folder is directly in
+  `/var/root/demo-saves/<inst>`.
 - **Each `<program>` is a listed program:** the name of an entry in `recursicachat.services` that has
   a `job`. A name that is not one is refused.
 - **A save holds** what `rc-clear` copies aside: the database, the stored files, each agent's Watch
   view and working folder, and each Hermes agent's history. It also holds each listed program's
   `state` folder and `kev_labels` folder. `manifest.txt` comes last, with each file's SHA-256, size
   and path, and a `program <name>` line for each listed program.
-- **Both commands need a pause.** `/opt/recursica-runs/pause` must be a file that root owns. Each
-  listed program must also have paused: `/opt/recursica-runs/<name>.paused`, one line of JSON with a
-  `pid`, names a process that runs. A program writes that file once its step has ended, so
+- **Both commands need a pause.** `/opt/recursica-runs/pause` must be a file that root owns, with
+  one name: a hard link pauses nothing. Each listed program must also have paused:
+  `/opt/recursica-runs/<name>.paused`, one line of JSON with a `pid`, names a process that runs.
+- **A named server is an environment's.** Its programs hold at the environment's pause,
+  `/opt/recursica-runs/<inst>/pause`, or at the Mac's, and write their `.paused` files in
+  `/opt/recursica-runs/<inst>/`. `rc-snapshot-<inst>` takes either pause file and reads the
+  `.paused` files there. Another environment's pause never counts. A program writes that file once its step has ended, so
   `rc-snapshot` never stops a listed program in the middle of a step. A listed program that launchd
   does not run needs no file. Without the pause, both commands refuse and change nothing.
 - **`save`** checks, stops each program and then the server, copies into `<folder>/rc`, writes the
