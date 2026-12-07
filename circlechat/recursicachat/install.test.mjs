@@ -121,3 +121,13 @@ test("install.sh makes the build account, hidden and with no shell or password, 
   // the account and its home come before rc-deploy is installed, so a new rc-deploy finds them
   assert.ok(install.indexOf('chmod 700 "$RC_BUILD_HOME"') < install.indexOf("for f in run.sh backup.sh"));
 });
+
+// sudo rc-snapshot saves and restores the server's work for a demo. It is installed beside rc-clear,
+// whose rc-clear.mjs it uses, and linked in /usr/local/bin the same way, so the name sudo runs leads to
+// the root-owned script.
+test("rc-snapshot is installed beside rc-clear, root:wheel 755, and linked like rc-deploy and rc-clear", () => {
+  assert.match(install, /^for f in [^\n]* rc-clear\.sh rc-clear\.mjs rc-snapshot\.sh [^\n]*; do$/m);
+  assert.match(install, /^  install -m "\$mode" -o root -g wheel "\$OUT\/\$f" "\$BIN\/\$f"$/m);
+  assert.match(install, /^  for c in rc-deploy rc-clear rc-snapshot; do$/m);
+  assert.match(install, /rc-snapshot\.sh, linked as \/usr\/local\/bin\/rc-snapshot,$/m, "the header comment names it");
+});

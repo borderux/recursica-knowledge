@@ -903,10 +903,11 @@ export function rcSessionErrors(rc) {
 // recursicachat.services: a program that drives agents on the server through a service account
 // (circlechat/rc-service.sh). Each entry: the service's name, the agents it drives, the macOS account
 // that runs the program, and the file that holds its token. An agent has at most one service.
-// Two optional settings are for sudo rc-clear alone (recursicachat/rc-clear.sh): job, the program's
-// launchd job, which rc-clear stops and starts, and state, the folder that holds only the program's
-// state, which rc-clear copies aside and clears. All four of an entry's name, job, account and state
-// land in rc-clear.sh, a root script, so each shape allows no space, quote, colon or dollar sign.
+// Two optional settings are for sudo rc-clear and sudo rc-snapshot (recursicachat/rc-clear.sh and
+// rc-snapshot.sh): job, the program's launchd job, which rc-clear stops and starts, and state, the
+// folder that holds only the program's state, which rc-clear copies aside and clears. An entry's name,
+// job, account, state and kev_labels land in both root scripts, so each shape allows no space, quote,
+// colon or dollar sign. rc-snapshot also saves and restores the kev_labels folder.
 // A third optional setting, health_report: true, gives the program each finished day's usage in
 // <state>/usage/<day>/ and its note in the morning summary (cluster/usage-export.mjs).
 const RC_SERVICE_NAME = /^[a-z][a-z0-9-]{1,39}$/;

@@ -17,7 +17,8 @@
 //   CC_DIR            the stack's folder                          backup.sh, restore-test.sh, stack-*.sh
 //   WS                the agents' workspace                       stack-*.sh
 //   BUILD_NODE        site.json recursicachat.node                rc-deploy.sh: root's Node, which builds
-//   PROGRAMS          site.json recursicachat.services            rc-clear.sh: each entry with a "job"
+//   PROGRAMS          site.json recursicachat.services            rc-clear.sh, rc-snapshot.sh: each entry
+//                                                                with a "job"
 //   GATEWAY_PORT      site.json recursicachat.gateway_listener_port, run.sh
 //                     or kit/render.mjs RC_GATEWAY_LISTENER_PORT
 //
@@ -25,13 +26,13 @@
 // instance, each is today's name, so the files render as before:
 //   RC_BASE      /opt/recursicachat[-<instance>]           the server's folder, also in lima-override.yaml
 //   RC_ETC       /etc/recursicachat[-<instance>]           the server's keys
-//   RC_LOG       /var/log/recursicachat[-<instance>]       rc-deploy's and rc-clear's logs
+//   RC_LOG       /var/log/recursicachat[-<instance>]       rc-deploy's, rc-clear's and rc-snapshot's logs
 //   RC_ACCOUNT   _recursicachat[_<instance>]               the server's account
 //   RC_LABEL     io.recursica.recursicachat[-<instance>]   the server's launchd job, and the start of
 //                                                          its other jobs' labels and file names
 //   RC_PROFILE   recursicachat, or rc for a named server       the server's Colima profile (kit/colima-paths.mjs)
 //   RC_PORT      the port of site.json recursicachat.url, or 3100
-//   RC_SUFFIX    "" or -<instance>                          rc-deploy's and rc-clear's command names
+//   RC_SUFFIX    "" or -<instance>                          rc-deploy's, rc-clear's and rc-snapshot's command names
 //   RC_BUILD_ACCOUNT  _recursicachat[_<instance>]_build      the account rc-deploy builds as
 //   RC_BUILD_HOME     /opt/recursicachat[-<instance>]-build  its home, where it builds
 // A named server runs no backups (recursicachat.backups false), so its backup jobs aren't rendered.
@@ -61,6 +62,7 @@ export const TEMPLATES = [
   "restore-test.sh",
   "rc-deploy.sh",
   "rc-clear.sh",
+  "rc-snapshot.sh",
   "build-pdftext.sh",
   // the ports the server's Colima VM forwards to the Mac; only a comment holds a token
   "lima-override.yaml",
@@ -100,10 +102,11 @@ const SHAPES = {
 };
 
 /**
- * rc-clear's programs, from recursicachat.services: "<name>:<launchd job>:<account>:<state folder>"
- * for each entry with a "job", with a space between two. An entry with no "job" is left out:
- * rc-clear cannot stop a program whose job it does not know. The kit's site check (kit/render.mjs)
- * holds each setting's shape.
+ * rc-clear's and rc-snapshot's programs, from recursicachat.services:
+ * "<name>:<launchd job>:<account>:<state folder>:<Kev label folder>" for each entry with a "job",
+ * with a space between two. A folder the entry leaves out is empty. An entry with no "job" is left
+ * out: neither command can stop a program whose job it does not know. The kit's site check
+ * (kit/render.mjs) holds each setting's shape.
  */
 export function programs(site) {
   const rc = site?.recursicachat ?? {};
@@ -112,10 +115,10 @@ export function programs(site) {
   if (errs.length) return { value: "", errs };
   const value = (rc.services ?? [])
     .filter((s) => s.job !== undefined)
-    .map((s) => `${s.name}:${s.job}:${s.account}:${s.state ?? ""}`)
+    .map((s) => `${s.name}:${s.job}:${s.account}:${s.state ?? ""}:${s.kev_labels ?? ""}`)
     .join(" ");
   // The value lands inside double quotes in a root script.
-  if (!/^[A-Za-z0-9._/: -]*$/.test(value)) return { value: "", errs: ["recursicachat.services: a name, job, account or state holds a character rc-clear.sh does not take"] };
+  if (!/^[A-Za-z0-9._/: -]*$/.test(value)) return { value: "", errs: ["recursicachat.services: a name, job, account, state or kev_labels holds a character rc-clear.sh does not take"] };
   return { value, errs: [] };
 }
 

@@ -182,16 +182,20 @@ test("install.sh copies the gateway's key into the server's key file only from a
   assert.doesNotMatch(install, /echo "\$gw_key"/, "the key is never printed");
 });
 
-test("rc-clear gets each service that has a job: its name, job, account and state folder", () => {
+test("rc-clear and rc-snapshot get each service that has a job: its name, job, account, state folder and Kev label folder", () => {
   const services = [
     { name: "example-service", agents: ["designer"], account: "_program", file: "/opt/program/run/token", job: "io.example.program", state: "/opt/program/home/state" },
     { name: "no-state", agents: ["writer"], account: "_other", file: "/opt/other/run/token", job: "io.example.other" },
     { name: "no-job", agents: ["researcher"], account: "_third", file: "/opt/third/run/token" },
   ];
   const site = { recursicachat: { ...SITE.recursicachat, services } };
-  const line = "example-service:io.example.program:_program:/opt/program/home/state no-state:io.example.other:_other:";
+  const line = "example-service:io.example.program:_program:/opt/program/home/state: no-state:io.example.other:_other::";
   assert.deepEqual(programs(site), { value: line, errs: [] });
-  assert.ok(render(site, DIRS)["rc-clear.sh"].split("\n").includes(`PROGRAMS="${line}"`));
+  for (const f of ["rc-clear.sh", "rc-snapshot.sh"]) assert.ok(render(site, DIRS)[f].split("\n").includes(`PROGRAMS="${line}"`), f);
+
+  // A Kev label folder is the fifth field; rc-clear reads the first four.
+  const labels = { ...site, data: { repo: "example-org/example-data" }, recursicachat: { ...site.recursicachat, services: [{ ...services[0], kev_labels: "/opt/program/kev-labels" }] } };
+  assert.deepEqual(programs(labels), { value: "example-service:io.example.program:_program:/opt/program/home/state:/opt/program/kev-labels", errs: [] });
 
   // The kit's site check holds each shape: nothing that fails it reaches the root script.
   const bad = [
@@ -221,8 +225,8 @@ test("a service with a gateway block passes when site.json has its routes and th
   site.site.gateway_local_port = 4005;
   site.routes.judge = ["machine-2/ollama/large-local"];
   site.recursicachat = { ...SITE.recursicachat, services: [{ name: "example-service", agents: ["designer"], account: "_program", file: "/opt/program/run/token", job: "io.example.program", gateway: { routes: ["judge"], max_parallel: 4, daily_requests: 5000 } }] };
-  assert.deepEqual(programs(site), { value: "example-service:io.example.program:_program:", errs: [] });
-  assert.ok(render(site, DIRS)["rc-clear.sh"].includes('PROGRAMS="example-service:io.example.program:_program:"'));
+  assert.deepEqual(programs(site), { value: "example-service:io.example.program:_program::", errs: [] });
+  assert.ok(render(site, DIRS)["rc-clear.sh"].includes('PROGRAMS="example-service:io.example.program:_program::"'));
   // A route site.json lacks still fails, against the real site.
   site.recursicachat.services[0].gateway.routes = ["no-such-route"];
   assert.ok(programs(site).errs.some((e) => e.includes('"no-such-route" is not one of site.json\'s routes')));
@@ -431,7 +435,7 @@ test("instance.env holds today's names when no instance is set", () => {
 test("a named server: its own names in every file, its own port, and no backup jobs", () => {
   const files = render(NAMED, DIRS);
   assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=rc\nRC_SUFFIX=-acme\nRC_BUILD_ACCOUNT=_recursicachat_acme_build\nRC_BUILD_HOME=/opt/recursicachat-acme-build\n");
-  assert.deepEqual(Object.keys(files).sort(), ["build-pdftext.sh", "colima-service.sh", "instance.env", "io.recursica.recursicachat-acme-colima.plist", "io.recursica.recursicachat-acme.plist", "lima-override.yaml", "rc-clear.mjs", "rc-clear.sh", "rc-deploy.sh", "run.sh", "task-settings.json"]);
+  assert.deepEqual(Object.keys(files).sort(), ["build-pdftext.sh", "colima-service.sh", "instance.env", "io.recursica.recursicachat-acme-colima.plist", "io.recursica.recursicachat-acme.plist", "lima-override.yaml", "rc-clear.mjs", "rc-clear.sh", "rc-deploy.sh", "rc-snapshot.sh", "run.sh", "task-settings.json"]);
   for (const t of BACKUP_TEMPLATES) assert.ok(TEMPLATES.includes(t), t);
   for (const [name, text] of Object.entries(files)) {
     assert.doesNotMatch(text, /@[A-Z_]+@/, name);
