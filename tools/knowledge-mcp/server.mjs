@@ -100,7 +100,8 @@ const SHA = /^[0-9a-f]{40}$/
 // built. Code gives each one a slice of the brief, map and research in
 // the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
 // her stages. Barb's barb-theme, a scaffold too, checks that each token on a settled version's screens
-// is used for the token's stated purpose, after code's own token checks.
+// is used for the token's stated purpose, after code's own token checks. Barb's explainer turns one
+// of Kev's leads into a plain question a person can judge by looking at the screen.
 //
 // Stu answers questions about a project from the project's repos. Code reads the repos, gives the
 // question and numbered evidence records in the message, checks every quote in the reply word for
@@ -123,6 +124,7 @@ export const HARNESS_PROMPTS = [
   'betty-screens',
   'betty-states',
   'claire',
+  'explainer',
   'lexicon',
   'persona',
   'porter-adapter',
