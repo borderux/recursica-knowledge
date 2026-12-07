@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, gatewayLocalPortErrors, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, recursicachatErrors, render, sealedGateway, stackName, validate, warnings } from "./render.mjs";
+import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, gatewayLocalPortErrors, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, ownGateway, recursicachatErrors, render, sealedGateway, stackName, tenantGateway, validate, warnings } from "./render.mjs";
 import { repoOf } from "./kev-data.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
@@ -1318,4 +1318,31 @@ test("a sealed stack sets site.gateway_local_port, and a tenant short enough for
   const clash = sealedSite();
   clash.site.gateway_local_port = 4100;
   assert.match(validate(clash).join("\n"), /site\.gateway_local_port \(4100\) is already site\.gateway_port/);
+});
+
+test("a demo stack with site.gateway_local_port has a gateway of its own, named as a sealed stack's, and tenant.env says so", () => {
+  const demo = clone();
+  Object.assign(demo.site, { tenant: "acme", kind: "demo", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100, gateway_local_port: 4110 });
+  delete demo.data;
+  delete demo.porter;
+  delete demo.model_keys;
+  demo.recursicachat = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  assert.deepEqual(validate(demo), []);
+  assert.equal(ownGateway(demo), true);
+  assert.equal(sealedGateway(demo), null, "not sealed");
+  assert.deepEqual(tenantGateway(demo), sealedGateway(sealedSite()), "the same names as a sealed stack's");
+  const r = render(demo);
+  assert.match(r.tenantEnv, /^SEALED=off$/m);
+  assert.match(r.tenantEnv, /^OWN_GATEWAY=on$/m);
+  assert.match(r.tenantEnv, /^GATEWAY_STATE=\/opt\/gateway-acme\/home\/state$/m);
+  assert.equal(r.gateway.log, "counts");
+  // The cluster's own stack, and a demo stack without the port, keep the gateway setup-host.sh runs.
+  for (const site of [clone(), (() => { const s = structuredClone(demo); delete s.site.gateway_local_port; return s; })()]) {
+    assert.equal(ownGateway(site), false);
+    assert.equal(tenantGateway(site), null);
+    assert.match(render(site).tenantEnv, /^OWN_GATEWAY=off$/m);
+    assert.match(render(site).tenantEnv, /^GATEWAY_STATE=$/m);
+  }
+  assert.equal(ownGateway(sealedSite()), true);
+  assert.match(render(sealedSite()).tenantEnv, /^OWN_GATEWAY=on$/m);
 });

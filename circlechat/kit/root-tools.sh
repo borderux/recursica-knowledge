@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Root's own copies of restic and rclone, for the RecursicaChat server's backups and restore tests, and
 # of Colima, Lima and Docker's command, for each service account's VM. recursicachat/install.sh,
-# forgejo/install.sh and gateway/install-sealed.sh run this script as root, on a Mac. Safe to rerun.
+# forgejo/install.sh and gateway/install-tenant.sh run this script as root, on a Mac. Safe to rerun.
 #
 #   kit/root-tools.sh <node>      <node>: a Node only root can change, which reads the pins
 #

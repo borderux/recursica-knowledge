@@ -119,7 +119,7 @@ test("rc_reader: as root, an OWNER that isn't the cluster's owner is refused", (
 });
 
 test("root's installers take the owner from kit/cluster-owner.sh, never from SUDO_USER", () => {
-  for (const f of ["../recursicachat/install.sh", "../forgejo/install.sh", "../gateway/install-sealed.sh"]) {
+  for (const f of ["../recursicachat/install.sh", "../forgejo/install.sh", "../gateway/install-tenant.sh"]) {
     const text = readFileSync(join(here, f), "utf8");
     assert.match(text, /^\. "\$KIT\/kit\/cluster-owner\.sh"$/m, f);
     assert.match(text, /^cluster_owner \S+$/m, f);
