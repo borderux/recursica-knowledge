@@ -1722,10 +1722,11 @@ The job never runs `rc-deploy`. A new RecursicaChat 2.0 server still waits for `
 | jobd                     | `jobd/jobd.mjs`                                                                            | At once                     |
 | The GitHub token service | `github/token-service.mjs` and the service's imports                                       | At once                     |
 | The model gateway        | The copy of `gateway/*.mjs` and `gateway/package.json` in the stack's `gateway-app` folder | When RecursicaChat is quiet |
-| LiteLLM                  | `gateway/start-litellm.py`                                                                 | When RecursicaChat is quiet |
+| LiteLLM                  | The copy of `gateway/start-litellm.py` in the stack's `litellm-app` folder                 | When RecursicaChat is quiet |
 | kev-engine               | None in the kit: kev-engine runs from the kit's copy of the Kev code, `/opt/recursica-kev` | Never for a kit change      |
 
 - The model gateway runs a copy of the router's files. When the copy differs from the kit's files, the job copies the kit's files into `gateway-app` and restarts the gateway.
+- LiteLLM runs a copy of `gateway/start-litellm.py` in `litellm-app`, and restarts the same way. On a Mac, Colima's VM sees the owner's home folder but not root's copy of the kit in `/opt`. So no container mounts a file from the kit's folder. The router can write `gateway-app`, so LiteLLM's script has a folder of its own.
 - Quiet means no agent turn running or queued and no service run open, as "Updates that interrupt work" describes. The channel hears once that the heavy services wait, then again every 24 hours.
 - Each restart posts one line in the cluster's channel, with the service and the kit's commit. A failed restart posts the last lines of the output.
 - The job leaves alone a service that isn't installed, isn't running, or has no known start time. On Linux, the start time comes from systemd. On a Mac, the start time comes from the job's process. A container's start time comes from Docker.

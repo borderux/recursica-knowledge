@@ -316,12 +316,18 @@ start_gateway() {
   # LiteLLM (cc-litellm): one address for every cluster model, with fallbacks in route order, and
   # one model per cloud key (key/<name>). start-litellm.py reads the keys from the secrets file, so
   # no key is in an environment variable. LiteLLM joins only the models' network.
+  # LiteLLM runs a copy of start-litellm.py in the stack's litellm-app folder. On a Mac, Docker runs
+  # in Colima's VM, which sees the owner's home folder but not the kit's folder in /opt, so no
+  # container mounts a file from the kit's folder. The router can write gateway-app, so the copy
+  # goes in a folder of its own: the router never changes the code that holds the cloud keys.
   docker rm -f "cc-litellm$SUFFIX" >/dev/null 2>&1 || true
+  as_owner mkdir -p "$CC_DIR/litellm-app"
+  as_owner cp "$HERE/gateway/start-litellm.py" "$CC_DIR/litellm-app/"
   local mask=()
   [ "$MASK_PII" = on ] && mask=(-e PRESIDIO_ANALYZER_API_BASE=http://presidio-analyzer:3000 -e PRESIDIO_ANONYMIZER_API_BASE=http://presidio-anonymizer:3000)
   docker run -d --name "cc-litellm$SUFFIX" --restart unless-stopped --network "$MODEL_NET" ${mask[@]+"${mask[@]}"} \
     --add-host host.docker.internal:host-gateway \
-    -v "$KIT_OUT/litellm.yaml":/app/config.yaml:ro -v "$HERE/gateway/start-litellm.py":/kit/start-litellm.py:ro \
+    -v "$KIT_OUT/litellm.yaml":/app/config.yaml:ro -v "$CC_DIR/litellm-app/start-litellm.py":/kit/start-litellm.py:ro \
     -v "$MODEL_KEYS":/run/secrets/model-keys.env:ro -v "$GW_STATE/litellm-master.key":/run/secrets/litellm-master.key:ro \
     --entrypoint python "$(pin_image ghcr.io/berriai/litellm:main-stable)" \
     /kit/start-litellm.py /app/config.yaml /run/secrets/model-keys.env /run/secrets/litellm-master.key --port 4000
