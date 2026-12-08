@@ -1632,7 +1632,7 @@ Homebrew's `tailscale` and `ollama` are only the owner's own clients, so their u
 
 A request unchanged for more than a day counts as abandoned, so a service that crashed can't hold every update for good. A server too old to have service requests has no service runs. A database that can't be read counts as busy. A computer with no `recursicachat` block in site.json runs no server, and is always quiet.
 
-**The cluster's channel, `SLACK_CHANNEL_ID`, hears about each update that waits**, with the reason, such as one agent message in a turn. The post goes out once, then every 24 hours while the update waits. The update installs at the first quiet hour, and the usual "Installed" post follows. Every other Homebrew update installs as before. The 7-day wait and the rule for CISA's list come first. A waiting image refresh runs again each hour, not each day.
+**The cluster's channel, `SLACK_CHANNEL_ID`, hears about each update that waits**, with the reason. The reason names the work, up to three items: each agent, the task it works on or else the chat, and how long the item has been open, such as `@designer has a service request open on the task "Write the brief", for 2 h`. The rest are counted. A task title or a chat name is people's text, so it is cut to 60 characters, on one line, with no mention and no link. The post goes out once, then every 24 hours while the update waits. The update installs at the first quiet hour, and the usual "Installed" post follows. Every other Homebrew update installs as before. The 7-day wait and the rule for CISA's list come first. A waiting image refresh runs again each hour, not each day.
 
 #### A live model run
 
@@ -1691,7 +1691,7 @@ A helper computer hosts no stack, so with `"releases"` the update job never move
 
 1. The kit checkout's `origin` must name the kit's repo, `KIT_REPO` in `/etc/agent-cluster.conf`, as "The kit's repo" describes. The job then fetches `origin/main` into the kit checkout, as the owner. Each of the job's git commands runs with umask 022, so no file git writes is writable by the group. With no new commit, the job stops here.
 2. GitHub must show each new commit as verified. One commit that GitHub doesn't verify stops the whole update, and the kit checkout stays where the checkout was. The cluster's channel, `SLACK_CHANNEL_ID`, gets one alert for each such commit.
-3. The update waits until RecursicaChat 2.0 is quiet, as "Updates that interrupt work" describes. The channel hears about each update that waits once, then again every 24 hours while the update waits. A helper runs no RecursicaChat server, so a helper never waits.
+3. The update waits until RecursicaChat 2.0 is quiet, as "Updates that interrupt work" describes. The channel hears once for each hold, with the agents and tasks it waits on, then again every 24 hours while the update waits. A newer commit on main during the same hold posts nothing more. When the update installs, its post says how long it waited. A helper runs no RecursicaChat server, so a helper never waits.
 4. The kit checkout fast-forwards to the new commit. After the fast-forward, the job removes group and other write in the checkout (`chmod -R go-w`), so the next hour's kit check passes. A checkout on a release tag moves to the `main` branch first. A checkout on another branch, or with commits main lacks, stays, and the channel gets one alert.
 5. The job runs each setup the change touches again, as the owner, without the setup's network steps. A change touches a setup when the change edits a kit file the setup reads. The table below lists the setups.
 6. The channel gets one line with the computer, the old and new commit, and the result. A network change that waits for a person gets one post of its own.
@@ -2123,7 +2123,8 @@ root:
 6. The three newest exports stay, so a call that began on an older export finishes on it. Older
    exports are removed.
 7. When the server's own code, `tools/knowledge-mcp/server.mjs`, changed, the server restarts once
-   RecursicaChat is quiet. Until then, the old code serves the new commit.
+   RecursicaChat is quiet. Until then, the old code serves the new commit. The channel hears once
+   that the restart waits, with the work it waits on, and once more when the server restarts.
 
 A failed export leaves `current` as it was. The channel hears once, and the next hour tries again.
 

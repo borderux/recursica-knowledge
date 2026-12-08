@@ -10,7 +10,8 @@
 //   2. GitHub must show each new commit in the kit's repo as verified. Any other commit stops the update, and the
 //      cluster's channel hears once about each commit that stops the update.
 //   3. The update waits until RecursicaChat 2.0 is quiet, the rule of the image pins and Homebrew
-//      updates (quiet.mjs). The channel hears once about each update that waits.
+//      updates (quiet.mjs). The channel hears once for each hold, with the agents and tasks it
+//      waits on, and the update's own post says how long it waited.
 //   4. The checkout fast-forwards to the new commit. Each git command runs with umask 022, and after
 //      the fast-forward no file in the checkout stays writable by the group or other accounts, so
 //      the next run's kit check (kit/check-kit.sh) passes.
@@ -50,7 +51,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { siteFile } from "../kit/stack-paths.mjs";
-import { notice } from "./notice.mjs";
+import { notice, waitedText } from "./notice.mjs";
 import { originOk } from "./kit-repo.mjs";
 import { ownerPath } from "./owner-path.mjs";
 
@@ -338,8 +339,8 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 //   ran: setups that ran and passed; manual: { setup, command } for each setup that needs a person
 //   failed: { setup, output } for the setup that failed
 //   network: network changes in this update wait for a person, in a post of their own
-export function resultPost({ computer, from, to, count, ran = [], manual = [], failed = null, hostNote = "", network = false }) {
-  const head = `Kit on ${computer}: ${short(from)} → ${short(to)}, ${count} new commit${count === 1 ? "" : "s"} on main.`;
+export function resultPost({ computer, from, to, count, ran = [], manual = [], failed = null, hostNote = "", network = false, waited = 0 }) {
+  const head = `Kit on ${computer}: ${short(from)} → ${short(to)}, ${count} new commit${count === 1 ? "" : "s"} on main.${waited > 0 ? ` It installed after waiting ${waitedText(waited)} for RecursicaChat to be quiet.` : ""}`;
   if (failed) {
     const tail = lastLines(failed.output);
     return `:x: ${head} ${failed.setup} failed${ran.length ? ` after ${list(ran)} passed` : ""}. The checkout stays at ${short(to)} for a person to look at, and the next update waits for a newer commit on main.${network ? " Network changes wait for a person, in the next message." : ""}${tail ? `\n\`\`\`\n${tail}\n\`\`\`` : ""}`;
@@ -417,7 +418,7 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
   const hasMain = g("rev-parse", "--verify", "-q", "refs/heads/main").status === 0;
   const mainAncestor = !hasMain || g("merge-base", "--is-ancestor", "refs/heads/main", target).status === 0;
   const d = decide({ head, target, ancestor, branch, mainAncestor });
-  if (d.action === "none") { save(); return "none"; }
+  if (d.action === "none") { delete follow.waitingSince; save(); return "none"; }
   if (d.action === "stop") { await tell(d.key, `:warning: Kit on ${computer} stays at ${short(head)}: ${d.reason}.`); save(); return "stopped"; }
 
   // 2. Every new commit must be verified by GitHub.
@@ -428,12 +429,16 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
     await tell(`unverified:${v.sha}`, `:rotating_light: Kit on ${computer} stays at ${short(head)}: commit ${short(v.sha)} on main stops the update. ${v.reason}. A person checks the commit before the kit moves past the commit.`);
     save(); return "stopped";
   }
-  // 3. Wait until RecursicaChat is quiet.
+  // 3. Wait until RecursicaChat is quiet. One post for the hold, naming the work it waits on: a
+  // newer commit on main during the same hold posts nothing more. The update's own post says how
+  // long it waited.
   const q = await quiet();
   if (!q.quiet) {
-    await tell(`waiting:${target}`, `:hourglass: Kit on ${computer}: the update from ${short(head)} to ${short(target)} waits until RecursicaChat is quiet, with no agent turn running or queued and no service run open. Now: ${q.why}.`);
+    follow.waitingSince ??= now();
+    await tell(`waiting:${head}`, `:hourglass: Kit on ${computer}: the update from ${short(head)} to ${short(target)} waits until RecursicaChat is quiet, with no agent turn running or queued and no service run open. Now: ${q.why}.`);
     save(); return "waiting";
   }
+  const waited = follow.waitingSince ? now() - follow.waitingSince : 0;
   // 4. Fast-forward. A detached checkout, such as a release tag, moves to main first.
   if (branch === "") {
     const sw = g("checkout", "--quiet", "main");
@@ -487,7 +492,7 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
     ran.push(s);
   }
   // 6. One line in the cluster's channel.
-  const text = resultPost({ computer, from: head, to: target, count: shas.length, ran, manual, failed, hostNote, network: changes.length > 0 });
+  const text = resultPost({ computer, from: head, to: target, count: shas.length, ran, manual, failed, hostNote, network: changes.length > 0, waited });
   await post(text).catch(() => {});
   await tellNetwork();
   const network = follow.network ? { network: follow.network } : {};

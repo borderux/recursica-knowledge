@@ -64,6 +64,7 @@ test("the post names the computer, the old and new commit, and the result", () =
   assert.equal(resultPost({ ...base, ran: ["setup-node.sh", "install-cluster.sh"] }),
     ":white_check_mark: Kit on machine-2: 1111111 → 2222222, 3 new commits on main. Ran setup-node.sh and install-cluster.sh again.");
   assert.equal(resultPost({ ...base, count: 1 }), ":white_check_mark: Kit on machine-2: 1111111 → 2222222, 1 new commit on main. No setup needed to run again.");
+  assert.equal(resultPost({ ...base, count: 1, waited: 40 * 60_000 }), ":white_check_mark: Kit on machine-2: 1111111 → 2222222, 1 new commit on main. It installed after waiting 40 min for RecursicaChat to be quiet. No setup needed to run again.");
   assert.match(resultPost({ ...base, manual: [{ setup: "setup-node.sh", command: "./circlechat/setup-node.sh machine-2" }] }),
     /^:warning: .* setup-node\.sh needs a person, because the owner has no password-free sudo\. Run \.\/circlechat\/setup-node\.sh machine-2 by hand\.$/);
   const failed = resultPost({ ...base, ran: ["setup-node.sh"], failed: { setup: "install-cluster.sh", output: "ok\nnft: syntax error\n" } });
@@ -770,16 +771,36 @@ test("a wait or a stop posts again only for a new reason, or 24 hours after the 
   t += 3600_000;
   const second = r.push("README.md", "later\n");
   await followMain(w.deps);
-  assert.equal(w.posts.length, 3, "a new commit is a new reason: a post at once");
-  assert.match(w.posts[2], new RegExp(`to ${second.slice(0, 7)} waits`));
+  assert.equal(w.posts.length, 2, "a newer commit during the same hold: no post, the hold already posted");
   // A job from before the repeat kept only the key: no post now, and the 24 hours start now.
   w.deps.state.follow.told = w.deps.state.follow.told.key;
   t += 3600_000;
   await followMain(w.deps);
-  assert.equal(w.posts.length, 3);
+  assert.equal(w.posts.length, 2);
   t += 24 * 3600_000;
   await followMain(w.deps);
-  assert.equal(w.posts.length, 4);
+  assert.equal(w.posts.length, 3);
+  assert.match(w.posts[2], new RegExp(`to ${second.slice(0, 7)} waits`), "the repeat names the newest commit");
+});
+
+test("a held update names the work it waits on once, and its install post says how long it waited", async () => {
+  const r = repos();
+  let t = Date.parse("2026-12-08T10:00:00Z");
+  let quiet = false;
+  const why = '1 service request(s) open for a driven agent: @designer has a service request open on the task "Write the brief", for 20 min';
+  const w = world(r, { quiet: async () => ({ quiet, why }), now: () => t });
+  const sha = r.push("README.md", "one\n");
+  for (let i = 0; i < 3; i++) { assert.equal(await followMain(w.deps), "waiting"); t += 3600_000; }
+  assert.equal(w.posts.length, 1, "one post for the hold");
+  assert.ok(w.posts[0].endsWith(`Now: ${why}.`), w.posts[0]);
+  quiet = true;
+  assert.equal(await followMain(w.deps), "updated");
+  assert.equal(w.posts.length, 2);
+  assert.match(w.posts[1], new RegExp(`^:white_check_mark: Kit on machine-2: \\w{7} → ${sha.slice(0, 7)}, 1 new commit on main\\. It installed after waiting 3 h for RecursicaChat to be quiet\\. `));
+  // The next update, with no wait, says nothing about one.
+  r.push("README.md", "two\n");
+  assert.equal(await followMain(w.deps), "updated");
+  assert.doesNotMatch(w.posts.at(-1), /waiting/);
 });
 
 test("network changes held for a person post again 24 hours later, while they still wait", async () => {

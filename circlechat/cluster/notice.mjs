@@ -29,3 +29,6 @@ export async function notice(store, field, key, text, post, now = Date.now()) {
   store[field] = { key, at: now };
   return true;
 }
+
+/** How long a hold lasted, for a post: "40 min" or "3 h". */
+export const waitedText = (ms) => (ms < 3600_000 ? `${Math.max(1, Math.round(ms / 60_000))} min` : `${Math.floor(ms / 3600_000)} h`);
