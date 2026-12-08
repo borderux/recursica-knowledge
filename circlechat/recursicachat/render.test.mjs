@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, values, fill, programs, TEMPLATES, BACKUP_TEMPLATES } from "./render.mjs";
+import { render, values, fill, programs, demoServer, TEMPLATES, BACKUP_TEMPLATES, DEMO_TEMPLATES } from "./render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = {
@@ -21,7 +21,8 @@ const DIRS = { ownerHome: "/Users/owner", kit: "/Users/owner/kit/circlechat", cc
 
 test("every template renders with no token left", () => {
   const files = render(SITE, DIRS);
-  for (const name of [...TEMPLATES, "colima-service.sh", "build-pdftext.sh", "rc-clear.mjs"]) {
+  // Save and reset are a demo environment's alone, so RC, the cluster's own server, gets no rc-snapshot.
+  for (const name of [...TEMPLATES.filter((t) => !DEMO_TEMPLATES.includes(t)), "colima-service.sh", "build-pdftext.sh", "rc-clear.mjs"]) {
     assert.ok(files[name], name);
     assert.doesNotMatch(files[name], /@[A-Z_]+@/, name);
   }
@@ -282,16 +283,23 @@ test("install.sh copies the gateway's key into the server's key file only from a
   assert.doesNotMatch(install, /echo "\$gw_key"/, "the key is never printed");
 });
 
-test("rc-clear gets each service that has a job: its name, job, account and state folder", () => {
+test("rc-clear and rc-snapshot get each service that has a job: its name, job, account, state folder and Kev label folder", () => {
   const services = [
     { name: "example-service", agents: ["designer"], account: "_program", file: "/opt/program/run/token", job: "io.example.program", state: "/opt/program/home/state" },
     { name: "no-state", agents: ["writer"], account: "_other", file: "/opt/other/run/token", job: "io.example.other" },
     { name: "no-job", agents: ["researcher"], account: "_third", file: "/opt/third/run/token" },
   ];
   const site = { recursicachat: { ...SITE.recursicachat, services } };
-  const line = "example-service:io.example.program:_program:/opt/program/home/state no-state:io.example.other:_other:";
+  const line = "example-service:io.example.program:_program:/opt/program/home/state: no-state:io.example.other:_other::";
   assert.deepEqual(programs(site), { value: line, errs: [] });
   assert.ok(render(site, DIRS)["rc-clear.sh"].split("\n").includes(`PROGRAMS="${line}"`));
+  // rc-snapshot gets the same programs, on a demo environment's own server, the only one that has it.
+  const demo = { site: { kind: "demo" }, recursicachat: { ...site.recursicachat, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 } };
+  assert.ok(render(demo, DIRS)["rc-snapshot.sh"].split("\n").includes(`PROGRAMS="${line}"`));
+
+  // A Kev label folder is the fifth field; rc-clear reads the first four.
+  const labels = { ...site, data: { repo: "example-org/example-data" }, recursicachat: { ...site.recursicachat, services: [{ ...services[0], kev_labels: "/opt/program/kev-labels" }] } };
+  assert.deepEqual(programs(labels), { value: "example-service:io.example.program:_program:/opt/program/home/state:/opt/program/kev-labels", errs: [] });
 
   // The kit's site check holds each shape: nothing that fails it reaches the root script.
   const bad = [
@@ -321,8 +329,8 @@ test("a service with a gateway block passes when site.json has its routes and th
   site.site.gateway_local_port = 4005;
   site.routes.judge = ["machine-2/ollama/large-local"];
   site.recursicachat = { ...SITE.recursicachat, services: [{ name: "example-service", agents: ["designer"], account: "_program", file: "/opt/program/run/token", job: "io.example.program", gateway: { routes: ["judge"], max_parallel: 4, daily_requests: 5000 } }] };
-  assert.deepEqual(programs(site), { value: "example-service:io.example.program:_program:", errs: [] });
-  assert.ok(render(site, DIRS)["rc-clear.sh"].includes('PROGRAMS="example-service:io.example.program:_program:"'));
+  assert.deepEqual(programs(site), { value: "example-service:io.example.program:_program::", errs: [] });
+  assert.ok(render(site, DIRS)["rc-clear.sh"].includes('PROGRAMS="example-service:io.example.program:_program::"'));
   // A route site.json lacks still fails, against the real site.
   site.recursicachat.services[0].gateway.routes = ["no-such-route"];
   assert.ok(programs(site).errs.some((e) => e.includes('"no-such-route" is not one of site.json\'s routes')));
@@ -526,6 +534,37 @@ const NAMED = { recursicachat: { ...SITE.recursicachat, instance: "acme", backup
 
 test("instance.env holds today's names when no instance is set", () => {
   assert.equal(render(SITE, DIRS)["instance.env"], "RC_BASE=/opt/recursicachat\nRC_ETC=/etc/recursicachat\nRC_LOG=/var/log/recursicachat\nRC_ACCOUNT=_recursicachat\nRC_LABEL=io.recursica.recursicachat\nRC_PROFILE=recursicachat\nRC_SUFFIX=\nRC_BUILD_ACCOUNT=_recursicachat_build\nRC_BUILD_HOME=/opt/recursicachat-build\n");
+});
+
+const DEMO = { site: { kind: "demo", tenant: "acme" }, recursicachat: NAMED.recursicachat };
+
+test("save and reset are a demo environment's alone: only a named server of a demo stack gets rc-snapshot", () => {
+  const snapshot = render(DEMO, DIRS)["rc-snapshot.sh"];
+  assert.ok(demoServer(DEMO));
+  assert.doesNotMatch(snapshot, /@[A-Z_]+@/);
+  // the script knows its instance, for its environment's pause and saves, and its stack's kind
+  assert.ok(snapshot.split("\n").includes('INSTANCE="-acme"'));
+  assert.ok(snapshot.split("\n").includes('KIND="demo"'));
+  // Only the lines that tell RC by its names hold the first server's names.
+  const rcLines = snapshot.split("\n").filter((l) => l.includes("RC_OWN=1"));
+  assert.equal(rcLines.length, 3, "RC's folder, job and port");
+  const rest = snapshot.split("\n").filter((l) => !l.includes("RC_OWN=1")).join("\n");
+  assert.doesNotMatch(rest, /\/opt\/recursicachat(?!-acme)\b|\/etc\/recursicachat(?!-acme)\b|\/var\/log\/recursicachat(?!-acme)\b|\b_recursicachat(?!_acme)\b|io\.recursica\.recursicachat(?!-acme)\b|127\.0\.0\.1:3100\b/);
+  // RC, the cluster's own server, even in a stack marked demo; a named server of a client stack, of
+  // the cluster's own kind, or of a stack with no kind
+  const none = {
+    rc: SITE,
+    "rc in a demo stack": { ...SITE, site: { kind: "demo" } },
+    client: { site: { kind: "client", tenant: "acme" }, recursicachat: NAMED.recursicachat },
+    internal: { site: { kind: "internal" }, recursicachat: NAMED.recursicachat },
+    "no kind": NAMED,
+  };
+  for (const [what, site] of Object.entries(none)) {
+    assert.equal(demoServer(site), false, what);
+    assert.equal(render(site, DIRS)["rc-snapshot.sh"], undefined, what);
+  }
+  // A kind that would break the root script's quotes stops the render.
+  assert.match(values({ ...DEMO, site: { kind: 'demo"; x' } }, DIRS).errs.join("\n"), /site\.kind must be/);
 });
 
 test("a named server: its own names in every file, its own port, and no backup jobs", () => {

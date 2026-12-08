@@ -138,13 +138,13 @@ test("each service account's VM job and installer runs root's Colima, Lima and D
   const rcSync = read(path.join(kit, "rc-sync.sh"));
   assert.match(rcSync, new RegExp(`^VM_DOCKER=${VM_DOCKER}$`, "m"));
   assert.match(rcSync, new RegExp(`^dk\\(\\) \\{ .*sudo -u "\\$RC_ACCOUNT" -H env .*PATH=${VM_TOOLS_PATH} .*"\\$VM_DOCKER" "\\$@"`, "m"));
-  for (const f of ["recursicachat/rc-clear.sh", "recursicachat/build-pdftext.sh"]) {
+  for (const f of ["recursicachat/rc-clear.sh", "recursicachat/rc-snapshot.sh", "recursicachat/build-pdftext.sh"]) {
     assert.match(read(path.join(kit, f)), new RegExp(`^\\s*dk\\(\\) \\{ [^\\n]*sudo -u "\\$ACCOUNT" -H env [^\\n]*${VM_DOCKER} "\\$@"; \\}$`, "m"), f);
   }
   assert.match(read(path.join(kit, "recursicachat", "build-pdftext.sh")), new RegExp(`PATH=${VM_TOOLS_PATH} `), "build-pdftext.sh: Docker's command finds root's tools");
 
   // Each installer installs root's tools before it uses one.
-  for (const [f, as, firstUse] of [["forgejo/install.sh", "as_fj", 'as_fj "$COLIMA"'], ["gateway/install-sealed.sh", "as_gw", 'as_gw "$COLIMA"']]) {
+  for (const [f, as, firstUse] of [["forgejo/install.sh", "as_fj", 'as_fj "$COLIMA"'], ["gateway/install-tenant.sh", "as_gw", 'as_gw "$COLIMA"']]) {
     const t = read(path.join(kit, f));
     const tools = t.indexOf('bash "$KIT/kit/root-tools.sh" "$NODE" || fail');
     assert.ok(tools > 0, `${f} runs root-tools.sh`);

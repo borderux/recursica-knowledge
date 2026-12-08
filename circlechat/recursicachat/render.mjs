@@ -19,25 +19,31 @@
 //   CC_DIR            the stack's folder                          backup.sh, restore-test.sh, stack-*.sh
 //   WS                the agents' workspace                       stack-*.sh
 //   BUILD_NODE        site.json recursicachat.node                rc-deploy.sh: root's Node, which builds
-//   PROGRAMS          site.json recursicachat.services            rc-clear.sh: each entry with a "job"
+//   PROGRAMS          site.json recursicachat.services            rc-clear.sh, rc-snapshot.sh: each entry
+//                                                                with a "job"
 //   GATEWAY_PORT      site.json recursicachat.gateway_listener_port, run.sh
 //                     or kit/render.mjs RC_GATEWAY_LISTENER_PORT
+//   SITE_KIND         site.json site.kind, or internal            rc-snapshot.sh: only demo saves
 //
 // The server's own names, from site.json recursicachat.instance (kit/render.mjs rcInstance). With no
 // instance, each is today's name, so the files render as before:
 //   RC_BASE      /opt/recursicachat[-<instance>]           the server's folder, also in lima-override.yaml
 //   RC_ETC       /etc/recursicachat[-<instance>]           the server's keys
-//   RC_LOG       /var/log/recursicachat[-<instance>]       rc-deploy's and rc-clear's logs
+//   RC_LOG       /var/log/recursicachat[-<instance>]       rc-deploy's, rc-clear's and rc-snapshot's logs
 //   RC_ACCOUNT   _recursicachat[_<instance>]               the server's account
 //   RC_LABEL     io.recursica.recursicachat[-<instance>]   the server's launchd job, and the start of
 //                                                          its other jobs' labels and file names
 //   RC_PROFILE   recursicachat, or rc for a named server       the server's Colima profile (kit/colima-paths.mjs)
 //   RC_PORT      the port of site.json recursicachat.url, or 3100
-//   RC_SUFFIX    "" or -<instance>                          rc-deploy's and rc-clear's command names
+//   RC_SUFFIX    "" or -<instance>                          rc-deploy's, rc-clear's and rc-snapshot's command names
 //   RC_BUILD_ACCOUNT  _recursicachat[_<instance>]_build      the account rc-deploy builds as
 //   RC_BUILD_HOME     /opt/recursicachat[-<instance>]-build  its home, where it builds
 // A named server runs no backups (recursicachat.backups false), so its backup jobs aren't rendered.
 // instance.env holds the same names for install.sh.
+//
+// Save and reset (rc-snapshot.sh) are for a demo environment's own server only: a named server of a
+// stack whose site.kind is demo (demoServer). For any other server, RC, the cluster's own, above all,
+// rc-snapshot.sh isn't rendered, and install.sh removes a copy an earlier kit installed.
 //
 // It also writes task-settings.json, the task settings the server offers on each task
 // (CIRCLECHAT_TASK_SETTINGS_FILE): the kit's "Model use" setting and the stall, from site.json's
@@ -67,6 +73,7 @@ export const TEMPLATES = [
   "restore-test.sh",
   "rc-deploy.sh",
   "rc-clear.sh",
+  "rc-snapshot.sh",
   "build-pdftext.sh",
   // the ports the server's Colima VM forwards to the Mac; only a comment holds a token
   "lima-override.yaml",
@@ -80,6 +87,10 @@ export const TEMPLATES = [
   "io.recursica.stack-backup.plist",
   "io.recursica.stack-restore-test.plist",
 ];
+// The template of save and reset, which only a demo environment's own server gets (demoServer).
+export const DEMO_TEMPLATES = ["rc-snapshot.sh"];
+/** A demo environment's own server: a named server (recursicachat.instance) of a demo stack. */
+export const demoServer = (site) => Boolean(rcInstance(site?.recursicachat).name) && site?.site?.kind === "demo";
 // The templates of the backup jobs, which a server with recursicachat.backups false leaves out.
 export const BACKUP_TEMPLATES = ["backup.sh", "restore-test.sh", "io.recursica.recursicachat-backup.plist", "io.recursica.recursicachat-restore-test.plist", "stack-backup.sh", "stack-restore-test.sh", "io.recursica.stack-backup.plist", "io.recursica.stack-restore-test.plist"];
 // Copied as they are: the kit's own Colima service script and rc-clear's database work.
@@ -104,13 +115,16 @@ const SHAPES = {
   // run.sh holds the label in single quotes; empty is the label left out
   ENVIRONMENT_LABEL: [new RegExp(`^$|${RC_ENVIRONMENT_LABEL.source}`), "recursicachat.environment_label must be 1 to 40 letters, digits, spaces and . - & ( ) _, with no space first or last"],
   BUILD_NODE: [PATH, "recursicachat.node must be root's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy's build account builds the server with it"],
+  // rc-snapshot.sh holds the kind in double quotes, and saves and resets only for demo
+  SITE_KIND: [/^[a-z]{1,16}$/, "site.kind must be internal, client or demo"],
 };
 
 /**
- * rc-clear's programs, from recursicachat.services: "<name>:<launchd job>:<account>:<state folder>"
- * for each entry with a "job", with a space between two. An entry with no "job" is left out:
- * rc-clear cannot stop a program whose job it does not know. The kit's site check (kit/render.mjs)
- * holds each setting's shape.
+ * rc-clear's and rc-snapshot's programs, from recursicachat.services:
+ * "<name>:<launchd job>:<account>:<state folder>:<Kev label folder>" for each entry with a "job",
+ * with a space between two. A folder the entry leaves out is empty. An entry with no "job" is left
+ * out: neither command can stop a program whose job it does not know. The kit's site check
+ * (kit/render.mjs) holds each setting's shape.
  */
 export function programs(site) {
   const rc = site?.recursicachat ?? {};
@@ -119,10 +133,10 @@ export function programs(site) {
   if (errs.length) return { value: "", errs };
   const value = (rc.services ?? [])
     .filter((s) => s.job !== undefined)
-    .map((s) => `${s.name}:${s.job}:${s.account}:${s.state ?? ""}`)
+    .map((s) => `${s.name}:${s.job}:${s.account}:${s.state ?? ""}:${s.kev_labels ?? ""}`)
     .join(" ");
   // The value lands inside double quotes in a root script.
-  if (!/^[A-Za-z0-9._/: -]*$/.test(value)) return { value: "", errs: ["recursicachat.services: a name, job, account or state holds a character rc-clear.sh does not take"] };
+  if (!/^[A-Za-z0-9._/: -]*$/.test(value)) return { value: "", errs: ["recursicachat.services: a name, job, account, state or kev_labels holds a character rc-clear.sh does not take"] };
   return { value, errs: [] };
 }
 
@@ -149,6 +163,7 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     CC_DIR: ccDir,
     WS: ws,
     BUILD_NODE: rc.node,
+    SITE_KIND: site?.site?.kind ?? "internal",
   };
   // The site check holds the instance's settings: a bad one stops the render before any name is made.
   const errs = recursicachatErrors(site ?? {}).filter((e) => /^recursicachat\.(instance|backups|gateway_listener_port|url)\b/.test(e));
@@ -192,6 +207,7 @@ export function render(site, dirs) {
   const backups = rcInstance(site?.recursicachat).backups;
   for (const name of TEMPLATES) {
     if (!backups && BACKUP_TEMPLATES.includes(name)) continue;
+    if (!demoServer(site) && DEMO_TEMPLATES.includes(name)) continue;
     files[outName(name, v)] = fill(readFileSync(join(here, name), "utf8"), v);
   }
   // install.sh reads the server's names from here, with bash's source: each value has a checked shape.

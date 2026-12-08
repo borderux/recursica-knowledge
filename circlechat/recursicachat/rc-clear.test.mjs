@@ -271,6 +271,36 @@ test("the command line: check reads only, and the exit code says what happened",
   assert.equal(run("empty", file).code, 2);
 });
 
+// rc-snapshot copies the whole database, so it refuses only a database rc-clear does not know: not the
+// server's, or with a table neither list names. A trigger that points at a chat is no reason to refuse.
+test("the command line: tables refuses only an unknown database or table, and reads only", () => {
+  const dir = tmp();
+  const file = path.join(dir, "t.db");
+  makeDb(file, { more: "INSERT INTO triggers VALUES ('tr_1', 'c_1');" }).close();
+  const run = (...args) => {
+    const out = [];
+    const err = [];
+    return { code: main(args, (l) => out.push(l), (l) => err.push(l)), out: out.join("\n"), err: err.join("\n") };
+  };
+  assert.equal(run("check", file).code, 3, "rc-clear refuses the trigger");
+  assert.deepEqual(run("tables", file), { code: 0, out: `work ${WORK_LINE}\nkept ${KEPT_LINE}`, err: "" });
+
+  const db = new DatabaseSync(file);
+  db.exec("CREATE TABLE example_notes (id TEXT PRIMARY KEY);");
+  db.close();
+  const unknown = run("tables", file);
+  assert.equal(unknown.code, 3);
+  assert.equal(unknown.out, "The database has a table rc-clear does not list: example_notes. Add each one to rc-clear.mjs first, as work or as kept.");
+
+  const other = path.join(dir, "other.db");
+  const o = new DatabaseSync(other);
+  o.exec("CREATE TABLE notes (id TEXT PRIMARY KEY);");
+  o.close();
+  assert.match(run("tables", other).out, /no chats table/);
+  assert.equal(run("tables", path.join(dir, "none.db")).code, 1);
+  assert.ok(!fs.existsSync(path.join(dir, "none.db")), "a missing database is never made");
+});
+
 // ---- rc-clear.sh ----
 
 function script(dir, name, body) {
@@ -293,6 +323,10 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
   makeDb(path.join(data, "circlechat.db"), { schema, more }).close();
   for (const f of ["f_one", "f_two", "notes.txt"]) fs.writeFileSync(path.join(data, "files", f), `${f}\n`);
   for (const f of ["state.db", "state.db-wal"]) fs.writeFileSync(path.join(state, f), `${f}\n`);
+  // the program's Kev label folder, the fifth field of its entry: rc-clear leaves it alone
+  const labels = path.join(dir, "program", "kev-labels");
+  fs.mkdirSync(labels, { recursive: true });
+  fs.writeFileSync(path.join(labels, "labels.jsonl"), '{"label":"example"}\n');
   if (agents) {
     // a_1: a Watch view, a working folder with a draft and a folder in it, and the engine's settings
     const a1 = path.join(data, "agents", "a_1");
@@ -352,7 +386,7 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
         RC_CLEAR_BASE: base,
         RC_CLEAR_NODE: process.execPath,
         RC_CLEAR_TOOL: path.join(here, "rc-clear.mjs"),
-        RC_CLEAR_PROGRAMS: programs ?? `example-program:test.program:${me}:${state}`,
+        RC_CLEAR_PROGRAMS: programs ?? `example-program:test.program:${me}:${state}:${labels}`,
         ...extra,
       },
       encoding: "utf8",
@@ -373,7 +407,7 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
       log: fs.existsSync(path.join(base, "rc-clear.log")) ? fs.readFileSync(path.join(base, "rc-clear.log"), "utf8") : "",
     };
   };
-  return { run, base, data, state, copies, dir };
+  return { run, base, data, state, labels, copies, dir };
 }
 const UNTOUCHED = { stored: ["f_one", "f_two", "notes.txt"], state: ["state.db", "state.db-wal"] };
 const STOPPED_AND_STARTED = ["bootout test.program", "bootout test.rc-clear", "bootstrap test.rc-clear", "bootstrap test.program"];
@@ -405,6 +439,7 @@ test("rc-clear stops the program then the server, copies aside, empties the work
   assert.deepEqual(r.stored, ["notes.txt"], "only the server's stored files go");
   assert.deepEqual(r.state, []);
   assert.deepEqual(r.dataFolder, ["files"], "no working copy is left in the data folder");
+  assert.deepEqual(ls(s.labels), ["labels.jsonl"], "the program's Kev labels stay");
   assert.ok(!fs.existsSync(path.join(s.base, ".rc-clear.lock")), "the lock is gone");
   assert.match(r.log, /copied the database \(\d+ bytes\), 3 stored files/);
 });
@@ -578,6 +613,14 @@ test("rc-clear checks its setup first, refuses a second run at once, waits for r
   assert.equal(deploying.r.status, 1);
   assert.equal(deploying.out, "rc-clear: rc-deploy is running. Nothing changed.\n");
   assert.deepEqual(deploying.now, { work: WORK_LINE, kept: KEPT_LINE });
+
+  const w = setup();
+  fs.mkdirSync(path.join(w.base, ".rc-snapshot.lock"));
+  const snapshotting = w.run();
+  assert.equal(snapshotting.r.status, 1);
+  assert.equal(snapshotting.out, "rc-clear: rc-snapshot is running. Nothing changed.\n");
+  assert.deepEqual(snapshotting.calls, []);
+  assert.deepEqual(snapshotting.now, { work: WORK_LINE, kept: KEPT_LINE });
 
   if (process.getuid() !== 0) {
     const plain = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });

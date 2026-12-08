@@ -6,7 +6,7 @@
 // Homebrew's copies belong to the account that installed Homebrew, so that account could change a
 // program root or a service account runs. kit/root-tools.sh installs the pinned releases below into
 // ROOT_TOOLS_DIR, owned by root. recursicachat/install.sh, forgejo/install.sh and
-// gateway/install-sealed.sh run kit/root-tools.sh as root before they install anything that runs a
+// gateway/install-tenant.sh run kit/root-tools.sh as root before they install anything that runs a
 // tool.
 //
 // Each release is pinned by version and by the SHA-256 of each archive, from the tool's own release.

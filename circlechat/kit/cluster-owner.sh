@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The cluster's owner, for a script root runs: the account /etc/agent-cluster.conf names, never the
 # account that ran sudo. Sourced by root's installers (recursicachat/install.sh, forgejo/install.sh,
-# gateway/install-sealed.sh) and by kit/rc-server.sh's rc_reader.
+# gateway/install-tenant.sh) and by kit/rc-server.sh's rc_reader.
 #
 # The owner's account need not be an admin. Any admin runs root's installers with sudo, and root
 # still takes the owner from the cluster's own settings, which install-cluster.sh wrote and only root
