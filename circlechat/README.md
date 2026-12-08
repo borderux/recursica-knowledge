@@ -221,7 +221,8 @@ A model that sets neither keeps the server's settings, as before. The first requ
 ```
 
 - A share counts the requests the agent has in flight on the model at once. Each request counts on its route's first cluster model.
-- A request whose agent already has its share in flight waits at the gateway, oldest first. The request goes when one of the agent's requests on the model ends. A request never fails for being over its share.
+- A request whose agent already has its share in flight waits at the gateway, oldest first. The request goes when one of the agent's requests on the model ends.
+- A request that waits for its share longer than 10 minutes in all gets 429, with a `Retry-After` of 60 seconds. The error names the share, the share's slots and the request's place in the share's queue. The spend log gets a line with `failure: "share_wait"`. The bound is `SHARE_WAIT_MS` in `gateway/router.mjs`. The queue refuses no request at once, so an agent's requests keep their order.
 - An agent that `slots` leaves out goes at once, as before. A model without `slots` holds no request.
 - A name in `slots` is an agent in `agents`, or a program in `recursicachat.services` with a `gateway` block. An agent's share covers the agent's own gateway handle, the agent's `rc-<agent>` handle on RecursicaChat 2.0, and the `svc-<name>` handle of each program that drives that one agent alone. A program named in `slots` uses its own share instead, on every model. A program that drives several agents uses no agent's share.
 - The wait for a share is part of the spend log's `gateway_wait_ms`, and `slots` on the log line names the share ("The spend log"). The wait counts inside a task's wait for the cluster. A caller that hangs up leaves the queue.
@@ -1027,7 +1028,9 @@ Any mix works: one key for every agent, one key per agent, or a key shared by a 
 | Cloud now          | Cloud from the start                       | The agent's cloud key, from the first request, so the work runs beside the cluster's other work                                       |
 
 - **The stack's permission comes first.** With no permission for cloud models (a client or demo stack without `site.cloud_models.allowed`), with the agent's cloud switch off, or with no cloud key for the agent, every request uses the cluster, whatever the task's setting says.
-- **A request waits for the cluster as long as the cluster needs.** A busy or failing cluster is never a reason to call a cloud model. The gateway tries the cluster again until the cluster answers.
+- **A request waits for a busy cluster as long as the cluster needs.** A busy or failing cluster is never a reason to call a cloud model. A cluster that answers 429 is busy, and the gateway tries again until the cluster answers, with a back-off of up to 1 minute.
+- **A request stops waiting when LiteLLM keeps failing.** LiteLLM fails when LiteLLM refuses or drops the connection, or answers 5xx. After 2 minutes of such failures in a row, across every request, the gateway answers 503 with a `Retry-After` of 60 seconds. The error names LiteLLM's last error, such as "LiteLLM, the model server's front, isn't answering: ECONNREFUSED". Any answer from LiteLLM, a 429 included, starts the count again. The bound is `LITELLM_DOWN_MS` in `gateway/router.mjs`.
+- **Each failed try gets a line in the spend log** ("The spend log"), so a wait at the gateway always shows.
 - **The task's clock starts at the gateway's first request for the task.** The stall counts from the first request, and ends at the cluster's first answer. There is no time to finish: once the cluster has answered, a long task stays on the cluster. A changed setting starts the clock again, so a task turned from Cloud from the start to Local, then cloud tries the cluster again for a fresh stall.
 - **An unknown setting, or a task source that does not answer, means the cluster only.**
 - **A request outside a task uses the cluster only,** such as a chat mention or a heartbeat.
@@ -1109,8 +1112,29 @@ Keep `site.gateway_port + 1` free on a Mac. The config check refuses `site.port`
 
 - `reply_cap`: the cap the gateway sent, when the cap was the reply's limit, and `at_reply_cap: true` on a reply that stopped there ("Reply caps")
 - status 499: the caller hung up before the answer ended. A cluster model may go on generating to the cap.
+- a failed try to the cluster, while the request goes on: `try_failed: true`, the status, `reason`, `failure` and `retry_in_ms`, the back-off before the next try. The status is 502 when LiteLLM didn't answer, or the cluster's own status, such as 503 or 429. `tries` counts the tries so far. Each request still ends with one line of its own, so a count of requests skips the `try_failed` lines.
+- `failure`, a fixed word for what went wrong, on a failed try or a request the gateway ended:
+  - `litellm_unreachable`: LiteLLM refused or dropped the connection.
+  - `cluster_error`: the cluster answered 5xx.
+  - `cluster_busy`: the cluster answered 429.
+  - `litellm_down`: status 503, after LiteLLM failed for 2 minutes in a row ("Cloud models and the model gateway").
+  - `share_wait`: status 429, after the request waited 10 minutes for the agent's share ("Model servers").
+  - `answer_broke_off`: status 502, LiteLLM's answer stopped before the answer's end.
+  - `gateway_error`: status 502, the gateway could not reach a model.
 
 The log holds no prompt and no answer.
+
+**`GET /health/slots` shows what each request holds, for a person on the control computer.** The route answers only 127.0.0.1 inside the gateway's container:
+
+```bash
+docker exec cc-gateway node -e 'fetch("http://127.0.0.1:4000/health/slots").then((r) => r.text()).then(console.log)'
+```
+
+- `handles`: each gateway handle's model requests in flight, with `max_parallel`, `daily_requests` and `sent_today` for a program's key with caps.
+- `shares`: each agent's share of each model, with `cap`, `busy` and `waiting`.
+- `litellm`: `failing`, and while LiteLLM fails, `failing_since`, `failed_tries` and `last_error`.
+
+The answer holds handle and model names and numbers only, with no key, prompt or answer. The slots live in the gateway's memory, so a restart of the gateway starts with every slot free. The day's count of a program's requests stays on disk.
 
 **The model server's wait is an estimate.** Ollama's timings hold the server's work, not the server's wait, so the gateway counts the requests it sends to each cluster model. A model has the slots of its server's `parallel` in site.json, and an mlx-lm server has one. A request sent while every slot is busy waits until the oldest request ahead of it ends. A request to a route counts on the route's first cluster model. Requests that reach the server some other way, such as a bench, don't count, so the estimate is a floor. A server with no `parallel` in site.json uses its own default, which the gateway can't see, so its requests log no `server_wait_ms`.
 
@@ -2806,7 +2830,7 @@ How the gateway key works:
   midnight in the cluster's time zone. The program decides how to wait, and a held request never sits
   in the gateway where the program cannot see the request. A request in flight counts until the
   answer ends or the program closes the connection, including a request that waits for a busy
-  cluster.
+  cluster. A request the gateway ends with 503 or 429 frees the slot at once.
 - **Each request counts toward the day once the gateway admits the request,** whatever the answer.
   The gateway writes the day's count to `service-counts.json` in the `gateway-state` folder before the
   request goes on, so a restart keeps the count. A refused request does not count.
