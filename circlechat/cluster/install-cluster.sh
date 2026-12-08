@@ -220,6 +220,15 @@ fi
 # tools, the firewall, the sealed checks, tailscale serve, Ollama and RustDesk, the owner's home,
 # sudoers and root's copies, posts one message and fixes nothing (security-check.mjs). The job's log
 # lists paths in the owner's home, so the log goes to root's own folder, never to /tmp.
+# The gateway health check, on the control Mac only, hourly: the gateway's two containers run, and
+# one small chat request with the check's own key gets a reply. Two failed runs in a row post in the
+# cluster's channel, and so does the recovery (gateway-health.mjs). The security check's job list
+# names this job, so a missing one fails the nightly check.
+if [ "$OS" = Darwin ] && [ "$ROLE" = control ]; then
+  UNIT_LOG_DIR=/var/lib/agent-cluster install_unit cluster-gateway-health "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/gateway-health.mjs" / root hourly
+else
+  uninstall_unit cluster-gateway-health >/dev/null
+fi
 if [ "$OS" = Darwin ] && [ "$ROLE" = control ]; then
   UNIT_LOG_DIR=/var/lib/agent-cluster install_unit cluster-security-check "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/security-check.mjs" / root "*-*-* 05:30"
 else

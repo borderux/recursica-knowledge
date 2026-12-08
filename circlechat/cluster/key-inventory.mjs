@@ -45,7 +45,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { KEV_DATA, KEV_DATA_PERMISSIONS, appJwt, dataApp, keyFile } from "../github/apps.mjs";
-import { gatewayConfig, gatewayServices, githubEnvironment, svcHandle, svcKeyFile } from "../kit/render.mjs";
+import { HEALTH_HANDLE, HEALTH_KEY_FILE, gatewayConfig, gatewayHealth, gatewayServices, githubEnvironment, svcHandle, svcKeyFile } from "../kit/render.mjs";
 export { validateKeyInventory } from "../kit/key-inventory-config.mjs";
 
 const DAY = 86_400_000;
@@ -358,6 +358,8 @@ const issuedText = (iso, tz) => {
 export function gatewayLines(site, issued, { tz = "UTC", lstat, uidOf } = {}) {
   const agents = gatewayConfig(site).agents ?? {};
   const files = new Map(gatewayServices(site).map((s) => [svcHandle(s.name), { file: svcKeyFile(s), owner: s.account }]));
+  // The gateway health check's key is root's alone (cluster/gateway-health.mjs).
+  if (gatewayHealth(site)) files.set(HEALTH_HANDLE, { file: HEALTH_KEY_FILE, owner: "root" });
   const out = [];
   for (const [h, a] of Object.entries(agents).sort(([x], [y]) => x.localeCompare(y))) {
     const parts = [a.routes?.length ? a.routes.join(", ") : "no routes"];
