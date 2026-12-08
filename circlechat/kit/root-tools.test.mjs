@@ -57,7 +57,7 @@ test("no script or LaunchDaemon root runs reaches a program in Homebrew's folder
     "rc-sync.sh", // the hourly job, as root (setup-host.sh)
     "recursicachat/backup.sh", "recursicachat/restore-test.sh", "recursicachat/stack-backup.sh", "recursicachat/stack-restore-test.sh",
     "recursicachat/rc-clear.sh", "recursicachat/rc-snapshot.sh", "recursicachat/build-pdftext.sh", "recursicachat/install.sh",
-    "forgejo/install.sh", "gateway/install-sealed.sh", "rustdesk/backup-rustdesk.sh", "deploy/apply-secrets.sh",
+    "forgejo/install.sh", "gateway/install-tenant.sh", "rustdesk/backup-rustdesk.sh", "deploy/apply-secrets.sh",
   ]) assert.ok(names.includes(want), `${want} is in the list of what root runs`);
   const problems = [...scripts, ...daemons].flatMap((f) => homebrewProblems(read(f)).map((l) => `${rel(f)}: ${l}`));
   t.diagnostic(`checked ${scripts.length} scripts and ${daemons.length} LaunchDaemons that root runs`);

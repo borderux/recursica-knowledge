@@ -809,12 +809,12 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these twenty (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these twenty-one (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, Betty's twelve specialists' and barb-theme's, with name and description only and no tool", () => {
+test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, Betty's twelve specialists', barb-theme's and Stu's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-starter.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-starter.md", "stu.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -921,4 +921,31 @@ test("porter-starter is built for the harness only, and its prompt says the docu
     ["harness.md"],
     "its one platform file is the harness note",
   );
+});
+
+/**
+ * Stu answers questions about a project from the project's repos, and has a harness build only. Code
+ * gives the question and numbered evidence records in the message, checks every quote word for
+ * word, and adds the links and the approved or draft labels. The old role, launching an app on a
+ * person's machine, has no build left.
+ */
+test("Stu is built for the harness only, and his prompt answers from quoted evidence and nothing else", () => {
+  const file = path.join(repoRoot, "portable", "harness", "agents", "stu.md");
+  assert.ok(fs.existsSync(file), "the build writes portable/harness/agents/stu.md");
+  const text = fs.readFileSync(file, "utf8");
+  assert.equal(frontmatter(file).name, "stu");
+  assert.match(frontmatter(path.join(agentsDir, "stu", "SKILL.md")).targets, /^harness$/);
+  assert.match(text, /Stu calls no tool, reads no store and writes no file\./);
+  assert.match(text, /\*\*Use only the evidence given\.\*\*/);
+  assert.match(text, /\*\*Back each claim with 1 to 3 exact quotes\.\*\*/);
+  assert.match(text, /never use an ellipsis/);
+  assert.match(text, /\*\*Prefer approved records\.\*\*/);
+  assert.match(text, /Never present a draft as settled\./);
+  assert.match(text, /\*\*Return no claims when the evidence does not answer the question\.\*\*/);
+  assert.doesNotMatch(text, /launch|localhost|--user|edit_log|Do not summarize the research/i, "nothing of the old role");
+  for (const target of ["claude-code", "grok", "opencode"]) {
+    assert.ok(!fs.existsSync(path.join(repoRoot, "portable", target, "agents", "stu.md")), `Stu has no ${target} build`);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "platform")), ["harness.md"], "his one platform file is the harness note");
+  assert.ok(!fs.existsSync(path.join(agentsDir, "stu", "runtime")), "a model with no tools has no runtime settings");
 });

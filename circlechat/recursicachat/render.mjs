@@ -21,6 +21,7 @@
 //                                                                with a "job"
 //   GATEWAY_PORT      site.json recursicachat.gateway_listener_port, run.sh
 //                     or kit/render.mjs RC_GATEWAY_LISTENER_PORT
+//   SITE_KIND         site.json site.kind, or internal            rc-snapshot.sh: only demo saves
 //
 // The server's own names, from site.json recursicachat.instance (kit/render.mjs rcInstance). With no
 // instance, each is today's name, so the files render as before:
@@ -37,6 +38,10 @@
 //   RC_BUILD_HOME     /opt/recursicachat[-<instance>]-build  its home, where it builds
 // A named server runs no backups (recursicachat.backups false), so its backup jobs aren't rendered.
 // instance.env holds the same names for install.sh.
+//
+// Save and reset (rc-snapshot.sh) are for a demo environment's own server only: a named server of a
+// stack whose site.kind is demo (demoServer). For any other server, RC, the cluster's own, above all,
+// rc-snapshot.sh isn't rendered, and install.sh removes a copy an earlier kit installed.
 //
 // It also writes task-settings.json, the task settings the server offers on each task
 // (CIRCLECHAT_TASK_SETTINGS_FILE): the kit's "Model use" setting and the stall, from site.json's
@@ -76,6 +81,10 @@ export const TEMPLATES = [
   "io.recursica.stack-backup.plist",
   "io.recursica.stack-restore-test.plist",
 ];
+// The template of save and reset, which only a demo environment's own server gets (demoServer).
+export const DEMO_TEMPLATES = ["rc-snapshot.sh"];
+/** A demo environment's own server: a named server (recursicachat.instance) of a demo stack. */
+export const demoServer = (site) => Boolean(rcInstance(site?.recursicachat).name) && site?.site?.kind === "demo";
 // The templates of the backup jobs, which a server with recursicachat.backups false leaves out.
 export const BACKUP_TEMPLATES = ["backup.sh", "restore-test.sh", "io.recursica.recursicachat-backup.plist", "io.recursica.recursicachat-restore-test.plist", "stack-backup.sh", "stack-restore-test.sh", "io.recursica.stack-backup.plist", "io.recursica.stack-restore-test.plist"];
 // Copied as they are: the kit's own Colima service script and rc-clear's database work.
@@ -99,6 +108,8 @@ const SHAPES = {
   // run.sh holds the label in single quotes; empty is the label left out
   ENVIRONMENT_LABEL: [new RegExp(`^$|${RC_ENVIRONMENT_LABEL.source}`), "recursicachat.environment_label must be 1 to 40 letters, digits, spaces and . - & ( ) _, with no space first or last"],
   BUILD_NODE: [PATH, "recursicachat.node must be root's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy's build account builds the server with it"],
+  // rc-snapshot.sh holds the kind in double quotes, and saves and resets only for demo
+  SITE_KIND: [/^[a-z]{1,16}$/, "site.kind must be internal, client or demo"],
 };
 
 /**
@@ -143,6 +154,7 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     CC_DIR: ccDir,
     WS: ws,
     BUILD_NODE: rc.node,
+    SITE_KIND: site?.site?.kind ?? "internal",
   };
   // The site check holds the instance's settings: a bad one stops the render before any name is made.
   const errs = recursicachatErrors(site ?? {}).filter((e) => /^recursicachat\.(instance|backups|gateway_listener_port|url)\b/.test(e));
@@ -184,6 +196,7 @@ export function render(site, dirs) {
   const backups = rcInstance(site?.recursicachat).backups;
   for (const name of TEMPLATES) {
     if (!backups && BACKUP_TEMPLATES.includes(name)) continue;
+    if (!demoServer(site) && DEMO_TEMPLATES.includes(name)) continue;
     files[outName(name, v)] = fill(readFileSync(join(here, name), "utf8"), v);
   }
   // install.sh reads the server's names from here, with bash's source: each value has a checked shape.

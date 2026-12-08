@@ -1,7 +1,7 @@
 #!/bin/bash
-# rc-snapshot: saves the RecursicaChat 2.0 server's work and the listed programs' state, and puts a
-# save back, for a demo that starts from the same point each time. install.sh installs it as
-# @RC_BASE@/bin/rc-snapshot.sh, root:wheel 755, linked as /usr/local/bin/rc-snapshot@RC_SUFFIX@,
+# rc-snapshot: saves a demo environment's RecursicaChat 2.0 server's work and the listed programs'
+# state, and puts a save back, so the demo starts from the same point each time. install.sh installs it
+# as @RC_BASE@/bin/rc-snapshot.sh, root:wheel 755, linked as /usr/local/bin/rc-snapshot@RC_SUFFIX@,
 # beside rc-clear.sh and rc-clear.mjs, whose database work it uses. Run it as root:
 #
 #   sudo rc-snapshot@RC_SUFFIX@ save    <dir> <program>...
@@ -9,7 +9,12 @@
 #
 # It prints one summary line; every step's output goes to @RC_LOG@/rc-snapshot.log.
 #
-# <dir> is a save's folder: a real folder directly in /var/root/demo-saves, root's own, mode 700.
+# Save and reset are for a demo environment's own server only: a named server, instance <inst>, of a
+# stack whose site.kind is demo. render.mjs renders this script for no other server. The script also
+# refuses, and changes nothing, on RC, the cluster's own server, where the team works: a server with no
+# instance, or with RC's folder, job or port. It refuses on a server of any other kind too.
+#
+# <dir> is a save's folder: a real folder directly in /var/root/demo-saves/<inst>, root's own, mode 700.
 # The save is <dir>/rc. Each <program> is a listed program: the name of an entry in site.json's
 # recursicachat.services that has a "job". A save holds what rc-clear copies aside, and the listed
 # programs' Kev labels:
@@ -24,13 +29,15 @@
 #                         a line "program <name>" for each listed program. A save with no manifest
 #                         is not whole, and restore refuses it.
 #
-# The pause. Both commands refuse, and change nothing, unless /opt/recursica-runs/pause is a file
-# that belongs to root, and each listed program has paused. A program has paused when
-# /opt/recursica-runs/<name>.paused, one line of JSON { "service", "pid", "since", "held" }, names a
-# process that runs. The program writes the file when its step has ended, so rc-snapshot never stops
-# a listed program in the middle of a step. A listed program that launchd does not run has no step to
-# end, and needs no file: a restore that failed after its stop leaves the programs stopped, and the
-# same restore then runs again.
+# The pause. Both commands refuse, and change nothing, unless a pause file belongs to root, with one
+# name (a hard link is not root's pause), and each listed program has paused. The environment's
+# programs hold at their environment's pause, /opt/recursica-runs/<inst>/pause, or at the Mac's,
+# /opt/recursica-runs/pause, and write their marks in /opt/recursica-runs/<inst>/ (the harness's
+# core/pause). Either pause file counts. A program has paused when /opt/recursica-runs/<inst>/<name>.paused,
+# one line of JSON { "service", "pid", "since", "held" }, names a process that runs. The program writes
+# the file when its step has ended, so rc-snapshot never stops a listed program in the middle of a step.
+# A listed program that launchd does not run has no step to end, and needs no file: a restore that
+# failed after its stop leaves the programs stopped, and the same restore then runs again.
 #
 # save:
 # 1. Check, before anything changes: the programs, the pause, the save's folder, the setup, and the
@@ -78,6 +85,11 @@ COPIES=/var/root
 SAVES=/var/root/demo-saves
 RUNS=/opt/recursica-runs
 ROOT_UID=0
+# The server's instance, from its commands' suffix (-<inst>): empty for RC, the cluster's own server.
+INSTANCE="@RC_SUFFIX@"
+INSTANCE="${INSTANCE#-}"
+# The kind of the server's stack, site.kind: only a demo's server is saved and reset.
+KIND="@SITE_KIND@"
 LOG=@RC_LOG@/rc-snapshot.log
 URL=http://127.0.0.1:@RC_PORT@
 # One "<name>:<launchd job>:<account>:<state folder>:<Kev label folder>" for each program, with a
@@ -89,13 +101,19 @@ HEALTH_WAIT=180
 # The server's own Docker, where each agent's engine runs, and Hermes's own image, for the short
 # containers that read and write a Hermes home, as in rc-clear.sh.
 HERMES_IMAGE=circlechat/engine-hermes:latest
+# RC, the cluster's own server, by its folder, job or port as rendered here. A test's settings below
+# never change the answer, so a script filled with RC's names refuses whatever instance it is told.
+RC_OWN=""
+case "$BASE" in /opt/recursicachat | /opt/recursicachat/) RC_OWN=1 ;; esac
+[ "$LABEL" != io.recursica.recursicachat ] || RC_OWN=1
+[ "$URL" != http://127.0.0.1:3100 ] || RC_OWN=1
 if [ -n "${RC_SNAPSHOT_TEST:-}" ]; then
   # The kit's tests, as any account, with stand-ins for launchctl, curl and docker: never the real
   # server's job, port or folders. The test's own account stands in for root. sudo hands a command
   # none of the caller's settings, so sudo rc-snapshot@RC_SUFFIX@ never takes this branch.
   BASE="$RC_SNAPSHOT_BASE" NODE="$RC_SNAPSHOT_NODE" TOOL="$RC_SNAPSHOT_TOOL" LABEL=test.rc-snapshot URL=http://127.0.0.1:9
   DAEMONS="$RC_SNAPSHOT_BASE/daemons" COPIES="$RC_SNAPSHOT_BASE/copies" LOG="$RC_SNAPSHOT_BASE/rc-snapshot.log"
-  SAVES="$RC_SNAPSHOT_SAVES" RUNS="$RC_SNAPSHOT_RUNS" ROOT_UID="${RC_SNAPSHOT_ROOT_UID:-$(id -u)}"
+  SAVES="$RC_SNAPSHOT_SAVES" RUNS="$RC_SNAPSHOT_RUNS" ROOT_UID="${RC_SNAPSHOT_ROOT_UID:-$(id -u)}" INSTANCE="${RC_SNAPSHOT_INSTANCE:-}" KIND="${RC_SNAPSHOT_KIND:-}"
   PROGRAMS="${RC_SNAPSHOT_PROGRAMS:-}" STOP_WAIT="${RC_SNAPSHOT_STOP_WAIT:-3}" HEALTH_WAIT="${RC_SNAPSHOT_HEALTH_WAIT:-4}"
   as() { shift; "$@"; }
   dk() { "${RC_SNAPSHOT_DOCKER:-false}" "$@"; }
@@ -111,6 +129,17 @@ else
   echo "rc-snapshot: run it with sudo"
   exit 2
 fi
+# Save and reset are for a demo environment's own server only. RC, the cluster's own server, has no
+# instance, and the team works on it: a restore there would wipe the team's work.
+if [ -z "$INSTANCE" ] || [ -n "$RC_OWN" ]; then
+  echo "rc-snapshot: REFUSED. The server is RC, the cluster's own server, where the team works. Save and reset are for a demo environment's server only: run sudo rc-snapshot-<env>. Nothing changed."
+  exit 1
+fi
+[[ "$INSTANCE" =~ ^[a-z][a-z0-9]{1,15}$ ]] || { echo "rc-snapshot: the instance \"$INSTANCE\" is not a name"; exit 2; }
+[ "$KIND" = demo ] || { echo "rc-snapshot: REFUSED. The server $INSTANCE belongs to a stack of kind \"$KIND\". Save and reset are for a demo environment's server only. Nothing changed."; exit 1; }
+# The environment's pause folder and saves: its own.
+OWN_RUNS="$RUNS/$INSTANCE"
+SAVES="$SAVES/$INSTANCE"
 DATA="$BASE/data"
 DB="$DATA/circlechat.db"
 # A short container on a Hermes volume, with no network, that reads its standard input:
@@ -214,10 +243,13 @@ for n in "$@"; do
   [ -n "$found" ] || refuse "$n is not a program in site.json's recursicachat.services with a job."
   ENTRIES="${ENTRIES:+$ENTRIES }$found" NAMES="${NAMES:+$NAMES }$n"
 done
-# The pause: a file only root can make, and each listed program's mark that its step has ended.
+# The pause: a file only root can make, and each listed program's mark that its step has ended. The
+# environment's own pause comes first; the Mac's holds its programs too.
 PAUSE="$RUNS/pause"
+if [ -e "$OWN_RUNS/pause" ] || [ -L "$OWN_RUNS/pause" ] || [ ! -e "$PAUSE" ]; then PAUSE="$OWN_RUNS/pause"; fi
 [ -f "$PAUSE" ] && [ ! -L "$PAUSE" ] || refuse "There is no pause: $PAUSE is missing, or is not a file."
 owned "$PAUSE" || refuse "$PAUSE does not belong to root, so it pauses nothing."
+owned "$PAUSE" -links 1 || refuse "$PAUSE has a second name, a hard link, so it pauses nothing."
 PID_RE='"pid"[[:space:]]*:[[:space:]]*([1-9][0-9]*)'
 for p in $ENTRIES; do
   program "$p"
@@ -225,7 +257,7 @@ for p in $ENTRIES; do
     log "$name does not run, so it has no step to end"
     continue
   fi
-  mark="$RUNS/$name.paused"
+  mark="$OWN_RUNS/$name.paused"
   [ -f "$mark" ] && [ ! -L "$mark" ] || refuse "$name has not paused yet: there is no $mark. Wait for its step to end."
   line="$(head -c 4096 "$mark" | head -n 1)"
   [[ "$line" =~ $PID_RE ]] || refuse "$mark names no process."

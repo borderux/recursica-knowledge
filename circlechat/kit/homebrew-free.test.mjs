@@ -144,7 +144,7 @@ test("each service account's VM job and installer runs root's Colima, Lima and D
   assert.match(read(path.join(kit, "recursicachat", "build-pdftext.sh")), new RegExp(`PATH=${VM_TOOLS_PATH} `), "build-pdftext.sh: Docker's command finds root's tools");
 
   // Each installer installs root's tools before it uses one.
-  for (const [f, as, firstUse] of [["forgejo/install.sh", "as_fj", 'as_fj "$COLIMA"'], ["gateway/install-sealed.sh", "as_gw", 'as_gw "$COLIMA"']]) {
+  for (const [f, as, firstUse] of [["forgejo/install.sh", "as_fj", 'as_fj "$COLIMA"'], ["gateway/install-tenant.sh", "as_gw", 'as_gw "$COLIMA"']]) {
     const t = read(path.join(kit, f));
     const tools = t.indexOf('bash "$KIT/kit/root-tools.sh" "$NODE" || fail');
     assert.ok(tools > 0, `${f} runs root-tools.sh`);

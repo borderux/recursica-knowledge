@@ -17,9 +17,7 @@
 #                             own files (site.json and the workspace),
 #                             rc-deploy.sh, linked as /usr/local/bin/rc-deploy,
 #                             rc-clear.sh, linked as /usr/local/bin/rc-clear, with
-#                             rc-clear.mjs (644), its database work,
-#                             rc-snapshot.sh, linked as /usr/local/bin/rc-snapshot,
-#                             which uses rc-clear.mjs too, and
+#                             rc-clear.mjs (644), its database work, and
 #                             build-pdftext.sh, which builds the PDF text reader's image
 #   /opt/recursica-tools/     restic and rclone, for the backups, and Colima, Lima      root:wheel 755
 #                             and Docker's command, for the server's VM: the pinned
@@ -55,12 +53,17 @@
 # A second server on the same Mac sets site.json recursicachat.instance, such as "acme"
 # (kit/render.mjs rcInstance). Its names then carry the instance: /opt/recursicachat-acme,
 # /etc/recursicachat-acme, /var/log/recursicachat-acme, the account _recursicachat_acme, the jobs
-# io.recursica.recursicachat-acme and -acme-colima, the commands rc-deploy-acme, rc-clear-acme and
-# rc-snapshot-acme, and
+# io.recursica.recursicachat-acme and -acme-colima, the commands rc-deploy-acme and rc-clear-acme, and
 # the build account _recursicachat_acme_build with its home /opt/recursicachat-acme-build.
 # A named server runs no backups, so it has no backup or restore-test jobs. render.mjs writes the
 # names to instance.env, and this script reads them from there. Without an instance, each name is
 # the one above.
+#
+# A demo environment's own server (render.mjs demoServer: a named server of a stack whose site.kind
+# is demo) also gets save and reset: rc-snapshot.sh in its bin folder, linked as
+# /usr/local/bin/rc-snapshot-<instance>, such as rc-snapshot-acme. No other server gets it, and RC,
+# the cluster's own server, never does: the team works there. On any other server, this script
+# removes a copy and a link an earlier kit installed.
 set -euo pipefail
 umask 022
 
@@ -169,7 +172,7 @@ same() { [ -f "$2" ] && cmp -s "$1" "$2"; }
 # current <new> <installed> <owner:group:mode>: the installed copy has the new text, owner, group and mode.
 current() { same "$1" "$2" && [ "$(stat -f %Su:%Sg:%Lp "$2")" = "$3" ]; }
 for f in run.sh backup.sh restore-test.sh stack-backup.sh stack-restore-test.sh colima-service.sh rc-deploy.sh rc-clear.sh rc-clear.mjs rc-snapshot.sh build-pdftext.sh; do
-  # A server with no backups has no backup scripts.
+  # A server with no backups has no backup scripts, and only a demo environment's has rc-snapshot.sh.
   [ -f "$OUT/$f" ] || continue
   if same "$OUT/$f" "$BIN/$f"; then echo "$f is unchanged"; continue; fi
   # rc-clear.mjs is read by the server's Node, never run as a command.
@@ -242,15 +245,29 @@ else
   echo "lima-override.yaml installed. The server's VM uses it from its next start: sudo launchctl kickstart -k system/$RC_LABEL-colima"
 fi
 
-# sudo rc-deploy, sudo rc-clear and sudo rc-snapshot (rc-deploy-<instance>, rc-clear-<instance> and
-# rc-snapshot-<instance> for a named server): links in /usr/local/bin, only when only root can change
-# that folder, so the name sudo runs always leads to the root-owned script.
+# Save and reset are for a demo environment's own server only (render.mjs demoServer). On any other
+# server, RC above all, a copy of rc-snapshot.sh and its link from an earlier kit go.
+if [ ! -f "$OUT/rc-snapshot.sh" ]; then
+  if [ "$(readlink "/usr/local/bin/rc-snapshot$RC_SUFFIX" 2>/dev/null)" = "$BIN/rc-snapshot.sh" ]; then
+    rm -f "/usr/local/bin/rc-snapshot$RC_SUFFIX" && echo "removed /usr/local/bin/rc-snapshot$RC_SUFFIX: save and reset are for a demo environment's server only"
+  fi
+  if [ -e "$BIN/rc-snapshot.sh" ] || [ -L "$BIN/rc-snapshot.sh" ]; then
+    rm -f "$BIN/rc-snapshot.sh" && echo "removed $BIN/rc-snapshot.sh: save and reset are for a demo environment's server only"
+  fi
+fi
+
+# sudo rc-deploy and sudo rc-clear (rc-deploy-<instance> and rc-clear-<instance> for a named server),
+# and sudo rc-snapshot-<instance> for a demo environment's own server: links in /usr/local/bin, only
+# when only root can change that folder, so the name sudo runs always leads to the root-owned script.
 if [ "$(stat -f '%Su' /usr/local/bin 2>/dev/null)" = root ] && [ $((8#$(stat -f '%Lp' /usr/local/bin) & 8#022)) = 0 ]; then
   for c in rc-deploy rc-clear rc-snapshot; do
+    # A server that is no demo environment's has no rc-snapshot.
+    [ -f "$OUT/$c.sh" ] || continue
     if [ "$(readlink "/usr/local/bin/$c$RC_SUFFIX" 2>/dev/null)" != "$BIN/$c.sh" ]; then ln -sfn "$BIN/$c.sh" "/usr/local/bin/$c$RC_SUFFIX" && echo "linked /usr/local/bin/$c$RC_SUFFIX"; fi
   done
 else
-  echo "/usr/local/bin is missing or others can change it: run rc-deploy as sudo $BIN/rc-deploy.sh, rc-clear as sudo $BIN/rc-clear.sh, and rc-snapshot as sudo $BIN/rc-snapshot.sh"
+  echo "/usr/local/bin is missing or others can change it: run rc-deploy as sudo $BIN/rc-deploy.sh, and rc-clear as sudo $BIN/rc-clear.sh"
+  [ ! -f "$OUT/rc-snapshot.sh" ] || echo "Run rc-snapshot as sudo $BIN/rc-snapshot.sh"
 fi
 
 for f in "$OUT"/*.plist; do

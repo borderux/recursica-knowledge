@@ -101,6 +101,11 @@ const SHA = /^[0-9a-f]{40}$/
 // the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
 // her stages. Barb's barb-theme, a scaffold too, checks that each token on a settled version's screens
 // is used for the token's stated purpose, after code's own token checks.
+//
+// Stu answers questions about a project from the project's repos. Code reads the repos, gives the
+// question and numbered evidence records in the message, checks every quote in the reply word for
+// word, and adds the links and the approved or draft labels. His prompt is the answer's system
+// message, word for word.
 export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty', 'intake']
 export const HARNESS_PROMPTS = [
   'analyst',
@@ -122,6 +127,7 @@ export const HARNESS_PROMPTS = [
   'persona',
   'porter-adapter',
   'porter-starter',
+  'stu',
   'tagger',
 ]
 export const PROMPT_TARGETS = {
