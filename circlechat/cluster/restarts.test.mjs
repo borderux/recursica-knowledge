@@ -36,22 +36,22 @@ test("a changed file restarts only the service whose own code the file is", asyn
   assert.deepEqual(await ids(["circlechat/cluster/network.mjs"]), ["cluster-agent"], "the network check is the cluster agent's code");
   assert.deepEqual(await ids(["circlechat/jobd/jobd.mjs"]), ["jobd"]);
   assert.deepEqual(await ids(["circlechat/github/token-service.mjs"]), ["github-tokens"]);
-  assert.deepEqual(await ids(["circlechat/gateway/start-litellm.py"]), ["litellm"]);
-  assert.deepEqual(await ids(["circlechat/recursicachat/run.sh", "circlechat/setup-node.sh", "skills/button/SKILL.md", "circlechat/cluster/updater.mjs"]), [],
-    "RecursicaChat's files, a setup, a skill and the update job restart nothing");
+  assert.deepEqual(await ids(["circlechat/recursicachat/run.sh", "circlechat/setup-node.sh", "skills/button/SKILL.md", "circlechat/cluster/updater.mjs", "circlechat/gateway/start-litellm.py"]), [],
+    "RecursicaChat's files, a setup, a skill and the update job restart nothing, and LiteLLM restarts for its copy, not the kit file's change time");
   assert.deepEqual(await ids([]), [], "nothing changed: nothing restarts");
 });
 
 test("a service that isn't running, or has no known start time, is left alone, and kev-engine never restarts for a kit change", async () => {
-  const changed = ["circlechat/cluster/network.mjs", "circlechat/gateway/start-litellm.py"];
-  assert.deepEqual(await ids(changed, { started: (svc) => (svc.id === "cluster-agent" ? null : STARTED) }), ["litellm"]);
-  assert.deepEqual(await ids(changed, { started: () => NaN }), []);
+  const changed = ["circlechat/cluster/network.mjs"], copyDiffers = (svc) => svc.id === "litellm";
+  assert.deepEqual(await ids(changed, { copyDiffers, started: (svc) => (svc.id === "cluster-agent" ? null : STARTED) }), ["litellm"]);
+  assert.deepEqual(await ids(changed, { copyDiffers, started: () => NaN }), []);
   assert.equal(KIT_SERVICES.find((s) => s.id === "kev-engine").files.length, 0, "kev-engine runs from the kev-engine's own checkout");
   assert.ok(!KIT_SERVICES.some((s) => /recursicachat|rc-|firewall|canary|ollama|updater/i.test(`${s.id} ${s.unit ?? ""} ${s.entry ?? ""}`)), "no RecursicaChat service, firewall, decoy, Ollama or the update job");
 });
 
-test("the model gateway restarts when the gateway's copy differs from the kit's files", async () => {
+test("the model gateway and LiteLLM each restart when the service's copy differs from the kit's files", async () => {
   assert.deepEqual(await ids([], { copyDiffers: (svc) => svc.id === "gateway" }), ["gateway"]);
+  assert.deepEqual(await ids([], { copyDiffers: (svc) => svc.id === "litellm" }), ["litellm"]);
   assert.deepEqual(instances([{ ccDir: "/s", tenant: "acme", suffix: "-acme" }]).filter((s) => s.container).map((s) => [s.id, s.container, s.label]),
     [["gateway-acme", "cc-gateway-acme", "the model gateway of stack acme"], ["litellm-acme", "cc-litellm-acme", "LiteLLM of stack acme"]]);
 });
@@ -59,8 +59,8 @@ test("the model gateway restarts when the gateway's copy differs from the kit's 
 test("the light services restart at once, and the heavy ones wait until RecursicaChat is quiet, with one post that they wait", async () => {
   const restarted = [], posts = [], state = {};
   let quiet = false, t = 0;
-  const deps = world(["circlechat/cluster/network.mjs", "circlechat/gateway/start-litellm.py"], {
-    copyDiffers: (svc) => svc.id === "gateway",
+  const deps = world(["circlechat/cluster/network.mjs"], {
+    copyDiffers: (svc) => svc.id === "gateway" || svc.id === "litellm",
     started: (svc) => (restarted.includes(svc.id) ? STARTED + 10 : STARTED),
     restart: async (svc) => { restarted.push(svc.id); return { ok: true, output: "" }; },
   });
@@ -141,7 +141,24 @@ test("the gateway's copy is compared with the kit's files, copied again before t
   w.out["docker inspect"] = "true 2026-11-23T10:00:00.5Z\n";
   assert.equal(w.deps.started(gateway), Date.parse("2026-11-23T10:00:00.5Z"));
   w.deps.restart(gateway);
-  const [cp, restart] = w.calls.slice(-2);
+  const [mk, cp, restart] = w.calls.slice(-3);
+  assert.equal(mk, `sudo -u owner -H mkdir -p ${w.cc}/gateway-app`);
   assert.match(cp, /^sudo -u owner -H cp \S+\/circlechat\/gateway\/keys\.mjs \S+\/circlechat\/gateway\/package\.json \S+\/circlechat\/gateway\/router\.mjs \S+\/gateway-app\/$/);
   assert.equal(restart, `sudo -u owner -H env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-gateway`);
+});
+
+test("LiteLLM's start script is copied into the stack's litellm-app folder before LiteLLM restarts, and the router's files stay out of it", () => {
+  const w = realWorld("darwin");
+  const litellm = instances([w.stack]).find((s) => s.id === "litellm");
+  assert.equal(w.deps.copyDiffers(litellm), true, "no copy in the stack yet");
+  fs.mkdirSync(path.join(w.cc, "litellm-app"));
+  fs.writeFileSync(path.join(w.cc, "litellm-app/start-litellm.py"), "py");
+  assert.equal(w.deps.copyDiffers(litellm), false, "router.mjs differs from the gateway's copy, and LiteLLM's copy is the same");
+  fs.writeFileSync(path.join(w.kit, "circlechat/gateway/start-litellm.py"), "py2");
+  assert.equal(w.deps.copyDiffers(litellm), true, "a kit update changed start-litellm.py");
+  w.deps.restart(litellm);
+  const [mk, cp, restart] = w.calls.slice(-3);
+  assert.equal(mk, `sudo -u owner -H mkdir -p ${w.cc}/litellm-app`);
+  assert.equal(cp, `sudo -u owner -H cp ${w.kit}/circlechat/gateway/start-litellm.py ${w.cc}/litellm-app/`);
+  assert.equal(restart, `sudo -u owner -H env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-litellm`);
 });

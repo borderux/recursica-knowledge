@@ -9,8 +9,10 @@
 //     relative path, followed through every import. A changed file's change time is the time the
 //     export wrote it, or the time of the fast-forward in the checkout: the export gives each
 //     unchanged file the change time it had before.
-//   - The model gateway runs a copy of the router's files (setup-host.sh). The gateway restarts
-//     when the copy differs from the kit's files, after the update job copies the kit's files again.
+//   - The model gateway and LiteLLM each run a copy of their files in a folder of the stack
+//     (setup-host.sh): the router's files in gateway-app, and start-litellm.py in litellm-app. Each
+//     restarts when its copy differs from the kit's files, after the update job copies the kit's
+//     files again.
 //   - The cluster agent, the cluster's Slack app, jobd and the GitHub token service restart at once.
 //     The cluster agent runs the network check, so the network check restarts with the agent.
 //   - kev-engine, the model gateway and LiteLLM wait until RecursicaChat on the computer is quiet
@@ -29,18 +31,22 @@ import { gitAsOwner } from "./follow-main.mjs";
 import { notice } from "./notice.mjs";
 import { ownerPath } from "./owner-path.mjs";
 
+// The router's files, as setup-host.sh copies them into the stack's gateway-app folder.
+export const GATEWAY_COPY = (names) => names.filter((n) => n.endsWith(".mjs") || n === "package.json").map((n) => `circlechat/gateway/${n}`);
+// LiteLLM's start script, as setup-host.sh copies it into the stack's litellm-app folder.
+export const LITELLM_COPY = ["circlechat/gateway/start-litellm.py"];
+
+// A container service with copy runs a copy of its files in copy.folder of the stack. copy.files(names):
+// the copied files as repo paths, from the names in circlechat/gateway.
 export const KIT_SERVICES = [
   { id: "cluster-agent", label: "the cluster agent", unit: "cluster-agent", entry: "circlechat/cluster/agent.mjs", wait: false },
   { id: "cluster-bot", label: "the cluster's Slack app", unit: "cluster-bot", entry: "circlechat/cluster/bot.mjs", wait: false },
   { id: "jobd", label: "jobd", unit: "jobd", entry: "circlechat/jobd/jobd.mjs", wait: false },
   { id: "github-tokens", label: "the GitHub token service", unit: "github-tokens", entry: "circlechat/github/token-service.mjs", wait: false },
   { id: "kev-engine", label: "kev-engine", unit: "kev-engine", files: [], wait: true },
-  { id: "gateway", label: "the model gateway", container: "cc-gateway", copy: true, wait: true },
-  { id: "litellm", label: "LiteLLM", container: "cc-litellm", files: ["circlechat/gateway/start-litellm.py"], wait: true },
+  { id: "gateway", label: "the model gateway", container: "cc-gateway", copy: { folder: "gateway-app", files: GATEWAY_COPY }, wait: true },
+  { id: "litellm", label: "LiteLLM", container: "cc-litellm", copy: { folder: "litellm-app", files: () => LITELLM_COPY }, wait: true },
 ];
-
-// The router's files, as setup-host.sh copies them into the stack's gateway-app folder.
-export const GATEWAY_COPY = (names) => names.filter((n) => n.endsWith(".mjs") || n === "package.json").map((n) => `circlechat/gateway/${n}`);
 
 // The relative imports of one file: import ... from "./x.mjs", export ... from "./x.mjs", and import("./x.mjs").
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.{1,2}\/[^"']+)["']/g;
@@ -73,10 +79,10 @@ export function instances(stacks = []) {
 
 /**
  * The services that run old code: each running service whose own code files changed after the
- * service started, and each model gateway whose copy differs from the kit's files.
+ * service started, and each container service whose copy differs from the kit's files.
  *   deps.read(repo path): the file's text in the checkout, or null; deps.mtime(repo path): ms, or 0
  *   deps.started(service): the start time in ms, or null when the service isn't running or isn't installed
- *   deps.copyDiffers(service): whether a gateway's copy differs from the kit's files
+ *   deps.copyDiffers(service): whether the service's copy in the stack differs from the kit's files
  */
 export async function staleServices(services, deps) {
   const out = [];
@@ -167,15 +173,18 @@ export function realRestartDeps({ env, stacks = [], platform = process.platform,
     },
     copyDiffers: (svc) => {
       let names = []; try { names = fsx.readdirSync(gatewayDir); } catch { return false; }
-      return GATEWAY_COPY(names).some((f) => {
+      return svc.copy.files(names).some((f) => {
         const read = (p) => { try { return fsx.readFileSync(p, "utf8"); } catch { return null; } };
-        return read(path.join(kit, f)) !== read(path.join(svc.stack.ccDir, "gateway-app", path.basename(f)));
+        return read(path.join(kit, f)) !== read(path.join(svc.stack.ccDir, svc.copy.folder, path.basename(f)));
       });
     },
     restart: (svc) => {
       if (svc.copy) {
         let names = []; try { names = fsx.readdirSync(gatewayDir); } catch {}
-        const cp = asOwner(["cp", ...GATEWAY_COPY(names).map((f) => path.join(kit, f)), path.join(svc.stack.ccDir, "gateway-app") + "/"]);
+        const folder = path.join(svc.stack.ccDir, svc.copy.folder);
+        const mk = asOwner(["mkdir", "-p", folder]);
+        if (!mk.ok) return { ok: false, output: mk.out };
+        const cp = asOwner(["cp", ...svc.copy.files(names).map((f) => path.join(kit, f)), folder + "/"]);
         if (!cp.ok) return { ok: false, output: cp.out };
       }
       if (svc.container) { const r = docker(svc, ["restart", svc.container]); return { ok: r.ok, output: r.out }; }
