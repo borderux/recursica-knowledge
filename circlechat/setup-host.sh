@@ -235,11 +235,18 @@ refresh_job_filter() { [ "$EGRESS" = on ] || return 0; refresh_egress "$(egress_
 # owner's Homebrew (kit/setup-as.sh).
 # One tailscale serve rule: as the owner, then with sudo where sudo asks for nothing, then, in the
 # full setup only, with sudo. Each caller starts with network_held (kit/lib.sh).
+# sudo runs only a Tailscale command that root alone can change, by its full path, never the one the
+# owner's PATH finds: on a Mac that is Homebrew's, which the owner's account can change. On a Mac,
+# root's own build in /opt/recursica-tools/bin (kit/tailscale-mac.sh); on Linux, the system's package.
+TS_ROOT_CLI=/opt/recursica-tools/bin/tailscale
+[ "$OS" = Darwin ] || TS_ROOT_CLI=/usr/bin/tailscale
 # network-step begin: tailscale serve for the gateway's port for port jobs
 ts_serve() {
   if [ -n "$KIT_ROOT_STARTED" ]; then tailscale serve --bg "$@" >/dev/null; return; fi
-  tailscale serve --bg "$@" >/dev/null 2>&1 || sudo -n tailscale serve --bg "$@" >/dev/null 2>&1 \
-    || { [ "$SECRETS_ONLY" = false ] && as_root tailscale serve --bg "$@" >/dev/null; }
+  tailscale serve --bg "$@" >/dev/null 2>&1 && return 0
+  root_only_path "$TS_ROOT_CLI" || { echo "tailscale serve failed as $(id -un), and sudo has no Tailscale command that only root can change to retry with: $TS_ROOT_CLI is missing, or another account can change it. On a Mac, circlechat/kit/tailscale-mac.sh builds root's own." >&2; return 1; }
+  sudo -n "$TS_ROOT_CLI" serve --bg "$@" >/dev/null 2>&1 \
+    || { [ "$SECRETS_ONLY" = false ] && as_root "$TS_ROOT_CLI" serve --bg "$@" >/dev/null; }
 }
 gateway_serve() {
   network_held "tailscale serve for the gateway's port for port jobs" && return 0
@@ -322,12 +329,18 @@ start_gateway() {
   # LiteLLM (cc-litellm): one address for every cluster model, with fallbacks in route order, and
   # one model per cloud key (key/<name>). start-litellm.py reads the keys from the secrets file, so
   # no key is in an environment variable. LiteLLM joins only the models' network.
+  # LiteLLM runs a copy of start-litellm.py in the stack's litellm-app folder. On a Mac, Docker runs
+  # in Colima's VM, which sees the owner's home folder but not the kit's folder in /opt, so no
+  # container mounts a file from the kit's folder. The router can write gateway-app, so the copy
+  # goes in a folder of its own: the router never changes the code that holds the cloud keys.
   docker rm -f "cc-litellm$SUFFIX" >/dev/null 2>&1 || true
+  as_owner mkdir -p "$CC_DIR/litellm-app"
+  as_owner cp "$HERE/gateway/start-litellm.py" "$CC_DIR/litellm-app/"
   local mask=()
   [ "$MASK_PII" = on ] && mask=(-e PRESIDIO_ANALYZER_API_BASE=http://presidio-analyzer:3000 -e PRESIDIO_ANONYMIZER_API_BASE=http://presidio-anonymizer:3000)
   docker run -d --name "cc-litellm$SUFFIX" --restart unless-stopped --network "$MODEL_NET" ${mask[@]+"${mask[@]}"} \
     --add-host host.docker.internal:host-gateway \
-    -v "$KIT_OUT/litellm.yaml":/app/config.yaml:ro -v "$HERE/gateway/start-litellm.py":/kit/start-litellm.py:ro \
+    -v "$KIT_OUT/litellm.yaml":/app/config.yaml:ro -v "$CC_DIR/litellm-app/start-litellm.py":/kit/start-litellm.py:ro \
     -v "$MODEL_KEYS":/run/secrets/model-keys.env:ro -v "$GW_STATE/litellm-master.key":/run/secrets/litellm-master.key:ro \
     --entrypoint python "$(pin_image ghcr.io/berriai/litellm:main-stable)" \
     /kit/start-litellm.py /app/config.yaml /run/secrets/model-keys.env /run/secrets/litellm-master.key --port 4000

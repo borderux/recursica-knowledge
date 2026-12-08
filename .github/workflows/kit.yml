@@ -82,6 +82,10 @@ jobs:
       # macOS's stat -f. checks.yml runs the test's text checks on Linux and skips the behavior test.
       - name: install.sh's check of owner, group and mode, with macOS's stat
         run: node --test circlechat/recursicachat/install.test.mjs
+      # macOS keeps a link's own mode, and Linux doesn't, so kit-export's `current` link mode is
+      # checked here.
+      - name: kit-export's `current` link is mode 755 whatever the umask
+        run: node --test --test-name-pattern='mode 755 whatever the umask' circlechat/cluster/kit-export.test.mjs
       - name: The pf rules parse
         run: |
           # Rendered as install-cluster.sh renders them (firewall/rules.sh), with remote_access.direct_ip
