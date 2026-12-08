@@ -173,7 +173,7 @@ test("check 1 fails: a folder another account can change, a link, Homebrew's fol
 });
 
 test("check 1 fails for a required job that is gone, runs as another account, never ran, or stopped running", () => {
-  const paths = { ...confFile(), "/usr/bin": { dir: true }, "/bin": { dir: true } };
+  const paths = { ...confFile(), "/usr/bin": { dir: true }, "/bin": { dir: true }, "/Library/LaunchDaemons": { dir: true } };
   const conf = CONF_TEXT.replace("PATH=/opt/node/v24.0.0/bin:/usr/bin:/bin", "PATH=/usr/bin:/bin");
   const one = (files, job = HEALTH_JOB) => checkRootPath({ ...ctxOf(fakeFs({ ...paths, ...confFile(conf), ...files }), fakeRun([plutil({ [HEALTH]: job })])), now: CHECK_NOW }).failures;
   assert.deepEqual(one(healthRan()), ["the gateway health check's job is missing: no /Library/LaunchDaemons/io.recursica.cluster-gateway-health.plist"]);
