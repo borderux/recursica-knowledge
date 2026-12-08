@@ -100,6 +100,20 @@ test("writeExport writes the commit's files, marks the export, and switches `cur
   assert.deepEqual(fs.readdirSync(k.root).sort(), [c, CURRENT].sort());
 });
 
+test("writeExport makes `current` mode 755 whatever the umask, so every account can read the link", () => {
+  const k = kit();
+  const c = k.commit([["a.txt", "one"]]);
+  const was = process.umask(0o077);
+  try { writeExport({ root: k.root, commit: c, files: commitFiles({ commit: c, batch: k.batch }), owner: me }); }
+  finally { process.umask(was); }
+  const link = path.join(k.root, CURRENT);
+  assert.ok(fs.lstatSync(link).isSymbolicLink());
+  // Linux ignores a link's mode and always shows 777; macOS keeps it, and refuses to read a link
+  // another account can't read. The macOS job in kit.yml runs this test there.
+  if (process.platform === "darwin") assert.equal(fs.lstatSync(link).mode & 0o777, 0o755);
+  assert.equal(fs.readlinkSync(link), c);
+});
+
 test("a file with the same bytes keeps the last export's change time, so only changed code restarts a service", () => {
   const k = kit();
   const c1 = k.commit([["same.mjs", "a"], ["changed.mjs", "b"]]);
