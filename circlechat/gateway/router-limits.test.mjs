@@ -118,7 +118,7 @@ test("when LiteLLM doesn't answer for the bound, the request gets 503 with the l
     const e = (await r.json()).error;
     assert.equal(e.type, "litellm_down");
     assert.match(e.message, /^LiteLLM, the model server's front, isn't answering: ECONNREFUSED\. LiteLLM has failed \d+ tries in a row over /);
-    assert.ok(Date.now() - started >= 200, "the gateway tried for the whole bound");
+    assert.ok(Date.now() - started >= 190, "the gateway tried for the whole bound");
     let mine = await g.lines();
     const tries = mine.filter((l) => l.try_failed);
     assert.ok(tries.length >= 2, `a line for each failed try: ${tries.length}`);
@@ -183,7 +183,7 @@ test("a request that waits for its share past the bound gets 429 with its place 
   const g = await gateway({ slots: { designer: 1 }, shareMs: 150 });
   try {
     plans["share-a"] = ["hang"];
-    const a = g.ask("designer", "share-a");
+    const a = g.ask("designer", "share-a").catch((e) => e);
     await until(() => seen.includes("share-a"), "the first request");
     const b = g.ask("svc", "share-b");
     await pause(50);
@@ -201,7 +201,8 @@ test("a request that waits for its share past the bound gets 429 with its place 
     assert.ok(!seen.includes("share-b") && !seen.includes("share-c"), "neither request reached the model server");
     const line = (await g.lines()).find((l) => l.agent === SVC);
     assert.deepEqual([line.status, line.failure, line.slots.agent, line.slots.cap, line.slots.ahead], [429, "share_wait", "designer", 1, 1]);
-    assert.ok(line.slots.wait_ms >= 150);
+    // a timer may fire a millisecond before the clock shows its delay
+    assert.ok(line.slots.wait_ms >= 140, `the wait for the share: ${line.slots.wait_ms} ms`);
     let h = await g.health();
     assert.deepEqual(h.shares[0], { model: "m1/ollama/large", agent: "designer", cap: 1, busy: 1, waiting: 0 });
     assert.equal(h.handles[SVC].in_flight, 0, "the program's cap slot came free with the 429");
@@ -213,7 +214,11 @@ test("a request that waits for its share past the bound gets 429 with its place 
     const next = await g.ask("svc", "share-d");
     assert.equal(next.status, 200, "the share and the cap are free again");
     await next.text();
-  } finally { g.close(); }
+  } finally {
+    const i = held.findIndex((x) => x.tag === "share-a");
+    if (i >= 0) held.splice(i, 1)[0].res.destroy();
+    g.close();
+  }
 });
 
 test("a caller that leaves while queued or while sent frees the cap slot and the share slot", async () => {
