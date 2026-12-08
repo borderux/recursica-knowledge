@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { agentState, agentWork, busyReason, disruptive, itemText, NAMED_ITEMS, OPEN_RUN_MS, openItems, openWork, safeText, serverQuiet } from "./quiet.mjs";
+import { agentState, agentWork, busyReason, disruptive, itemText, NAMED_ITEMS, namesAllowed, OPEN_RUN_MS, openItems, openWork, safeText, serverQuiet } from "./quiet.mjs";
 
 test("the server is busy with agent work queued, with a service's run open, or with a database that can't be read", () => {
   assert.equal(busyReason({ turns: 0, runs: 0 }), "");
@@ -167,4 +167,42 @@ test("the names in a post: at most a few, the rest counted, and no text that pin
   assert.equal(safeText('Ping <!channel> & @here\nnow "quoted"'), "Ping !channel and ＠here now 'quoted'");
   assert.equal(safeText("x".repeat(80)).length, 60);
   assert.equal(itemText({ kind: "run", state: "pending", handle: null, chat: null, task: null, since: now - 3 * 3600_000 }, now), "an agent the server no longer lists has a service request open, for 3 h");
+});
+
+test("names reach a post only from the cluster's own server: a sealed, client, demo or trial stack, or a named server, gets counts only", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quiet-"));
+  try {
+    const now = Date.parse("2026-12-08T15:00:00Z");
+    const { db } = namedDatabase(dir);
+    db.exec(`INSERT INTO agents VALUES ('a1', 'scuba-designer');
+      INSERT INTO chats VALUES ('c1', 'Scuba launch room');
+      INSERT INTO tasks VALUES ('t1', 'c1', 'Scuba launch plan', 'agent', 'a1', 'working', ${now}, NULL);
+      INSERT INTO deliveries VALUES ('d1', 'a1', 'c1', 'injected', ${now - 60_000});
+      INSERT INTO service_requests VALUES ('r1', 'a1', 'c1', 'taken', ${now - 60_000}, ${now - 60_000});`);
+    db.close();
+    const rc = { data: dir };
+    const counts = "1 agent message(s) queued or in a turn, and 1 service request(s) open for a driven agent";
+    const stacks = {
+      "a sealed stack, Scuba's kind": { site: { tenant: "scuba", sealed: true, kind: "client" }, recursicachat: rc },
+      "a client stack": { site: { tenant: "acme", kind: "client" }, recursicachat: rc },
+      "a demo stack": { site: { tenant: "demo", kind: "demo" }, recursicachat: { ...rc, instance: "demo" } },
+      "a trial copy": { site: { tenant: "demotemp", kind: "demo" }, recursicachat: { ...rc, instance: "demotemp" } },
+      "sealed with no tenant": { site: { sealed: true }, recursicachat: rc },
+      "a named server on the cluster's stack": { site: {}, recursicachat: { ...rc, instance: "trial" } },
+      "a cluster stack of another kind": { site: { kind: "demo" }, recursicachat: rc },
+    };
+    for (const [what, site] of Object.entries(stacks)) {
+      assert.equal(namesAllowed(site), false, what);
+      let read = false;
+      const q = await serverQuiet(site, { now, items: async (...a) => { read = true; return openItems(...a); } });
+      assert.deepEqual(q, { quiet: false, why: counts }, what);
+      assert.doesNotMatch(q.why, /scuba|launch|designer|@/i, `${what}: no name, title or handle reaches the post`);
+      assert.equal(read, false, `${what}: the database is never read for names`);
+    }
+    // The cluster's own server, RecursicaChat on the cluster's own stack, is named.
+    for (const site of [{ site: {}, recursicachat: rc }, { site: { kind: "internal" }, recursicachat: rc }]) {
+      assert.equal(namesAllowed(site), true);
+      assert.match((await serverQuiet(site, { now })).why, /@scuba-designer is in a turn on the task "Scuba launch plan"/);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

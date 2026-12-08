@@ -12,10 +12,13 @@
 // too old to have service requests has no such runs.
 // A post about an update that waits names the work, up to NAMED_ITEMS items: each agent, the task it
 // works on or the chat, and how long the item has been open (openItems). The names and titles are
-// people's text, so each is cut short and made safe for one Slack line (safeText).
+// people's text, so each is cut short and made safe for one Slack line (safeText). Only the cluster's
+// own server, RecursicaChat on the cluster's own stack, is named (namesAllowed). Slack is a cloud
+// service, so a sealed stack, a client, demo or trial stack, and any named server get counts only:
+// their database is never read for a name, a title or a handle.
 import fs from "node:fs";
 import path from "node:path";
-import { rcInstance } from "../kit/render.mjs";
+import { rcInstance, sealed } from "../kit/render.mjs";
 
 // Homebrew formulae whose update interrupts work: Colima's and Lima's change the tools that run the
 // owner's VM. Every other formula installs as before. Homebrew's Tailscale is only the owner's client:
@@ -111,8 +114,20 @@ export async function openItems(file, now = Date.now(), limit = 20) {
   } catch { return []; }
 }
 
+// Whether a post may name the work on the server site.json names: only for the cluster's own server,
+// on the cluster's own stack. A stack with site.tenant (a client, demo or trial stack, sealed or not),
+// a sealed stack, a site.kind other than internal, and a named server (recursicachat.instance, such
+// as a demo environment's) all get counts only.
+export function namesAllowed(site) {
+  const t = site?.site ?? {};
+  if (t.tenant !== undefined || sealed(site ?? {})) return false;
+  if (t.kind !== undefined && t.kind !== "internal") return false;
+  return site?.recursicachat?.instance === undefined;
+}
+
 // { quiet, why } for the RecursicaChat 2.0 server that site.json names. A busy server's why names
-// each open item (openItems), so a post says which agent and task an update waits on.
+// each open item (openItems), so a post says which agent and task an update waits on, for the
+// cluster's own server only (namesAllowed): any other gets counts only.
 export async function serverQuiet(site, { work = openWork, items = openItems, now = Date.now() } = {}) {
   const rc = site?.recursicachat;
   if (!rc) return { quiet: true, why: "" };
@@ -120,6 +135,7 @@ export async function serverQuiet(site, { work = openWork, items = openItems, no
   const w = await work(file, now);
   const busy = busyReason(w);
   if (!busy) return { quiet: true, why: "" };
+  if (!namesAllowed(site)) return { quiet: false, why: busy };
   const named = w === null ? [] : await items(file, now).catch(() => []);
   return { quiet: false, why: busyReason(w, named, now) };
 }
