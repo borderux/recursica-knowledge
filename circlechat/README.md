@@ -2210,6 +2210,7 @@ The `recursicachat` block in site.json:
 | `google_client_id`      | none                      | The Google client ID for sign-in. The secret stays in its own file                                                                |
 | `google_domain`         | none                      | The domain whose accounts sign in with Google                                                                                     |
 | `agent_direct_messages` | `true`                    | `false` turns direct messages to agents off, `CIRCLECHAT_AGENT_DIRECT_MESSAGES=off`: people talk to an agent in a channel with it |
+| `training_choice`       | `false`                   | `true` sets `CIRCLECHAT_TRAINING_CHOICE=on`: a question whose answer becomes a Kev label shows a checkbox, "This feedback trains Kev.", checked by default, and an unchecked answer stays out of training. RecursicaChat and Scuba only; refused for a demo stack (`site.kind` `"demo"`) |
 | `work_roles`            | none                      | The work roles people can hold, and the roles each new account gets; see "Work roles on RecursicaChat 2.0"                        |
 | `archive_only`          | `false`                   | `true` makes the server refuse every delete, `CIRCLECHAT_ARCHIVE_ONLY=1`: nothing is deleted, only archived                       |
 | `environment_label`     | none                      | The browser tab shows `Recursica Chat - <label>`, `CIRCLECHAT_ENVIRONMENT_LABEL`: 1 to 40 letters, digits, spaces and `.-&()_`    |

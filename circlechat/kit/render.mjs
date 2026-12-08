@@ -1067,6 +1067,8 @@ export function recursicachatErrors(site = {}) {
   }
   errs.push(...rcInstanceErrors(rc));
   if (rc.agent_direct_messages !== undefined && typeof rc.agent_direct_messages !== "boolean") errs.push("recursicachat.agent_direct_messages must be true or false: false turns direct messages to agents off");
+  if (rc.training_choice !== undefined && typeof rc.training_choice !== "boolean") errs.push("recursicachat.training_choice must be true or false: true lets a person's answer say whether it trains Kev (a checkbox, checked by default)");
+  if (rc.training_choice === true && site.site?.kind === "demo") errs.push("recursicachat.training_choice is for RecursicaChat and Scuba: a demo's feedback never trains Kev, so its server shows no checkbox");
   if (rc.archive_only !== undefined && typeof rc.archive_only !== "boolean") errs.push("recursicachat.archive_only must be true or false: true makes the server refuse every delete, so nothing is ever deleted, only archived");
   if (rc.environment_label !== undefined && (typeof rc.environment_label !== "string" || !RC_ENVIRONMENT_LABEL.test(rc.environment_label))) errs.push("recursicachat.environment_label must be 1 to 40 letters, digits, spaces and . - & ( ) _, with no space first or last, such as Staging: the browser tab shows Recursica Chat - <label>");
   const serverDir = String(rc.app ?? rcInstance(rc).app).replace(/\/[^/]*\/?$/, "");

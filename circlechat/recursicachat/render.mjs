@@ -6,6 +6,8 @@
 //   PUBLIC_URL        site.json recursicachat.public_url         run.sh
 //   AGENT_DMS         site.json recursicachat.agent_direct_messages: run.sh
 //                     on (true, or left out) or off (false)
+//   TRAINING_CHOICE   site.json recursicachat.training_choice: run.sh
+//                     on (true) or off (false, or left out)
 //   WORK_ROLES        site.json recursicachat.work_roles: run.sh
 //                     on (set) or off (left out)
 //   ARCHIVE_ONLY      site.json recursicachat.archive_only: run.sh
@@ -92,6 +94,7 @@ const SHAPES = {
   CC_DIR: [PATH, "the stack's folder must be an absolute path"],
   WS: [PATH, "the agents' workspace must be an absolute path"],
   AGENT_DMS: [/^(on|off)$/, "recursicachat.agent_direct_messages must be true or false"],
+  TRAINING_CHOICE: [/^(on|off)$/, "recursicachat.training_choice must be true or false"],
   WORK_ROLES: [/^(on|off)$/, "recursicachat.work_roles must be an object or left out"],
   ARCHIVE_ONLY: [/^[01]$/, "recursicachat.archive_only must be true or false"],
   // run.sh holds the label in single quotes; empty is the label left out
@@ -128,6 +131,8 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     PUBLIC_URL: typeof rc.public_url === "string" ? rc.public_url.replace(/\/+$/, "") : rc.public_url,
     // direct messages to agents: off only for false; anything but a boolean fails the shape
     AGENT_DMS: rc.agent_direct_messages === undefined || rc.agent_direct_messages === true ? "on" : rc.agent_direct_messages === false ? "off" : "",
+    // the training choice: on only for true; anything but a boolean fails the shape
+    TRAINING_CHOICE: rc.training_choice === true ? "on" : rc.training_choice === undefined || rc.training_choice === false ? "off" : "",
     // the work roles: on when site.json sets the block, whose shape the check below holds
     WORK_ROLES: rc.work_roles === undefined ? "off" : "on",
     // archive only: on only for true; anything but a boolean fails the shape

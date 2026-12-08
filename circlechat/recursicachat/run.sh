@@ -19,6 +19,9 @@ PUBLIC_URL=@PUBLIC_URL@
 # Direct messages to agents, on or off (site.json recursicachat.agent_direct_messages). Off, people
 # talk to an agent in a channel with it, and the server refuses a new direct message.
 AGENT_DMS=@AGENT_DMS@
+# Whether a person's answer may say it trains Kev, on or off (site.json recursicachat.training_choice):
+# on, a question that asks shows a checkbox, checked by default. RecursicaChat and Scuba; never a demo.
+TRAINING_CHOICE=@TRAINING_CHOICE@
 # Archive only, 1 or 0 (site.json recursicachat.archive_only). With 1, the server refuses every delete:
 # no file, comment, person or workspace is ever deleted, only archived.
 ARCHIVE_ONLY=@ARCHIVE_ONLY@
@@ -66,6 +69,7 @@ cd /
 [ -r "$KEY_FILE" ] || fail "can't read $KEY_FILE"
 [ "$(stat -f %Lp "$KEY_FILE")" = 400 ] || fail "$KEY_FILE must be mode 400"
 [[ "$AGENT_DMS" =~ ^(on|off)$ ]] || fail "AGENT_DMS must be on or off"
+[[ "$TRAINING_CHOICE" =~ ^(on|off)$ ]] || fail "TRAINING_CHOICE must be on or off"
 [[ "$WORK_ROLES" =~ ^(on|off)$ ]] || fail "WORK_ROLES must be on or off"
 [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || fail "GOOGLE_CLIENT_ID isn't a Google client ID"
 [ -f "$GOOGLE_SECRET_FILE" ] && [ ! -L "$GOOGLE_SECRET_FILE" ] && [ -r "$GOOGLE_SECRET_FILE" ] || fail "can't read $GOOGLE_SECRET_FILE"
@@ -136,6 +140,7 @@ export CIRCLECHAT_PUBLIC_URL="$PUBLIC_URL"
 # Off: no new direct message to an agent, and the old ones read-only (CIRCLECHAT_AGENT_DIRECT_MESSAGES).
 # A server too old to know the setting ignores it.
 export CIRCLECHAT_AGENT_DIRECT_MESSAGES="$AGENT_DMS"
+export CIRCLECHAT_TRAINING_CHOICE="$TRAINING_CHOICE"
 # 1: the server refuses every delete (CIRCLECHAT_ARCHIVE_ONLY). A server too old to know the setting
 # ignores it, so check the server's version before relying on it.
 export CIRCLECHAT_ARCHIVE_ONLY="$ARCHIVE_ONLY"

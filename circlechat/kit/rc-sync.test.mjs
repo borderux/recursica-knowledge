@@ -125,6 +125,10 @@ test("site.json: the recursicachat block and each agent's settings are checked, 
   assert.match(bad((s) => (s.recursicachat.vault_key_file = "master.key")), /vault_key_file must be an absolute path/);
   assert.match(bad((s) => (s.recursicachat.agent_direct_messages = "off")), /agent_direct_messages must be true or false/);
   assert.deepEqual(recursicachatErrors(site({ recursicachat: { agent_direct_messages: false } })), [], "false turns them off");
+  assert.match(bad((s) => (s.recursicachat.training_choice = "on")), /training_choice must be true or false/);
+  assert.deepEqual(recursicachatErrors(site({ recursicachat: { training_choice: true } })), [], "true offers the checkbox");
+  assert.match(bad((s) => { s.site.kind = "demo"; s.recursicachat.training_choice = true; }), /a demo's feedback never trains Kev/);
+  assert.doesNotMatch(bad((s) => { s.site.kind = "demo"; s.recursicachat.training_choice = false; }), /training_choice/, "a demo may say false");
   assert.match(bad((s) => (s.recursicachat.archive_only = "yes")), /archive_only must be true or false/);
   assert.deepEqual(recursicachatErrors(site({ recursicachat: { archive_only: true } })), [], "true refuses every delete");
   for (const label of ["x".repeat(41), "", " Staging", "Staging ", "it's", 'a"b', "a$b", "a\nb", "a\\b", 1]) {

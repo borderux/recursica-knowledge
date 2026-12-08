@@ -31,6 +31,8 @@ test("every template renders with no token left", () => {
   assert.match(files["run.sh"], /^export CIRCLECHAT_PUBLIC_URL="\$PUBLIC_URL"$/m);
   assert.match(files["run.sh"], /^AGENT_DMS=on$/m, "direct messages to agents stay on when the setting is left out");
   assert.match(files["run.sh"], /^export CIRCLECHAT_AGENT_DIRECT_MESSAGES="\$AGENT_DMS"$/m);
+  assert.match(files["run.sh"], /^TRAINING_CHOICE=off$/m, "the training choice stays off when the setting is left out");
+  assert.match(files["run.sh"], /^export CIRCLECHAT_TRAINING_CHOICE="\$TRAINING_CHOICE"$/m);
   for (const name of ["backup.sh", "restore-test.sh", "stack-backup.sh", "stack-restore-test.sh"]) {
     assert.match(files[name], /^OWNER_HOME=\/Users\/owner$/m, name);
     assert.match(files[name], /^KIT=\/Users\/owner\/kit\/circlechat$/m, name);
@@ -49,6 +51,13 @@ test("recursicachat.agent_direct_messages: false turns direct messages to agents
   assert.match(off["run.sh"], /^AGENT_DMS=off$/m);
   const on = render({ recursicachat: { ...SITE.recursicachat, agent_direct_messages: true } }, DIRS);
   assert.match(on["run.sh"], /^AGENT_DMS=on$/m);
+});
+
+test("recursicachat.training_choice: true turns the training choice on in run.sh, false keeps it off", () => {
+  const on = render({ recursicachat: { ...SITE.recursicachat, training_choice: true } }, DIRS);
+  assert.match(on["run.sh"], /^TRAINING_CHOICE=on$/m);
+  const off = render({ recursicachat: { ...SITE.recursicachat, training_choice: false } }, DIRS);
+  assert.match(off["run.sh"], /^TRAINING_CHOICE=off$/m);
 });
 
 test("recursicachat.archive_only: true makes the server refuse every delete in run.sh; left out or false, it doesn't", () => {
@@ -260,6 +269,8 @@ test("a missing or badly shaped value is refused", () => {
     [{ ...SITE.recursicachat, node: "node; id" }, "recursicachat.node"],
     [{ ...SITE.recursicachat, agent_direct_messages: "off" }, "agent_direct_messages"],
     [{ ...SITE.recursicachat, agent_direct_messages: 0 }, "agent_direct_messages"],
+    [{ ...SITE.recursicachat, training_choice: "on" }, "training_choice"],
+    [{ ...SITE.recursicachat, training_choice: 1 }, "training_choice"],
     [{ ...SITE.recursicachat, archive_only: "yes" }, "archive_only"],
     [{ ...SITE.recursicachat, archive_only: 1 }, "archive_only"],
     [{ ...SITE.recursicachat, environment_label: "x".repeat(41) }, "environment_label"],
