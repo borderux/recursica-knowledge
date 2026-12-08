@@ -155,6 +155,12 @@ else
     [ -f /etc/pf.conf.agentguard-backup ] || as_root cp /etc/pf.conf /etc/pf.conf.agentguard-backup
     printf '%s\n' "$PF_MAIN" | as_root tee /etc/pf.conf >/dev/null
   fi
+  # The anchor gets the rules just written now, not at the next start-up: the start-up job below runs
+  # only when it changes, so a rerun with a new loopback.d file left the old rules loaded. The load
+  # compares first and loads only rules that differ, keeps a lockdown, and leaves an apply of
+  # pf-apply-tailnet.sh pending alone (firewall/anchor-load.mjs). Root runs it from root's own copy
+  # of the kit, exported above; the lists load below refills the anchor's tables.
+  as_root "$ROOT_NODE" "$KIT_RUN/circlechat/cluster/firewall/anchor-load.mjs" || { echo "The agentguard anchor's rules didn't load (the line above says why). The rule files are written; nothing after the firewall rules ran. Fix the cause, then run install-cluster.sh again."; exit 1; }
   # At each start-up the main rules are built again from /etc/pf.conf, with the anchor line the
   # cluster needs. A macOS update replaces /etc/pf.conf with Apple's own, which lacks it, and the
   # agentguard anchor's rules then never apply. The guard alerts each minute it finds them unused.
