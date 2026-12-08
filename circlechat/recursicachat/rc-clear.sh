@@ -47,7 +47,8 @@ DAEMONS=/Library/LaunchDaemons
 COPIES=/var/root
 LOG=@RC_LOG@/rc-clear.log
 URL=http://127.0.0.1:@RC_PORT@
-# One "<name>:<launchd job>:<account>:<state folder>" for each program, with a space between two.
+# One "<name>:<launchd job>:<account>:<state folder>:<Kev label folder>" for each program, with a
+# space between two. rc-clear leaves the Kev label folder alone: rc-snapshot reads it.
 PROGRAMS="@PROGRAMS@"
 KEEP_DAYS=7
 STOP_WAIT=30
@@ -96,6 +97,7 @@ log() { echo "$(date -u +%FT%TZ) $1" >> "$LOG"; }
 
 LOCK="$BASE/.rc-clear.lock"
 [ ! -e "$BASE/.rc-deploy.lock" ] || { echo "rc-clear: rc-deploy is running. Nothing changed."; exit 1; }
+[ ! -e "$BASE/.rc-snapshot.lock" ] || { echo "rc-clear: rc-snapshot is running. Nothing changed."; exit 1; }
 mkdir "$LOCK" 2>/dev/null || { echo "rc-clear: another rc-clear is running (or $LOCK was left behind: remove it if not)"; exit 1; }
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
@@ -111,7 +113,7 @@ done'
 agent_work() { as "$ACCOUNT" /bin/sh -c "$AGENT_WORK" sh "$DATA"; }
 
 # One program's values, from its entry in $PROGRAMS.
-program() { IFS=: read -r name job account state <<<"$1"; }
+program() { IFS=: read -r name job account state _ <<<"$1"; }
 loaded() { launchctl print "system/$1" >/dev/null 2>&1; }
 answers() { [ "$(curl -fsS -m 2 "$URL/healthz" 2>/dev/null)" = ok ]; }
 # A program's state folder: a real folder, not a link, that belongs to the program's account.
