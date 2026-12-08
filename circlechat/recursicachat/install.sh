@@ -36,6 +36,15 @@
 #                             work-roles.json, the work roles from site.json's         root:_recursicachat 440
 #                             recursicachat.work_roles (kit/render.mjs workRoles).
 #                             With no block, an installed copy is removed.
+#                             app-tickets.json, the internal apps from site.json's     root:_recursicachat 440
+#                             recursicachat.app_tickets (kit/render.mjs appTickets).
+#                             With no list, an installed copy is removed.
+#                             app-ticket.pem, the Ed25519 key that signs the apps'     root:_recursicachat 440
+#                             tickets, made once with app-ticket-key.mjs when
+#                             site.json first lists an app, and never printed
+#   /etc/agent-cluster/app-tickets/  <name>-ticket.pub.pem, that key's public key,   root:wheel 644
+#                             one file per app in the list, for the program that
+#                             checks the app's tickets (folder root:wheel 755)
 #   /opt/recursicachat-build/ the build account _recursicachat_build's home, where       _recursicachat_build 700
 #                             rc-deploy builds the server as that account. The script
 #                             makes the hidden account once, and the folder.
@@ -48,7 +57,8 @@
 # so the restart happens when you choose. A changed script takes effect at its next start.
 # A changed task-settings.json, gateway.key or work-roles.json takes effect at the server's next start,
 # as run.sh does.
-# It never touches the data, the vault key, the Google secret or the restic password.
+# It never touches the data, the vault key, the Google secret or the restic password. It never
+# replaces or removes the app ticket key once made.
 #
 # A second server on the same Mac sets site.json recursicachat.instance, such as "acme"
 # (kit/render.mjs rcInstance). Its names then carry the instance: /opt/recursicachat-acme,
@@ -57,7 +67,7 @@
 # the build account _recursicachat_acme_build with its home /opt/recursicachat-acme-build.
 # A named server runs no backups, so it has no backup or restore-test jobs. render.mjs writes the
 # names to instance.env, and this script reads them from there. Without an instance, each name is
-# the one above.
+# the one above. A named server's app ticket public keys go in /etc/agent-cluster/app-tickets-<instance>.
 set -euo pipefail
 umask 022
 
@@ -119,6 +129,7 @@ for f in "$OUT"/*.sh; do bash -n "$f" || fail "$(basename "$f") is not valid bas
 for f in "$OUT"/*.mjs; do "$NODE" --check "$f" || fail "$(basename "$f") is not valid JavaScript"; done
 "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/task-settings.json" || fail "task-settings.json is not valid JSON"
 [ ! -e "$OUT/work-roles.json" ] || "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/work-roles.json" || fail "work-roles.json is not valid JSON"
+[ ! -e "$OUT/app-tickets.json" ] || "$NODE" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$OUT/app-tickets.json" || fail "app-tickets.json is not valid JSON"
 
 # The server's names (render.mjs instance.env). Each line is read as text and checked, never run.
 RC_BASE="" RC_ETC="" RC_LOG="" RC_ACCOUNT="" RC_LABEL="" RC_PROFILE="" RC_SUFFIX="" RC_BUILD_ACCOUNT="" RC_BUILD_HOME=""
@@ -220,6 +231,58 @@ elif [ -e "$OUT/work-roles.json" ]; then
 elif [ -e "$ETC/work-roles.json" ] || [ -L "$ETC/work-roles.json" ]; then
   rm -f "$ETC/work-roles.json"
   echo "work-roles.json removed: site.json sets no work roles. The server turns them off at its next start."
+fi
+
+# The internal apps (run.sh), only when site.json lists them, and the key that signs their tickets.
+# Only the server's account reads the list and the key, as it reads the work roles. The key is made
+# once, in place, by root's Node, never printed or passed as an argument, and never replaced: a new
+# key would refuse every app's copy of the old public key. Its public key is written for each app in
+# the list, root's and readable by every account, since it is public; the program that checks an
+# app's tickets copies it from there. With no list, the installed list is removed and the server
+# shows no app links. The key and the public keys stay.
+TICKET_KEY="$ETC/app-ticket.pem"
+TICKET_PUB_DIR="/etc/agent-cluster/app-tickets$RC_SUFFIX"
+if [ ! -d "$ETC" ] || [ -L "$ETC" ]; then
+  [ ! -e "$OUT/app-tickets.json" ] || echo "No $ETC folder yet: app-tickets.json and the app ticket key are not installed, and the server starts with no app links. Set up the server's keys first, then run this script again."
+elif [ -e "$OUT/app-tickets.json" ]; then
+  if current "$OUT/app-tickets.json" "$ETC/app-tickets.json" root:"$RC_ACCOUNT":440; then
+    echo "app-tickets.json is unchanged"
+  else
+    install -m 440 -o root -g "$RC_ACCOUNT" "$OUT/app-tickets.json" "$ETC/app-tickets.json"
+    echo "app-tickets.json installed. The server reads it at its next start."
+  fi
+  if [ -L "$TICKET_KEY" ] || { [ -e "$TICKET_KEY" ] && [ ! -f "$TICKET_KEY" ]; }; then
+    fail "$TICKET_KEY isn't a plain file. Remove it and run this script again: it makes a new key, and each app's program then needs the new public key"
+  fi
+  if [ ! -e "$TICKET_KEY" ]; then
+    rm -f "$TICKET_KEY.new"
+    (umask 077 && "$NODE" "$HERE/app-ticket-key.mjs" generate "$TICKET_KEY.new") || fail "couldn't make the app ticket key $TICKET_KEY"
+    chown root:"$RC_ACCOUNT" "$TICKET_KEY.new" && chmod 440 "$TICKET_KEY.new" && mv -f "$TICKET_KEY.new" "$TICKET_KEY"
+    echo "made the app ticket key $TICKET_KEY, for the server's account alone. The server reads it at its next start."
+  fi
+  if [ "$(stat -f %Su:%Sg:%Lp "$TICKET_KEY")" != root:"$RC_ACCOUNT":440 ]; then
+    chown root:"$RC_ACCOUNT" "$TICKET_KEY" && chmod 440 "$TICKET_KEY"
+    echo "put the app ticket key's owner and mode right: root:$RC_ACCOUNT, 440"
+  fi
+  "$NODE" "$HERE/app-ticket-key.mjs" public "$TICKET_KEY" > "$OUT/app-ticket.pub.pem" || fail "couldn't read the public key of $TICKET_KEY"
+  [ "$(head -n 1 "$OUT/app-ticket.pub.pem")" = "-----BEGIN PUBLIC KEY-----" ] || fail "the public key of $TICKET_KEY isn't an SPKI PEM"
+  kid="$("$NODE" "$HERE/app-ticket-key.mjs" kid "$TICKET_KEY")" || fail "couldn't read the id of $TICKET_KEY"
+  [ ! -L /etc/agent-cluster ] && [ ! -L "$TICKET_PUB_DIR" ] || fail "/etc/agent-cluster or $TICKET_PUB_DIR is a link: remove it, then run this script again"
+  mkdir -p "$TICKET_PUB_DIR" && chown root:wheel "$TICKET_PUB_DIR" && chmod 755 "$TICKET_PUB_DIR"
+  while IFS= read -r app; do
+    [[ "$app" =~ ^[a-z0-9-]{1,32}$ ]] || fail "app-tickets.json names an app $app that isn't 1 to 32 of a-z, 0-9 and -"
+    pub="$TICKET_PUB_DIR/$app-ticket.pub.pem"
+    if current "$OUT/app-ticket.pub.pem" "$pub" root:wheel:644; then
+      echo "$app-ticket.pub.pem is unchanged (key $kid)"
+    else
+      [ ! -L "$pub" ] || rm -f "$pub"
+      install -m 644 -o root -g wheel "$OUT/app-ticket.pub.pem" "$pub"
+      echo "$pub installed (key $kid): the public key that checks $app's tickets"
+    fi
+  done < <("$NODE" -e 'for (const a of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))) console.log(a.name)' "$OUT/app-tickets.json")
+elif [ -e "$ETC/app-tickets.json" ] || [ -L "$ETC/app-tickets.json" ]; then
+  rm -f "$ETC/app-tickets.json"
+  echo "app-tickets.json removed: site.json lists no internal apps. The server shows no app links from its next start. The app ticket key and its public keys stay."
 fi
 
 # The ports the server's Colima VM forwards to the Mac (lima-override.yaml): 127.0.0.1 only, and never

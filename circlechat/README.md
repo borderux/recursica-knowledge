@@ -2211,6 +2211,7 @@ The `recursicachat` block in site.json:
 | `google_domain`         | none                      | The domain whose accounts sign in with Google                                                                                     |
 | `agent_direct_messages` | `true`                    | `false` turns direct messages to agents off, `CIRCLECHAT_AGENT_DIRECT_MESSAGES=off`: people talk to an agent in a channel with it |
 | `work_roles`            | none                      | The work roles people can hold, and the roles each new account gets; see "Work roles on RecursicaChat 2.0"                        |
+| `app_tickets`           | none                      | Internal apps people with a work role open from the sidebar with a signed ticket; see "Internal apps on RecursicaChat 2.0"        |
 | `archive_only`          | `false`                   | `true` makes the server refuse every delete, `CIRCLECHAT_ARCHIVE_ONLY=1`: nothing is deleted, only archived                       |
 | `environment_label`     | none                      | The browser tab shows `Recursica Chat - <label>`, `CIRCLECHAT_ENVIRONMENT_LABEL`: 1 to 40 letters, digits, spaces and `.-&()_`    |
 
@@ -2292,6 +2293,59 @@ sudo circlechat/recursicachat/install.sh   # work-roles.json and run.sh
 sudo launchctl kickstart -k system/io.recursica.recursicachat
 ```
 
+### Internal apps on RecursicaChat 2.0
+
+**An internal app is a site of the team's own, on its own address, that a person opens from the server's sidebar.** The person must be signed in and hold a work role ("Work roles on RecursicaChat 2.0"). The server signs a short-lived ticket for the app with an Ed25519 key, and the person's browser posts the ticket to the app. The app checks the ticket with the key's public key and keeps its own session. The app never sees the server's cookie, and the server holds no app code or data.
+
+**site.json's `recursicachat.app_tickets` lists the apps.** For example:
+
+```json
+"app_tickets": [
+  { "name": "reports", "label": "Reports", "url": "https://recursica-reports.example.ts.net" }
+]
+```
+
+- **`name`:** 1 to 32 lowercase letters, digits and `-`, each app once. The app's tickets name the app (`aud`), and so does the app's public key file.
+- **`label`:** the sidebar's name for the app, 1 to 40 characters, with no space at either end.
+- **`url`:** the app's https address alone, with no path or query.
+- **1 to 20 apps.** No block: the server shows no app links, and the ticket route answers 404.
+- **The config check holds the server's own rules** (`appTicketsErrors` in `kit/render.mjs`), and `recursicachat/render.mjs` refuses to render with a bad list. The server turns the apps off when its list breaks a rule.
+
+**`recursicachat/install.sh` writes the list and makes the key.**
+
+- **The list:** `/etc/recursicachat/app-tickets.json`, `root:_recursicachat`, mode 440 (`appTickets` in `kit/render.mjs`). `run.sh` hands its text to the server as `CIRCLECHAT_APP_TICKETS`. With no block, `install.sh` removes an installed copy.
+- **The private key:** `/etc/recursicachat/app-ticket.pem`, `root:_recursicachat`, mode 440, like the Google secret. `install.sh` makes it once, the first time site.json lists an app, with root's Node (`recursicachat/app-ticket-key.mjs generate`). The key is never printed, passed as an argument or put in the environment: `run.sh` names the file to the server in `CIRCLECHAT_APP_TICKET_KEY`. `install.sh` never replaces or removes the key, and it puts a wrong owner or mode right.
+- **The public key:** `/etc/agent-cluster/app-tickets/<name>-ticket.pub.pem`, one file for each app in the list, all from the same key: `root:wheel`, mode 644, since a public key is public. The folder is `root:wheel` 755. The program that checks an app's tickets copies its file from there. `install.sh` prints the key's id (`kid`), the first 16 hex characters of the SHA-256 of the public key's SPKI DER, which each ticket names. A named server writes to `/etc/agent-cluster/app-tickets-<instance>/`.
+- **`run.sh` starts the server with no app links** when it can't read the list or the key, or when the key isn't `root:_recursicachat` 440, and says why in the server's log.
+- **An app taken out of the list keeps its public key file.** Remove the file by hand when no program reads it.
+
+**Each app gets its own Tailscale Service,** never a path under the server's address, so the app's cookies, scripts and failures stay apart from the server's. The app's program listens on `127.0.0.1` alone. Tailscale serves it on 443, with TLS ending at Tailscale.
+
+**The Service is named after its environment and the app, beside the server's own:** `svc:<environment>-<app>` next to `svc:<environment>-chat`. The cluster's own server is `svc:recursica-chat`, so its `reports` app is `svc:recursica-reports`, and Stu's explorer is `svc:recursica-explorer`. An environment's server is `svc:<env>-chat`, and its explorer `svc:<env>-explorer`. Each environment's app then has its own address, key folder (`app-tickets-<instance>`) and port, and never takes another server's tickets.
+
+1. **A Tailscale admin makes the Service** in the admin console: Services, Add a Service, named as above (such as `recursica-reports`), port 443, with the control Mac as its host (by its tag). The tailnet policy grants the Service's tcp:443 to the same people as the server's own Service, and its auto-approvers approve the control Mac for it, or an admin approves the Mac in the console.
+2. **The owner serves it,** as the owner's account, never with sudo, as the server's own Service is served:
+
+   ```bash
+   tailscale serve --service=svc:recursica-reports --https=443 http://127.0.0.1:<the app's port>
+   tailscale serve advertise svc:recursica-reports
+   tailscale serve status    # svc:recursica-reports, 443 to http://127.0.0.1:<the app's port>
+   ```
+
+3. **Add the Service to `security.serve`** in site.json, `{ "name": "svc:recursica-reports", "to": "http://127.0.0.1:<the app's port>" }`, so the nightly security check expects it ("The nightly security check").
+4. **The app's port needs a loopback rule** for the account that listens on it, in `/etc/agent-cluster/loopback.d` ("Firewall rules on a Mac and on Windows").
+
+**To change keys,** later: make a second key, give each app's program the new public key beside the old one (a program keeps several, by `kid`), point the server at the new key and restart it, then take the old public key away. The kit has no step for this yet: today `install.sh` keeps the one key it made.
+
+**To turn the apps on or change the list,** change site.json, then:
+
+```bash
+sudo circlechat/recursicachat/install.sh   # app-tickets.json, the key once, the public keys and run.sh
+sudo launchctl kickstart -k system/io.recursica.recursicachat
+```
+
+The server must be a version that knows `CIRCLECHAT_APP_TICKETS`. An older server ignores both settings.
+
 ### The RecursicaChat 2.0 server's service, backup and restore test
 
 **`circlechat/recursicachat/` holds the server's own scripts and launchd jobs, for the control Mac.**
@@ -2312,7 +2366,7 @@ This is the start of phase 5: the kit installs the server that rc-sync.sh alread
 
 **Install them from root's kit checkout, with `sudo circlechat/recursicachat/install.sh`.**
 `render.mjs` fills each template from site.json (`recursicachat.public_url`, `google_client_id`,
-`google_domain`, `node`, `services` and `work_roles`) and from the installing account (its home folder, this kit and `$CC_DIR`). The
+`google_domain`, `node`, `services`, `work_roles` and `app_tickets`) and from the installing account (its home folder, this kit and `$CC_DIR`). The
 installer then copies only the files that changed. The installer first installs root's pinned tools
 in `/opt/recursica-tools`: `restic` and `rclone` for the backups, and Colima, Lima and Docker's command
 for the server's VM ("The kit checkout" describes the copies). It loads a changed backup or restore-test job at

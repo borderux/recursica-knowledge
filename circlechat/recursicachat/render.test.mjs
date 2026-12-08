@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, statSync } from "node:fs";
+import { createHash, createPublicKey } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -168,6 +169,105 @@ test("install.sh installs work-roles.json only for the server's account, and rem
   assert.match(install, /^elif \[ -e "\$OUT\/work-roles\.json" \]; then$/m);
   assert.match(install, /^  rm -f "\$ETC\/work-roles\.json"$/m);
   assert.match(install, /"\$OUT\/work-roles\.json" \|\| fail "work-roles\.json is not valid JSON"/);
+});
+
+// The contract between the kit and the server: the app-tickets file's exact shape, and the key's file.
+test("app-tickets.json holds recursicachat.app_tickets as the server reads it, and run.sh names the list and the key", () => {
+  const app_tickets = [
+    { name: "reports", label: "Reports", url: "https://reports.example.ts.net" },
+    { name: "board-2", label: "Team board", url: "https://board.example.ts.net/" },
+  ];
+  const files = render({ recursicachat: { ...SITE.recursicachat, app_tickets } }, DIRS);
+  assert.equal(
+    files["app-tickets.json"],
+    JSON.stringify([
+      { name: "reports", label: "Reports", url: "https://reports.example.ts.net" },
+      { name: "board-2", label: "Team board", url: "https://board.example.ts.net" },
+    ]) + "\n",
+    "one line, each url its origin alone",
+  );
+  const run = files["run.sh"];
+  assert.match(run, /^APP_TICKETS=on$/m);
+  assert.match(run, /^APP_TICKETS_FILE=\/etc\/recursicachat\/app-tickets\.json$/m);
+  assert.match(run, /^APP_TICKET_KEY_FILE=\/etc\/recursicachat\/app-ticket\.pem$/m);
+  assert.match(run, /^\[ -z "\$app_tickets" \] \|\| export CIRCLECHAT_APP_TICKETS="\$app_tickets" CIRCLECHAT_APP_TICKET_KEY="\$APP_TICKET_KEY_FILE"$/m);
+  assert.match(run, /root:_recursicachat:440 \]; then\n    echo "run\.sh: \$APP_TICKET_KEY_FILE must be root:_recursicachat, mode 440, so the internal apps are off/);
+  assert.match(run, /\[ ! -L "\$APP_TICKET_KEY_FILE" \]/, "never through a link");
+  assert.doesNotMatch(run, /cat "\$APP_TICKET_KEY_FILE"/, "run.sh never reads the key itself");
+});
+
+test("with no recursicachat.app_tickets, no app-tickets.json and the internal apps off in run.sh", () => {
+  const files = render(SITE, DIRS);
+  assert.equal(files["app-tickets.json"], undefined);
+  assert.match(files["run.sh"], /^APP_TICKETS=off$/m);
+  assert.equal(files["run.sh"].match(/CIRCLECHAT_APP_TICKETS=/g).length, 1, "the export line is the only one");
+});
+
+test("a bad recursicachat.app_tickets stops the render, so the server never gets a list it turns off", () => {
+  const ok = { name: "reports", label: "Reports", url: "https://reports.example.ts.net" };
+  const bad = [
+    [[], "must list 1 to 20"],
+    [{ ...ok }, "must list 1 to 20"],
+    [Array.from({ length: 21 }, (_, i) => ({ ...ok, name: `app-${i}` })), "must list 1 to 20"],
+    [[{ ...ok, name: "Reports" }], ".name must be"],
+    [[{ ...ok, name: "a".repeat(33) }], ".name must be"],
+    [[{ ...ok, name: "a b" }], ".name must be"],
+    [[ok, { ...ok }], "repeats app_tickets[0]"],
+    [[{ ...ok, label: "" }], ".label must be"],
+    [[{ ...ok, label: " Reports" }], ".label must be"],
+    [[{ ...ok, label: "x".repeat(41) }], ".label must be"],
+    [[{ ...ok, url: "http://reports.example.ts.net" }], ".url must be"],
+    [[{ ...ok, url: "https://reports.example.ts.net/app" }], ".url must be"],
+    [[{ ...ok, url: "https://reports.example.ts.net/?a=1" }], ".url must be"],
+    [[{ ...ok, url: "reports" }], ".url must be"],
+    [[{ ...ok, roles: ["Designer"] }], ".roles is not a setting"],
+  ];
+  for (const [app_tickets, why] of bad) {
+    assert.throws(() => render({ recursicachat: { ...SITE.recursicachat, app_tickets } }, DIRS), (e) => e.message.includes(why), `${why}: ${JSON.stringify(app_tickets).slice(0, 80)}`);
+  }
+});
+
+test("install.sh makes the app ticket key once, for the server's account alone, and writes its public key for each app", () => {
+  const install = readFileSync(join(here, "install.sh"), "utf8");
+  assert.match(install, /^TICKET_KEY="\$ETC\/app-ticket\.pem"$/m);
+  assert.match(install, /^TICKET_PUB_DIR="\/etc\/agent-cluster\/app-tickets\$RC_SUFFIX"$/m);
+  assert.match(install, /install -m 440 -o root -g "\$RC_ACCOUNT" "\$OUT\/app-tickets\.json" "\$ETC\/app-tickets\.json"/);
+  assert.match(install, /^  if \[ ! -e "\$TICKET_KEY" \]; then$/m, "made only when there is none");
+  assert.match(install, /\(umask 077 && "\$NODE" "\$HERE\/app-ticket-key\.mjs" generate "\$TICKET_KEY\.new"\)/);
+  assert.match(install, /chown root:"\$RC_ACCOUNT" "\$TICKET_KEY\.new" && chmod 440 "\$TICKET_KEY\.new" && mv -f "\$TICKET_KEY\.new" "\$TICKET_KEY"/);
+  assert.match(install, /install -m 644 -o root -g wheel "\$OUT\/app-ticket\.pub\.pem" "\$pub"/);
+  assert.match(install, /^    pub="\$TICKET_PUB_DIR\/\$app-ticket\.pub\.pem"$/m);
+  assert.doesNotMatch(install, /rm -f "\$TICKET_KEY"(?!\.new)/, "the key is never removed");
+  assert.doesNotMatch(install, /cat "\$TICKET_KEY"|echo "\$\(cat/, "the key is never printed");
+  assert.match(install, /^  rm -f "\$ETC\/app-tickets\.json"$/m, "with no list, the installed list is removed");
+});
+
+test("app-ticket-key.mjs makes an Ed25519 key of mode 600, never over a file, and gives its public key and kid", { skip: process.platform === "win32" && "file modes" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "app-ticket-key-"));
+  try {
+    const key = join(dir, "app-ticket.pem");
+    const tool = join(here, "app-ticket-key.mjs");
+    const made = spawnSync(process.execPath, [tool, "generate", key], { encoding: "utf8" });
+    assert.equal(made.status, 0, made.stderr);
+    assert.equal(made.stdout, "", "nothing of the key is printed");
+    assert.equal(statSync(key).mode & 0o777, 0o600);
+    const again = spawnSync(process.execPath, [tool, "generate", key], { encoding: "utf8" });
+    assert.notEqual(again.status, 0, "never over a file");
+    assert.match(again.stderr, /already exists; nothing was written/);
+    const pub = spawnSync(process.execPath, [tool, "public", key], { encoding: "utf8" });
+    assert.equal(pub.status, 0, pub.stderr);
+    assert.match(pub.stdout, /^-----BEGIN PUBLIC KEY-----\n[\s\S]+\n-----END PUBLIC KEY-----\n$/);
+    assert.doesNotMatch(pub.stdout, /PRIVATE/);
+    const kid = spawnSync(process.execPath, [tool, "kid", key], { encoding: "utf8" });
+    const der = createPublicKey(pub.stdout).export({ type: "spki", format: "der" });
+    assert.equal(kid.stdout.trim(), createHash("sha256").update(der).digest("hex").slice(0, 16), "the kid the server's tickets name");
+    writeFileSync(join(dir, "not-a-key.pem"), "not a key\n");
+    const bad = spawnSync(process.execPath, [tool, "public", join(dir, "not-a-key.pem")], { encoding: "utf8" });
+    assert.notEqual(bad.status, 0);
+    assert.doesNotMatch(bad.stderr, /not a key/, "never quotes the file");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("install.sh copies the gateway's key into the server's key file only from a plain file with a key's shape", () => {
