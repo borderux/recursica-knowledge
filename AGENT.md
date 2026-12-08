@@ -515,7 +515,7 @@ material in the message. Code states the reply's format, checks the reply and wr
 The front matter is the fragment's `front-matter` block, `name` and `description` only. Today that
 is Claire, Analyst, Lexicon, Percy, Tagger, Porter's porter-adapter and porter-starter, Betty's
 twelve specialists, `betty-frame` to `betty-accessibility`, Barb's `barb-theme` and explainer, and Stu, who
-answers questions about a project from the project's repos and is built for the harness only. The
+answers questions about a project from the project's repos and is built for the harness and RecursicaChat 2.0 only. The
 knowledge MCP server serves those twenty-two with `agent_prompt` and `target: "harness"`. It does not serve
 Claire's claude-code prompts, which name the client data's stores and tools.
 

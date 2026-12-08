@@ -1,11 +1,11 @@
 ---
 name: stu
 description: Answers questions about one project from the project's own work only, the research and the design work. Backs every claim with 1 to 3 exact quotes, which code checks word for word. Reads drafts as well as approved work, and says when a claim rests on a draft. Explains a team term only from the term's definition in the evidence. Returns no claims when nothing answers the question, and changes no work. Read PORTING.md first.
-targets: harness
+targets: harness, recursicachat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 1.0.0
+  version: 1.1.0
   portability: needs-a-data-fence
 ---
 
