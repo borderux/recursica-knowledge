@@ -1308,7 +1308,7 @@ On a Mac, launchd gives a job no `HOME`. Each job that runs as root, such as a b
 
 ## Security services
 
-`~/recursica-knowledge/circlechat/cluster/install-cluster.sh <computer>` installs the security services on one computer. Run the script on each computer, after `setup-host.sh` or `setup-node.sh`. The script installs six parts:
+`~/recursica-knowledge/circlechat/cluster/install-cluster.sh <computer>` installs the security services on one computer. Run the script on each computer, after `setup-host.sh` or `setup-node.sh`. The script installs seven parts:
 
 - **Firewall rules:** each new incoming connection is refused, except from the computer itself, Tailscale, Docker's internal networks and allowed sources. The rules load at every start-up. On macOS the guard's rules sit in the `agentguard` anchor, and they apply only while the main pf rules use that anchor. A macOS update replaces `/etc/pf.conf` with Apple's own, which doesn't use it, so each start-up builds the main rules again from `/etc/pf.conf` with `firewall/pf-main.sh`. Each minute the guard checks that the main rules use the anchor, and posts one loud alert when they don't. On Linux, the rules delete the `agentguard` table and make the table again, which empties the blocked and allowed sets. So `install-cluster.sh` and the start-up job load the rules with `firewall/nft-load.sh`, which adds each set's addresses back in the same `nft -f`, and a rerun unblocks nothing. The start-up job runs a root-owned copy in `/var/lib/agent-cluster`, made when a person applies the firewall rules, so a kit update changes it only then. The firewall keeps the blocked and allowed addresses in memory only, so a restart empties both lists. The guard writes each list to a root-only file, `/var/lib/agent-cluster/blocked-sources.json` and `allowed-sources.json`, whenever the guard blocks or allows an address. After the rules, `install-cluster.sh` and the start-up job load both files with `/var/lib/agent-cluster/lists.mjs`, a root-owned copy of `cluster/firewall/lists.mjs` made in the same held step, never the kit checkout's file. The copy imports nothing from the kit, only node's own modules. The loader sits in `firewall/`, so the update job holds a change to the loader and posts it as a network change, with `install-cluster.sh` to run by hand. An entry that isn't an address is skipped with one log line, and the other entries still load. On Windows, run `circlechat/cluster/windows/install-windows-guard.ps1` once in an Administrator PowerShell, after Tailscale is up.
 - **Decoys:** OpenCanary runs a fake SSH login, FTP server and web page on ports 2222, 2121 and 8088. Nobody legitimate touches a decoy, so any touch starts a lockdown. The fake SSH login's host keys live in `/var/lib/opencanary`, a folder only root reads, each key mode 600. `install-cluster.sh` moves keys an earlier install left in `/var/tmp` (`cluster/canary-keys.sh`), so the decoy keeps the decoy's fingerprint.
@@ -1316,6 +1316,7 @@ On a Mac, launchd gives a job no `HOME`. Each job that runs as root, such as a b
 - **The update job,** hourly: one job for every kind of update.
 - **The Slack app,** on the control computer only.
 - **The nightly security check,** on the control Mac only ("The nightly security check").
+- **The gateway health check,** hourly, on the control Mac only ("The gateway health check").
 
 ### Firewall rules on a Mac and on Windows
 
@@ -1518,13 +1519,22 @@ An incoming connection that no rule allows, or a touch on a decoy, starts a lock
 
 "Release lockdown" and "Allow this source" need a 6-digit authenticator code. Three wrong codes lock both buttons for an hour. The guard records only traffic to the cluster's own computers, and never acts against the source.
 
+### The gateway health check
+
+**Each hour, the control Mac checks that the cluster's model gateway answers** (`cluster/gateway-health.mjs`). A root job, `cluster-gateway-health`, runs the check from root's copy of the kit. `install-cluster.sh` installs the job on the control Mac only. Each run does two things:
+
+1. **The containers.** `cc-gateway` and `cc-litellm`, read as the owner with `docker inspect`, must both be running. A container that is restarting, has exited or is missing fails the run.
+2. **One small chat request** through the gateway at `site.gateway_local_port`, with a key made only for this check. The key's handle, `svc-gateway-health`, has one route, one request at a time and 48 requests a day. Set `gateway_health: { "route": "<route>", "daily_requests": <1 to 1000> }` in the cluster's site.json to choose them. The route defaults to the first route whose every model is a cluster model. Choose a route whose model stays loaded: each request asks that model. The key is root's alone, mode 400, in `/var/lib/agent-cluster/gateway-health.key`, and a run makes a new one when the gateway no longer records it.
+
+**Posts.** One failed run posts nothing, so a restart doesn't alert. After two failed runs in a row, the cluster's channel gets one post with the reason, and one more when the gateway answers again. The gateway reads its settings when it starts, so after the kit update that adds the handle, the key has no route until the gateway's next restart. Until then each run checks the containers and the gateway's `/health`, and the channel hears that once. Each run records its result for the morning summary ("Gateway health check"). The nightly security check fails when the job is missing or hasn't recorded a run for 4 hours.
+
 ### The nightly security check
 
 **Each day at 05:30, the control Mac checks its own security settings** (`cluster/security-check.mjs`). A root job, `cluster-security-check`, runs the check from root's copy of the kit. `install-cluster.sh` installs the job on the control Mac only, and removes the job from every other computer. The check reads and compares. The check fixes nothing.
 
 The check runs eight checks. Each check counts the items the check looked at. A check that looked at no item fails, so a check that silently reads nothing never passes.
 
-1. **Root's PATH and jobs.** Each folder on root's PATH in `/etc/agent-cluster.conf`, and each folder above the folder, belongs to root, with no group or other write and no link. No LaunchDaemon that runs as root names Homebrew's folder in the job's program, arguments or PATH.
+1. **Root's PATH and jobs.** Each folder on root's PATH in `/etc/agent-cluster.conf`, and each folder above the folder, belongs to root, with no group or other write and no link. No LaunchDaemon that runs as root names Homebrew's folder in the job's program, arguments or PATH. Each job in `REQUIRED_JOBS`, today the hourly gateway health check, has its LaunchDaemon, runs as root and recorded a run within its interval plus 3 hours, so a health check that is gone or stopped running fails the check.
 2. **Root's tools.** Each tool in `/opt/recursica-tools` matches the tool's two pins in `kit/root-tools.mjs`: the hash of the release's archive, and the hash of the installed program. Lima's pin is a hash of the whole release folder. Every file and folder there belongs to root and group wheel, with no group or other write.
 3. **The firewall.** pf is on, the main rules use the `agentguard` anchor, and the anchor holds exactly the rules of `/var/lib/agent-cluster/pf-base.conf`. The lockdown rules in the anchor fail the check. `/etc/pf.conf` matches the accepted baseline, and still loads the anchor.
 4. **Sealed checks.** `cluster/sealed-check.mjs` passes for each `/opt/*-environment/sealed-check.conf` ("The sealed stack check").

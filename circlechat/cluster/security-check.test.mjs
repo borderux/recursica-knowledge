@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  ACCEPT, BASELINE, PF_BASE, PF_CONF, PF_MAIN_SH, ROOT_RUSTDESK, RUSTDESK_TOML, SCRIPT,
+  ACCEPT, BASELINE, PF_BASE, PF_CONF, PF_MAIN_SH, REQUIRED_JOBS, ROOT_RUSTDESK, RUSTDESK_TOML, SCRIPT,
   accept, capped, chainProblems, checkFirewall, checkHome, checkOllamaRustdesk, checkRootCopies, checkRootPath,
   checkRootTools, checkSealed, checkServe, compareServe, hashChanges, homebrewIn, listeners, main, nightly,
   normalizePfRules, ollamaCloud, readBaseline, readConf, readSite, ruleDiff, runChecks, serveEntries, slackText,
@@ -129,18 +129,25 @@ const plutil = (jobs) => [/^\/usr\/bin\/plutil /, (line) => {
 }];
 const DAEMON = (n) => `/Library/LaunchDaemons/${n}.plist`;
 
-test("check 1 passes: root's PATH holds only root's folders, and no root job names Homebrew's folder", () => {
+// The required jobs: the gateway health check's LaunchDaemon, and its last run, recorded an hour ago.
+const CHECK_NOW = Date.parse("2026-12-08T12:00:00Z");
+const HEALTH = DAEMON("io.recursica.cluster-gateway-health");
+const HEALTH_JOB = { Label: "io.recursica.cluster-gateway-health", UserName: "root", ProgramArguments: ["/bin/bash", "-c", "exec x"] };
+const healthRan = (at = CHECK_NOW - 3600_000) => ({ "/var/lib/agent-cluster/jobs/gateway-health.json": { file: JSON.stringify({ ok: true, at, detail: "x" }) } });
+
+test("check 1 passes: root's PATH holds only root's folders, no root job names Homebrew's folder, and each required job is there and ran", () => {
   const f = fakeFs({ ...confFile(), "/opt/node/v24.0.0/bin": { dir: true }, "/usr/bin": { dir: true }, "/bin": { dir: true },
-    [DAEMON("io.example.a")]: { file: "" }, [DAEMON("io.example.b")]: { file: "" }, [DAEMON("io.example.c")]: { file: "" } });
+    [DAEMON("io.example.a")]: { file: "" }, [DAEMON("io.example.b")]: { file: "" }, [DAEMON("io.example.c")]: { file: "" }, [HEALTH]: { file: "" }, ...healthRan() });
   const run = fakeRun([plutil({
+    [HEALTH]: HEALTH_JOB,
     [DAEMON("io.example.a")]: { Label: "a", ProgramArguments: ["/bin/bash", "-lc", "exec /opt/node/v24.0.0/bin/node x.mjs"], EnvironmentVariables: { HOME: "/var/root" } },
     [DAEMON("io.example.b")]: { Label: "b", UserName: "root", Program: "/usr/bin/true" },
     // Another account's job may name Homebrew's folder.
     [DAEMON("io.example.c")]: { Label: "c", UserName: "person-a", Program: "/opt/homebrew/bin/ollama" },
   })]);
-  const r = checkRootPath(ctxOf(f, run));
+  const r = checkRootPath({ ...ctxOf(f, run), now: CHECK_NOW });
   assert.deepEqual(r.failures, []);
-  assert.equal(r.covered, 3 + 2);
+  assert.equal(r.covered, 3 + 3 + REQUIRED_JOBS.length);
   assert.ok(run.calls.every((c) => c.opts.timeout > 0), "every command has a time limit");
 });
 
@@ -163,6 +170,19 @@ test("check 1 fails: a folder another account can change, a link, Homebrew's fol
   // Two PATH lines, or none, fail.
   const two = checkRootPath(ctxOf(fakeFs(confFile(`${CONF_TEXT}PATH=/usr/bin\n`)), fakeRun()));
   assert.ok(two.failures.includes("/etc/agent-cluster.conf must hold one PATH= line, not 2"));
+});
+
+test("check 1 fails for a required job that is gone, runs as another account, never ran, or stopped running", () => {
+  const paths = { ...confFile(), "/usr/bin": { dir: true }, "/bin": { dir: true }, "/Library/LaunchDaemons": { dir: true } };
+  const conf = CONF_TEXT.replace("PATH=/opt/node/v24.0.0/bin:/usr/bin:/bin", "PATH=/usr/bin:/bin");
+  const one = (files, job = HEALTH_JOB) => checkRootPath({ ...ctxOf(fakeFs({ ...paths, ...confFile(conf), ...files }), fakeRun([plutil({ [HEALTH]: job })])), now: CHECK_NOW }).failures;
+  assert.deepEqual(one(healthRan()), ["the gateway health check's job is missing: no /Library/LaunchDaemons/io.recursica.cluster-gateway-health.plist"]);
+  assert.deepEqual(one({ [HEALTH]: { file: "" }, ...healthRan() }, { ...HEALTH_JOB, UserName: "person-a" }), [`${HEALTH} does not run as root`]);
+  assert.deepEqual(one({ [HEALTH]: { file: "" } }), ["the gateway health check has recorded no run in /var/lib/agent-cluster/jobs"]);
+  assert.deepEqual(one({ [HEALTH]: { file: "" }, ...healthRan(CHECK_NOW - 5 * 3600_000) }), ["the gateway health check last recorded a run 5 hours ago, at 2026-12-08T07:00:00.000Z"]);
+  // Within the hour plus 3 hours, the job is fine.
+  assert.deepEqual(one({ [HEALTH]: { file: "" }, ...healthRan(CHECK_NOW - 4 * 3600_000 + 60_000) }), []);
+  assert.deepEqual(REQUIRED_JOBS.map((j) => j.label), ["io.recursica.cluster-gateway-health"]);
 });
 
 // --- 2. Root's tools ------------------------------------------------------------------------------

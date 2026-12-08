@@ -220,6 +220,45 @@ export function gatewayServices(site) {
   return (Array.isArray(list) ? list : []).filter((s) => s && typeof s === "object" && s.gateway !== undefined);
 }
 
+// The gateway health check (cluster/gateway-health.mjs): a root job on the control computer that
+// sends one small chat request each hour through the cluster's own gateway, with a key of its own.
+// The key's handle is svc-gateway-health: one route, no cloud model, one request at a time, and a
+// small daily cap. site.json may set gateway_health: { "route": "<route>", "daily_requests": <int> };
+// the route defaults to the first of site.json's routes whose every model is a cluster model, and the
+// cap to 48 a day. The cluster's own stack alone gets the handle, and only with
+// site.gateway_local_port, where root reaches the gateway. A service may not be named gateway-health.
+export const HEALTH_NAME = "gateway-health";
+export const HEALTH_HANDLE = svcHandle(HEALTH_NAME);
+export const HEALTH_DAILY = 48;
+export const HEALTH_MAX_DAILY = 1000;
+// The health check's key: root's alone, mode 400, never in the owner's folders.
+export const HEALTH_KEY_FILE = "/var/lib/agent-cluster/gateway-health.key";
+const routeOnCluster = (site, r) => {
+  const bs = Object.hasOwn(site.routes ?? {}, r) ? site.routes[r] : null;
+  const cluster = gatewayModels(site);
+  return Array.isArray(bs) && bs.length > 0 && bs.every((b) => cluster.has(b));
+};
+/** The health check's { route, daily_requests, url }, or null for a stack that gets no health check. */
+export function gatewayHealth(site = {}) {
+  const t = site.site ?? {};
+  if (t.tenant !== undefined || t.gateway_local_port === undefined) return null;
+  const g = site.gateway_health && typeof site.gateway_health === "object" ? site.gateway_health : {};
+  const route = g.route ?? Object.keys(site.routes ?? {}).find((r) => routeOnCluster(site, r));
+  if (!route) return null;
+  return { route, daily_requests: g.daily_requests ?? HEALTH_DAILY, url: `http://127.0.0.1:${t.gateway_local_port}/v1` };
+}
+export function gatewayHealthErrors(site = {}) {
+  const g = site.gateway_health;
+  if (g === undefined) return [];
+  if (!g || typeof g !== "object" || Array.isArray(g)) return ["gateway_health must be an object: route and daily_requests"];
+  const errs = [];
+  for (const k of Object.keys(g)) if (!["route", "daily_requests"].includes(k)) errs.push(`gateway_health.${k} is not a setting: route and daily_requests`);
+  if (site.site?.tenant !== undefined) errs.push("gateway_health is for the cluster's own site.json only: the health check asks the cluster's own gateway");
+  if (g.route !== undefined && !routeOnCluster(site, g.route)) errs.push(`gateway_health.route: ${JSON.stringify(g.route)} must be one of site.json's routes, with cluster models only`);
+  if (g.daily_requests !== undefined && !(Number.isInteger(g.daily_requests) && g.daily_requests >= 1 && g.daily_requests <= HEALTH_MAX_DAILY)) errs.push(`gateway_health.daily_requests must be a whole number from 1 to ${HEALTH_MAX_DAILY}`);
+  return errs;
+}
+
 // The address a computer's Kev-engine listens on: the --host in its kev-engine service's args (or
 // the command of a service from before the kev block), or the computer's address when the engine
 // listens on every address or names none.
@@ -435,14 +474,17 @@ export function gatewayConfig(site) {
   const all = Object.keys(site.routes ?? {});
   const handles = new Set([...Object.keys(site.agents ?? {}), ...Object.values(keys).flatMap((k) => k.agents)]);
   const entry = (h) => ({ routes: site.agents?.[h]?.routes ?? all, cloud: site.agents?.[h]?.cloud !== false, key: agentKey(keys, h) });
+  const health = gatewayHealth(site);
   const agents = Object.fromEntries([
     ...[...handles].map((h) => [h, entry(h)]),
     ...rcAgents(site).map((h) => [rcHandle(h), entry(h)]),
     ...gatewayServices(site).map((s) => [svcHandle(s.name), { routes: s.gateway.routes, cloud: false, key: null, service: true, max_parallel: s.gateway.max_parallel, daily_requests: s.gateway.daily_requests, ...svcKev(s, site) }]),
+    // The gateway health check's key: one route, one request at a time, a small daily cap (gatewayHealth).
+    ...(health ? [[HEALTH_HANDLE, { routes: [health.route], cloud: false, key: null, service: true, max_parallel: 1, daily_requests: health.daily_requests }]] : []),
   ].sort(([a], [b]) => a.localeCompare(b)));
   // The name whose share of a model's slots each handle's requests use (slotsAgents).
   for (const [h, name] of Object.entries(slotsAgents(site))) if (agents[h]) agents[h].slots_agent = name;
-  const services = gatewayServices(site).length > 0;
+  const services = gatewayServices(site).length > 0 || health !== null;
   const rcTasks = rcTaskSource(site);
   return {
     // The stack's permission for cloud models. The gateway keeps every request on the cluster
@@ -1094,6 +1136,7 @@ export function rcServiceErrors(rc, site = {}) {
       if (s.job === undefined) errs.push(`${at}.state needs job, the launchd job rc-clear stops before the state is cleared`);
     }
     if (typeof s.name !== "string" || !RC_SERVICE_NAME.test(s.name)) errs.push(`${at}.name must be 2 to 40 of a-z, 0-9 and -, starting with a letter`);
+    if (s.name === HEALTH_NAME) errs.push(`${at}.name: ${HEALTH_NAME} is the gateway health check's own name (gatewayHealth)`);
     else if (names.has(s.name)) errs.push(`${at}.name ${s.name} is listed twice`);
     else names.add(s.name);
     if (gatewayOnly(s)) { /* a program that only asks models drives no agent */ }
@@ -1217,6 +1260,7 @@ export function validate(site, { cluster } = {}) {
     errs.push(`site.gateway_port + 1 (${jobsLocal}) is the gateway's port for port jobs on a Mac, and must differ from site.port and site.preview_port`);
   }
   errs.push(...gatewayLocalPortErrors(site));
+  errs.push(...gatewayHealthErrors(site));
   errs.push(...recursicachatErrors(site));
   errs.push(...sealedErrors(site));
   errs.push(...tenantGatewayErrors(site));

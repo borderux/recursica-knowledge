@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { agentPeers, clusterStackName, slotsAgents, followsMain, gatewayKevUrl, gatewayLocalPortErrors, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, ownGateway, recursicachatErrors, render, sealedGateway, stackName, tenantGateway, validate, warnings } from "./render.mjs";
+import { HEALTH_HANDLE, agentPeers, clusterStackName, slotsAgents, followsMain, gatewayHealth, gatewayKevUrl, gatewayLocalPortErrors, githubEnvironment, kevEngineUrl, keySecret, ollamaService, placeStack, ownGateway, recursicachatErrors, render, sealedGateway, stackName, tenantGateway, validate, warnings } from "./render.mjs";
 import { repoOf } from "./kev-data.mjs";
 
 const example = JSON.parse(fs.readFileSync(new URL("../site.example.json", import.meta.url), "utf8"));
@@ -127,6 +127,37 @@ test("gateway.json names the server's gateway listener, its key file, the stall 
   assert.deepEqual(validate(s), [], "the cluster's own stack may set the stall alone");
   assert.equal(render(s).gateway.recursicachat_tasks.stall_minutes, 20);
   assert.equal(render(example).gateway.recursicachat_tasks, undefined, "no RecursicaChat server: no task source");
+});
+
+test("the gateway health check gets a handle of its own on the cluster's own stack: one route, one at a time, a small daily cap", () => {
+  assert.equal(gatewayHealth(example), null, "no site.gateway_local_port: root can't reach the gateway, so no health check");
+  assert.equal(render(example).gateway.agents[HEALTH_HANDLE], undefined);
+  const s = clone();
+  s.site.gateway_local_port = 4005;
+  assert.deepEqual(validate(s), []);
+  // The first route whose every model is a cluster model, and 48 requests a day.
+  assert.deepEqual(gatewayHealth(s), { route: "local-large", daily_requests: 48, url: "http://127.0.0.1:4005/v1" });
+  const g = render(s).gateway;
+  assert.deepEqual(g.agents[HEALTH_HANDLE], { routes: ["local-large"], cloud: false, key: null, service: true, max_parallel: 1, daily_requests: 48 });
+  assert.ok(g.timezone, "the daily cap counts days in the cluster's time zone");
+  s.gateway_health = { route: "coder", daily_requests: 30 };
+  assert.deepEqual(validate(s), []);
+  assert.deepEqual(render(s).gateway.agents[HEALTH_HANDLE].routes, ["coder"]);
+  assert.equal(render(s).gateway.agents[HEALTH_HANDLE].daily_requests, 30);
+  s.gateway_health = { route: "nope", daily_requests: 0, every: 2 };
+  assert.deepEqual(validate(s).filter((e) => e.startsWith("gateway_health")), [
+    "gateway_health.every is not a setting: route and daily_requests",
+    'gateway_health.route: "nope" must be one of site.json\'s routes, with cluster models only',
+    "gateway_health.daily_requests must be a whole number from 1 to 1000",
+  ]);
+  // A client or demo stack's gateway gets no health check handle.
+  const client = clientStack();
+  assert.equal(gatewayHealth(client), null);
+  // A service may not take the health check's name.
+  const named = clone();
+  named.site.gateway_local_port = 4005;
+  named.recursicachat = { services: [{ name: "gateway-health", account: "_program", file: "/opt/program/run/key", gateway: { routes: ["coder"], max_parallel: 1, daily_requests: 5 } }] };
+  assert.match(validate(named).join("\n"), /gateway-health is the gateway health check's own name/);
 });
 
 test("gateway.json carries the stack's permission for cloud models", () => {
