@@ -320,6 +320,49 @@ export function workRoles(site = {}) {
   // unlisted only when given, so a file without it reads exactly as before
   return { roles: [...w.roles], newPeople: [...(w.new_people ?? [])], ...(w.unlisted?.length ? { unlisted: [...w.unlisted] } : {}) };
 }
+// Internal apps on the RecursicaChat 2.0 server: sites of the team's own, each on its own address,
+// that a signed-in person with a work role opens from the sidebar with a short-lived ticket the server
+// signs. site.json's recursicachat.app_tickets lists them: [{ name, label, url }]. The kit writes the
+// list to the server's app-tickets file (appTickets, which recursicachat/install.sh installs as
+// /etc/recursicachat/app-tickets.json, and run.sh hands the server as CIRCLECHAT_APP_TICKETS), and
+// makes the key that signs the tickets (CIRCLECHAT_APP_TICKET_KEY). With no block, there are no app
+// links. The checks are the server's own: the server turns the feature off on a bad list.
+export const APP_TICKETS_MAX = 20;
+export const APP_TICKET_LABEL_MAX = 40;
+export const APP_TICKET_NAME = /^[a-z0-9-]{1,32}$/;
+export function appTicketsErrors(rc = {}) {
+  const list = rc.app_tickets;
+  if (list === undefined) return [];
+  const at = "recursicachat.app_tickets";
+  if (!Array.isArray(list) || list.length < 1 || list.length > APP_TICKETS_MAX) {
+    return [`${at} must list 1 to ${APP_TICKETS_MAX} internal apps, each { "name", "label", "url" }, such as [{ "name": "reports", "label": "Reports", "url": "https://reports.example.ts.net" }], or be left out for none`];
+  }
+  const errs = [], seen = new Map();
+  list.forEach((a, i) => {
+    const ai = `${at}[${i}]`;
+    if (!isPlainObject(a)) return void errs.push(`${ai} must be { "name", "label", "url" }`);
+    for (const k of Object.keys(a)) if (!["name", "label", "url"].includes(k)) errs.push(`${ai}.${k} is not a setting: name, label and url`);
+    if (typeof a.name !== "string" || !APP_TICKET_NAME.test(a.name)) errs.push(`${ai}.name must be 1 to 32 lowercase letters, digits and -, such as "reports": the app's ticket names it, and so does its public key's file, <name>-ticket.pub.pem`);
+    else if (seen.has(a.name)) errs.push(`${ai}.name ${JSON.stringify(a.name)} repeats app_tickets[${seen.get(a.name)}]: list each app once`);
+    else seen.set(a.name, i);
+    if (typeof a.label !== "string" || a.label.length < 1 || a.label.length > APP_TICKET_LABEL_MAX || a.label.trim() !== a.label || /[\u0000-\u001f\u007f]/.test(a.label)) {
+      errs.push(`${ai}.label must be the sidebar's name for the app, 1 to ${APP_TICKET_LABEL_MAX} characters, with no space at either end, such as "Reports"`);
+    }
+    let u = null;
+    try { u = typeof a.url === "string" ? new URL(a.url) : null; } catch { u = null; }
+    if (!u || u.protocol !== "https:" || u.username || u.password || u.search || u.hash || u.pathname !== "/" || !(a.url === u.origin || a.url === `${u.origin}/`)) {
+      errs.push(`${ai}.url must be the app's https address alone, with no path or query, such as https://reports.example.ts.net`);
+    }
+  });
+  return errs;
+}
+// The app-tickets file's text, exactly as the server reads it (each url its origin alone), or null with
+// no block: run.sh then starts the server with no app links.
+export function appTickets(site = {}) {
+  const list = site.recursicachat?.app_tickets;
+  if (list === undefined) return null;
+  return list.map((a) => ({ name: a.name, label: a.label, url: new URL(a.url).origin }));
+}
 // The gateway's side: the server's gateway listener, on the Mac's 127.0.0.1, as the gateway's
 // container reaches it (host.docker.internal, as LiteLLM reaches the Mac's Ollama), the key file in
 // the gateway's state folder, the stall, and each agent's gateway name and handle on the server.
@@ -1075,6 +1118,7 @@ export function recursicachatErrors(site = {}) {
   errs.push(...rcSessionErrors(rc));
   errs.push(...rcServiceErrors(rc, site));
   errs.push(...workRolesErrors(rc));
+  errs.push(...appTicketsErrors(rc));
   for (const [h, a] of synced) {
     const s = a.recursicachat;
     const at = `agents.${h}.recursicachat`;

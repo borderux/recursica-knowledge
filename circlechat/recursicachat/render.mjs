@@ -8,6 +8,8 @@
 //                     on (true, or left out) or off (false)
 //   WORK_ROLES        site.json recursicachat.work_roles: run.sh
 //                     on (set) or off (left out)
+//   APP_TICKETS       site.json recursicachat.app_tickets:       run.sh
+//                     on (set) or off (left out)
 //   ARCHIVE_ONLY      site.json recursicachat.archive_only: run.sh
 //                     1 (true) or 0 (false, or left out)
 //   ENVIRONMENT_LABEL site.json recursicachat.environment_label: run.sh
@@ -44,13 +46,17 @@
 // With recursicachat.work_roles, it also writes work-roles.json, the work roles an admin gives people
 // and the roles each new account gets (CIRCLECHAT_WORK_ROLES_FILE, kit/render.mjs workRoles).
 //
+// With recursicachat.app_tickets, it also writes app-tickets.json, the internal apps people with a work
+// role open from the sidebar with a signed ticket (CIRCLECHAT_APP_TICKETS, kit/render.mjs appTickets).
+// install.sh makes the key that signs the tickets with app-ticket-key.mjs.
+//
 // Every value is checked against a strict shape, because it lands in a root script.
 //
 //   node render.mjs --site <site.json> --out <dir> --owner-home <dir> --kit <dir> --cc-dir <dir> --ws <dir>
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RC_ENVIRONMENT_LABEL, rcInstance, rcPort, rcServiceErrors, recursicachatErrors, taskSettings, workRoles, workRolesErrors } from "../kit/render.mjs";
+import { RC_ENVIRONMENT_LABEL, appTickets, appTicketsErrors, rcInstance, rcPort, rcServiceErrors, recursicachatErrors, taskSettings, workRoles, workRolesErrors } from "../kit/render.mjs";
 import { isMain } from "../kit/main-module.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -93,6 +99,7 @@ const SHAPES = {
   WS: [PATH, "the agents' workspace must be an absolute path"],
   AGENT_DMS: [/^(on|off)$/, "recursicachat.agent_direct_messages must be true or false"],
   WORK_ROLES: [/^(on|off)$/, "recursicachat.work_roles must be an object or left out"],
+  APP_TICKETS: [/^(on|off)$/, "recursicachat.app_tickets must be a list or left out"],
   ARCHIVE_ONLY: [/^[01]$/, "recursicachat.archive_only must be true or false"],
   // run.sh holds the label in single quotes; empty is the label left out
   ENVIRONMENT_LABEL: [new RegExp(`^$|${RC_ENVIRONMENT_LABEL.source}`), "recursicachat.environment_label must be 1 to 40 letters, digits, spaces and . - & ( ) _, with no space first or last"],
@@ -130,6 +137,8 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     AGENT_DMS: rc.agent_direct_messages === undefined || rc.agent_direct_messages === true ? "on" : rc.agent_direct_messages === false ? "off" : "",
     // the work roles: on when site.json sets the block, whose shape the check below holds
     WORK_ROLES: rc.work_roles === undefined ? "off" : "on",
+    // the internal apps' tickets: on when site.json sets the list, whose shape the check below holds
+    APP_TICKETS: rc.app_tickets === undefined ? "off" : "on",
     // archive only: on only for true; anything but a boolean fails the shape
     ARCHIVE_ONLY: rc.archive_only === true ? "1" : rc.archive_only === undefined || rc.archive_only === false ? "0" : "",
     // the label in the browser tab: empty when left out; an empty string or anything but a string
@@ -159,6 +168,8 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
   errs.push(...p.errs);
   // The work roles land in work-roles.json, which the server turns off whole when a value is wrong.
   errs.push(...workRolesErrors(rc));
+  // The apps land in app-tickets.json, which the server turns off whole when a value is wrong.
+  errs.push(...appTicketsErrors(rc));
   return { values: v, errs };
 }
 
@@ -189,6 +200,9 @@ export function render(site, dirs) {
   files["task-settings.json"] = JSON.stringify(taskSettings(site), null, 2) + "\n";
   const roles = workRoles(site);
   if (roles) files["work-roles.json"] = JSON.stringify(roles, null, 2) + "\n";
+  // One line: run.sh hands the file's text to the server as CIRCLECHAT_APP_TICKETS.
+  const apps = appTickets(site);
+  if (apps) files["app-tickets.json"] = JSON.stringify(apps) + "\n";
   return files;
 }
 
