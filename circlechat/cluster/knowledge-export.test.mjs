@@ -86,6 +86,29 @@ test("a new commit switches current; the server restarts only for new code, and 
   } finally { c.done(); }
 });
 
+test("a restart held for a busy RecursicaChat posts once with what it waits on, and once more when it restarts", async () => {
+  const c = computer({ quiet: false });
+  try {
+    await c.step();
+    const held = (p) => p.startsWith(":hourglass: Knowledge on machine-1:");
+    assert.equal(c.posts.filter(held).length, 1);
+    assert.match(c.posts[0], /^:hourglass: Knowledge on machine-1: the knowledge MCP server's restart for aaaaaaa, so it runs the new code, waits until RecursicaChat is quiet, .* Now: 1 agent turn running\.$/);
+    // Each later hour of the same hold posts nothing, a newer commit included.
+    await c.step();
+    c.main(sha("b"));
+    await c.step({ code: "server v2" });
+    assert.equal(c.posts.filter(held).length, 1, "one post for the hold");
+    assert.deepEqual(c.restarts, []);
+    c.opts.quiet = true;
+    await c.step();
+    assert.deepEqual(c.restarts, [sha("b")]);
+    assert.match(c.posts.at(-1), /^:arrows_counterclockwise: Knowledge on machine-1: restarted the knowledge MCP server for bbbbbbb, so it runs the new code, after waiting \d+ min for RecursicaChat to be quiet\.$/);
+    assert.equal(c.state.knowledge.restart, undefined);
+    assert.equal(c.state.knowledge.restartWaitingSince, undefined);
+    assert.equal(c.state.knowledge.restartTold, undefined);
+  } finally { c.done(); }
+});
+
 test("the last few exports stay, and older ones and leftovers go", async () => {
   const c = computer();
   try {
