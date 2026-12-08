@@ -160,5 +160,5 @@ test("LiteLLM's start script is copied into the stack's litellm-app folder befor
   const [mk, cp, restart] = w.calls.slice(-3);
   assert.equal(mk, `sudo -u owner -H mkdir -p ${w.cc}/litellm-app`);
   assert.equal(cp, `sudo -u owner -H cp ${w.kit}/circlechat/gateway/start-litellm.py ${w.cc}/litellm-app/`);
-  assert.equal(restart, `sudo -u owner -H env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-litellm`);
+  assert.equal(restart, `sudo -u owner -H /usr/bin/env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-litellm`);
 });
