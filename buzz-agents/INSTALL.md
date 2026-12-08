@@ -21,7 +21,7 @@ Two halves, and it is worth knowing which is which when something breaks:
 
 | Half           | What it is                                                     | Where it comes from                                 |
 | -------------- | -------------------------------------------------------------- | --------------------------------------------------- |
-| **The agents** | Claire, Stu, Janice, Alan — their prompts and settings         | `buzz-agents/` → drafts you approve in Buzz Desktop |
+| **The agents** | Claire, Janice, Alan — their prompts and settings              | `buzz-agents/` → drafts you approve in Buzz Desktop |
 | **The nest**   | The scripts, fenced MCP servers and guides they use at runtime | `nest/` → `~/.buzz/` via one command                |
 
 An agent without the nest starts up and then cannot do anything, because every tool it
@@ -137,9 +137,8 @@ node -e 'console.log(require(process.argv[1]).client_email)' ~/.buzz/.secrets/<y
 ```
 
 Where the two differ, everything below that says `claire-<slug>-service-user.json` means the
-account's real name instead, and `bin/stu` needs `--sa-slug <that-name>`. The channel canvas
-should carry it as `sa_slug`; if it does not, tell the person who onboarded you — the next
-operator hits the same thing. Do **not** try to rename the account in the console. You
+account's real name instead. The channel canvas should carry it as `sa_slug`; if it does
+not, tell the person who onboarded you — the next operator hits the same thing. Do **not** try to rename the account in the console. You
 cannot, and replacing it means re-granting the dataset and re-sharing the Drive folder.
 
 > `local-values.json` is gitignored. Keep it that way — it is the file that would put your
@@ -217,7 +216,7 @@ node buzz-agents/scripts/restore-agents.mjs --channel <your-channel-uuid> --owne
 node buzz-agents/scripts/restore-agents.mjs --channel <your-channel-uuid> --owner <your-name> --run
 ```
 
-`--owner` names them **`Claire (Your Name)`**, `Stu (Your Name)` and so on. Everyone runs
+`--owner` names them **`Claire (Your Name)`**, `Janice (Your Name)` and so on. Everyone runs
 their own agents, so a shared channel otherwise holds several bots called `Claire` with no
 way to tell whose is whose. Only the display name changes — the definition in the repo stays
 canonical and shared.
@@ -305,7 +304,6 @@ Then smoke-test in your channel:
 | Bootstrap stops on prerequisites                     | Missing app or binary                               | Install what it named, re-run                                       |
 | Bootstrap stops on unresolved tokens                 | Blank values                                        | Fill in `local-values.json`, re-run                                 |
 | …and the only one named is `JANICE_PUBKEY`           | Expected on a first install — it cannot exist yet   | Step 5, save Janice's draft, re-run Step 4                          |
-| `stu: no Stu app at …`                               | The checkout moved after bootstrap baked its path   | Re-run Step 4 from the checkout                                     |
 | Your agent has no tools                              | Buzz not restarted since install                    | Restart Buzz Desktop                                                |
 | …and restarting did not help                         | Step 6 never ran, so nothing was registered         | `claude mcp list` — expect three `<slug>` servers. None? Run Step 6 |
 | A tool is missing entirely                           | `toolbox` download failed or was interrupted        | Re-run Step 4; it refetches and verifies                            |

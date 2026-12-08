@@ -20,12 +20,6 @@
     "           replaced. Everything without this flag is ours and is kept in sync.",
     "",
     "Deliberately NOT in this manifest:",
-    "  Stu's app              buzz-agents/agents/stu/app is source, not configuration.",
-    "                         bin/stu reads it out of the checkout: bootstrap resolves",
-    "                         {{STU_APP}} to that absolute path on the way in. Copying it",
-    "                         would fork the tree the moment someone edited the copy, and",
-    "                         the first run builds web/dist inside it. Move the clone and",
-    "                         re-run bootstrap; STU_APP in the environment overrides.",
     "  bin/toolbox            154 MB. Fetched from upstream by version + checksum.",
     "  mcp/bq-<slug>.yaml     Generated per channel by deploy-claire-channel.sh from",
     "                         mcp/templates/. Versioning rendered output invites edits",
@@ -398,12 +392,6 @@
       "to": "bin/check-agents-md-drift.mjs",
       "mode": "0755",
       "resolve": false
-    },
-    {
-      "from": "bin/stu",
-      "to": "bin/stu",
-      "mode": "0755",
-      "resolve": true
     },
     {
       "from": "bin/wake-janice.sh",
