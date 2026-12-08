@@ -3,6 +3,9 @@
 // the whole command does.
 //
 //   node rc-clear.mjs check <database>         reads only: prints what a clear empties and keeps
+//   node rc-clear.mjs tables <database>        reads only: as check, but refuses only a database
+//                                              that is not the server's or has a table neither list
+//                                              names (rc-snapshot.sh)
 //   node rc-clear.mjs copy <database> <copy>   writes a consistent copy, checks it, prints its bytes
 //   node rc-clear.mjs clear <database>         deletes the work's rows, in one transaction
 //   node rc-clear.mjs hermes <database>        reads only: prints the Docker volume of each agent
@@ -36,6 +39,9 @@ export const WORK = [
   ["task_cloud_switches"], // each move of a task to a cloud model, which the model gateway reports
   ["task_status_by"], // the person who last set a task's status, and when
   ["task_comments"], // the comments people and agents left on a task
+  ["task_answered"], // the answer that moved a task from Needs you on, and when
+  ["task_stopped"], // a step that stopped on a task: what went wrong, and who asked to try again
+  ["task_details"], // a task's description and the plan group it was added to from the board
   ["plan_group_namings"], // a person asked to name a plan group, the message it started from, and the answer
   ["plan_group_plans"], // which plan group each plan is in
   ["plan_groups"], // the groups of plans for one piece of work, such as one prototype or one study
@@ -160,15 +166,25 @@ const rows = (db, table, where) => db.prepare(`SELECT count(*) AS n FROM "${tabl
 const say = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]);
 
-/** Why rc-clear refuses this database, one sentence each. Empty when it does not refuse. */
-export function refusals(db) {
+/**
+ * Why the database is not one rc-clear knows: it has no chats table, or it has a table rc-clear
+ * does not list. One sentence each. Empty when the database is one rc-clear knows. rc-snapshot
+ * refuses for these reasons alone.
+ */
+export function tableRefusals(db) {
   const have = tables(db);
   if (!have.includes("chats")) return ["The database has no chats table, so it is not the server's database."];
-  const why = [];
   // A table from a newer server: rc-clear cannot tell whether it holds work, so it deletes nothing.
   const known = new Set([...WORK.map(([t]) => t), ...KEPT]);
   const unknown = have.filter((t) => !known.has(t));
-  if (unknown.length) why.push(`The database has a table rc-clear does not list: ${unknown.join(", ")}. Add each one to rc-clear.mjs first, as work or as kept.`);
+  return unknown.length ? [`The database has a table rc-clear does not list: ${unknown.join(", ")}. Add each one to rc-clear.mjs first, as work or as kept.`] : [];
+}
+
+/** Why rc-clear refuses this database, one sentence each. Empty when it does not refuse. */
+export function refusals(db) {
+  const have = tables(db);
+  const why = tableRefusals(db);
+  if (!have.includes("chats")) return why;
   // Rows that name a chat, in tables rc-clear keeps: each would point at a deleted chat.
   const n = (t, where) => (have.includes(t) ? rows(db, t, where) : 0);
   const pointing = [
@@ -296,21 +312,21 @@ export function main([cmd, file, to], out = (line) => console.log(line), err = (
     for (const e of unlisted(readFileSync(0, "utf8").split("\n"))) out(e);
     return 0;
   }
-  if (!["check", "copy", "clear", "hermes"].includes(cmd) || !file || (cmd === "copy") !== Boolean(to)) {
-    err("usage: rc-clear.mjs check <database> | copy <database> <copy> | clear <database> | hermes <database> | unlisted | schema <server/src>");
+  if (!["check", "tables", "copy", "clear", "hermes"].includes(cmd) || !file || (cmd === "copy") !== Boolean(to)) {
+    err("usage: rc-clear.mjs check <database> | tables <database> | copy <database> <copy> | clear <database> | hermes <database> | unlisted | schema <server/src>");
     return 2;
   }
   let db;
   try {
     // node:sqlite makes a missing file, and an empty database is never the server's.
     if (!existsSync(file)) throw new Error(`no database at ${file}`);
-    db = new DatabaseSync(file, { readOnly: cmd === "check" || cmd === "hermes" });
+    db = new DatabaseSync(file, { readOnly: cmd === "check" || cmd === "tables" || cmd === "hermes" });
     if (cmd === "hermes") {
       for (const v of hermesVolumes(db)) out(v);
     } else if (cmd === "copy") {
       out(String(copy(db, to)));
-    } else if (cmd === "check") {
-      const why = refusals(db);
+    } else if (cmd === "check" || cmd === "tables") {
+      const why = cmd === "check" ? refusals(db) : tableRefusals(db);
       if (why.length) throw new Refusal(why.join(" "));
       const now = summary(db);
       out(`work ${now.work}\nkept ${now.kept}`);

@@ -57,8 +57,7 @@ jobs:
       # node_modules would turn this job into thousands of other people's tests.
       #
       # Discovery also means a new test file is picked up by having been written, with no
-      # second list to remember. The glob list currently misses
-      # buzz-agents/agents/stu/app/server/actor.test.mjs — 19 passing tests that run nowhere.
+      # second list to remember.
       - name: Tests
         run: node --test
 

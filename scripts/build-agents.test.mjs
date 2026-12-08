@@ -809,12 +809,12 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these twenty (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these twenty-two (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, Betty's twelve specialists' and barb-theme's, with name and description only and no tool", () => {
+test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, Betty's twelve specialists', barb-theme's, Barb's explainer's and Stu's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-starter.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "explainer.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-starter.md", "stu.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -837,15 +837,17 @@ test("the harness prompts are Claire's, four of her subagents', porter-adapter's
 
 /**
  * Betty's specialists are harness-only: each is built for the harness and for nothing else, so no
- * session, plugin or per-client template gets a specialist by default. betty-frame is written in
- * full. Each of the other eleven says the method is a scaffold, and every one ends its turn with open
- * questions for the Designer rather than a guess.
+ * session, plugin or per-client template gets a specialist by default. betty-frame, betty-forms,
+ * betty-data-display, betty-states and betty-responsive are written in full. Each of the other seven
+ * says the method is a scaffold, and every one ends its turn with open questions for the Designer
+ * rather than a guess.
  */
-test("Betty's twelve specialists are built for the harness only, and only betty-frame is more than a scaffold", () => {
+test("Betty's twelve specialists are built for the harness only, and five are more than a scaffold", () => {
   const subs = path.join(agentsDir, "betty", "subagents");
   const names = fs.readdirSync(subs).filter((d) => fs.statSync(path.join(subs, d)).isDirectory()).sort();
   assert.deepEqual(names, ["betty-accessibility", "betty-copy", "betty-data-display", "betty-dialogs", "betty-flows", "betty-forms", "betty-frame", "betty-mock-data", "betty-objects", "betty-responsive", "betty-screens", "betty-states"]);
   const scaffold = "This method is a scaffold: its steps are filled in when its harness pass is built.";
+  const full = ["betty-frame", "betty-forms", "betty-data-display", "betty-states", "betty-responsive"];
   for (const name of names) {
     const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8");
     for (const other of ["claude-code", "grok", "opencode"])
@@ -853,7 +855,7 @@ test("Betty's twelve specialists are built for the harness only, and only betty-
     assert.match(built, new RegExp(`^You are ${name}, the specialist that proposes `, "m"), name);
     assert.match(built, /open question/i, `${name}: reports what it cannot settle`);
     assert.match(built, /Never approve the (frame|proposal)\./, `${name}: never approves its own proposal`);
-    if (name === "betty-frame") assert.ok(!built.includes(scaffold), "betty-frame is written in full");
+    if (full.includes(name)) assert.ok(!built.includes(scaffold), `${name} is written in full`);
     else assert.ok(built.includes(scaffold), `${name} says it is a scaffold`);
   }
 });
@@ -919,4 +921,50 @@ test("porter-starter is built for the harness only, and its prompt says the docu
     ["harness.md"],
     "its one platform file is the harness note",
   );
+});
+
+/**
+ * Stu answers questions about a project from the project's repos, and has a harness build and a
+ * RecursicaChat build only. Code gives the question and numbered evidence records in the message,
+ * checks every quote word for word, and adds the links and the approved or draft labels. The old
+ * role, launching an app on a person's machine, has no build left.
+ */
+test("Stu is built for the harness and RecursicaChat only, and his prompt answers from quoted evidence and nothing else", () => {
+  const file = path.join(repoRoot, "portable", "harness", "agents", "stu.md");
+  assert.ok(fs.existsSync(file), "the build writes portable/harness/agents/stu.md");
+  const text = fs.readFileSync(file, "utf8");
+  assert.equal(frontmatter(file).name, "stu");
+  assert.match(frontmatter(path.join(agentsDir, "stu", "SKILL.md")).targets, /^harness, recursicachat$/);
+  assert.match(text, /Stu calls no tool, reads no store and writes no file\./);
+  assert.match(text, /\*\*Use only the evidence given\.\*\*/);
+  assert.match(text, /\*\*Back each claim with 1 to 3 exact quotes\.\*\*/);
+  assert.match(text, /never use an ellipsis/);
+  assert.match(text, /\*\*Prefer approved records\.\*\*/);
+  assert.match(text, /Never present a draft as settled\./);
+  assert.match(text, /\*\*Return no claims when the evidence does not answer the question\.\*\*/);
+  assert.doesNotMatch(text, /launch|localhost|--user|edit_log|Do not summarize the research/i, "nothing of the old role");
+  for (const target of ["claude-code", "grok", "opencode"]) {
+    assert.ok(!fs.existsSync(path.join(repoRoot, "portable", target, "agents", "stu.md")), `Stu has no ${target} build`);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "platform")).sort(), ["harness.md", "recursicachat.md"], "the harness note and the RecursicaChat block");
+  assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "runtime")), ["recursicachat.json"], "runtime settings for RecursicaChat alone: the harness's model has no tools");
+});
+
+/**
+ * Stu's harness drives him on RecursicaChat 2.0: it answers each message to @stu as Stu, and the
+ * server's engine runs no turn of his. His instructions there are SKILL.md with the RecursicaChat
+ * identity block, so the agent's page shows the messages people send and his method word for word,
+ * and the harness prompt stays the method with the harness block.
+ */
+test("Stu's RecursicaChat instructions are his method with the RecursicaChat block: his messages, the same rules", () => {
+  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "stu", "INSTRUCTIONS.md"), "utf8");
+  assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
+  assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
+  const method = fs.readFileSync(path.join(agentsDir, "stu", "SKILL.md"), "utf8").split("<!-- platform:identity -->")[1].trim();
+  assert.ok(raw.includes(method), "the method follows word for word");
+  const built = raw.replace(/\s+/g, " ");
+  for (const m of ["@stu <question>", "@stu <record id>", "@stu"]) assert.ok(built.includes(`\`${m}\``), `the message ${m}`);
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentsDir, "stu", "runtime", "recursicachat.json"), "utf8"));
+  assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
+  assert.ok(runtime.starters.every((s) => s.startsWith("@stu")), "every starter mentions @stu, so the harness gets it");
 });

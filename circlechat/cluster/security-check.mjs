@@ -5,7 +5,10 @@
 //
 //   1. Root's PATH and jobs: each folder on root's PATH in /etc/agent-cluster.conf, and each folder
 //      above it, is root's, with no group or other write and no link. No LaunchDaemon that runs as
-//      root names Homebrew's folder in its program, its arguments or its PATH.
+//      root names Homebrew's folder in its program, its arguments or its PATH. Each job in
+//      REQUIRED_JOBS, such as the hourly gateway health check, has its LaunchDaemon, runs as root, and
+//      recorded a run within its interval plus 3 hours (kit/job-status.mjs), so a job that is gone or
+//      stopped running fails the check.
 //   2. Root's tools: each tool in /opt/recursica-tools matches its pins in kit/root-tools.mjs, the
 //      archive's hash and the installed program's hash, and every entry there is root:wheel with no
 //      group or other write.
@@ -56,6 +59,7 @@ import { directAccessPorts } from "../rustdesk/rustdesk.mjs";
 import { realVerify } from "./kit-export.mjs";
 import { kitRepo as readKitRepo } from "./kit-repo.mjs";
 import { HOMEBREW_BIN, ownerPath } from "./owner-path.mjs";
+import { normalizePfRules, ruleDiff } from "./firewall/pf-rules.mjs";
 import { pfAnchorUsed, pfLockdownLoaded } from "./platform.mjs";
 
 export const CONF = "/etc/agent-cluster.conf";
@@ -212,6 +216,30 @@ export function treeOwnership(dir, fsx, { gid = false } = {}) {
 
 // --- 1. Root's PATH and root's jobs ------------------------------------------------------------
 
+// The root jobs the control Mac must have. Each job's LaunchDaemon must be there and run as root, and
+// the job's last recorded run (STATUS_DIR/<job>.json) must be at most every + REQUIRED_GRACE old.
+export const REQUIRED_JOBS = [
+  { label: "io.recursica.cluster-gateway-health", job: "gateway-health", name: "the gateway health check", every: 60 * MINUTE },
+];
+export const REQUIRED_GRACE = 3 * 60 * MINUTE;
+
+/** The required jobs' failures: a missing LaunchDaemon, one not run as root, and a run too old or never recorded. */
+export function requiredJobProblems({ sys, jobs, required = REQUIRED_JOBS, statusDir = STATUS_DIR, now = Date.now() }) {
+  const out = [];
+  for (const j of required) {
+    const f = path.join(DAEMONS, `${j.label}.plist`);
+    if (!jobs.has(f)) { out.push(`${j.name}'s job is missing: no ${f}`); continue; }
+    const job = jobs.get(f);
+    if (job === null) continue; // an unreadable job already fails
+    if (job.UserName !== undefined && job.UserName !== "root") { out.push(`${f} does not run as root`); continue; }
+    let st = null;
+    try { st = JSON.parse(String(sys.fs.readFileSync(path.join(statusDir, `${j.job}.json`), "utf8"))); } catch {}
+    if (!st || !Number.isFinite(st.at)) out.push(`${j.name} has recorded no run in ${statusDir}`);
+    else if (now - st.at > j.every + REQUIRED_GRACE) out.push(`${j.name} last recorded a run ${Math.floor((now - st.at) / (60 * MINUTE))} hours ago, at ${new Date(st.at).toISOString()}`);
+  }
+  return out;
+}
+
 /** Which of a LaunchDaemon's settings name Homebrew's folder: the program, an argument, the PATH. */
 export function homebrewIn(job) {
   const hits = [];
@@ -222,7 +250,7 @@ export function homebrewIn(job) {
   return hits;
 }
 
-export function checkRootPath({ sys, conf }) {
+export function checkRootPath({ sys, conf, now }) {
   const r = result("Root's PATH and jobs");
   if (conf.problem) r.failures.push(conf.problem);
   else if (conf.counts.PATH !== 1) r.failures.push(`${CONF} must hold one PATH= line, not ${conf.counts.PATH ?? 0}`);
@@ -235,17 +263,24 @@ export function checkRootPath({ sys, conf }) {
   }
   let names = [];
   try { names = sys.fs.readdirSync(DAEMONS).filter((n) => n.endsWith(".plist")).sort(); } catch { r.failures.push(`${DAEMONS} could not be read`); }
+  // Each job read, by file, for the required jobs below: null for one that couldn't be read.
+  const jobs = new Map();
   for (const n of names) {
     const f = path.join(DAEMONS, n);
     const out = sys.run(PLUTIL, ["-convert", "json", "-o", "-", f], { timeout: 30_000 });
     let job = null;
     if (!failed(out)) { try { job = JSON.parse(out.stdout); } catch {} }
+    jobs.set(f, job && typeof job === "object" ? job : null);
     if (!job || typeof job !== "object") { r.failures.push(`${f} could not be read`); continue; }
     // A job with no UserName runs as root.
     if (job.UserName !== undefined && job.UserName !== "root") continue;
     r.covered++;
     const hits = homebrewIn(job);
     if (hits.length) r.failures.push(`${f} runs as root with Homebrew's folder in ${hits.join(" and ")}`);
+  }
+  if (names.length || !r.failures.includes(`${DAEMONS} could not be read`)) {
+    r.covered += REQUIRED_JOBS.length;
+    r.failures.push(...requiredJobProblems({ sys, jobs, now: now ?? Date.now() }));
   }
   return r;
 }
@@ -291,38 +326,9 @@ export function checkRootTools({ sys, tools = ROOT_TOOLS, dir = ROOT_TOOLS_DIR, 
 
 // --- 3. The firewall ---------------------------------------------------------------------------
 
-/**
- * pf's rules as plain lines, so the anchor's loaded rules (pfctl -a agentguard -sr) compare with
- * the rules pfctl reads from pf-base.conf (pfctl -a agentguard -nvf <file>). The function:
- *   - trims each line and turns each run of spaces or tabs into one space;
- *   - drops blank lines;
- *   - drops pfctl's notes: lines that start "pfctl:", "No ALTQ", "ALTQ related", "See /etc/pf.conf"
- *     or "present in the main ruleset";
- *   - drops counter lines, which start with "[", such as "[ Evaluations: 10 Packets: 0 ... ]";
- *   - drops macro lines (name = value) and table lines (table <name> ...), which -nvf prints and
- *     -sr doesn't;
- *   - drops a rule number at the start of a line, such as "@3 ";
- *   - drops each label "..." from a rule.
- * Every other line stays, in order.
- */
-export function normalizePfRules(text) {
-  return String(text).split("\n")
-    .map((l) => l.trim().replace(/\s+/g, " "))
-    .filter((l) => l && !/^(pfctl:|No ALTQ|ALTQ related|See \/etc\/pf\.conf|present in the main ruleset|\[)/.test(l))
-    .filter((l) => !/^[A-Za-z_][A-Za-z0-9_]* = /.test(l) && !/^table </.test(l))
-    .map((l) => l.replace(/^@\d+ /, "").replace(/ label "[^"]*"/g, "").trim())
-    .filter(Boolean);
-}
-
-/** The rules one list has that the other lacks, counted as many times as each appears. */
-export function ruleDiff(want, got) {
-  const left = [...got], missing = [];
-  for (const w of want) {
-    const i = left.indexOf(w);
-    if (i < 0) missing.push(w); else left.splice(i, 1);
-  }
-  return { missing, extra: left, sameOrder: missing.length === 0 && left.length === 0 && want.every((w, i) => w === got[i]) };
-}
+// normalizePfRules and ruleDiff live in firewall/pf-rules.mjs, shared with the firewall step's anchor
+// load (firewall/anchor-load.mjs); exported here too for the tests.
+export { normalizePfRules, ruleDiff };
 
 export function checkFirewall({ sys, baseline }) {
   const r = result("Firewall");

@@ -84,6 +84,7 @@ test("the summary: a head line that says whether anything needs a look, then one
     "recursicachat-restore-test": { ok: true, at: at("2026-11-01T10:00:00Z"), detail: "newest backup restored" },
     "stack-restore-test": { ok: true, at: at("2026-11-01T10:30:00Z"), detail: "newest backup restored, 1852 files" },
     "security-check": { ok: true, at: at("2026-11-23T10:30:00Z"), detail: "8 of 8 checks pass, 4210 items" },
+    "gateway-health": { ok: true, at: at("2026-11-23T12:00:00Z"), detail: "containers run, and the chat request passes" },
   };
   const all = summaryText({ computer: "machine-1", jobs: JOBS, statuses, now: NOW, tz: TZ, since: NOW });
   assert.equal(
@@ -95,10 +96,14 @@ test("the summary: a head line that says whether anything needs a look, then one
       ":white_check_mark: RecursicaChat restore test: Nov 1, 05:00, newest backup restored",
       ":white_check_mark: Stack files restore test: Nov 1, 05:30, newest backup restored, 1852 files",
       ":white_check_mark: Security check: 05:30, 8 of 8 checks pass, 4210 items",
+      ":white_check_mark: Gateway health check: 07:00, containers run, and the chat request passes",
     ].join("\n"),
   );
   const one = summaryText({ computer: "machine-1", jobs: JOBS, statuses: { ...statuses, "stack-backup": { ok: false, at: at("2026-11-23T09:00:00Z"), detail: "at step: restic backup" } }, now: NOW, tz: TZ, since: NOW });
-  assert.match(one, /^:sunrise: Morning check on machine-1: 1 of 5 jobs need a look\.$/m);
+  assert.match(one, /^:sunrise: Morning check on machine-1: 1 of 6 jobs need a look\.$/m);
+  // An hourly job is late 4 hours after its last run, so a health check that stopped shows the next morning.
+  const health = JOBS.find((j) => j.job === "gateway-health");
+  assert.deepEqual(jobLine(health, { ok: true, at: at("2026-11-23T08:00:00Z"), detail: "x" }, NOW, TZ, NOW - 30 * 24 * 3600_000).ok, false);
 });
 
 test("dailySummary: only the jobs installed here, none on a computer without them, and a failed post tries again next hour", async () => {

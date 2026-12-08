@@ -185,6 +185,12 @@ else
     [ -f /etc/pf.conf.agentguard-backup ] || as_root cp /etc/pf.conf /etc/pf.conf.agentguard-backup
     printf '%s\n' "$PF_MAIN" | as_root tee /etc/pf.conf >/dev/null
   fi
+  # The anchor gets the rules just written now, not at the next start-up: the start-up job below runs
+  # only when it changes, so a rerun with a new loopback.d file left the old rules loaded. The load
+  # compares first and loads only rules that differ, keeps a lockdown, and leaves an apply of
+  # pf-apply-tailnet.sh pending alone (firewall/anchor-load.mjs). Root runs it from root's own copy
+  # of the kit, exported above; the lists load below refills the anchor's tables.
+  as_root "$ROOT_NODE" "$KIT_RUN/circlechat/cluster/firewall/anchor-load.mjs" || { echo "The agentguard anchor's rules didn't load (the line above says why). The rule files are written; nothing after the firewall rules ran. Fix the cause, then run install-cluster.sh again."; exit 1; }
   # At each start-up the main rules are built again from /etc/pf.conf, with the anchor line the
   # cluster needs. A macOS update replaces /etc/pf.conf with Apple's own, which lacks it, and the
   # agentguard anchor's rules then never apply. The guard alerts each minute it finds them unused.
@@ -244,6 +250,15 @@ fi
 # tools, the firewall, the sealed checks, tailscale serve, Ollama and RustDesk, the owner's home,
 # sudoers and root's copies, posts one message and fixes nothing (security-check.mjs). The job's log
 # lists paths in the owner's home, so the log goes to root's own folder, never to /tmp.
+# The gateway health check, on the control Mac only, hourly: the gateway's two containers run, and
+# one small chat request with the check's own key gets a reply. Two failed runs in a row post in the
+# cluster's channel, and so does the recovery (gateway-health.mjs). The security check's job list
+# names this job, so a missing one fails the nightly check.
+if [ "$OS" = Darwin ] && [ "$ROLE" = control ]; then
+  UNIT_LOG_DIR=/var/lib/agent-cluster install_unit cluster-gateway-health "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/gateway-health.mjs" / root hourly
+else
+  uninstall_unit cluster-gateway-health >/dev/null
+fi
 if [ "$OS" = Darwin ] && [ "$ROLE" = control ]; then
   UNIT_LOG_DIR=/var/lib/agent-cluster install_unit cluster-security-check "$ENVS exec /bin/bash $KIT_RUN_SH $ROOT_NODE circlechat/cluster/security-check.mjs" / root "*-*-* 05:30"
 else

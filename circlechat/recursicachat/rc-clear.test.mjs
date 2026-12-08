@@ -41,6 +41,9 @@ CREATE TABLE task_setting_changes (id TEXT PRIMARY KEY, task_id TEXT, key TEXT, 
 CREATE TABLE task_cloud_switches (task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE, n INTEGER, reason TEXT, at INTEGER, PRIMARY KEY (task_id, n));
 CREATE TABLE task_status_by (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, status TEXT NOT NULL, by_type TEXT NOT NULL, by_id TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE task_comments (id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, author_type TEXT NOT NULL CHECK (author_type IN ('user','agent')), author_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, deleted_at INTEGER, deleted_by TEXT NOT NULL DEFAULT '');
+CREATE TABLE task_answered (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, answer_id TEXT NOT NULL, status TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE task_stopped (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, status TEXT NOT NULL, summary TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', retry TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, retried_by TEXT, retried_at INTEGER);
+CREATE TABLE task_details (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, description TEXT NOT NULL DEFAULT '', plan_group_id TEXT NOT NULL DEFAULT '');
 CREATE TABLE plan_groups (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
 CREATE TABLE plan_group_plans (plan_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, chat_id TEXT NOT NULL, added_at INTEGER NOT NULL);
 CREATE TABLE plan_group_namings (group_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, message_id TEXT NOT NULL, chat_id TEXT NOT NULL, suggested TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, answered_at INTEGER);
@@ -78,6 +81,9 @@ INSERT INTO task_setting_changes VALUES ('tc_1', 't_1', 'speed', 'slow', 'fast',
 INSERT INTO task_cloud_switches VALUES ('t_1', 1, 'stalled', 2);
 INSERT INTO task_status_by VALUES ('t_1', 'cancelled', 'user', 'u_1', 3);
 INSERT INTO task_comments VALUES ('tcm_1', 't_1', 'user', 'u_1', 'Use the blue palette.', 4, NULL, ''), ('tcm_2', 't_1', 'agent', 'a_1', '', 5, 6, 'u_1');
+INSERT INTO task_answered VALUES ('t_1', 'tcm_1', 'working', 7);
+INSERT INTO task_stopped VALUES ('t_1', 'todo', 'The checks failed three times.', 'check: 3 of 3 runs failed', 'map example-app', 8, 'u_1', 9);
+INSERT INTO task_details VALUES ('t_1', 'Plan the week', 'pg_1');
 INSERT INTO plan_groups VALUES ('pg_1', 'design:example-app', 'Example app', 'sv_1', 1);
 INSERT INTO plan_group_plans VALUES ('p_1', 'pg_1', 'c_1', 2);
 INSERT INTO plan_group_namings VALUES ('pg_1', 'u_1', 'msg_1', 'c_1', 'Example app', 'hello', 'pending', 3, NULL);
@@ -265,6 +271,36 @@ test("the command line: check reads only, and the exit code says what happened",
   assert.equal(run("empty", file).code, 2);
 });
 
+// rc-snapshot copies the whole database, so it refuses only a database rc-clear does not know: not the
+// server's, or with a table neither list names. A trigger that points at a chat is no reason to refuse.
+test("the command line: tables refuses only an unknown database or table, and reads only", () => {
+  const dir = tmp();
+  const file = path.join(dir, "t.db");
+  makeDb(file, { more: "INSERT INTO triggers VALUES ('tr_1', 'c_1');" }).close();
+  const run = (...args) => {
+    const out = [];
+    const err = [];
+    return { code: main(args, (l) => out.push(l), (l) => err.push(l)), out: out.join("\n"), err: err.join("\n") };
+  };
+  assert.equal(run("check", file).code, 3, "rc-clear refuses the trigger");
+  assert.deepEqual(run("tables", file), { code: 0, out: `work ${WORK_LINE}\nkept ${KEPT_LINE}`, err: "" });
+
+  const db = new DatabaseSync(file);
+  db.exec("CREATE TABLE example_notes (id TEXT PRIMARY KEY);");
+  db.close();
+  const unknown = run("tables", file);
+  assert.equal(unknown.code, 3);
+  assert.equal(unknown.out, "The database has a table rc-clear does not list: example_notes. Add each one to rc-clear.mjs first, as work or as kept.");
+
+  const other = path.join(dir, "other.db");
+  const o = new DatabaseSync(other);
+  o.exec("CREATE TABLE notes (id TEXT PRIMARY KEY);");
+  o.close();
+  assert.match(run("tables", other).out, /no chats table/);
+  assert.equal(run("tables", path.join(dir, "none.db")).code, 1);
+  assert.ok(!fs.existsSync(path.join(dir, "none.db")), "a missing database is never made");
+});
+
 // ---- rc-clear.sh ----
 
 function script(dir, name, body) {
@@ -287,6 +323,10 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
   makeDb(path.join(data, "circlechat.db"), { schema, more }).close();
   for (const f of ["f_one", "f_two", "notes.txt"]) fs.writeFileSync(path.join(data, "files", f), `${f}\n`);
   for (const f of ["state.db", "state.db-wal"]) fs.writeFileSync(path.join(state, f), `${f}\n`);
+  // the program's Kev label folder, the fifth field of its entry: rc-clear leaves it alone
+  const labels = path.join(dir, "program", "kev-labels");
+  fs.mkdirSync(labels, { recursive: true });
+  fs.writeFileSync(path.join(labels, "labels.jsonl"), '{"label":"example"}\n');
   if (agents) {
     // a_1: a Watch view, a working folder with a draft and a folder in it, and the engine's settings
     const a1 = path.join(data, "agents", "a_1");
@@ -346,7 +386,7 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
         RC_CLEAR_BASE: base,
         RC_CLEAR_NODE: process.execPath,
         RC_CLEAR_TOOL: path.join(here, "rc-clear.mjs"),
-        RC_CLEAR_PROGRAMS: programs ?? `example-program:test.program:${me}:${state}`,
+        RC_CLEAR_PROGRAMS: programs ?? `example-program:test.program:${me}:${state}:${labels}`,
         ...extra,
       },
       encoding: "utf8",
@@ -367,7 +407,7 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
       log: fs.existsSync(path.join(base, "rc-clear.log")) ? fs.readFileSync(path.join(base, "rc-clear.log"), "utf8") : "",
     };
   };
-  return { run, base, data, state, copies, dir };
+  return { run, base, data, state, labels, copies, dir };
 }
 const UNTOUCHED = { stored: ["f_one", "f_two", "notes.txt"], state: ["state.db", "state.db-wal"] };
 const STOPPED_AND_STARTED = ["bootout test.program", "bootout test.rc-clear", "bootstrap test.rc-clear", "bootstrap test.program"];
@@ -399,6 +439,7 @@ test("rc-clear stops the program then the server, copies aside, empties the work
   assert.deepEqual(r.stored, ["notes.txt"], "only the server's stored files go");
   assert.deepEqual(r.state, []);
   assert.deepEqual(r.dataFolder, ["files"], "no working copy is left in the data folder");
+  assert.deepEqual(ls(s.labels), ["labels.jsonl"], "the program's Kev labels stay");
   assert.ok(!fs.existsSync(path.join(s.base, ".rc-clear.lock")), "the lock is gone");
   assert.match(r.log, /copied the database \(\d+ bytes\), 3 stored files/);
 });
@@ -572,6 +613,14 @@ test("rc-clear checks its setup first, refuses a second run at once, waits for r
   assert.equal(deploying.r.status, 1);
   assert.equal(deploying.out, "rc-clear: rc-deploy is running. Nothing changed.\n");
   assert.deepEqual(deploying.now, { work: WORK_LINE, kept: KEPT_LINE });
+
+  const w = setup();
+  fs.mkdirSync(path.join(w.base, ".rc-snapshot.lock"));
+  const snapshotting = w.run();
+  assert.equal(snapshotting.r.status, 1);
+  assert.equal(snapshotting.out, "rc-clear: rc-snapshot is running. Nothing changed.\n");
+  assert.deepEqual(snapshotting.calls, []);
+  assert.deepEqual(snapshotting.now, { work: WORK_LINE, kept: KEPT_LINE });
 
   if (process.getuid() !== 0) {
     const plain = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });
@@ -761,6 +810,50 @@ test("a task's comments are work: cleared before the task, and their authors sta
   assert.equal(count(db, "task_comments"), 0);
   assert.equal(count(db, "users"), 2, "the person who wrote one stays");
   assert.equal(count(db, "agents"), 1, "the agent who wrote one stays");
+  db.close();
+});
+
+// The server records the answer that moved a task from Needs you on, in a table of its own. It goes
+// with its task.
+test("the answer that moved a task on is work: cleared before the task", () => {
+  const i = WORK.findIndex(([t]) => t === "task_answered");
+  assert.ok(i >= 0 && i < WORK.findIndex(([t]) => t === "tasks"), "task_answered is work, before tasks");
+  assert.deepEqual(unlistedTables(["tasks", "task_answered"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  assert.deepEqual(refusals(db), []);
+  assert.equal(count(db, "task_answered"), 1);
+  clear(db);
+  assert.equal(count(db, "task_answered"), 0);
+  assert.equal(count(db, "users"), 2, "the person who answered stays");
+  db.close();
+});
+
+// The server keeps a step that stopped on a task, with the person who asked to try again, in a table of
+// its own. It goes with its task.
+test("a step that stopped on a task is work: cleared before the task", () => {
+  const i = WORK.findIndex(([t]) => t === "task_stopped");
+  assert.ok(i >= 0 && i < WORK.findIndex(([t]) => t === "tasks"), "task_stopped is work, before tasks");
+  assert.deepEqual(unlistedTables(["tasks", "task_stopped"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  assert.deepEqual(refusals(db), []);
+  assert.equal(count(db, "task_stopped"), 1);
+  clear(db);
+  assert.equal(count(db, "task_stopped"), 0);
+  assert.equal(count(db, "users"), 2, "the person who asked to try again stays");
+  db.close();
+});
+
+// The server keeps a task's description, and the plan group a person added it to from the board, in a
+// table of its own. It goes with its task.
+test("a task's description is work: cleared before the task", () => {
+  const i = WORK.findIndex(([t]) => t === "task_details");
+  assert.ok(i >= 0 && i < WORK.findIndex(([t]) => t === "tasks"), "task_details is work, before tasks");
+  assert.deepEqual(unlistedTables(["tasks", "task_details"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  assert.deepEqual(refusals(db), []);
+  assert.equal(count(db, "task_details"), 1);
+  clear(db);
+  assert.equal(count(db, "task_details"), 0);
   db.close();
 });
 

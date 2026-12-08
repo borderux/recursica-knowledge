@@ -95,11 +95,18 @@ const SHA = /^[0-9a-f]{40}$/
 // checks and commits. Porter is not served: code dispatches.
 //
 // The harness target also serves Betty's twelve specialists, each named betty-<part> because this
-// list is flat: betty-frame, the app's shell, in full, and eleven scaffolds whose steps are filled
-// in when each harness pass is built. Code gives each one a slice of the brief, map and research in
+// list is flat: betty-frame (the app's shell), betty-forms, betty-data-display, betty-states and
+// betty-responsive in full, and seven scaffolds whose steps are filled in when each harness pass is
+// built. Code gives each one a slice of the brief, map and research in
 // the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
 // her stages. Barb's barb-theme, a scaffold too, checks that each token on a settled version's screens
-// is used for the token's stated purpose, after code's own token checks.
+// is used for the token's stated purpose, after code's own token checks. Barb's explainer turns one
+// of Kev's leads into a plain question a person can judge by looking at the screen.
+//
+// Stu answers questions about a project from the project's repos. Code reads the repos, gives the
+// question and numbered evidence records in the message, checks every quote in the reply word for
+// word, and adds the links and the approved or draft labels. His prompt is the answer's system
+// message, word for word.
 export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty', 'intake']
 export const HARNESS_PROMPTS = [
   'analyst',
@@ -117,10 +124,12 @@ export const HARNESS_PROMPTS = [
   'betty-screens',
   'betty-states',
   'claire',
+  'explainer',
   'lexicon',
   'persona',
   'porter-adapter',
   'porter-starter',
+  'stu',
   'tagger',
 ]
 export const PROMPT_TARGETS = {

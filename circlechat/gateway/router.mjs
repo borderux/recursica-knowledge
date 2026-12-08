@@ -6,6 +6,7 @@
 // only LiteLLM holds the cloud keys.
 //
 //   GET  /health
+//   GET  /health/slots       slots and failures, from 127.0.0.1 only (below)
 //   GET  /v1/models          the routes the key's agent may use
 //   POST /v1/chat/completions, /v1/completions, /v1/messages
 //                            a model request (OpenAI or Anthropic format); "model" names a route
@@ -48,9 +49,10 @@
 // agent whose share the handle's requests use, as slots_agent in gateway.json: an agent's own handle
 // and rc-<agent>, and a program's svc-<name> (kit/render.mjs slotsAgents). A request to the cluster
 // whose agent already has its share in flight on the route's first cluster model waits at the
-// gateway, oldest first, until one of the agent's requests on the model ends, and never fails for
-// it. The wait is part of gateway_wait_ms, and the spend log line names the share in `slots`. The
-// task's wait and the caller's hang-up end the wait for a slot as they end any wait at the gateway.
+// gateway, oldest first, until one of the agent's requests on the model ends, for up to
+// SHARE_WAIT_MS in all, then gets 429. The wait is part of gateway_wait_ms, and the spend log line
+// names the share in `slots`. The task's wait and the caller's hang-up end the wait for a slot as
+// they end any wait at the gateway.
 // An agent the model's slots leave out, and every model without slots, go at once, as before.
 //
 // A program's key may also reach Kev-engine, the model Kev asks its yes/no questions of, when its
@@ -80,6 +82,23 @@
 // the time, the task, the agent, the key's name, the route, the server and the model that
 // answered, the status and the token counts. The log holds no prompt and no answer.
 //
+// A failed try to the cluster gets a spend log line of its own, with try_failed: true, the status
+// (502 when LiteLLM didn't answer, or the cluster's own status), a reason and the back-off before the
+// next try. A cluster that answers 429 is busy, and the request goes on trying for as long as the
+// cluster needs. When LiteLLM itself fails, by a refused or broken connection or a 5xx answer, for
+// LITELLM_DOWN_MS in a row across every request, the gateway stops trying and answers 503 with the
+// last error. Any answer from LiteLLM ends the run of failures. A request that waits for its agent's
+// share of a model's slots longer than SHARE_WAIT_MS gets 429 with retry-after, its place in the
+// queue, and a spend log line.
+//
+// Every slot a request holds is freed when the request ends, however it ends: a program key's cap
+// slot when the response closes, and the agent's share slot when a try fails, the answer ends or
+// the caller goes. Both are kept in memory, so a restart starts with every slot free.
+//
+//   GET /health/slots    from 127.0.0.1 inside the container only: each handle's requests in flight
+//                        and caps, each share's busy and waiting requests, and whether LiteLLM is
+//                        failing. No key, prompt or answer.
+//
 // gateway.json's log "counts" (a sealed stack, kit/render.mjs sealed) keeps only countsOnly's fields:
 // names from site.json, numbers and timings. Error text and the caller's own words, such as the model
 // name a request asked for, are dropped, since either can quote the request.
@@ -97,6 +116,22 @@ import { DEFAULT_REPLY_CAP, withReplyCap } from "./reply-caps.mjs";
 
 const MINUTE = 60_000;
 export const SETTING_CACHE_MS = MINUTE;
+// How long LiteLLM may keep failing, across every request, before a request gets 503 instead of
+// another try: a refused or broken connection, or a 5xx answer. A 429, a busy cluster, never counts.
+export const LITELLM_DOWN_MS = 2 * MINUTE;
+// How long a request may wait for its agent's share of a model's slots before it gets 429.
+export const SHARE_WAIT_MS = 10 * MINUTE;
+// The retry-after on a 503 for a failing LiteLLM, and on a 429 for a full share, in seconds.
+export const RETRY_AFTER_S = 60;
+// The longest back-off between two tries to the cluster.
+const MAX_BACKOFF_MS = MINUTE;
+// A span of time for a person: "10 minutes", "1 minute", "45 seconds" or "0.2 seconds".
+export function span(ms) {
+  const round = (n) => Math.round(n * 10) / 10;
+  if (ms >= MINUTE) { const m = round(ms / MINUTE); return `${m} minute${m === 1 ? "" : "s"}`; }
+  const sec = round(ms / 1000);
+  return `${sec} second${sec === 1 ? "" : "s"}`;
+}
 // The only LiteLLM paths a key reaches.
 export const MODEL_PATHS = new Set(["/v1/chat/completions", "/v1/completions", "/v1/messages"]);
 // Settings that load, unload or resize a model on its server: Ollama's keep_alive and its load
@@ -146,7 +181,10 @@ const AT_LIMIT = new Set(["length", "max_tokens"]);
 // The fields a sealed stack's spend log keeps, each with a checked shape. Anything else is dropped.
 const LOG_NAME = /^[A-Za-z0-9._:/@+-]{1,160}$/;
 const LOG_NAMES = ["task", "agent", "route", "key", "server", "model", "backend"];
-const LOG_NUMBERS = ["status", "input_tokens", "output_tokens", "reply_cap", "gateway_wait_ms", "upstream_ms", "server_wait_ms", "tries", "ahead"];
+const LOG_NUMBERS = ["status", "input_tokens", "output_tokens", "reply_cap", "gateway_wait_ms", "upstream_ms", "server_wait_ms", "tries", "ahead", "retry_in_ms"];
+// What went wrong, on a line for a failed try or a request the gateway gave up on: a fixed word,
+// so a sealed stack's log keeps it while the reason's text goes.
+export const FAILURES = new Set(["litellm_unreachable", "cluster_error", "cluster_busy", "litellm_down", "share_wait", "answer_broke_off", "gateway_error"]);
 export function countsOnly(line) {
   const name = (v) => (typeof v === "string" && LOG_NAME.test(v) ? v : null);
   const out = {};
@@ -154,6 +192,8 @@ export function countsOnly(line) {
   for (const k of LOG_NAMES) if (k in line) out[k] = name(line[k]);
   for (const k of LOG_NUMBERS) if (Number.isFinite(line[k])) out[k] = line[k];
   if (line.at_reply_cap === true) out.at_reply_cap = true;
+  if (line.try_failed === true) out.try_failed = true;
+  if (FAILURES.has(line.failure)) out.failure = line.failure;
   // a request the router could not place in one task: how many tasks it could have been
   if (Array.isArray(line.tasks)) out.task_count = line.tasks.length;
   if (line.slots && typeof line.slots === "object") {
@@ -270,7 +310,8 @@ const capped = (agent) => agent?.max_parallel !== undefined || agent?.daily_requ
 //   allow    the address ranges allowed to use a key (allowedSources)
 //   refreshAllow  reads the address ranges again (allowedSources), for a network the container
 //                 joined after the gateway started
-export function createGateway({ config, db = noTasks(), litellm, litellmKey = "", stateDir, spendLog, now = Date.now, allow = ["127.0.0.0/8", "::1/128"], refreshAllow = null, retryMs = 5000, switchRetryMs = MINUTE }) {
+//   retryMs, litellmDownMs, shareWaitMs  the first back-off, LITELLM_DOWN_MS and SHARE_WAIT_MS, for the tests
+export function createGateway({ config, db = noTasks(), litellm, litellmKey = "", stateDir, spendLog, now = Date.now, allow = ["127.0.0.0/8", "::1/128"], refreshAllow = null, retryMs = 5000, switchRetryMs = MINUTE, litellmDownMs = LITELLM_DOWN_MS, shareWaitMs = SHARE_WAIT_MS }) {
   // setup-host.sh starts the gateway on one network and connects its other networks after the
   // start. A source outside the ranges read so far makes the gateway
   // read its networks again, at most every 5 seconds, before it refuses the key.
@@ -302,6 +343,18 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
   const capOf = (route) => {
     const v = config.routes?.[route]?.reply_cap;
     return Number.isInteger(v) && v > 0 ? v : DEFAULT_REPLY_CAP;
+  };
+  // LiteLLM's run of failures, across every request: since when, how many tries, and the last error.
+  // Any answer from LiteLLM, a 429 included, ends the run.
+  const down = { since: null, tries: 0, last: null };
+  const litellmAnswered = () => { down.since = null; down.tries = 0; down.last = null; };
+  const litellmFailed = (why) => { down.since ??= now(); down.tries++; down.last = why; };
+  // Each handle's model requests in flight, for /health/slots: counted from arrival to the close of
+  // the response.
+  const active = new Map();
+  const track = (handle, res) => {
+    active.set(handle, (active.get(handle) ?? 0) + 1);
+    res.once("close", () => active.set(handle, active.get(handle) - 1));
   };
   const settings = new Map();
   let keys = {}, keysAt = null;
@@ -378,7 +431,7 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
   }
 
   // Pass LiteLLM's answer to the caller, and read the model and token counts on the way past.
-  function relay(res, up, entry, timing = null) {
+  function relay(res, up, entry, timing = null, gone = null) {
     const skip = new Set(["connection", "transfer-encoding", "keep-alive", "content-length"]);
     res.writeHead(up.statusCode, Object.fromEntries(Object.entries(up.headers).filter(([k]) => !skip.has(k))));
     // LiteLLM's x-litellm-model-id header is "<name>|<model that answered>" (kit/render.mjs), and
@@ -424,15 +477,21 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
       const atCap = entry.reply_cap !== undefined && up.statusCode < 300 && (AT_LIMIT.has(seen.stop) || (Number.isInteger(seen.output) && seen.output >= entry.reply_cap));
       log({ ...entry, server: info?.server ?? null, model: info?.model ?? answered ?? seen.model, backend: answered, status: up.statusCode, input_tokens: seen.input, output_tokens: seen.output, ...(atCap ? { at_reply_cap: true } : {}), ...(timing ? waitFields({ ...timing, endAt }) : {}) });
     });
-    up.on("error", () => {
+    // LiteLLM's answer broke off: the caller's connection is closed, and the log says why.
+    let broke = false;
+    up.on("error", (e) => {
       if (timing?.ticket) lanes.leave(timing.ticket, now());
       timing?.slot?.release();
+      if (!ended && !gone?.aborted) {
+        broke = true;
+        log({ ...entry, server: info?.server ?? null, model: info?.model ?? answered ?? seen.model, backend: answered, status: 502, failure: "answer_broke_off", reason: `LiteLLM's answer broke off: ${e?.code ?? e?.message ?? "no detail"}`, output_tokens: seen.output });
+      }
       res.destroy();
     });
     // The caller hung up before the answer ended: the model may go on to the reply's cap (Ollama
     // doesn't stop when the caller goes), so the spend log keeps the request as a 499.
     res.once("close", () => {
-      if (ended) return;
+      if (ended || broke) return;
       if (timing?.ticket) lanes.leave(timing.ticket, now());
       timing?.slot?.release();
       log({ ...entry, server: info?.server ?? null, model: info?.model ?? answered ?? seen.model, backend: answered, status: 499, reason: "the caller hung up before the answer ended", output_tokens: seen.output });
@@ -443,7 +502,12 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     res.writeHead(code, { "content-type": "application/json", ...headers });
     res.end(JSON.stringify({ error: { type, message } }));
   };
-  const wait = (ms, signal) => new Promise((r) => { const t = setTimeout(r, Math.max(0, ms)); signal.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true }); });
+  // A back-off that ends early when the caller goes, and leaves no listener behind on the signal.
+  const wait = (ms, signal) => new Promise((r) => {
+    const done = () => { clearTimeout(t); signal.removeEventListener("abort", done); r(); };
+    const t = setTimeout(done, Math.max(0, ms ?? 0));
+    signal.addEventListener("abort", done, { once: true });
+  });
 
   async function modelRequest(req, res, pathname, who) {
     const receivedAt = now();
@@ -457,6 +521,7 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     // closed, whatever an older gateway.json says about a fallback.
     const agent = config.agents?.[who.agent];
     if (!agent) return fail(res, 403, "unknown_agent", `Agent ${who.agent} is not in site.json's agents, so the agent's key reaches no model.`);
+    track(who.agent, res);
     const routes = agent.routes ?? [];
     let route = body.model;
     // An agent asks for a route by its role, never a model. A name that is no route, such as a
@@ -526,13 +591,15 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     res.on("close", () => { if (!res.writableEnded) gone.abort(); });
     Object.assign(entry, askedField);
 
+    let cloudTry = false;
     const toCloud = async (reason) => {
+      cloudTry = true;
       const model = config.keys?.[view.key]?.model;
       const sw = switchTo(task, clock, setting?.mode);
       tries++;
       const sentAt = now();
       const up = await upstream(req, pathname, { ...body, model }, gone.signal);
-      relay(res, up, { ...entry, key: view.key, reason, ...(sw ? { switch: sw } : {}) }, { receivedAt, sentAt, tries });
+      relay(res, up, { ...entry, key: view.key, reason, ...(sw ? { switch: sw } : {}) }, { receivedAt, sentAt, tries }, gone.signal);
     };
 
     if (d.target === "fail") {
@@ -542,16 +609,20 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     }
     try {
       if (d.target === "cloud") return await toCloud(d.reason);
-      // The cluster. A request waits as long as the cluster needs; an error or a full model server
-      // means try again, never the cloud. Only the task's wait (d.until) moves the request to the cloud.
+      // The cluster. A busy cluster (429) means try again for as long as the cluster needs, never the
+      // cloud. A failing LiteLLM (no connection, or 5xx) means try again until LiteLLM has failed for
+      // litellmDownMs in a row, then 503. Only the task's wait (d.until) moves the request to the cloud.
+      // Each failed try gets a spend log line.
       let delay = retryMs;
       const backend = backendOf(route);
       // The agent's share of the backend's slots: held from a try's send to the answer's end, and
       // given back when the try fails, so a back-off never holds a slot. The caller's hang-up gives
-      // it back too. slotWait sums the waits for a slot over the request's tries.
+      // it back too. slotWait sums the waits for a slot over the request's tries, and a request that
+      // waits longer than shareWaitMs in all gets 429.
       const slotsAgent = agent.slots_agent ?? null;
       let held = null, slotWait = 0, slotAhead = 0;
       res.once("close", () => held?.release());
+      const clusterFields = () => ({ ...entry, key: "cluster", ...capField, model: null, tries, gateway_wait_ms: Math.max(0, now() - receivedAt) });
       for (;;) {
         if (gone.signal.aborted) return;
         const left = d.until === undefined ? null : d.until - now();
@@ -560,44 +631,89 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
         const stop = new AbortController();
         const onGone = () => stop.abort();
         gone.signal.addEventListener("abort", onGone, { once: true });
-        const timer = left === null ? null : setTimeout(() => stop.abort(), left);
-        let ticket = null, sent = false;
+        let waitRanOut = false, shareFull = false, shareTimer = null;
+        const timer = left === null ? null : setTimeout(() => { waitRanOut = true; stop.abort(); }, left);
+        let ticket = null, sent = false, failed = null;
+        const place = {};
         try {
           const queued = now();
-          held = await shares.take(backend, slotsAgent, stop.signal);
-          // The caller hung up, or the task's wait ran out, while the request waited for a slot.
-          if (!held) throw new Error("the request left the queue for its agent's slots");
+          shareTimer = setTimeout(() => { shareFull = true; stop.abort(); }, Math.max(0, shareWaitMs - slotWait));
+          held = await shares.take(backend, slotsAgent, stop.signal, place);
+          clearTimeout(shareTimer);
           slotWait += now() - queued;
+          // The caller hung up, the task's wait ran out, or the share stayed full too long.
+          if (!held) throw new Error("the request left the queue for its agent's slots");
+          shareFull = false;
           slotAhead = Math.max(slotAhead, held.ahead);
           tries++;
           const sentAt = now();
           ticket = backend ? lanes.enter(backend, sentAt) : null;
           sent = true;
-          const up = await upstream(req, pathname, { ...clusterBody, model: route }, stop.signal);
+          let up;
+          try { up = await upstream(req, pathname, { ...clusterBody, model: route }, stop.signal); } catch (e) {
+            if (!stop.signal.aborted) {
+              const why = String(e?.code ?? e?.message ?? "no detail").slice(0, 200);
+              failed = { status: 502, failure: "litellm_unreachable", reason: `LiteLLM didn't answer: ${why}`, down: why };
+            }
+            throw e;
+          }
           if (timer) clearTimeout(timer);
-          if (up.statusCode >= 500 || up.statusCode === 429) { up.resume(); throw new Error(`cluster answered ${up.statusCode}`); }
+          if (up.statusCode >= 500 || up.statusCode === 429) {
+            up.resume();
+            if (up.statusCode === 429) litellmAnswered();
+            failed = up.statusCode === 429
+              ? { status: 429, failure: "cluster_busy", reason: "the cluster answered 429: the model server is busy" }
+              : { status: up.statusCode, failure: "cluster_error", reason: `the cluster answered ${up.statusCode}`, down: `the cluster answered ${up.statusCode}` };
+            throw new Error(failed.reason);
+          }
+          litellmAnswered();
           // The cluster's answer starts the task, and ends the task's time on the cloud: the task's
           // next move to the cloud is a new switch.
           if (clock && !unsure && up.statusCode < 300 && (!clock.startedAt || clock.onCloud)) { clock.startedAt ??= now(); clock.onCloud = false; clocks.save(); }
           const dropped = [...loading.dropped, ...reasoning.dropped, ...length.dropped];
           const share = held.cap ? { slots: { agent: slotsAgent, cap: held.cap, wait_ms: slotWait, ...(slotAhead ? { ahead: slotAhead } : {}) } } : {};
-          return relay(res, up, { ...entry, key: "cluster", ...capField, ...(dropped.length ? { dropped } : {}), ...share }, { receivedAt, sentAt, ticket, tries, slot: held });
+          return relay(res, up, { ...entry, key: "cluster", ...capField, ...(dropped.length ? { dropped } : {}), ...share }, { receivedAt, sentAt, ticket, tries, slot: held }, gone.signal);
         } catch {
           if (ticket) lanes.leave(ticket, now());
           held?.release();
           held = null;
           if (timer) clearTimeout(timer);
+          clearTimeout(shareTimer);
           // the caller hung up after the request went to the model: it may still generate, to the cap
           if (gone.signal.aborted) { if (sent) log({ ...entry, key: "cluster", ...capField, model: null, status: 499, reason: "the caller hung up before the model answered" }); return; }
-          if (stop.signal.aborted) continue;   // the task's wait ran out: the loop moves to the cloud
-          await wait(left === null ? delay : Math.min(delay, left), gone.signal);
-          delay = Math.min(delay * 2, 60_000);
+          if (waitRanOut) continue;   // the task's wait ran out: the loop moves to the cloud
+          if (shareFull) {
+            // The agent's share stayed full: 429, with the share and the request's place in its queue.
+            const cap = shares.state(backend, slotsAgent).cap;
+            const reason = `${slotsAgent}'s share of ${backend} (${cap} slot${cap === 1 ? "" : "s"}) stayed full for ${span(slotWait)}. The request was number ${place.place ?? place.ahead ?? 1} in the share's queue, and came in at number ${place.ahead ?? 1}.`;
+            log({ ...clusterFields(), status: 429, failure: "share_wait", reason, slots: { agent: slotsAgent, cap, wait_ms: slotWait, ...(place.ahead ? { ahead: place.ahead } : {}) } });
+            return fail(res, 429, "share_full", `${reason} Send the request again later.`, { "retry-after": String(RETRY_AFTER_S) });
+          }
+          if (stop.signal.aborted) continue;
+          let next = left === null ? delay : Math.min(delay, left);
+          if (failed?.down) {
+            litellmFailed(failed.down);
+            const downFor = now() - down.since;
+            if (downFor >= litellmDownMs) {
+              const reason = `LiteLLM, the model server's front, isn't answering: ${down.last}. LiteLLM has failed ${down.tries} tr${down.tries === 1 ? "y" : "ies"} in a row over ${span(downFor)}.`;
+              log({ ...clusterFields(), status: 503, failure: "litellm_down", reason });
+              return fail(res, 503, "litellm_down", `${reason} Send the request again later.`, { "retry-after": String(RETRY_AFTER_S) });
+            }
+            // the next try comes no later than the end of the bound, so the 503 comes on time
+            next = Math.min(next, litellmDownMs - downFor);
+          }
+          if (failed) log({ ...clusterFields(), status: failed.status, failure: failed.failure, reason: failed.reason, try_failed: true, retry_in_ms: next });
+          await wait(next, gone.signal);
+          delay = Math.min(delay * 2, MAX_BACKOFF_MS);
         } finally {
           gone.signal.removeEventListener("abort", onGone);
         }
       }
     } catch (e) {
-      if (!res.headersSent) fail(res, 502, "gateway_error", `The model gateway could not reach a model: ${e.message}`);
+      if (gone.signal.aborted || res.headersSent) return;
+      const why = String(e?.code ?? e?.message ?? "no detail").slice(0, 200);
+      log({ ...entry, key: cloudTry ? view.key : "cluster", model: null, status: 502, failure: "gateway_error", reason: `the model gateway could not reach a model: ${why}`, tries });
+      fail(res, 502, "gateway_error", `The model gateway could not reach a model: ${e.message}`);
     }
   }
 
@@ -616,6 +732,7 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     if (!agent) return fail(res, 403, "unknown_agent", `Agent ${who.agent} is not in site.json's agents, so the agent's key reaches no model.`);
     const engines = Array.isArray(agent.kev) ? agent.kev : [];
     if (!agent.service || !engines.length) return fail(res, 403, "route_not_allowed", `${who.agent} may not use Kev-engine: only a program whose gateway block lists Kev's computers (gateway.kev) may.`);
+    track(who.agent, res);
     const chunks = []; let size = 0;
     for await (const c of req) { size += c.length; if (size > 50_000_000) return fail(res, 413, "too_large", "The request is too large."); chunks.push(c); }
     const raw = Buffer.concat(chunks);
@@ -657,10 +774,37 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     if (!res.headersSent) fail(res, 502, "kev_unavailable", `No Kev-engine answered: ${tried.join("; ")}.`);
   }
 
+  // What /health/slots shows: each handle's requests in flight and caps, each share's busy and
+  // waiting requests, and LiteLLM's run of failures. Names from site.json and numbers only.
+  function slotsReport() {
+    const handles = {};
+    for (const [h, a] of Object.entries(config.agents ?? {})) {
+      const row = { in_flight: active.get(h) ?? 0 };
+      if (Number.isInteger(a?.max_parallel)) row.max_parallel = a.max_parallel;
+      if (Number.isInteger(a?.daily_requests)) { row.daily_requests = a.daily_requests; row.sent_today = caps.count(h); }
+      handles[h] = row;
+    }
+    const shareRows = [];
+    for (const [m, info] of Object.entries(config.models ?? {})) {
+      for (const a of Object.keys(info?.slots ?? {})) shareRows.push({ model: m, agent: a, ...shares.state(m, a) });
+    }
+    const litellmRow = down.since === null
+      ? { failing: false }
+      : { failing: true, failing_since: new Date(down.since).toISOString(), failed_tries: down.tries, last_error: down.last, answers_503_after_s: Math.round(litellmDownMs / 1000) };
+    return { ok: true, litellm: litellmRow, handles, shares: shareRows, share_wait_limit_s: Math.round(shareWaitMs / 1000) };
+  }
+
   async function serve(req, res, jobsPort) {
     try {
       const { pathname } = new URL(req.url, "http://gateway");
       if (pathname === "/health" && !jobsPort) { res.writeHead(200, { "content-type": "application/json" }); return res.end('{"ok":true}'); }
+      // For a person on the control computer: docker exec into the gateway, then 127.0.0.1:4000.
+      if (pathname === "/health/slots" && !jobsPort && req.method === "GET") {
+        const ip = req.socket.remoteAddress;
+        if (!inCidr(ip, "127.0.0.0/8") && !inCidr(ip, "::1/128")) return fail(res, 403, "loopback_only", "/health/slots answers only 127.0.0.1 inside the gateway's container.");
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify(slotsReport()));
+      }
       if (!(await insideCluster(req.socket.remoteAddress))) {
         return fail(res, 403, "outside_cluster", "A gateway key works only inside the cluster.");
       }

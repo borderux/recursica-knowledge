@@ -74,14 +74,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
-      # checks.yml runs this test on Linux. rc-clear runs only on a Mac, as root, so the same test
-      # also runs here, with the bash, find and tar that macOS ships.
-      - name: rc-clear, with macOS's own bash, find and tar
-        run: node --test circlechat/recursicachat/rc-clear.test.mjs
+      # checks.yml runs these tests on Linux. rc-clear and rc-snapshot run only on a Mac, as root, so
+      # the same tests also run here, with the bash, find and tar that macOS ships.
+      - name: rc-clear and rc-snapshot, with macOS's own bash, find and tar
+        run: node --test circlechat/recursicachat/rc-clear.test.mjs circlechat/recursicachat/rc-snapshot.test.mjs
       # install.sh runs only on a Mac, and its check of an installed file's owner and mode uses
       # macOS's stat -f. checks.yml runs the test's text checks on Linux and skips the behavior test.
       - name: install.sh's check of owner, group and mode, with macOS's stat
         run: node --test circlechat/recursicachat/install.test.mjs
+      # macOS keeps a link's own mode, and Linux doesn't, so kit-export's `current` link mode is
+      # checked here.
+      - name: kit-export's `current` link is mode 755 whatever the umask
+        run: node --test --test-name-pattern='mode 755 whatever the umask' circlechat/cluster/kit-export.test.mjs
       - name: The pf rules parse
         run: |
           # Rendered as install-cluster.sh renders them (firewall/rules.sh), with remote_access.direct_ip

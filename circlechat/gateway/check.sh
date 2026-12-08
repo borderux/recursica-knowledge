@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks a sealed stack's running gateway (gateway/install-sealed.sh), and prints pass or fail.
-# install-sealed.sh runs it at the end, as root:
+# Checks a client or demo stack's running gateway under its own account (gateway/install-tenant.sh),
+# sealed or not, and prints pass or fail. install-tenant.sh runs it at the end, as root:
 #
 #   CHECK_NODE=<node> circlechat/gateway/check.sh <port> <gateway home folder> <owner account>
 #

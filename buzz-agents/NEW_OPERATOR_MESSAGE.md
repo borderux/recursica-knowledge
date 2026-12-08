@@ -159,7 +159,7 @@ broken install. Send it again, typing the `@` and picking her from the list.
 ### Step 5 — The parts only you can do
 
 5. **She will ask for your first name.** It goes in the agent names, so yours end up as
-   `Claire (Sam)`, `Stu (Sam)` and so on. Several of us run our own Claire in the same room,
+   `Claire (Sam)`, `Janice (Sam)` and so on. Several of us run our own Claire in the same room,
    and this is how anyone tells which is which.
 
 6. **Four approval windows appear in Buzz Desktop.** Read each and click save. Nobody can do

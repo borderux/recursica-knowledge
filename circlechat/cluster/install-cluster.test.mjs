@@ -232,6 +232,26 @@ test("install-cluster.sh installs the nightly security check on the control Mac 
   assert.doesNotMatch(linux.calls(), /cluster-security-check/);
 });
 
+test("install-cluster.sh installs the gateway health check on the control Mac only, hourly, from root's copy", () => {
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const s = sandbox("Darwin");
+  const r = s.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[0].name);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const unit = s.unitText("Darwin", "cluster-gateway-health");
+  assert.match(unit, /<key>Label<\/key><string>io\.recursica\.cluster-gateway-health<\/string>/);
+  assert.match(unit, /<key>UserName<\/key><string>root<\/string>/);
+  assert.match(unit, /<key>StartInterval<\/key><integer>3600<\/integer>/);
+  assert.match(unit, new RegExp(`/bin/bash /opt/recursica-kit/current/circlechat/cluster/kit-run\\.sh ${esc(process.execPath)} circlechat/cluster/gateway-health\\.mjs`));
+  assert.match(unit, /\. \/etc\/agent-cluster\.conf; \. \/etc\/agent-cluster\.env;/, "the job reads the cluster's settings and secrets, for the Slack post");
+  assert.match(unit, /<key>StandardOutPath<\/key><string>\/var\/lib\/agent-cluster\/cluster-gateway-health\.log<\/string>/);
+  const helper = sandbox("Darwin");
+  assert.equal(helper.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[1].name).status, 0);
+  assert.equal(helper.unitText("Darwin", "cluster-gateway-health"), "");
+  const linux = sandbox("Linux");
+  assert.equal(linux.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[0].name).status, 0);
+  assert.equal(linux.unitText("Linux", "cluster-gateway-health"), "");
+});
+
 // Started by root on a Mac, from any admin's account (kit/setup-as.sh): the owner comes from the
 // cluster's settings, and the settings install-cluster.sh writes keep that owner and the owner's
 // home folder, never root or the admin who ran sudo. Root's steps run with no sudo, and each owner's
@@ -278,4 +298,18 @@ test("started by root on a Mac, install-cluster.sh writes the cluster's owner, n
   assert.match(calls, /^tee \/etc\/agent-cluster\.conf$/m, "root writes the settings itself");
   assert.doesNotMatch(calls, /^sudo (?!-u )/m, "no sudo but the owner's steps");
   assert.match(calls, new RegExp(`^sudo -u ${me} -H /usr/bin/env -i HOME=\\S+ USER=${me} LOGNAME=${me} PATH=\\S+ (\\w+=\\S+ )*node --input-type=module `, "m"), "the owner's Node reads site.json as the owner");
+});
+
+// The Mac's firewall step reads /etc/pf.conf, which only a Mac has, so this test reads the step's
+// lines. A rerun with an unchanged start-up job used to write the rule files and load none of them.
+test("on a Mac, the firewall step loads the anchor from root's copy after writing the rules, before the start-up job and the lists", () => {
+  const text = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
+  const step = text.slice(text.indexOf("# network-step begin"), text.indexOf("# network-step end"));
+  const mac = step.slice(step.indexOf("pf_rules \"$f\""));
+  const at = (s) => { const i = mac.indexOf(s); assert.ok(i >= 0, s); return i; };
+  const load = at('as_root "$ROOT_NODE" "$KIT_RUN/circlechat/cluster/firewall/anchor-load.mjs" || {');
+  assert.ok(at("pf_rules \"$f\" | as_root tee") < load, "the rule files are written first");
+  assert.ok(at("as_root tee /etc/pf.conf") < load, "and pf.conf");
+  assert.ok(load < at("install_unit agentguard-firewall"), "the anchor loads before the start-up job, which loads the main rules");
+  assert.ok(load < at('as_root "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load'), "the lists load after, refilling the anchor's tables");
 });

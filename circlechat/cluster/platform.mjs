@@ -8,6 +8,7 @@ import { stopColimaVms, vmName } from "./colima.mjs";
 import { rootTool } from "./kit-export.mjs";
 import { stackDir, tenantStacks } from "../kit/stack-paths.mjs";
 import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
+import { pfLockdownLoaded } from "./firewall/pf-rules.mjs";
 
 const exec = promisify(execFile);
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -30,9 +31,8 @@ const run = async (cmd, args) => {
 // pf never evaluates the anchor's rules, base or lockdown, though pfctl -a agentguard -sr still lists
 // them. A macOS update replaces /etc/pf.conf with Apple's own, which has no such line.
 export const pfAnchorUsed = (mainRules) => /^anchor "agentguard"(\s|$)/m.test(mainRules);
-// The lockdown rules in pfctl -a agentguard -sr: only they refuse outgoing traffic, with
-// "block drop out log all". The base rules have no outgoing block.
-export const pfLockdownLoaded = (rules) => /^block (drop|return) out\b.*\ball$/m.test(rules);
+// The lockdown rules in pfctl -a agentguard -sr (firewall/pf-rules.mjs).
+export { pfLockdownLoaded };
 // The addresses in a table or a set, as pfctl -T show and nft list set print them.
 export const listedAddresses = (text) => [...String(text).matchAll(/(?<![\w:.])((?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]*:[0-9a-f:]+)(?![\w:.])/gi)].map((m) => m[1]).filter((a) => a.includes(".") || a.split(":").length > 2);
 // The Linux lockdown rules the guard loads: the copy install-cluster.sh installs with the base rules,

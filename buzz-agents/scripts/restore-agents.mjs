@@ -136,7 +136,7 @@ const { owner, source } = flag("--no-owner")
 
 if (!owner && !flag("--no-owner")) {
   console.error(`Could not work out whose install this is, so these would be created as
-bare \`Claire\`, \`Stu\` and so on. In a community where a second operator ever runs
+bare \`Claire\`, \`Janice\` and so on. In a community where a second operator ever runs
 this repo, that leaves several agents sharing one name and no way to address a
 particular one.
 

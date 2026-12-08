@@ -23,7 +23,8 @@
 //      exports, and any folder a failed run left, are removed.
 //   8. When the server's own code changed between the two exports, the server restarts, so it runs
 //      the new code, once RecursicaChat is quiet (quiet.mjs). Until then the old code serves the new
-//      commit. A change of the skills alone restarts nothing.
+//      commit. The cluster's channel hears once that the restart waits, with the work it waits on,
+//      and once more when the server restarts. A change of the skills alone restarts nothing.
 // A failed export leaves `current` as it was, and the next hour tries again.
 //
 //   node knowledge-export.mjs once     the step once, for setup-host.sh's first export, with the
@@ -34,7 +35,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { gitAsOwner } from "./follow-main.mjs";
 import { isRepo } from "./kit-repo.mjs";
-import { notice } from "./notice.mjs";
+import { notice, waitedText } from "./notice.mjs";
 import { verifiedOnMain } from "./root-copies.mjs";
 import { KNOWLEDGE_EXPORTS, KNOWLEDGE_STATE, KNOWLEDGE_UNIT, knowledgeAccounts } from "../kit/knowledge.mjs";
 import { isMain } from "../kit/main-module.mjs";
@@ -125,15 +126,24 @@ export async function exportStep({ computer, kitRepo, git, verify, quiet, post, 
   const tell = (key, text) => notice(k, "told", key, text, post, now());
   const current = currentCommit(exportsDir, fsx);
 
-  // A restart that waited for a quiet RecursicaChat.
+  // A restart that waits for a quiet RecursicaChat: one post for the hold, naming the work it
+  // waits on, and one more when the restart is done.
+  const done = () => { delete k.restart; delete k.restartWaitingSince; delete k.restartTold; };
   const restartIfDue = async () => {
-    if (!k.restart || !(await installed())) { delete k.restart; return; }
+    if (!k.restart || !(await installed())) { done(); return; }
     const q = await quiet();
-    if (!q.quiet) { log(`knowledge: the server's restart for ${short(k.restart)} waits until RecursicaChat is quiet (${q.why})`); return; }
+    if (!q.quiet) {
+      log(`knowledge: the server's restart for ${short(k.restart)} waits until RecursicaChat is quiet (${q.why})`);
+      k.restartWaitingSince ??= now();
+      await notice(k, "restartTold", "waiting", `:hourglass: Knowledge on ${computer}: the knowledge MCP server's restart for ${short(k.restart)}, so it runs the new code, waits until RecursicaChat is quiet, with no agent turn running or queued and no service run open. Until then the old code serves the new skills. Now: ${q.why}.`, post, now());
+      return;
+    }
     const r = await restart();
-    if (r?.ok) log(`knowledge: restarted the server for ${short(k.restart)}, so it runs the new code`);
-    else await post(`:x: Knowledge on ${computer}: the knowledge MCP server's restart for ${short(k.restart)} failed. ${String(r?.output ?? "").trim().split("\n").slice(-3).join(" ")}`.trim()).catch(() => {});
-    delete k.restart;
+    if (r?.ok) {
+      log(`knowledge: restarted the server for ${short(k.restart)}, so it runs the new code`);
+      if (k.restartWaitingSince) await post(`:arrows_counterclockwise: Knowledge on ${computer}: restarted the knowledge MCP server for ${short(k.restart)}, so it runs the new code, after waiting ${waitedText(now() - k.restartWaitingSince)} for RecursicaChat to be quiet.`).catch(() => {});
+    } else await post(`:x: Knowledge on ${computer}: the knowledge MCP server's restart for ${short(k.restart)} failed. ${String(r?.output ?? "").trim().split("\n").slice(-3).join(" ")}`.trim()).catch(() => {});
+    done();
   };
 
   if (kitRepo?.problem || !isRepo(g("remote", "get-url", "origin").out, kitRepo?.repo)) {

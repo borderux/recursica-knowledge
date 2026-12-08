@@ -56,7 +56,7 @@ test("no kit script compares process.argv[1] with import.meta.url as text", () =
 });
 
 // Files the kit copies alone, out of the kit, import nothing from outside their own folder: the
-// gateway's files go alone into its app folder (setup-host.sh, gateway/install-sealed.sh), and
+// gateway's files go alone into its app folder (setup-host.sh, gateway/install-tenant.sh), and
 // rc-clear.mjs alone into the server's bin folder (recursicachat/install.sh) and into a build (rc-deploy.sh).
 test("the files the kit copies alone import nothing from outside their folder", () => {
   for (const f of ["gateway/router.mjs", "gateway/keys.mjs", "gateway/key-check.mjs", "gateway/reply-caps.mjs", "recursicachat/rc-clear.mjs"]) {

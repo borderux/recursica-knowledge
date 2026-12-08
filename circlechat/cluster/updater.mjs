@@ -18,7 +18,8 @@
 //   - An update that needs a reboot asks for a time in Slack.
 //   - An update that interrupts work waits until RecursicaChat 2.0 on this computer is quiet
 //     (quiet.mjs): a Tailscale, Ollama, Colima or Lima update, and an image pin that recreates the
-//     gateway. The cluster's channel hears once that it waits.
+//     gateway. The cluster's channel hears once that it waits, with each agent and task it waits
+//     on, and again when it installs.
 //   - With updates.follow "main", each kit service whose own code files changed since the service
 //     started restarts, so the service runs the new code (restarts.mjs). The heavy services, such
 //     as the model gateway, wait until RecursicaChat is quiet. The job never restarts RecursicaChat

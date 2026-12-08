@@ -42,6 +42,13 @@ GATEWAY_PORT=@GATEWAY_PORT@
 # shows no roles.
 WORK_ROLES=@WORK_ROLES@
 WORK_ROLES_FILE=@RC_ETC@/work-roles.json
+# Internal apps, on or off (site.json recursicachat.app_tickets): the apps people with a work role open
+# from the sidebar, each signed in with a short-lived ticket. install.sh writes the list, and makes the
+# key that signs the tickets once. The server reads the key from its file: the key is never in the
+# environment. Off, the server shows no app links.
+APP_TICKETS=@APP_TICKETS@
+APP_TICKETS_FILE=@RC_ETC@/app-tickets.json
+APP_TICKET_KEY_FILE=@RC_ETC@/app-ticket.pem
 HOME_DIR=@RC_BASE@/home
 # The server's own Colima VM's Docker socket, never the default VM's.
 SOCK="$HOME_DIR/.colima/@RC_PROFILE@/docker.sock"
@@ -67,6 +74,7 @@ cd /
 [ "$(stat -f %Lp "$KEY_FILE")" = 400 ] || fail "$KEY_FILE must be mode 400"
 [[ "$AGENT_DMS" =~ ^(on|off)$ ]] || fail "AGENT_DMS must be on or off"
 [[ "$WORK_ROLES" =~ ^(on|off)$ ]] || fail "WORK_ROLES must be on or off"
+[[ "$APP_TICKETS" =~ ^(on|off)$ ]] || fail "APP_TICKETS must be on or off"
 [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || fail "GOOGLE_CLIENT_ID isn't a Google client ID"
 [ -f "$GOOGLE_SECRET_FILE" ] && [ ! -L "$GOOGLE_SECRET_FILE" ] && [ -r "$GOOGLE_SECRET_FILE" ] || fail "can't read $GOOGLE_SECRET_FILE"
 [ "$(stat -f %Su:%Sg:%Lp "$GOOGLE_SECRET_FILE")" = root:@RC_ACCOUNT@:440 ] || fail "$GOOGLE_SECRET_FILE must be root:@RC_ACCOUNT@, mode 440"
@@ -85,6 +93,22 @@ fi
 if [ "$WORK_ROLES" = on ] && ! { [ -f "$WORK_ROLES_FILE" ] && [ ! -L "$WORK_ROLES_FILE" ] && [ -r "$WORK_ROLES_FILE" ]; }; then
   echo "run.sh: can't read $WORK_ROLES_FILE, so the work roles are off; run the kit's recursicachat/install.sh" >&2
   WORK_ROLES=off
+fi
+
+# The internal apps are not needed to start either: without the list or a usable key, the server starts
+# with no app links, and says why in its log. The key must be root's, readable by the server's account
+# alone, never through a link.
+app_tickets=""
+if [ "$APP_TICKETS" = on ]; then
+  if ! { [ -f "$APP_TICKETS_FILE" ] && [ ! -L "$APP_TICKETS_FILE" ] && [ -r "$APP_TICKETS_FILE" ]; }; then
+    echo "run.sh: can't read $APP_TICKETS_FILE, so the internal apps are off; run the kit's recursicachat/install.sh" >&2
+  elif ! { [ -f "$APP_TICKET_KEY_FILE" ] && [ ! -L "$APP_TICKET_KEY_FILE" ] && [ -r "$APP_TICKET_KEY_FILE" ]; }; then
+    echo "run.sh: can't read $APP_TICKET_KEY_FILE, so the internal apps are off; run the kit's recursicachat/install.sh" >&2
+  elif [ "$(stat -f %Su:%Sg:%Lp "$APP_TICKET_KEY_FILE")" != root:@RC_ACCOUNT@:440 ]; then
+    echo "run.sh: $APP_TICKET_KEY_FILE must be root:@RC_ACCOUNT@, mode 440, so the internal apps are off; run the kit's recursicachat/install.sh" >&2
+  else
+    app_tickets="$(cat "$APP_TICKETS_FILE")"
+  fi
 fi
 
 # Wait up to 3 minutes for its Colima VM's Docker, such as right after boot.
@@ -160,4 +184,7 @@ if [ -n "$task_settings" ]; then
 fi
 # The work roles, only when site.json sets them. The server turns them off when the file is wrong.
 [ "$WORK_ROLES" = off ] || export CIRCLECHAT_WORK_ROLES_FILE="$WORK_ROLES_FILE"
+# The internal apps and the path of the key that signs their tickets, only when run.sh could read both.
+# The server turns the apps off when either is wrong.
+[ -z "$app_tickets" ] || export CIRCLECHAT_APP_TICKETS="$app_tickets" CIRCLECHAT_APP_TICKET_KEY="$APP_TICKET_KEY_FILE"
 exec "$NODE" server/src/index.ts

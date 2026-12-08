@@ -154,6 +154,17 @@ test("the gateway keys: routes, caps, the day issued and a program's key file; a
   assert.match(before.find((l) => l.line.includes("svc-evals")).line, /^:white_check_mark: .*no key issued; no key file yet, \/opt\/example\/run\/evals\.key$/, "no key issued yet, so no file yet");
 });
 
+test("the gateway health check's key: one route, one at a time, a small daily cap, and a key file root's alone", () => {
+  const s = { ...site(), site: { ...site().site, gateway_local_port: 4005 } };
+  const issued = { "svc-gateway-health": { issued: "2026-12-08T10:00:00Z" } };
+  const line = (files) => gatewayLines(s, issued, { tz: TZ, lstat: lstatFrom(files), uidOf }).find((l) => l.line.includes("svc-gateway-health"));
+  assert.deepEqual(line({ "/var/lib/agent-cluster/gateway-health.key": { uid: 0, mode: 0o100400 } }),
+    { ok: true, line: ":white_check_mark: svc-gateway-health: judge; 1 at once, 48 a day; issued Dec 8, 2026; key file /var/lib/agent-cluster/gateway-health.key, root 0400" });
+  assert.match(line({ "/var/lib/agent-cluster/gateway-health.key": { uid: 501, mode: 0o100644 } }).line, /^:warning: svc-gateway-health: .*owner uid 501, not root, mode 0644, not 0400$/);
+  assert.equal(gatewayLines(site(), issued, { tz: TZ, lstat: lstatFrom({}), uidOf }).find((l) => l.line.includes("svc-gateway-health")).ok, false,
+    "a stack with no health check that still holds the key needs a look");
+});
+
 test("agent-keys.json: the issued days are read and the hashes are left out", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "key-inventory-"));
   fs.mkdirSync(path.join(dir, "gateway-state"));
