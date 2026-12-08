@@ -228,7 +228,8 @@ test("setup_command: on a Mac, the setup started by root from root's copy; on Li
 // Every root step in a setup's Mac path runs through as_root, and every owner's step through
 // as_owner: a bare sudo would ask the admin's password again when the owner runs a setup, and run as
 // root what root-started mode runs as the owner. A message that names sudo for a person is text.
-// The one sudo left is ts_serve's sudo -n, which runs only when the owner started the setup.
+// The one sudo left is ts_serve's sudo -n of root's own tailscale, by its full path, which runs only
+// when the owner started the setup.
 const SETUPS = ["setup-host.sh", "setup-node.sh", "knowledge-mcp.sh", "cluster/install-cluster.sh", "deploy/install-secrets-helper.sh", "kit/kev-engine.sh", "kit/lib.sh", "kit/ollama-mac.sh"];
 // A line's code: comments dropped, and each quoted string emptied (as cluster/follow-main.mjs reads code).
 const code = (line) => (/^\s*#/.test(line) ? "" : line.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""'));
@@ -237,7 +238,7 @@ test("no bare sudo is left in the setups' Mac paths, only as_root and as_owner",
   const problems = [];
   for (const f of SETUPS) {
     fs.readFileSync(path.join(kit, f), "utf8").split("\n").forEach((l, i) => {
-      if (/(^|[\s;&|(`])sudo\b/.test(code(l).replace(/\bsudo -n tailscale serve\b/, ""))) problems.push(`${f}:${i + 1}: ${l.trim()}`);
+      if (/(^|[\s;&|(`])sudo\b/.test(code(l).replace(/\bsudo -n "" serve\b/, ""))) problems.push(`${f}:${i + 1}: ${l.trim()}`);
     });
   }
   assert.deepEqual(problems, []);

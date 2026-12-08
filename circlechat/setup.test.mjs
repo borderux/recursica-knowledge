@@ -652,6 +652,21 @@ test("on a Mac with Colima, the gateway's port for port jobs is on 127.0.0.1, an
   assert.match(r.stdout, /Gateway for port jobs: Tailscale port 4000 only, and a task key is required/);
 });
 
+// tailscale serve as the owner failed. sudo may retry only with a Tailscale command root alone can
+// change, by its full path: on a Mac, root's own build (kit/tailscale-mac.sh), which the test's
+// computer has not. The tailscale the owner's PATH finds, Homebrew's on a Mac, never runs as root.
+test("on a Mac, when tailscale serve fails as the owner, sudo never runs the tailscale the owner's PATH finds", () => {
+  const s = colimaMac();
+  s.stub("tailscale", `[ "$1 $2" = "serve status" ] && { echo '{}'; exit 0; }; [ "$1 $2" = "serve --bg" ] && exit 1; exit 0`);
+  const r = s.run("setup-host.sh", "--secrets-only");
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  const calls = s.calls();
+  assert.match(calls, /^tailscale serve --bg --tcp=4000 tcp:\/\/127\.0\.0\.1:4001$/m);
+  assert.doesNotMatch(calls, /^sudo .*tailscale/m);
+  assert.match(r.stderr, /tailscale serve failed as \S+, and sudo has no Tailscale command that only root can change to retry with: \/opt\/recursica-tools\/bin\/tailscale is missing/);
+  assert.match(r.stdout, /tailscale serve failed, so port jobs on other computers cannot reach the gateway\./);
+});
+
 test("on a Mac with Colima, the setup stops when the gateway answers on the office network, without a task key, or outside tailscale serve", () => {
   const office = colimaMac({ officeAnswers: true }).run("setup-host.sh", "--secrets-only");
   assert.equal(office.status, 1);
