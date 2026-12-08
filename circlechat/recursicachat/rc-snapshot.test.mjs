@@ -84,9 +84,12 @@ const STOPPED = ["bootout test.one", "bootout test.two", "bootout test.other", "
 const STARTED = ["bootstrap test.rc-snapshot", "bootstrap test.one", "bootstrap test.two", "bootstrap test.other"];
 
 /**
- * A server folder with work in it, one Hermes agent, three programs (two listed, each with a state
- * folder, and the first with a Kev label folder), every job loaded, a pause, the listed programs'
- * marks, an empty save folder, and the stand-ins.
+ * A demo environment's server, instance acme, of a stack whose kind is demo: save and reset are for
+ * such a server only. A server folder with work in it, one Hermes agent, three programs (two listed,
+ * each with a state folder, and the first with a Kev label folder), every job loaded, the
+ * environment's pause and the listed programs' marks in runs/acme/, an empty save folder in
+ * saves/acme/, and the stand-ins. `runs` and `saves` are the environment's own folders; `macRuns` and
+ * `savesRoot` are the Mac's.
  */
 function setup({ more = "" } = {}) {
   const dir = tmp();
@@ -94,10 +97,13 @@ function setup({ more = "" } = {}) {
   const data = path.join(base, "data");
   const copies = path.join(base, "copies");
   const loaded = path.join(dir, "loaded");
-  const runs = path.join(dir, "runs");
-  const saves = path.join(dir, "saves");
+  const macRuns = path.join(dir, "runs");
+  const runs = path.join(macRuns, "acme");
+  const savesRoot = path.join(dir, "saves");
+  const saves = path.join(savesRoot, "acme");
   const save = path.join(saves, "demo-1");
   for (const d of [path.join(data, "files"), path.join(base, "daemons"), copies, loaded, runs, saves]) fs.mkdirSync(d, { recursive: true });
+  fs.chmodSync(saves, 0o700);
   fs.mkdirSync(save);
   fs.chmodSync(save, 0o700);
 
@@ -197,8 +203,10 @@ function setup({ more = "" } = {}) {
         RC_SNAPSHOT_NODE: process.execPath,
         RC_SNAPSHOT_TOOL: path.join(here, "rc-clear.mjs"),
         RC_SNAPSHOT_PROGRAMS: programs,
-        RC_SNAPSHOT_RUNS: runs,
-        RC_SNAPSHOT_SAVES: saves,
+        RC_SNAPSHOT_RUNS: macRuns,
+        RC_SNAPSHOT_SAVES: savesRoot,
+        RC_SNAPSHOT_INSTANCE: "acme",
+        RC_SNAPSHOT_KIND: "demo",
         RC_SNAPSHOT_DOCKER: path.join(bin, "docker"),
         ...extra,
       },
@@ -248,7 +256,7 @@ function setup({ more = "" } = {}) {
     fs.rmSync(path.join(folder("two/state"), "state.db"));
     write(path.join(folder("other/state"), "other.txt"), "the other program's own work\n");
   };
-  return { run, now, demo, dir, base, data, save, saves, runs, copies, loaded, running, folder, rc: path.join(save, "rc") };
+  return { run, now, demo, dir, base, data, save, saves, savesRoot, runs, macRuns, copies, loaded, running, folder, rc: path.join(save, "rc") };
 }
 
 test("save, a demo, then restore: the work, the Hermes history and the listed programs' state and Kev labels come back exactly", () => {
@@ -542,53 +550,36 @@ test("a restore whose start fails leaves the restored files, and exits 3", () =>
   assert.deepEqual(r.calls, [...STOPPED, "bootstrap test.rc-snapshot"], "the programs wait for the server");
 });
 
-/**
- * The same server as a named one, instance acme, an environment's: its pause and its programs' marks in
- * runs/acme/, and its save's folder in saves/acme/.
- */
-function named() {
+test("a demo environment's server takes its own pause, or the Mac's, its programs' marks in its own folder, and its saves in their own folder", () => {
   const s = setup();
-  const own = path.join(s.runs, "acme");
-  fs.mkdirSync(own);
-  for (const f of ["pause", "example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.runs, f), path.join(own, f));
-  fs.mkdirSync(path.join(s.saves, "acme"), { mode: 0o700 });
-  const save = path.join(s.saves, "acme", "demo-1");
-  fs.mkdirSync(save, { mode: 0o700 });
-  fs.chmodSync(save, 0o700);
-  const run = (args = ["save", save, ...LISTED], extra = {}) => s.run(args, { RC_SNAPSHOT_INSTANCE: "acme", ...extra });
-  return { ...s, own, save, run };
-}
-
-test("a named server is an environment's: its own pause, or the Mac's, its programs' marks in its own folder, and its saves in their own folder", () => {
-  const s = named();
   const saved = s.run();
   assert.equal(saved.r.status, 0, saved.out + saved.log);
   assert.ok(fs.existsSync(path.join(s.save, "rc", "manifest.txt")));
   s.demo();
   // the Mac's pause holds every program, so it counts too; the marks are still the environment's
-  fs.renameSync(path.join(s.own, "pause"), path.join(s.runs, "pause"));
+  fs.renameSync(path.join(s.runs, "pause"), path.join(s.macRuns, "pause"));
   const restored = s.run(["restore", s.save, ...LISTED]);
   assert.equal(restored.r.status, 0, restored.out + restored.log);
 });
 
-test("a named server refuses another environment's pause, marks outside its own folder, and a save outside its own saves", () => {
-  const s = named();
+test("a demo environment's server refuses another environment's pause, marks outside its own folder, and a save outside its own saves", () => {
+  const s = setup();
   const before = s.now();
-  fs.rmSync(path.join(s.own, "pause"));
-  fs.mkdirSync(path.join(s.runs, "globex"));
-  fs.writeFileSync(path.join(s.runs, "globex", "pause"), "");
+  fs.rmSync(path.join(s.runs, "pause"));
+  fs.mkdirSync(path.join(s.macRuns, "globex"));
+  fs.writeFileSync(path.join(s.macRuns, "globex", "pause"), "");
   const other = s.run();
   assert.equal(other.r.status, 1, other.out);
   assert.match(other.out, /There is no pause: \S+\/acme\/pause is missing/);
 
-  fs.writeFileSync(path.join(s.own, "pause"), "");
-  for (const f of ["example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.own, f), path.join(s.runs, f));
+  fs.writeFileSync(path.join(s.runs, "pause"), "");
+  for (const f of ["example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.runs, f), path.join(s.macRuns, f));
   const marks = s.run();
   assert.equal(marks.r.status, 1, marks.out);
   assert.match(marks.out, /example-one has not paused yet: there is no \S+\/acme\/example-one\.paused/);
-  for (const f of ["example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.runs, f), path.join(s.own, f));
+  for (const f of ["example-one.paused", "example-two.paused"]) fs.renameSync(path.join(s.macRuns, f), path.join(s.runs, f));
 
-  const cluster = path.join(s.saves, "demo-2");
+  const cluster = path.join(s.savesRoot, "demo-2");
   fs.mkdirSync(cluster, { mode: 0o700 });
   const outside = s.run(["save", cluster, ...LISTED]);
   assert.equal(outside.r.status, 1, outside.out);
@@ -596,6 +587,63 @@ test("a named server refuses another environment's pause, marks outside its own 
 
   for (const r of [other, marks, outside]) assert.deepEqual(r.calls, [], "nothing is stopped");
   assert.deepEqual(s.now(), before);
+});
+
+// Save and reset are for a demo environment's own server only. RC, the cluster's own server, is where
+// the team works, and a restore there would wipe the team's work.
+const RC_REFUSAL = /^rc-snapshot: REFUSED\. The server is RC, the cluster's own server, where the team works\. Save and reset are for a demo environment's server only: run sudo rc-snapshot-<env>\. Nothing changed\.\n$/;
+
+test("rc-snapshot refuses RC, the cluster's own server, a server with no instance, and changes nothing", () => {
+  const s = setup();
+  // the Mac's pause and every mark in place, as RC's programs would have them
+  fs.writeFileSync(path.join(s.macRuns, "pause"), "");
+  for (const f of ["example-one.paused", "example-two.paused"]) fs.copyFileSync(path.join(s.runs, f), path.join(s.macRuns, f));
+  const atRoot = path.join(s.savesRoot, "demo-1");
+  fs.mkdirSync(atRoot, { mode: 0o700 });
+  assert.equal(s.run().r.status, 0, "a save to restore");
+  const before = s.now();
+  for (const cmd of ["save", "restore"]) {
+    for (const [dirArg, extra] of [[atRoot, { RC_SNAPSHOT_INSTANCE: "" }], [s.save, { RC_SNAPSHOT_INSTANCE: "" }]]) {
+      const r = s.run([cmd, dirArg, ...LISTED], extra);
+      assert.equal(r.r.status, 1, r.out);
+      assert.match(r.out, RC_REFUSAL);
+      assert.deepEqual(r.calls, [], "nothing is stopped");
+    }
+  }
+  assert.deepEqual(s.now(), before);
+  assert.deepEqual(ls(atRoot), [], "nothing is saved");
+});
+
+test("a script filled with RC's folder, job or port refuses, whatever instance and kind it is told", () => {
+  const s = setup();
+  const template = fs.readFileSync(path.join(here, "rc-snapshot.sh"), "utf8");
+  const before = s.now();
+  const rc = { "@RC_BASE@": "/opt/recursicachat", "@RC_LABEL@": "io.recursica.recursicachat", "@RC_PORT@": "3100" };
+  for (const [token, value] of Object.entries(rc)) {
+    const file = path.join(s.dir, `rc-snapshot-${token.replace(/@/g, "")}.sh`);
+    fs.writeFileSync(file, template.replaceAll(token, value));
+    const r = spawnSync("/bin/bash", [file, "save", s.save, ...LISTED], {
+      env: { ...process.env, RC_SNAPSHOT_TEST: "1", RC_SNAPSHOT_BASE: s.base, RC_SNAPSHOT_NODE: process.execPath, RC_SNAPSHOT_TOOL: path.join(here, "rc-clear.mjs"), RC_SNAPSHOT_RUNS: s.macRuns, RC_SNAPSHOT_SAVES: s.savesRoot, RC_SNAPSHOT_INSTANCE: "acme", RC_SNAPSHOT_KIND: "demo" },
+      encoding: "utf8",
+    });
+    assert.equal(r.status, 1, `${token}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, RC_REFUSAL, token);
+  }
+  assert.deepEqual(s.now(), before);
+  assert.deepEqual(ls(s.save), [], "nothing is saved");
+});
+
+test("rc-snapshot refuses a server whose stack is not a demo, and changes nothing", () => {
+  const s = setup();
+  const before = s.now();
+  for (const kind of ["client", "internal", "trial", ""]) {
+    const r = s.run(undefined, { RC_SNAPSHOT_KIND: kind });
+    assert.equal(r.r.status, 1, r.out);
+    assert.equal(r.out, `rc-snapshot: REFUSED. The server acme belongs to a stack of kind "${kind}". Save and reset are for a demo environment's server only. Nothing changed.\n`);
+    assert.deepEqual(r.calls, []);
+  }
+  assert.deepEqual(s.now(), before);
+  assert.deepEqual(ls(s.save), []);
 });
 
 test("a pause file with a second name, a hard link to a file of root's, pauses nothing", () => {

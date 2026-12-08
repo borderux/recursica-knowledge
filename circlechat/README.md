@@ -2297,19 +2297,19 @@ sudo launchctl kickstart -k system/io.recursica.recursicachat
 **`circlechat/recursicachat/` holds the server's own scripts and launchd jobs, for the control Mac.**
 This is the start of phase 5: the kit installs the server that rc-sync.sh already configures.
 
-| File                                                                   | What it does                                                                            |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `run.sh`, `io.recursica.recursicachat.plist`                           | Checks the setup, waits for Docker, starts the server as `_recursicachat`               |
-| `io.recursica.recursicachat-colima.plist`                              | The server's own Colima VM, through `kit/colima-service.sh`                             |
-| `backup.sh`, `io.recursica.recursicachat-backup.plist`                 | The nightly backup, as root, at 03:30                                                   |
-| `restore-test.sh`, `io.recursica.recursicachat-restore-test.plist`     | The monthly test restore, as root, on the 1st at 05:00                                  |
-| `stack-backup.sh`, `io.recursica.stack-backup.plist`                   | The nightly backup of the stack's own files, as root, at 04:00                          |
-| `stack-restore-test.sh`, `io.recursica.stack-restore-test.plist`       | Its monthly test restore, as root, on the 1st at 05:30                                  |
-| `rc-deploy.sh`, linked as `/usr/local/bin/rc-deploy`                   | Puts the latest commit of the server's branch into service                              |
-| `rc-clear.sh` with `rc-clear.mjs`, linked as `/usr/local/bin/rc-clear` | Empties the server's work, and keeps a copy of what it removes                          |
-| `rc-snapshot.sh`, linked as `/usr/local/bin/rc-snapshot`               | Saves the server's work and the listed programs' state for a demo, and puts a save back |
-| `build-pdftext.sh`                                                     | Builds the PDF text reader's image for people's uploads, and records its ID             |
-| `lima-override.yaml`                                                   | The ports the server's Colima VM forwards to the Mac: `127.0.0.1` only, none below 1024 |
+| File                                                                   | What it does                                                                                          |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `run.sh`, `io.recursica.recursicachat.plist`                           | Checks the setup, waits for Docker, starts the server as `_recursicachat`                             |
+| `io.recursica.recursicachat-colima.plist`                              | The server's own Colima VM, through `kit/colima-service.sh`                                           |
+| `backup.sh`, `io.recursica.recursicachat-backup.plist`                 | The nightly backup, as root, at 03:30                                                                 |
+| `restore-test.sh`, `io.recursica.recursicachat-restore-test.plist`     | The monthly test restore, as root, on the 1st at 05:00                                                |
+| `stack-backup.sh`, `io.recursica.stack-backup.plist`                   | The nightly backup of the stack's own files, as root, at 04:00                                        |
+| `stack-restore-test.sh`, `io.recursica.stack-restore-test.plist`       | Its monthly test restore, as root, on the 1st at 05:30                                                |
+| `rc-deploy.sh`, linked as `/usr/local/bin/rc-deploy`                   | Puts the latest commit of the server's branch into service                                            |
+| `rc-clear.sh` with `rc-clear.mjs`, linked as `/usr/local/bin/rc-clear` | Empties the server's work, and keeps a copy of what it removes                                        |
+| `rc-snapshot.sh`, linked as `/usr/local/bin/rc-snapshot-<instance>`    | A demo environment's server only: saves its work and the listed programs' state, and puts a save back |
+| `build-pdftext.sh`                                                     | Builds the PDF text reader's image for people's uploads, and records its ID                           |
+| `lima-override.yaml`                                                   | The ports the server's Colima VM forwards to the Mac: `127.0.0.1` only, none below 1024               |
 
 **Install them from root's kit checkout, with `sudo circlechat/recursicachat/install.sh`.**
 `render.mjs` fills each template from site.json (`recursicachat.public_url`, `google_client_id`,
@@ -2443,34 +2443,37 @@ running, with its state. Run `install.sh` again after a change to either setting
 
 Then start the server and the programs.
 
-**`sudo rc-snapshot` saves the server's work and the listed programs' state, and puts a save back.**
+**`sudo rc-snapshot-<inst>` saves a demo environment's server and the listed programs' state, and puts a save back.**
 A demo uses it to start from the same point each time. It prints one summary line, and each step's
-output goes to `/var/log/recursicachat/rc-snapshot.log`.
+output goes to `/var/log/recursicachat-<inst>/rc-snapshot.log`.
 
 ```bash
-sudo rc-snapshot save    /var/root/demo-saves/<name> <program>...
-sudo rc-snapshot restore /var/root/demo-saves/<name> <program>...
+sudo rc-snapshot-<inst> save    /var/root/demo-saves/<inst>/<name> <program>...
+sudo rc-snapshot-<inst> restore /var/root/demo-saves/<inst>/<name> <program>...
 ```
 
-- **The save's folder** is a real folder directly in `/var/root/demo-saves`, root's own, mode 700.
-  The save is `<folder>/rc`. A save goes only into a folder with no `rc` yet. On a named server,
-  instance `<inst>`, the command is `rc-snapshot-<inst>`, and the folder is directly in
-  `/var/root/demo-saves/<inst>`.
+- **Save and reset are for a demo environment's own server only.** That server is a named server,
+  instance `<inst>`, of a stack whose `site.kind` is `demo`. The install gives no other server
+  `rc-snapshot`. RC, the cluster's own server, never gets one, because the team works there and a
+  restore would wipe the team's work. The install removes a copy and a link an earlier kit put on
+  another server. The script refuses RC too, by its missing instance or by RC's folder, job or port,
+  and refuses a server of any other kind. A refusal changes nothing.
+- **The save's folder** is a real folder directly in `/var/root/demo-saves/<inst>`, root's own,
+  mode 700. The save is `<folder>/rc`. A save goes only into a folder with no `rc` yet.
 - **Each `<program>` is a listed program:** the name of an entry in `recursicachat.services` that has
   a `job`. A name that is not one is refused.
 - **A save holds** what `rc-clear` copies aside: the database, the stored files, each agent's Watch
   view and working folder, and each Hermes agent's history. It also holds each listed program's
   `state` folder and `kev_labels` folder. `manifest.txt` comes last, with each file's SHA-256, size
   and path, and a `program <name>` line for each listed program.
-- **Both commands need a pause.** `/opt/recursica-runs/pause` must be a file that root owns, with
-  one name: a hard link pauses nothing. Each listed program must also have paused:
-  `/opt/recursica-runs/<name>.paused`, one line of JSON with a `pid`, names a process that runs.
-- **A named server is an environment's.** Its programs hold at the environment's pause,
-  `/opt/recursica-runs/<inst>/pause`, or at the Mac's, and write their `.paused` files in
-  `/opt/recursica-runs/<inst>/`. `rc-snapshot-<inst>` takes either pause file and reads the
-  `.paused` files there. Another environment's pause never counts. A program writes that file once its step has ended, so
-  `rc-snapshot` never stops a listed program in the middle of a step. A listed program that launchd
-  does not run needs no file. Without the pause, both commands refuse and change nothing.
+- **Both commands need a pause.** The environment's programs hold at its pause,
+  `/opt/recursica-runs/<inst>/pause`, or at the Mac's, `/opt/recursica-runs/pause`. Either one counts
+  when it is a file that root owns, with one name: a hard link pauses nothing. Another environment's
+  pause never counts. Each listed program must also have paused:
+  `/opt/recursica-runs/<inst>/<name>.paused`, one line of JSON with a `pid`, names a process that
+  runs. A program writes that file once its step has ended, so `rc-snapshot` never stops a listed
+  program in the middle of a step. A listed program that launchd does not run needs no file. Without
+  the pause, both commands refuse and change nothing.
 - **`save`** checks, stops each program and then the server, copies into `<folder>/rc`, writes the
   manifest, and starts the server and the programs. A failure removes `<folder>/rc` and starts
   everything again.
@@ -2509,17 +2512,17 @@ A client or demo stack (one with `site.tenant`) may have a RecursicaChat 2.0 ser
 
 Every name but the Colima profile then carries the instance. For `acme`, those names are:
 
-| What                                     | The first server                                      | The `acme` server                                                    |
-| ---------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------- |
-| Folder                                   | `/opt/recursicachat`                                  | `/opt/recursicachat-acme`                                            |
-| Keys                                     | `/etc/recursicachat`                                  | `/etc/recursicachat-acme`                                            |
-| Logs of rc-deploy, rc-clear, rc-snapshot | `/var/log/recursicachat`                              | `/var/log/recursicachat-acme`                                        |
-| Account                                  | `_recursicachat`                                      | `_recursicachat_acme`                                                |
-| launchd jobs                             | `io.recursica.recursicachat`, `-colima`               | `io.recursica.recursicachat-acme`, `-acme-colima`                    |
-| Colima profile                           | `recursicachat`                                       | `rc`                                                                 |
-| Commands                                 | `sudo rc-deploy`, `sudo rc-clear`, `sudo rc-snapshot` | `sudo rc-deploy-acme`, `sudo rc-clear-acme`, `sudo rc-snapshot-acme` |
-| Build account                            | `_recursicachat_build`                                | `_recursicachat_acme_build`                                          |
-| Build account's home                     | `/opt/recursicachat-build`                            | `/opt/recursicachat-acme-build`                                      |
+| What                                     | The first server                        | The `acme` server                                                                                  |
+| ---------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Folder                                   | `/opt/recursicachat`                    | `/opt/recursicachat-acme`                                                                          |
+| Keys                                     | `/etc/recursicachat`                    | `/etc/recursicachat-acme`                                                                          |
+| Logs of rc-deploy, rc-clear, rc-snapshot | `/var/log/recursicachat`                | `/var/log/recursicachat-acme`                                                                      |
+| Account                                  | `_recursicachat`                        | `_recursicachat_acme`                                                                              |
+| launchd jobs                             | `io.recursica.recursicachat`, `-colima` | `io.recursica.recursicachat-acme`, `-acme-colima`                                                  |
+| Colima profile                           | `recursicachat`                         | `rc`                                                                                               |
+| Commands                                 | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`, and `sudo rc-snapshot-acme` for a demo stack's server |
+| Build account                            | `_recursicachat_build`                  | `_recursicachat_acme_build`                                                                        |
+| Build account's home                     | `/opt/recursicachat-build`              | `/opt/recursicachat-acme-build`                                                                    |
 
 **A named server's Colima profile is `rc`, short on purpose.** Lima keeps a VM's sockets in `<home>/.colima/_lima/colima-<profile>/`, and the longest, ssh's control socket, adds 16 characters after `ssh.sock.`. A Mac refuses a socket path of 104 characters or more, and the VM then never starts: Colima retries every 30 seconds and logs that the instance name is too long. With the profile `recursicachat-<name>`, a 9-letter name reached 104. A profile names a VM only inside its own account's home, and each server has its own account, so every named server can use `rc`. A named Forgejo's profile is `fj`, and a sealed stack's gateway's is `gw`. The first server and the first Forgejo keep the profiles they have, so their VMs stay the same VMs. `kit/colima-paths.mjs` works out the longest socket path, and the render fails, naming the path and its length, when one would pass 99 characters. With a 16-letter name, the longest path is 90 characters.
 
