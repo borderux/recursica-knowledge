@@ -241,3 +241,17 @@ test("started by root on a Mac, install-cluster.sh writes the cluster's owner, n
   assert.doesNotMatch(calls, /^sudo (?!-u )/m, "no sudo but the owner's steps");
   assert.match(calls, new RegExp(`^sudo -u ${me} -H /usr/bin/env -i HOME=\\S+ USER=${me} LOGNAME=${me} PATH=\\S+ (\\w+=\\S+ )*node --input-type=module `, "m"), "the owner's Node reads site.json as the owner");
 });
+
+// The Mac's firewall step reads /etc/pf.conf, which only a Mac has, so this test reads the step's
+// lines. A rerun with an unchanged start-up job used to write the rule files and load none of them.
+test("on a Mac, the firewall step loads the anchor from root's copy after writing the rules, before the start-up job and the lists", () => {
+  const text = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
+  const step = text.slice(text.indexOf("# network-step begin"), text.indexOf("# network-step end"));
+  const mac = step.slice(step.indexOf("pf_rules \"$f\""));
+  const at = (s) => { const i = mac.indexOf(s); assert.ok(i >= 0, s); return i; };
+  const load = at('as_root "$ROOT_NODE" "$KIT_RUN/circlechat/cluster/firewall/anchor-load.mjs" || {');
+  assert.ok(at("pf_rules \"$f\" | as_root tee") < load, "the rule files are written first");
+  assert.ok(at("as_root tee /etc/pf.conf") < load, "and pf.conf");
+  assert.ok(load < at("install_unit agentguard-firewall"), "the anchor loads before the start-up job, which loads the main rules");
+  assert.ok(load < at('as_root "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load'), "the lists load after, refilling the anchor's tables");
+});

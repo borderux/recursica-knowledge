@@ -54,6 +54,7 @@ import { directAccessPorts } from "../rustdesk/rustdesk.mjs";
 import { realVerify } from "./kit-export.mjs";
 import { kitRepo as readKitRepo } from "./kit-repo.mjs";
 import { HOMEBREW_BIN, ownerPath } from "./owner-path.mjs";
+import { normalizePfRules, ruleDiff } from "./firewall/pf-rules.mjs";
 import { pfAnchorUsed, pfLockdownLoaded } from "./platform.mjs";
 
 export const CONF = "/etc/agent-cluster.conf";
@@ -289,38 +290,9 @@ export function checkRootTools({ sys, tools = ROOT_TOOLS, dir = ROOT_TOOLS_DIR, 
 
 // --- 3. The firewall ---------------------------------------------------------------------------
 
-/**
- * pf's rules as plain lines, so the anchor's loaded rules (pfctl -a agentguard -sr) compare with
- * the rules pfctl reads from pf-base.conf (pfctl -a agentguard -nvf <file>). The function:
- *   - trims each line and turns each run of spaces or tabs into one space;
- *   - drops blank lines;
- *   - drops pfctl's notes: lines that start "pfctl:", "No ALTQ", "ALTQ related", "See /etc/pf.conf"
- *     or "present in the main ruleset";
- *   - drops counter lines, which start with "[", such as "[ Evaluations: 10 Packets: 0 ... ]";
- *   - drops macro lines (name = value) and table lines (table <name> ...), which -nvf prints and
- *     -sr doesn't;
- *   - drops a rule number at the start of a line, such as "@3 ";
- *   - drops each label "..." from a rule.
- * Every other line stays, in order.
- */
-export function normalizePfRules(text) {
-  return String(text).split("\n")
-    .map((l) => l.trim().replace(/\s+/g, " "))
-    .filter((l) => l && !/^(pfctl:|No ALTQ|ALTQ related|See \/etc\/pf\.conf|present in the main ruleset|\[)/.test(l))
-    .filter((l) => !/^[A-Za-z_][A-Za-z0-9_]* = /.test(l) && !/^table </.test(l))
-    .map((l) => l.replace(/^@\d+ /, "").replace(/ label "[^"]*"/g, "").trim())
-    .filter(Boolean);
-}
-
-/** The rules one list has that the other lacks, counted as many times as each appears. */
-export function ruleDiff(want, got) {
-  const left = [...got], missing = [];
-  for (const w of want) {
-    const i = left.indexOf(w);
-    if (i < 0) missing.push(w); else left.splice(i, 1);
-  }
-  return { missing, extra: left, sameOrder: missing.length === 0 && left.length === 0 && want.every((w, i) => w === got[i]) };
-}
+// normalizePfRules and ruleDiff live in firewall/pf-rules.mjs, shared with the firewall step's anchor
+// load (firewall/anchor-load.mjs); exported here too for the tests.
+export { normalizePfRules, ruleDiff };
 
 export function checkFirewall({ sys, baseline }) {
   const r = result("Firewall");
