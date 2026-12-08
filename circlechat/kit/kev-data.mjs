@@ -9,7 +9,8 @@
 //       Opens a pull request from the branch into main, for a person to review, and closes each
 //       older open pull request from a notes branch. Prints the new pull request's address. The
 //       note file's text, when there is any, ends the pull request's body: push-data.sh writes there
-//       how many labels data.excluded_labels excludes from training (kev-labels.mjs excluded).
+//       how many labels a person kept out of training ("person.trains": false), and how many
+//       data.excluded_labels excludes (kev-labels.mjs excluded).
 //
 // The token is KEV_DATA_GITHUB_TOKEN, from the Kev notes push's GitHub App, in the environment
 // (kev-data-auth.sh).

@@ -11,7 +11,9 @@
 #                                                  an eval label never reaches training, even if a
 #                                                  person merged one. A label that
 #                                                  data.excluded_labels excludes is dropped too,
-#                                                  and counted for each entry with its reason
+#                                                  and counted for each entry with its reason, and
+#                                                  so is a label a person kept out of training
+#                                                  ("person.trains": false), with its count
 #   $CC_DIR/kev-reviewed/kev-disagreements.md      CircleChat 1.x Barb's notes
 # Each file is read from origin/main with git show, never from a working tree or another branch, so
 # a notes branch that waits for review never reaches training. A file missing on main gives an

@@ -19,12 +19,15 @@
 //       after the earlier one. With nothing new, main's file comes out unchanged.
 //   node kev-labels.mjs filter [<site.json>]
 //       Only the real-review labels from stdin, on stdout, and one line on stderr with the count
-//       dropped. With site.json, a label that data.excluded_labels excludes is dropped too, with one
-//       line on stderr for each entry and one for labels whose time can't be read. A setting the
-//       config check would refuse is refused here too: exit 1, and nothing on stdout.
+//       dropped. A label a person kept out of training ("person.trains": false, below) is dropped
+//       too, with one line on stderr counting them. With site.json, a label that
+//       data.excluded_labels excludes is dropped too, with one line on stderr for each entry and one
+//       for labels whose time can't be read. A setting the config check would refuse is refused here
+//       too: exit 1, and nothing on stdout.
 //   node kev-labels.mjs excluded <site.json>
-//       For the push's pull request: how many of the real-review labels from stdin
-//       data.excluded_labels excludes, and why, on stdout. Nothing when the setting has no entry.
+//       For the push's pull request: how many of the real-review labels from stdin a person kept
+//       out of training, and how many data.excluded_labels excludes, and why, on stdout. Nothing
+//       when no label is kept out and the setting has no entry.
 //
 // data.excluded_labels in site.json marks labels that stay in the notes repo but never feed Kev's
 // training, by time: a list of { "before": "<UTC time>", "reason": "<one line>" }. A label is
@@ -32,6 +35,15 @@
 // time is excluded too, since it can't be shown to come after the cutoff. Without the setting,
 // nothing is excluded. Only the nightly pull drops excluded labels: the push still sends them, and
 // nothing in the repo is deleted or rewritten.
+//
+// A person may keep their answer out of training. Where RecursicaChat offers the training choice,
+// the question that asks for a verdict has a checkbox, "This feedback trains Kev.", checked by
+// default, and the label holds the person's choice as "person.trains", true or false. A label
+// without the key trains as before. The nightly pull drops every label whose "person.trains" is
+// false, and every earlier label with a person's verdict under the same id, since the later line
+// replaces the earlier one: the person's withdrawn verdict never stands in for the one they kept
+// out. A label with no person under that id, the review's own, still feeds training. As with
+// excluded labels, the push still sends them, and nothing in the repo is deleted or rewritten.
 //
 // A label folder belongs to the service's own account, and no group or other account can write to
 // it (the harness's installer makes it <account>:staff, 0750, and each file 0640, so this job,
@@ -74,6 +86,7 @@ export function labelProblem(obj) {
   if (obj.evidence !== null && typeof obj.evidence !== "string") return "evidence must be text or null";
   if (obj.feisty !== null && !isObject(obj.feisty)) return "feisty must be an object or null";
   if (obj.person !== null && !(isObject(obj.person) && ["right", "wrong"].includes(obj.person.verdict))) return "person must be null or hold a verdict, right or wrong";
+  if (obj.person !== null && Object.hasOwn(obj.person, "trains") && typeof obj.person.trains !== "boolean") return "person.trains, when present, must be true or false";
   if (Object.hasOwn(obj, "scope") && !SCOPES.includes(obj.scope)) return `scope, when present, must be ${SCOPES.join(" or ")}`;
   return null;
 }
@@ -259,14 +272,31 @@ export function exclude(lines, entries) {
   return { kept, counts, noTime };
 }
 
+// <lines>, each a label's JSON text, split into the ones a person left to training and the count
+// they kept out: each line whose "person.trains" is false, and each line with a person's verdict
+// whose id's last line has "person.trains" false. A line with no person stays.
+export function trainsOff(lines) {
+  const objs = lines.map((l) => JSON.parse(l));
+  const last = new Map();
+  for (const o of objs) last.set(o.id, o);
+  const off = (o) => o.person !== null && (o.person.trains === false || last.get(o.id).person?.trains === false);
+  const kept = lines.filter((_, i) => !off(objs[i]));
+  return { kept, off: lines.length - kept.length };
+}
+
 const labels = (n) => `${n} ${n === 1 ? "label" : "labels"}`;
 
-// Only the real-review labels of <text> that no entry excludes, and the counts dropped.
+// Only the real-review labels of <text> that a person left to training and no entry excludes, and
+// the counts dropped.
 export function filter(text, entries = []) {
   const { review, notReview, broken } = sortLines(text);
-  const { kept, counts, noTime } = exclude(review, entries);
-  return { text: kept.length ? kept.join("\n") + "\n" : "", kept: kept.length, notReview: notReview.length, broken: broken.length, excluded: counts, noTime };
+  const left = trainsOff(review);
+  const { kept, counts, noTime } = exclude(left.kept, entries);
+  return { text: kept.length ? kept.join("\n") + "\n" : "", kept: kept.length, notReview: notReview.length, broken: broken.length, trainsOff: left.off, excluded: counts, noTime };
 }
+
+// The pull's line for the labels a person kept out of training, always, so a count of 0 shows too.
+export const trainsOffLine = (r) => `${LABELS_FILE}: excluded from training ${labels(r.trainsOff)} a person kept out of training ("person.trains": false).`;
 
 // The pull's lines for the excluded labels: one for each entry, and one for labels whose time can't
 // be read. None without entries.
@@ -278,18 +308,22 @@ export function excludedReport(r, entries) {
   ];
 }
 
-// The push's pull request: how many of the real-review labels in <text> are excluded from training,
-// and why. Empty without entries. A setting that can't be read is named, so a reviewer sees it.
+// The push's pull request: how many of the real-review labels in <text> a person kept out of
+// training, and how many data.excluded_labels excludes, and why. Empty when no label is kept out
+// and the setting has no entry. A setting that can't be read is named, so a reviewer sees it.
 export function excludedNote(text, site) {
+  const { review } = sortLines(text);
+  const left = trainsOff(review);
+  const person = left.off ? `**Kept out of training by a person:** ${left.off} of the ${labels(review.length)} in ${LABELS_FILE} ("person.trains": false, or an earlier verdict under the same id). The person unchecked "This feedback trains Kev." They stay in the file, and the nightly pull leaves them out of Kev's training.` : "";
   let entries;
   try { entries = excludedEntries(site); } catch (e) {
-    return `**Excluded from training:** data.excluded_labels in site.json can't be read (${e.message}), so this pull request can't say which labels are excluded. The nightly pull refuses to run until the setting is fixed.`;
+    return [person, `**Excluded from training:** data.excluded_labels in site.json can't be read (${e.message}), so this pull request can't say which labels are excluded. The nightly pull refuses to run until the setting is fixed.`].filter(Boolean).join("\n\n");
   }
-  if (!entries.length) return "";
-  const { review } = sortLines(text);
-  const { counts, noTime } = exclude(review, entries);
+  if (!entries.length) return person;
+  const { counts, noTime } = exclude(left.kept, entries);
   const total = counts.reduce((a, b) => a + b, 0) + noTime;
   return [
+    ...(person ? [person, ""] : []),
     `**Excluded from training:** ${total} of the ${labels(review.length)} in ${LABELS_FILE} (data.excluded_labels in site.json). They stay in the file, and the nightly pull leaves them out of Kev's training.`,
     "",
     ...entries.map((e, i) => `- ${labels(counts[i])} from before ${e.before}: ${e.reason}`),
@@ -313,6 +347,7 @@ if (isMain(import.meta.url)) {
       const r = filter(fs.readFileSync(0, "utf8"), entries);
       process.stdout.write(r.text);
       console.error(`${LABELS_FILE}: kept ${r.kept} real-review labels from main, dropped ${r.notReview + r.broken} (${r.notReview} whose run isn't "review", ${r.broken} that aren't Kev labels, version 1).`);
+      console.error(trainsOffLine(r));
       for (const line of excludedReport(r, entries)) console.error(line);
     } else if (cmd === "excluded" && arg) {
       const site = JSON.parse(fs.readFileSync(arg, "utf8"));

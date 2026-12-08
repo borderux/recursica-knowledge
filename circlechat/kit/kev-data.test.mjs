@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { checkRepo, openPull, repoOf } from "./kev-data.mjs";
-import { excludedLabelsErrors, excludedNote, filter, isoTime, labelProblem, merge } from "./kev-labels.mjs";
+import { excludedLabelsErrors, excludedNote, filter, isoTime, labelProblem, merge, trainsOff } from "./kev-labels.mjs";
 import { rcServiceErrors, validate } from "./render.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -501,6 +501,58 @@ test("the push's note says how many of the labels are excluded and why, and noth
   assert.match(excludedNote(text, { data: { excluded_labels: [{ before: "soon", reason: "x" }] } }), /data\.excluded_labels in site\.json can't be read \(.*\[0\]\.before must be a UTC time.*\), so this pull request can't say which labels are excluded/);
 });
 
+// A person's verdict, with the training checkbox as they left it: true, false, or no key without a checkbox.
+const verdict = (trains) => ({ person: { verdict: "right", by: "person-a", at: "2026-12-07T09:00:00Z", note: null, ...(trains === undefined ? {} : { trains }) } });
+
+test("a label's person.trains, when present, is true or false", () => {
+  assert.equal(labelProblem(JSON.parse(label(1, verdict(true)))), null);
+  assert.equal(labelProblem(JSON.parse(label(1, verdict(false)))), null);
+  assert.equal(labelProblem(JSON.parse(label(1, verdict()))), null, "a label without the key stays valid");
+  for (const bad of [null, "false", 0, 1]) assert.match(labelProblem(JSON.parse(label(1, verdict(bad)))), /person\.trains, when present, must be true or false/, String(bad));
+});
+
+test("the filter leaves out each label a person kept out of training, and their earlier verdict under the same id; the review's own label stays", () => {
+  const own = label(1); // the review's own label, no person: it trains
+  const first = label(1, verdict(true)); // a verdict the person later changed, unchecked
+  const changed = label(1, { ...verdict(false), outcome: "refuted" });
+  const kept = label(2, verdict(true));
+  const noBox = label(3, verdict());
+  const offThenOn = [label(4, verdict(false)), label(4, verdict(true))]; // unchecked, then checked again: the later line trains
+  const text = [own, first, changed, kept, noBox, ...offThenOn].join("\n") + "\n";
+  const f = filter(text);
+  assert.equal(f.text, [own, kept, noBox, offThenOn[1]].join("\n") + "\n");
+  assert.deepEqual([f.kept, f.trainsOff, f.notReview, f.broken], [4, 3, 0, 0]);
+  assert.deepEqual(trainsOff([kept, noBox]), { kept: [kept, noBox], off: 0 }, "nothing unchecked: every label stays");
+  // a cutoff counts only the labels a person left to training
+  const entries = [{ ...CUTOFF, time: isoTime(CUTOFF.before) }];
+  const early = filter([label(5, { at: "2026-12-01T00:00:00Z", ...verdict(false) }), label(6, { at: "2026-12-01T00:00:00Z" })].join("\n") + "\n", entries);
+  assert.deepEqual([early.kept, early.trainsOff, early.excluded], [0, 1, [1]]);
+});
+
+test("the push's note says how many labels a person kept out of training; nothing when none is", () => {
+  const text = [label(1, verdict(false)), label(2, { at: "2026-12-04T00:00:00Z", ...verdict(true) }), label(3, { at: "2026-12-01T00:00:00Z" })].join("\n") + "\n";
+  const note = excludedNote(text, { data: { repo: "acme/kev-data" } });
+  assert.match(note, /^\*\*Kept out of training by a person:\*\* 1 of the 3 labels in kev-labels\.jsonl \("person\.trains": false, or an earlier verdict under the same id\)\. The person unchecked "This feedback trains Kev\." They stay in the file, and the nightly pull leaves them out of Kev's training\.$/);
+  const both = excludedNote(text, { data: { repo: "acme/kev-data", excluded_labels: [CUTOFF] } });
+  assert.match(both, /^\*\*Kept out of training by a person:\*\* 1 of the 3 labels/);
+  assert.match(both, /\n\n\*\*Excluded from training:\*\* 1 of the 3 labels in kev-labels\.jsonl/);
+  assert.equal(excludedNote(label(2, verdict(true)) + "\n", { data: { repo: "acme/kev-data" } }), "");
+});
+
+test("Kev's nightly training leaves out the labels a person kept out, and says how many", async () => {
+  const s = sandbox();
+  tokenFile(s);
+  s.setServices(undefined, {});
+  const off = label(1, verdict(false)), on = label(2, verdict(true)), plain = label(3);
+  s.setMainLabels([off, on, plain].join("\n") + "\n");
+  await withApi(s, async (run) => {
+    const r = await run("pull-kev-notes.sh");
+    assert.equal(r.status, 0, r.out);
+    assert.equal(fs.readFileSync(path.join(s.cc, "kev-reviewed/kev-labels.jsonl"), "utf8"), `${on}\n${plain}\n`);
+    assert.match(r.out, /^kev-labels\.jsonl: excluded from training 1 label a person kept out of training \("person\.trains": false\)\.$/m);
+  });
+});
+
 test("Kev's nightly training leaves out the excluded labels, and says how many for each cutoff, with its reason", async () => {
   const s = sandbox();
   tokenFile(s);
@@ -539,6 +591,17 @@ test("the push still sends excluded labels, and its pull request says how many a
     assert.equal(branchLabels(s), `${before}\n${after}\n`, "every label goes, unchanged");
     assert.match(s.prBody(), /\n\n\*\*Excluded from training:\*\* 1 of the 2 labels in kev-labels\.jsonl \(data\.excluded_labels in site\.json\)\./);
     assert.match(s.prBody(), /^- 1 label from before 2026-12-03T08:00:00Z: answers given before the questions were clear$/m);
+  });
+  // A label a person kept out of training still goes, and the body counts it.
+  const off = sandbox();
+  tokenFile(off);
+  const unchecked = label(3, verdict(false));
+  off.setServices([service("review-a", labelDir(off, "labels-a", { "r1.jsonl": [unchecked] }))]);
+  await withApi(off, async (run) => {
+    const r = await run("push-data.sh");
+    assert.equal(r.status, 0, r.out);
+    assert.equal(branchLabels(off), `${unchecked}\n`, "the label goes, unchanged");
+    assert.match(off.prBody(), /\n\n\*\*Kept out of training by a person:\*\* 1 of the 1 label in kev-labels\.jsonl/);
   });
   // Without the setting, the body says nothing about it.
   const plain = sandbox();

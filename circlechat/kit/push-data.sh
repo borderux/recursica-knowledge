@@ -7,7 +7,8 @@
 #     labels go: a file with any eval label, or any line that isn't a label, is refused whole.
 #   - kev-disagreements.md: the notes CircleChat 1.x's Barb wrote in the shared workspace.
 # A label that data.excluded_labels excludes from training still goes: the pull request's body says
-# how many of the labels are excluded, and why. Only the nightly pull leaves them out.
+# how many of the labels are excluded, and why. So does a label a person kept out of training
+# ("person.trains": false). Only the nightly pull leaves them out.
 #
 # The data names rules and file paths, and can quote the application's code. The job never pushes
 # to the knowledge repo or to any public repo: before each push, kev-data.mjs asks GitHub's API for
