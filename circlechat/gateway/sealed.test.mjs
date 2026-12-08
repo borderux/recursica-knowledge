@@ -1,6 +1,7 @@
 // A sealed stack's gateway (gateway/sealed.mjs and install-sealed.sh): the rendered files, the names
-// install-sealed.sh reads, the installer's refusal of a stack that is not sealed, and how the
-// installer starts the containers. install-sealed.sh runs only on a Mac, as root; the refusal test
+// the installer reads, the installer's refusal of a stack that is not sealed, and how the installer
+// starts the containers. install-sealed.sh runs install-tenant.sh, which does the install, so the
+// code checks read install-tenant.sh. The installer runs only on a Mac, as root; the refusal test
 // runs it with stand-ins for uname, id, stat and dscl, and it stops before any of them changes a thing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +14,7 @@ import { IMAGES, TEMPLATE, VM, render, sealedSiteErrors } from "./sealed.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const example = JSON.parse(fs.readFileSync(path.join(here, "..", "site.example.json"), "utf8"));
-const install = fs.readFileSync(path.join(here, "install-sealed.sh"), "utf8");
+const install = fs.readFileSync(path.join(here, "install-tenant.sh"), "utf8");
 const sealedSite = () => {
   const s = structuredClone(example);
   Object.assign(s.site, { tenant: "acme", kind: "client", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100, gateway_local_port: 4110, sealed: true });
@@ -46,7 +47,7 @@ test("the render writes the kit's own gateway files, the names, and the VM's job
   assert.ok(fs.existsSync(path.join(here, TEMPLATE)));
 });
 
-test("gateway.env: the names and values install-sealed.sh reads, each a shape its reader takes", () => {
+test("gateway.env: the names and values the installer reads, each a shape its reader takes", () => {
   const text = render(sealedSite()).files["gateway.env"];
   for (const l of text.trim().split("\n")) assert.match(l, /^GW_[A-Z_]+=[A-Za-z0-9._/:@+-]*$/, l);
   const v = env(text);
@@ -67,8 +68,10 @@ test("gateway.env: the names and values install-sealed.sh reads, each a shape it
     GW_DISK: String(VM.disk),
     GW_LITELLM_IMAGE: IMAGES.litellm,
     GW_NODE_IMAGE: IMAGES.node,
+    GW_SEALED: "yes",
+    GW_KEV: "no",
   });
-  for (const k of Object.keys(v)) assert.ok(install.includes(`${k} |`) || install.includes(`| ${k})`), `install-sealed.sh takes ${k}`);
+  for (const k of Object.keys(v)) assert.ok(install.includes(`${k} |`) || install.includes(`| ${k})`), `install-tenant.sh takes ${k}`);
 });
 
 test("the render refuses a stack that is not sealed, and a sealed stack the kit's site check refuses", () => {
@@ -121,7 +124,7 @@ test("install-sealed.sh refuses a stack that is not sealed, before it makes an a
   }
 });
 
-test("install-sealed.sh starts the router with node router.mjs alone, on 127.0.0.1 only, from pinned images", () => {
+test("install-sealed.sh runs install-tenant.sh as itself, and the install starts the router with node router.mjs alone, on 127.0.0.1 only, from pinned images", () => {
   const router = install.slice(install.indexOf('"$DOCKER" run -d --name "$ROUTER"'), install.indexOf('echo "started'));
   assert.match(router, /"\$NODE_IMAGE" node router\.mjs >\/dev\/null/);
   assert.doesNotMatch(install, /npm (install|ci)/, "no package install at any start");
@@ -138,8 +141,12 @@ test("install-sealed.sh starts the router with node router.mjs alone, on 127.0.0
   assert.doesNotMatch(install, /\$CC_DIR|OWNER_HOME\/|tenants\//, "no gateway file in the owner's folders");
   // The router needs no package: its code imports only Node's own modules and its own files.
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8")).dependencies, {});
-  for (const f of fs.readdirSync(here).filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs") && f !== "sealed.mjs")) {
+  for (const f of fs.readdirSync(here).filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs") && !["sealed.mjs", "tenant.mjs"].includes(f))) {
     for (const m of fs.readFileSync(path.join(here, f), "utf8").matchAll(/^import .* from "([^"]+)";$/gm)) assert.match(m[1], /^(node:|\.\/)/, `${f} imports ${m[1]}`);
   }
   assert.match(install, /bash "\$HERE\/check\.sh" "\$GW_PORT" "\$GW_HOME" "\$OWNER"/, "the installer runs the check at the end");
+  // install-sealed.sh is the same install, for a sealed stack only, rendered with sealed.mjs.
+  const wrapper = fs.readFileSync(path.join(here, "install-sealed.sh"), "utf8");
+  assert.match(wrapper, /^GATEWAY_INSTALLER=install-sealed\.sh exec \/bin\/bash "\$HERE\/install-tenant\.sh" "\$@"$/m);
+  assert.match(install, /if \[ "\$INSTALLER" = install-sealed\.sh \]; then\n  \[ "\$kind" = sealed \] \|\| fail "[^"]*not a sealed stack's[^"]*"\n  RENDER=sealed\.mjs/);
 });
