@@ -1,5 +1,7 @@
 # Porting Betty
 
+Display name: **UI designer (Betty)**. The handle stays `betty`. [NAMES.md](../NAMES.md) lists every display name.
+
 Betty is portable for the same reason Barb and Alan are: **she needs no client data and no data fence.**
 She reads two repositories, runs `npm` and `git`, dispatches one subagent, and opens a pull
 request. That is the whole surface.

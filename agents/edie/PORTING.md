@@ -1,5 +1,7 @@
 # Porting Edie
 
+Display name: **Writing editor (Edie)**. The handle stays `edie`. [NAMES.md](../NAMES.md) lists every display name.
+
 Edie rewrites the Recursica knowledge to follow `WRITING.md` and opens a pull request. Edie touches no client data. **Edie needs a checkout of this repository, a credential that can push a branch and open a pull request, and a platform that lets one agent dispatch another.**
 
 ## What Edie needs

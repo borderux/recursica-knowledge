@@ -1,5 +1,7 @@
 # Porting Claire
 
+Display name: **Research analyst (Claire)**. The handle stays `claire`. [NAMES.md](../NAMES.md) lists every display name.
+
 **Read this before copying the prompt. A prompt does not carry a data fence.**
 
 The service accounts and the MCP servers enforce Claire's isolation: one client per Google

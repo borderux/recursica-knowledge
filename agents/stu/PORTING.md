@@ -1,5 +1,7 @@
 # Porting Stu
 
+Display name: **Project librarian (Stu)**. The handle stays `stu`. [NAMES.md](../NAMES.md) lists every display name.
+
 **Read this before running Stu anywhere. A prompt does not carry a data fence.**
 
 Stu 1.1.0 answers questions about one project from the project's repos: the research, and the design work. A harness answers for him. The knowledge MCP server serves his instructions as `agent_prompt("stu", { target: "harness" })`, from `portable/harness/agents/stu.md`. The harness sends that text, word for word, as the system message of each answer.

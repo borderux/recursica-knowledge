@@ -370,7 +370,7 @@ the guard is present and never invoked.
 
 ## 🧳 Portable agents
 
-`agents/<name>/` is the source of truth for an agent. `SKILL.md` holds everything portable;
+`agents/<name>/` is the source of truth for an agent. [agents/NAMES.md](agents/NAMES.md) gives each agent people talk to, and each helper those agents name in their messages, a display name: its role first, then its name in brackets, such as "Research analyst (Claire)". Handles, folders and IDs keep the short name. `SKILL.md` holds everything portable;
 `platform/*.md` holds only the passages where the surface differs; `runtime/*.json` holds
 settings that never belong in a prompt. Nothing under `buzz-agents/agents/*/SYSTEM_PROMPT.md`
 or `portable/` is edited by hand — those are build outputs.
@@ -525,7 +525,7 @@ runtime reads. Claire's subagents build to the nest template the deploy renders 
 do not, because a design reviewer touches no client data and writing hers into the per-client
 deploy would hand every client two agents that have nothing to do with them.
 
-**Barb is the design reviewer, and she is the one agent here that touches no client data.** She
+**UI design reviewer (Barb) is the one agent here that touches no client data.** She
 reads `skills/` and an application and reports which rules the screens violate, with a file and line
 per claim. She writes nothing — no `Write`, no `Edit` — and that is the whole property rather than a
 precaution: a reviewer that can edit the code under review can make a finding vanish, and one that
@@ -539,7 +539,7 @@ all, though, so that property arrives as prose and the two mechanisms that look 
 it — `agent_args`, a per-agent `CLAUDE_CODE_EXECUTABLE` — are both recorded failures. Her PORTING.md
 has the one that works, what it is worth, and what it costs.
 
-**Edie is the editor.** Edie rewrites skills, agent instructions and docs to follow
+**Writing editor (Edie)** rewrites skills, agent instructions and docs to follow
 [WRITING.md](WRITING.md) and opens a pull request. A read-only `comparer` subagent checks every
 rewrite against the old version for rules that were lost, narrowed, widened or added, and Edie
 fixes each one before the pull request opens. Edie changes wording, never rules, and never
