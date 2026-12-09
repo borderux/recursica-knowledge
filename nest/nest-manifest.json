@@ -321,7 +321,7 @@
         "",
         "fromRoot and resolve:true for the same reasons as the ingest tool below."
       ],
-      "from": "agents/claire/subagents/tagger/scripts/tagger-batch.mjs",
+      "from": "agents/research-analyst-claire/subagents/tagger/scripts/tagger-batch.mjs",
       "to": "bin/tagger-batch.mjs",
       "mode": "0755",
       "resolve": true,
@@ -330,7 +330,7 @@
     {
       "$comment": [
         "The transcript ingest Scribe runs instead of walking the document herself. It lives",
-        "under agents/claire/subagents/scribe/ rather than in nest/bin/ because it is the",
+        "under agents/research-analyst-claire/subagents/scribe/ rather than in nest/bin/ because it is the",
         "subagent's tool: the prompt that invokes it and the script it invokes version together,",
         "and a change to one that forgets the other is the failure worth designing out. That is",
         "the Claude skill layout — a SKILL.md beside the resources it uses.",
@@ -343,7 +343,7 @@
         "build-agents.mjs reads only SKILL.md out of a subagent directory and ignores the rest,",
         "which is what lets the tool sit beside its own documentation without being rendered."
       ],
-      "from": "agents/claire/subagents/scribe/scripts/scribe-ingest.mjs",
+      "from": "agents/research-analyst-claire/subagents/scribe/scripts/scribe-ingest.mjs",
       "to": "bin/scribe-ingest.mjs",
       "mode": "0755",
       "resolve": true,
@@ -578,7 +578,7 @@
         "review.",
         "",
         "fromRoot because these are build outputs of scripts/build-agents.mjs, whose source is",
-        "agents/barb/. Run `npm run agents:build` before bootstrapping if they are missing.",
+        "agents/ui-design-reviewer-barb/. Run `npm run agents:build` before bootstrapping if they are missing.",
         "",
         "resolve:false — they carry no {{TOKEN}}. Barb is told where the checkout is by",
         "whoever dispatches her, which is what lets the same file serve a Buzz agent and a",

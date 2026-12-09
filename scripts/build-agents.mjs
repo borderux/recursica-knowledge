@@ -2,7 +2,7 @@
 /**
  * Compose each agent's portable core into the artifact a given platform wants.
  *
- * Git is the source of truth. `agents/<name>/SKILL.md` holds everything portable, with
+ * Git is the source of truth. `agents/<folder>/SKILL.md` holds everything portable, with
  * `<!-- platform:NAME -->` markers where the surface differs; `agents/<name>/platform/*.md`
  * supplies the text for each marker; `agents/<name>/runtime/*.json` holds the settings that
  * are pure platform config and never belong in a prompt.
@@ -391,10 +391,22 @@ if (!names.length) { console.log("No agents/ sources yet."); process.exit(0); }
 
 console.log(`\n\x1b[1mBuilding agents\x1b[0m${CHECK ? "   (--check: nothing will be written)" : ""}`);
 
-for (const name of names) {
-  const base = path.join(agentsDir, name);
+for (const folder of names) {
+  const base = path.join(agentsDir, folder);
   const { meta, body } = parseSkill(path.join(base, "SKILL.md"));
-  console.log(`\n\x1b[1m${name}\x1b[0m`);
+  /**
+   * An agent's artifacts are named by its handle, the `name` in its front matter, never by its
+   * folder. The folder carries the role, such as agents/research-analyst-claire/ (agents/NAMES.md),
+   * and the handle stays claire: so every artifact, every served prompt and every install keeps
+   * its path when a folder is renamed. The folder must end with the handle.
+   */
+  const name = meta.name;
+  if (!name || !/^[a-z][a-z0-9-]*$/.test(name) || !(folder === name || folder.endsWith(`-${name}`))) {
+    console.log(`\n\x1b[1m${folder}\x1b[0m`);
+    bad(`agents/${folder}/SKILL.md: the front matter's name must be the handle, and the folder must be the handle or end with -<handle>`);
+    continue;
+  }
+  console.log(`\n\x1b[1m${folder === name ? name : `${name} (agents/${folder})`}\x1b[0m`);
 
   /**
    * `targets:` in the front matter narrows which platforms an agent is built for.

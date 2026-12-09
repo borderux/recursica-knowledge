@@ -370,7 +370,7 @@ the guard is present and never invoked.
 
 ## 🧳 Portable agents
 
-`agents/<name>/` is the source of truth for an agent. [agents/NAMES.md](agents/NAMES.md) gives each agent people talk to, and each helper those agents name in their messages, a display name: its role first, then its name in brackets, such as "Research analyst (Claire)". Handles, folders and IDs keep the short name. `SKILL.md` holds everything portable;
+`agents/<name>/` is the source of truth for an agent. [agents/NAMES.md](agents/NAMES.md) gives each agent people talk to, and each helper those agents name in their messages, a display name: its role first, then its name in brackets, such as "Research analyst (Claire)". Each agent's folder is its display name as a folder name, such as `agents/research-analyst-claire/`, and `npm run agents:names:check` holds it to `NAMES.md`. The handle, the front matter's `name`, stays `claire`, and every built artifact, served prompt and install is named by the handle, never the folder. IDs keep the short name. `SKILL.md` holds everything portable;
 `platform/*.md` holds only the passages where the surface differs; `runtime/*.json` holds
 settings that never belong in a prompt. Nothing under `buzz-agents/agents/*/SYSTEM_PROMPT.md`
 or `portable/` is edited by hand — those are build outputs.
@@ -530,7 +530,7 @@ reads `skills/` and an application and reports which rules the screens violate, 
 per claim. She writes nothing — no `Write`, no `Edit` — and that is the whole property rather than a
 precaution: a reviewer that can edit the code under review can make a finding vanish, and one that
 can edit `skills/` can resolve a violation by softening the rule. See
-[agents/barb/PORTING.md](agents/barb/PORTING.md), and note the two leaks it names even on Claude
+[agents/ui-design-reviewer-barb/PORTING.md](agents/ui-design-reviewer-barb/PORTING.md), and note the two leaks it names even on Claude
 Code — `Bash` is a write path, and per-subagent `tools:` lines only hold if the platform honors them.
 
 **She is built for Buzz as well**, so `restore-agents.mjs` deploys her with the others and any agent
@@ -543,7 +543,7 @@ has the one that works, what it is worth, and what it costs.
 [WRITING.md](WRITING.md) and opens a pull request. A read-only `comparer` subagent checks every
 rewrite against the old version for rules that were lost, narrowed, widened or added, and Edie
 fixes each one before the pull request opens. Edie changes wording, never rules, and never
-merges. Built for Claude Code only for now; see [agents/edie/PORTING.md](agents/edie/PORTING.md).
+merges. Built for Claude Code only for now; see [agents/writing-editor-edie/PORTING.md](agents/writing-editor-edie/PORTING.md).
 
 **`agents/intake/` is a shared harness step, not an agent anyone talks to.** The intake prompt reads
 one new chat message to an agent, with the agent's menu of actions and the recent messages, and

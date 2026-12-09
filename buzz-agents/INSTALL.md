@@ -37,7 +37,7 @@ of Steps 3 to 7 for her.
 And a sixth — **Barb**, who reviews screens built on Recursica against the design system's own
 rules. She is the odd one out in a useful way: no key, no dataset, no values-file entry, nothing
 client-shaped anywhere near her. Save her draft whenever you like. The one thing to read first is
-the Buzz section of [`agents/barb/PORTING.md`](../agents/barb/PORTING.md), because her read-only
+the Buzz section of [`agents/ui-design-reviewer-barb/PORTING.md`](../agents/ui-design-reviewer-barb/PORTING.md), because her read-only
 guarantee — the whole point of her — is prose on this surface until you give her a config
 directory of her own.
 

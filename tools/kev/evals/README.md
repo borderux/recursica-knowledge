@@ -27,7 +27,7 @@ Each score runs from 0 to 1. The counts to the right of the scores are context.
 
 The scores come from the counts in the same table row. No screen had a not-checkable finding.
 
-¹ Before the Hermes delegation cap was lifted (see `agents/barb/runtime/hermes.md`), so these
+¹ Before the Hermes delegation cap was lifted (see `agents/ui-design-reviewer-barb/runtime/hermes.md`), so these
 findings were never challenged by feisty. The full-review row is the trustworthy one.
 
 On delivery-manager, Barb's findings ranked 42nd to 478th of 535 by Kev's score: some signal,

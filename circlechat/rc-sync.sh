@@ -19,12 +19,13 @@
 #      file, clipboard or output line ever holds the key.
 #   2. The agent is managed (cli.ts manage): the server's API refuses changes to the five settings
 #      from every session, and the web app shows them read-only.
-#   3. The five settings and the starters, as JSON from kit/rc-sync.mjs, go into cli.ts agent-set on
-#      stdin. The CLI sets only the settings that differ. A server whose agent-get prints no
-#      "starters" is too old to keep them: the step leaves them out, with a note when the kit names
-#      some, and sets the rest.
+#   3. The five settings, the name and the starters, as JSON from kit/rc-sync.mjs, go into cli.ts
+#      agent-set on stdin. The CLI sets only the settings that differ. A server whose agent-get prints
+#      no "starters" is too old to keep them: the step leaves them out, with a note when the kit names
+#      some, and sets the rest. A server whose agent-get prints no "name" is too old to take one: the
+#      step leaves the name out, with one warning when the kit names one, and sets the rest.
 #   4. Skills, for each Hermes agent in a Docker sandbox: the agent keeps only the bundled skills its
-#      kit settings name, in "skills" in agents/<handle>/runtime/recursicachat.json; with none named,
+#      kit settings name, in "skills" in agents/<folder>/runtime/recursicachat.json; with none named,
 #      none (kit/rc-skills.mjs). Hermes's own hermes-agent and every skill that isn't bundled, such
 #      as one the agent learned, stay. Only while the server is quiet (cluster/quiet.mjs): no turn
 #      running and no one online. The engine sees the change at its next start; nothing restarts.
@@ -171,14 +172,25 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
       echo "$h: marked managed" ;;
   esac
 
-  # 3. The five settings and the starters, as JSON on stdin; no starters for a server too old for them.
+  # 3. The five settings, the name and the starters, as JSON on stdin; no starters and no name for a
+  # server too old for them.
   want="$(kit want "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; }
+  old=()
   case "$state" in
     *'"starters":'*) ;;
     *)
       case "$want" in *'"starters":["'*) echo "$h: note: this server keeps no starters yet, so @$h's starters wait for a newer RecursicaChat" ;; esac
-      want="$(kit want "$SITE" "$h" --no-starters 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; } ;;
+      old+=(--no-starters) ;;
   esac
+  case "$state" in
+    *'"name":'*) ;;
+    *)
+      case "$want" in *'"name":"'*) echo "$h: warning: this server can't set an agent's name yet, so @$h keeps the name on its page until a newer RecursicaChat" ;; esac
+      old+=(--no-name) ;;
+  esac
+  if [ "${#old[@]}" -gt 0 ]; then
+    want="$(kit want "$SITE" "$h" "${old[@]}" 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; }
+  fi
   if out="$(printf '%s\n' "$want" | rc_cli agent-set "$h" $CHECK 2>&1)"; then
     echo "$h: $out"
   else

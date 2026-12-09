@@ -65,7 +65,10 @@ On a Mac, an admin runs `sudo KIT_RESTART_KEV=1 /opt/recursica-kit/current/circl
     "code": { "repo": "https://github.com/example/kev", "commit": "<40 hex>" },
     "model": "example/kev-small@<40 hex>",
     "weights": {
-      "example/kev-small@<40 hex>": { "adapter_model.safetensors": "<64 hex>", "head.pt": "<64 hex>" },
+      "example/kev-small@<40 hex>": {
+        "adapter_model.safetensors": "<64 hex>",
+        "head.pt": "<64 hex>"
+      },
       "example/base@<40 hex>": { "model.safetensors": "<64 hex>" }
     }
   },
@@ -550,7 +553,7 @@ To apply it on a Mac set up before the file existed:
 A port is too long and too heavy for an agent turn, so each port runs as a **job** on a **job
 runner** (`circlechat/jobd`): one container per job, capped at the node's `jobs.memory_gb`, at most
 `jobs.slots` at once. A port goes to the first job runner with room, best first by
-`jobs.priority`. `agents/porter/runtime/hermes.md` explains the design.
+`jobs.priority`. `agents/adapter-dev-porter/runtime/hermes.md` explains the design.
 
 1. **Give Porter a GitHub App** with Contents and Pull requests on the target adapters only
    (`porter.targets`), and no merge rights, as "GitHub access for agents" describes. Protect
@@ -2009,9 +2012,9 @@ An earlier setup used a personal access token, `KEV_DATA_GITHUB_PAT`. The secret
 
 **The agents run on the stack's RecursicaChat 2.0 server.** "Agents on RecursicaChat 2.0" describes how `rc-sync.sh` sets each agent up from the kit and site.json.
 
-**Each agent's instructions are the built file `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`**, made by `npm run agents:build` from `agents/<handle>/SKILL.md` and `agents/<handle>/platform/recursicachat.md`. So a change to how an agent works goes in `agents/<handle>/SKILL.md`, and a change to how it runs on the server goes in its `platform/recursicachat.md`.
+**Each agent's instructions are the built file `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`**, made by `npm run agents:build` from `agents/<folder>/SKILL.md` and `agents/<folder>/platform/recursicachat.md`. So a change to how an agent works goes in `agents/<folder>/SKILL.md`, and a change to how it runs on the server goes in its `platform/recursicachat.md`.
 
-Never paste `agents/<handle>/SKILL.md` in directly. It still holds unfilled
+Never paste `agents/<folder>/SKILL.md` in directly. It still holds unfilled
 `<!-- platform:NAME -->` markers, and pasting it silently drops whole passages — Barb once lost
 her identity line, her intake paragraph and her write fence that way.
 
@@ -2217,17 +2220,22 @@ The check works in a throwaway chat with the agent. A member cannot archive a ch
 
 **`circlechat/rc-sync.sh` sets each agent's settings on the stack's RecursicaChat 2.0 server from the
 kit and site.json, through the server's API.** Nobody pastes an agent's instructions by hand. The
-sync sets five settings, the agent's starters and a model key for each agent with
+sync sets five settings, the agent's name, the agent's starters and a model key for each agent with
 `agents.<handle>.recursicachat` in site.json:
 
-| Setting        | Source                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| Instructions   | `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`, built from `agents/<handle>/`       |
-| Autonomy       | `agents/<handle>/runtime/recursicachat.json` in the kit                                       |
-| Sandbox        | `agents/<handle>/runtime/recursicachat.json` in the kit                                       |
-| Model          | `gw-<handle>:<route>`, with the route from `agents.<handle>.recursicachat.model` in site.json |
-| Monthly budget | `agents.<handle>.recursicachat.budget_usd` in site.json, in US dollars                        |
-| Starters       | `"starters"` in `agents/<handle>/runtime/recursicachat.json` in the kit                       |
+| Setting        | Source                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Instructions   | `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`, built from `agents/<folder>/`        |
+| Autonomy       | `agents/<folder>/runtime/recursicachat.json` in the kit                                        |
+| Sandbox        | `agents/<folder>/runtime/recursicachat.json` in the kit                                        |
+| Model          | `gw-<handle>:<route>`, with the route from `agents.<handle>.recursicachat.model` in site.json  |
+| Monthly budget | `agents.<handle>.recursicachat.budget_usd` in site.json, in US dollars                         |
+| Starters       | `"starters"` in `agents/<folder>/runtime/recursicachat.json` in the kit                        |
+| Name           | `"displayName"` in `agents/<folder>/runtime/recursicachat.json`, as `agents/NAMES.md` lists it |
+
+`<folder>` is the agent's folder in the kit: its display name as a folder name, such as
+`agents/research-analyst-claire/` for `@claire`. The sync finds it from the handle
+(`kit/agent-folders.mjs`), and the handle never changes.
 
 - **`setup-host.sh` runs the sync once, then installs the hourly job `rc-sync`.** The job runs as
   root, because only root may run the server's CLI. The sync itself runs as the owner.
@@ -2243,6 +2251,10 @@ sync sets five settings, the agent's starters and a model key for each agent wit
   `[placeholders]` in square brackets opens a fill-in dialog, one field per placeholder, instead of
   sending. A server too old to keep starters prints none in `cli.ts agent-get`: the sync then sets the
   other settings and notes that the starters wait for a newer RecursicaChat.
+- **The name is the one people see in the chat,** such as "Research analyst (Claire)". The handle
+  never changes. On a managed agent the page shows the name as plain text. A server too old to take a
+  name prints none in `cli.ts agent-get`: the sync then sets the other settings, leaves the name on
+  the agent's page as it is, and prints one warning for the agent.
 - **The sync never adds an agent.** Add the agent in RecursicaChat first, with the agent's handle
   from site.json. Until then, the sync fails for that agent, and the other agents still sync.
 - **No account is needed.** Earlier kits signed in as a builder account made for the sync. The sync
@@ -2296,7 +2308,7 @@ a key gets no route and no cloud model, and the router refuses the key outright,
 **Each Hermes agent keeps only the bundled skills its settings name.** Hermes seeds every agent's
 home with dozens of bundled skills (apple, email, social media, devops and more), and each one sits
 in the agent's prompt. The hourly sync's fourth step removes each bundled skill an agent's
-`agents/<handle>/runtime/recursicachat.json` doesn't list in `"skills"`, such as
+`agents/<folder>/runtime/recursicachat.json` doesn't list in `"skills"`, such as
 `"skills": ["github"]`. With no `skills`, the agent keeps none.
 
 - **What stays:** Hermes's own `hermes-agent`, which Hermes never lets go, and every skill that
