@@ -43,6 +43,12 @@
 // A request past either cap gets 429 at once, with a JSON error that names the cap. A key without
 // caps, such as every agent's, has no such limit. A program's key reaches only its own routes, never a
 // cloud model, and never a task: each of its requests is outside a task, so cluster only.
+// A program's key may also name a group (gateway.json's group, such as "trials"), whose cap is shared:
+// groups.<group>.max_parallel, the requests every key in the group may have in flight at once,
+// together, on top of each key's own max_parallel. A request past the group's cap gets 429 at once,
+// as past the key's own, with the error type group_too_many_at_once. A key that names a group with no
+// settings, or a group cap that is not a whole number above 0, stops the gateway at its start
+// (groupErrors), so no key ever runs without its group's cap.
 //
 // A cluster model may split its slots between agents: site.json's `slots` on the model, such as
 // { "barb": 3, "betty": 1 }, which gateway.json carries on the model. Each gateway handle names the
@@ -180,7 +186,7 @@ const AT_LIMIT = new Set(["length", "max_tokens"]);
 // Kev-engine's one path, for a program's key with Kev's computers in its gateway block.
 // The fields a sealed stack's spend log keeps, each with a checked shape. Anything else is dropped.
 const LOG_NAME = /^[A-Za-z0-9._:/@+-]{1,160}$/;
-const LOG_NAMES = ["task", "agent", "route", "key", "server", "model", "backend"];
+const LOG_NAMES = ["task", "agent", "group", "route", "key", "server", "model", "backend"];
 const LOG_NUMBERS = ["status", "input_tokens", "output_tokens", "reply_cap", "gateway_wait_ms", "upstream_ms", "server_wait_ms", "tries", "ahead", "retry_in_ms"];
 // What went wrong, on a line for a failed try or a request the gateway gave up on: a fixed word,
 // so a sealed stack's log keeps it while the reason's text goes.
@@ -267,16 +273,18 @@ export function dayIn(ms, timeZone = "UTC") {
 
 // The caps of each key that has some (gateway.json's max_parallel and daily_requests): the requests
 // in flight, kept in memory, and each day's count, kept in <state>/service-counts.json. The count is
-// written before the request goes on, so a restart never forgets a request.
-export function createCaps({ stateDir, timeZone = "UTC", now = Date.now }) {
+// written before the request goes on, so a restart never forgets a request. A key's group (groups,
+// gateway.json's groups) caps the requests in flight of every key in the group together.
+export function createCaps({ stateDir, timeZone = "UTC", now = Date.now, groups = {} }) {
   const file = path.join(stateDir, "service-counts.json");
   let counts = {};
   try { counts = JSON.parse(fs.readFileSync(file, "utf8")) ?? {}; } catch { /* no count yet */ }
   const inFlight = new Map();
+  const groupInFlight = new Map();
   const save = () => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(counts)); fs.renameSync(`${file}.tmp`, file); };
   return {
     // { ok: true, release } for a request within the caps, or { ok: false, type, message }.
-    take(handle, { max_parallel: parallel, daily_requests: daily }) {
+    take(handle, { max_parallel: parallel, daily_requests: daily, group }) {
       const day = dayIn(now(), timeZone);
       const used = counts[handle]?.day === day ? counts[handle].requests : 0;
       if (Number.isInteger(daily) && used >= daily) {
@@ -286,16 +294,44 @@ export function createCaps({ stateDir, timeZone = "UTC", now = Date.now }) {
       if (Number.isInteger(parallel) && busy >= parallel) {
         return { ok: false, type: "too_many_at_once", retryAfter: 1, message: `${handle} already has ${busy} requests in flight, its max_parallel. Send the next one when one finishes.` };
       }
+      const shared = group === undefined ? null : groups[group]?.max_parallel;
+      const groupBusy = groupInFlight.get(group) ?? 0;
+      if (shared !== null && groupBusy >= shared) {
+        return { ok: false, type: "group_too_many_at_once", group, retryAfter: 1, message: `${handle}'s group ${group} already has ${groupBusy} requests in flight, the group's max_parallel, shared by every key in the group. Send the next one when one finishes.` };
+      }
       if (Number.isInteger(daily)) { counts[handle] = { day, requests: used + 1 }; save(); }
       inFlight.set(handle, busy + 1);
+      if (shared !== null) groupInFlight.set(group, groupBusy + 1);
       let done = false;
-      return { ok: true, release() { if (done) return; done = true; inFlight.set(handle, inFlight.get(handle) - 1); } };
+      return { ok: true, release() {
+        if (done) return;
+        done = true;
+        inFlight.set(handle, inFlight.get(handle) - 1);
+        if (shared !== null) groupInFlight.set(group, groupInFlight.get(group) - 1);
+      } };
     },
     inFlight: (handle) => inFlight.get(handle) ?? 0,
+    groupInFlight: (group) => groupInFlight.get(group) ?? 0,
     count: (handle) => (counts[handle]?.day === dayIn(now(), timeZone) ? counts[handle].requests : 0),
   };
 }
-const capped = (agent) => agent?.max_parallel !== undefined || agent?.daily_requests !== undefined;
+const capped = (agent) => agent?.max_parallel !== undefined || agent?.daily_requests !== undefined || agent?.group !== undefined;
+
+// What in gateway.json's groups and the keys' group settings stops the gateway at its start, as a
+// list: a key that names a group with no settings, or a group cap that is not a whole number above 0.
+export function groupErrors(config) {
+  const groups = config.groups ?? {};
+  if (!groups || typeof groups !== "object" || Array.isArray(groups)) return ["groups must be an object: each group's name, and its max_parallel"];
+  const errs = [];
+  for (const [g, v] of Object.entries(groups)) {
+    if (!Number.isInteger(v?.max_parallel) || v.max_parallel < 1) errs.push(`groups.${g}.max_parallel must be a whole number above 0: the requests every key in the group may have in flight at once, together`);
+  }
+  for (const [h, a] of Object.entries(config.agents ?? {})) {
+    if (a?.group === undefined) continue;
+    if (typeof a.group !== "string" || !Object.hasOwn(groups, a.group)) errs.push(`agents.${h}.group: ${JSON.stringify(a.group)} has no settings in groups. Add groups.${a.group}.max_parallel, or take the group off the key`);
+  }
+  return errs;
+}
 
 // --- the gateway ---------------------------------------------------------------------------------
 // createGateway({ config, db, litellm, litellmKey, stateDir, spendLog, now, allow, refreshAllow })
@@ -324,10 +360,13 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     try { allowed = await refreshAllow(); } catch { /* keep the ranges read before */ }
     return listed(ip);
   }
+  // A key whose group has no cap would run without it: the gateway refuses to start instead.
+  const refused = groupErrors(config);
+  if (refused.length) throw new Error(`gateway.json: ${refused.join("; ")}`);
   fs.mkdirSync(stateDir, { recursive: true });
   const secret = taskSecret(stateDir);
   const clocks = jsonFile(path.join(stateDir, "clocks.json"), {});
-  const caps = createCaps({ stateDir, timeZone: config.timezone ?? "UTC", now });
+  const caps = createCaps({ stateDir, timeZone: config.timezone ?? "UTC", now, groups: config.groups ?? {} });
   // Each cluster model's slots, for the spend log's estimate of a request's wait at its model server
   // (waits.mjs): the server's parallel setting from gateway.json, or none when site.json leaves it to
   // the server. A route names its models in order; a request is counted on the first.
@@ -542,12 +581,12 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     const replyCap = withReplyCap(length.body, capOf(route));
     const clusterBody = replyCap.body;
     const capField = replyCap.cap === null ? {} : { reply_cap: replyCap.cap };
-    // A key with caps: refused at once past either cap, and counted otherwise. The slot is free
-    // again when the answer ends or the caller goes.
+    // A key with caps: refused at once past any cap, its group's included, and counted otherwise. The
+    // slot is free again when the answer ends or the caller goes.
     if (capped(agent)) {
       const slot = caps.take(who.agent, agent);
       if (!slot.ok) {
-        log({ task: null, agent: who.agent, route, ...askedField, key: null, model: null, status: 429, reason: slot.type });
+        log({ task: null, agent: who.agent, ...(slot.group ? { group: slot.group } : {}), route, ...askedField, key: null, model: null, status: 429, reason: slot.type });
         return fail(res, 429, slot.type, slot.message, slot.retryAfter ? { "retry-after": String(slot.retryAfter) } : {});
       }
       res.once("close", slot.release);
@@ -742,7 +781,7 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     if (capped(agent)) {
       const slot = caps.take(who.agent, agent);
       if (!slot.ok) {
-        log({ task: null, agent: who.agent, route: "kev", key: null, model: null, status: 429, reason: slot.type });
+        log({ task: null, agent: who.agent, ...(slot.group ? { group: slot.group } : {}), route: "kev", key: null, model: null, status: 429, reason: slot.type });
         return fail(res, 429, slot.type, slot.message, slot.retryAfter ? { "retry-after": String(slot.retryAfter) } : {});
       }
       res.once("close", slot.release);
@@ -774,16 +813,19 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     if (!res.headersSent) fail(res, 502, "kev_unavailable", `No Kev-engine answered: ${tried.join("; ")}.`);
   }
 
-  // What /health/slots shows: each handle's requests in flight and caps, each share's busy and
-  // waiting requests, and LiteLLM's run of failures. Names from site.json and numbers only.
+  // What /health/slots shows: each handle's requests in flight and caps, each group's requests in
+  // flight and shared cap, each share's busy and waiting requests, and LiteLLM's run of failures.
+  // Names from site.json and numbers only.
   function slotsReport() {
     const handles = {};
     for (const [h, a] of Object.entries(config.agents ?? {})) {
       const row = { in_flight: active.get(h) ?? 0 };
       if (Number.isInteger(a?.max_parallel)) row.max_parallel = a.max_parallel;
       if (Number.isInteger(a?.daily_requests)) { row.daily_requests = a.daily_requests; row.sent_today = caps.count(h); }
+      if (typeof a?.group === "string") row.group = a.group;
       handles[h] = row;
     }
+    const groupRows = Object.entries(config.groups ?? {}).map(([g, v]) => ({ group: g, max_parallel: v.max_parallel, in_flight: caps.groupInFlight(g) }));
     const shareRows = [];
     for (const [m, info] of Object.entries(config.models ?? {})) {
       for (const a of Object.keys(info?.slots ?? {})) shareRows.push({ model: m, agent: a, ...shares.state(m, a) });
@@ -791,7 +833,7 @@ export function createGateway({ config, db = noTasks(), litellm, litellmKey = ""
     const litellmRow = down.since === null
       ? { failing: false }
       : { failing: true, failing_since: new Date(down.since).toISOString(), failed_tries: down.tries, last_error: down.last, answers_503_after_s: Math.round(litellmDownMs / 1000) };
-    return { ok: true, litellm: litellmRow, handles, shares: shareRows, share_wait_limit_s: Math.round(shareWaitMs / 1000) };
+    return { ok: true, litellm: litellmRow, handles, ...(groupRows.length ? { groups: groupRows } : {}), shares: shareRows, share_wait_limit_s: Math.round(shareWaitMs / 1000) };
   }
 
   async function serve(req, res, jobsPort) {
@@ -908,6 +950,10 @@ if (isMain(import.meta.url)) {
   console.log(`gateway on :4000, and :4001 for port jobs; ${Object.keys(config.agents ?? {}).length} agent(s) in site.json`);
   for (const [m, info] of Object.entries(config.models ?? {})) {
     if (info?.slots) console.log(`slots on ${m}: ${Object.entries(info.slots).map(([a, n]) => `${a} ${n}`).join(", ")} of ${info.parallel ?? "the server's own number of"} slots`);
+  }
+  for (const [g, v] of Object.entries(config.groups ?? {})) {
+    const members = Object.values(config.agents ?? {}).filter((a) => a?.group === g).length;
+    console.log(`group ${g}: ${v.max_parallel} request(s) at once across its ${members} key(s)`);
   }
   console.log(db.describe);
 }

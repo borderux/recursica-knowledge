@@ -478,13 +478,14 @@ export function gatewayConfig(site) {
   const agents = Object.fromEntries([
     ...[...handles].map((h) => [h, entry(h)]),
     ...rcAgents(site).map((h) => [rcHandle(h), entry(h)]),
-    ...gatewayServices(site).map((s) => [svcHandle(s.name), { routes: s.gateway.routes, cloud: false, key: null, service: true, max_parallel: s.gateway.max_parallel, daily_requests: s.gateway.daily_requests, ...svcKev(s, site) }]),
+    ...gatewayServices(site).map((s) => [svcHandle(s.name), { routes: s.gateway.routes, cloud: false, key: null, service: true, max_parallel: s.gateway.max_parallel, daily_requests: s.gateway.daily_requests, ...(s.gateway.group !== undefined ? { group: s.gateway.group } : {}), ...svcKev(s, site) }]),
     // The gateway health check's key: one route, one request at a time, a small daily cap (gatewayHealth).
     ...(health ? [[HEALTH_HANDLE, { routes: [health.route], cloud: false, key: null, service: true, max_parallel: 1, daily_requests: health.daily_requests }]] : []),
   ].sort(([a], [b]) => a.localeCompare(b)));
   // The name whose share of a model's slots each handle's requests use (slotsAgents).
   for (const [h, name] of Object.entries(slotsAgents(site))) if (agents[h]) agents[h].slots_agent = name;
   const services = gatewayServices(site).length > 0 || health !== null;
+  const groups = gatewayGroups(site);
   const rcTasks = rcTaskSource(site);
   return {
     // The stack's permission for cloud models. The gateway keeps every request on the cluster
@@ -495,6 +496,8 @@ export function gatewayConfig(site) {
     // in the gateway's home folder, and nothing on the cluster sums it.
     ...(ownGateway(site) ? { log: "counts" } : {}),
     agents,
+    // Each group's cap, shared by every service key in the group (gatewayGroups).
+    ...(Object.keys(groups).length ? { groups } : {}),
     // The day a service's daily_requests counts: midnight to midnight in the cluster's time zone,
     // site.timezone, or the control computer's own time zone, as for the cluster's reboot times.
     ...(services ? { timezone: site.site?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone } : {}),
@@ -1025,14 +1028,44 @@ const RC_SERVICE_JOB = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 // The bounds of a service's gateway caps: requests at once, and requests per day.
 export const SVC_MAX_PARALLEL = 64;
 export const SVC_MAX_DAILY = 1_000_000;
-// A service's gateway block: { "routes": [...], "max_parallel": <int>, "daily_requests": <int> }.
+// Groups of service keys with a shared cap: site.json's gateway.groups, such as
+// { "trials": { "max_parallel": 2 } }. A service's gateway block joins one with "group": "trials".
+// The gateway lets every key in the group have at most the group's max_parallel requests in flight
+// at once, together, on top of each key's own max_parallel (gateway/router.mjs).
+const GATEWAY_GROUP = /^[a-z][a-z0-9-]{0,39}$/;
+export function gatewayGroups(site = {}) {
+  const groups = isPlainObject(site.gateway?.groups) ? site.gateway.groups : {};
+  return Object.fromEntries(Object.entries(groups).map(([g, v]) => [g, { max_parallel: v?.max_parallel }]));
+}
+export function gatewayGroupsErrors(site = {}) {
+  const g = site.gateway;
+  if (g === undefined) return [];
+  if (!isPlainObject(g)) return ["gateway must be an object: groups"];
+  const errs = [];
+  for (const k of Object.keys(g)) if (k !== "groups") errs.push(`gateway.${k} is not a setting: groups`);
+  if (g.groups === undefined) return errs;
+  if (!isPlainObject(g.groups)) return [...errs, "gateway.groups must be an object: each group's name, and its max_parallel"];
+  for (const [name, v] of Object.entries(g.groups)) {
+    const at = `gateway.groups.${name}`;
+    if (!GATEWAY_GROUP.test(name)) errs.push(`${at}: a group's name is lowercase letters, digits and hyphens, at most 40 characters, such as "trials"`);
+    if (!isPlainObject(v)) { errs.push(`${at} must be an object: max_parallel`); continue; }
+    for (const k of Object.keys(v)) if (k !== "max_parallel") errs.push(`${at}.${k} is not a setting: max_parallel`);
+    if (!Number.isInteger(v.max_parallel) || v.max_parallel < 1 || v.max_parallel > SVC_MAX_PARALLEL) errs.push(`${at}.max_parallel must be a whole number from 1 to ${SVC_MAX_PARALLEL}: the requests every key in the group may have at once, together`);
+  }
+  return errs;
+}
+// A service's gateway block: { "routes": [...], "max_parallel": <int>, "daily_requests": <int> },
+// and optionally "group": "<group>", one of site.json's gateway.groups.
 // Each route is one of site.json's routes whose every model is a cluster model, so the service's key
 // never reaches a cloud model.
 export function svcGatewayErrors(s, at, site = {}) {
   const g = s.gateway;
-  if (!g || typeof g !== "object" || Array.isArray(g)) return [`${at}.gateway must be an object: routes, max_parallel, daily_requests and kev`];
+  if (!g || typeof g !== "object" || Array.isArray(g)) return [`${at}.gateway must be an object: routes, max_parallel, daily_requests, group and kev`];
   const errs = [];
-  for (const k of Object.keys(g)) if (!["routes", "max_parallel", "daily_requests", "kev"].includes(k)) errs.push(`${at}.gateway.${k} is not a setting: routes, max_parallel, daily_requests and kev`);
+  for (const k of Object.keys(g)) if (!["routes", "max_parallel", "daily_requests", "group", "kev"].includes(k)) errs.push(`${at}.gateway.${k} is not a setting: routes, max_parallel, daily_requests, group and kev`);
+  if (g.group !== undefined && !(typeof g.group === "string" && isPlainObject(site.gateway?.groups) && Object.hasOwn(site.gateway.groups, g.group))) {
+    errs.push(`${at}.gateway.group: ${JSON.stringify(g.group)} has no settings. Add gateway.groups.${typeof g.group === "string" ? g.group : "<group>"}.max_parallel to site.json, or take the group off the service`);
+  }
   // gateway.kev: the computers whose Kev-engine the service's key may reach, best first. The gateway
   // runs in Docker, so an engine it reaches listens beyond the computer's loopback address, except
   // on a Mac control computer, where host.docker.internal reaches the Mac's loopback (gatewayKevUrl).
@@ -1261,6 +1294,7 @@ export function validate(site, { cluster } = {}) {
   }
   errs.push(...gatewayLocalPortErrors(site));
   errs.push(...gatewayHealthErrors(site));
+  errs.push(...gatewayGroupsErrors(site));
   errs.push(...recursicachatErrors(site));
   errs.push(...sealedErrors(site));
   errs.push(...tenantGatewayErrors(site));

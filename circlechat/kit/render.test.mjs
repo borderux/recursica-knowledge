@@ -1377,3 +1377,41 @@ test("a demo stack with site.gateway_local_port has a gateway of its own, named 
   assert.equal(ownGateway(sealedSite()), true);
   assert.match(render(sealedSite()).tenantEnv, /^OWN_GATEWAY=on$/m);
 });
+
+// A group of service keys with a cap they share: site.json's gateway.groups, and a service's
+// gateway.group. gateway.json gets the group on each key and the group's cap (gateway/router.mjs).
+function withGroup() {
+  const s = withJudge();
+  s.gateway = { groups: { trials: { max_parallel: 2 } } };
+  for (const n of ["example-trial-a", "example-trial-b", "example-trial-c"]) {
+    s.recursicachat.services.push({ name: n, account: "_program", file: `/opt/program/run/${n}.gateway-key`, gateway: { routes: ["judge"], max_parallel: 1, daily_requests: 3000, group: "trials" } });
+  }
+  return s;
+}
+
+test("a service's gateway group gives gateway.json the key's group and the group's shared cap", () => {
+  const s = withGroup();
+  assert.deepEqual(validate(s), []);
+  const g = render(s).gateway;
+  assert.deepEqual(g.groups, { trials: { max_parallel: 2 } });
+  assert.deepEqual(g.agents["svc-example-trial-a"], { routes: ["judge"], cloud: false, key: null, service: true, max_parallel: 1, daily_requests: 3000, group: "trials" });
+  assert.deepEqual(g.agents["svc-example-service"], { routes: ["judge"], cloud: false, key: null, service: true, max_parallel: 4, daily_requests: 5000 }, "a service outside the group is unchanged");
+  assert.equal(render(withJudge()).gateway.groups, undefined, "a stack with no groups keeps gateway.json as it was");
+});
+
+test("the config check refuses a service group with no settings, and a group cap that is not a whole number in bounds", () => {
+  const bad = (change, re) => {
+    const s = withGroup();
+    change(s, s.recursicachat.services[1]);
+    assert.match(validate(s).join("\n"), re);
+  };
+  bad((s) => { delete s.gateway; }, /recursicachat\.services\[1\]\.gateway\.group: "trials" has no settings\. Add gateway\.groups\.trials\.max_parallel to site\.json, or take the group off the service/);
+  bad((s, e) => { e.gateway.group = "other"; }, /gateway\.group: "other" has no settings/);
+  bad((s, e) => { e.gateway.group = 3; }, /gateway\.group: 3 has no settings/);
+  for (const v of [0, 65, 1.5, "2", undefined]) bad((s) => { s.gateway.groups.trials.max_parallel = v; }, /gateway\.groups\.trials\.max_parallel must be a whole number from 1 to 64/);
+  bad((s) => { s.gateway.groups.trials.priority = 1; }, /gateway\.groups\.trials\.priority is not a setting: max_parallel/);
+  bad((s) => { s.gateway.groups.Trials = { max_parallel: 2 }; }, /gateway\.groups\.Trials: a group's name is lowercase letters/);
+  bad((s) => { s.gateway.groups = []; }, /gateway\.groups must be an object/);
+  bad((s) => { s.gateway.other = true; }, /gateway\.other is not a setting: groups/);
+  bad((s) => { s.gateway = "trials"; }, /gateway must be an object: groups/);
+});

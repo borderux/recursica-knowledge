@@ -1145,7 +1145,8 @@ The log holds no prompt and no answer.
 docker exec cc-gateway node -e 'fetch("http://127.0.0.1:4000/health/slots").then((r) => r.text()).then(console.log)'
 ```
 
-- `handles`: each gateway handle's model requests in flight, with `max_parallel`, `daily_requests` and `sent_today` for a program's key with caps.
+- `handles`: each gateway handle's model requests in flight, with `max_parallel`, `daily_requests` and `sent_today` for a program's key with caps, and `group` for a key in a group.
+- `groups`, when site.json has `gateway.groups`: each group's `max_parallel` and its requests `in_flight`, across every key in the group.
 - `shares`: each agent's share of each model, with `cap`, `busy` and `waiting`.
 - `litellm`: `failing`, and while LiteLLM fails, `failing_since`, `failed_tries` and `last_error`.
 
@@ -2973,6 +2974,8 @@ an agent's answer, instead of running an agent turn:
 - The block needs `site.gateway_local_port`. The program asks the gateway at
   `http://127.0.0.1:<site.gateway_local_port>/v1`, with the key as `Authorization: Bearer <key>`.
 - With a gateway block, the entry's name is at most 36 characters.
+- `group` (optional): a group of keys with a cap they share, such as `"group": "trials"`. The group's
+  settings are in site.json's top-level `gateway.groups` ("A group of keys with a shared cap").
 - `kev` (optional): the computers whose Kev-engine the program's key may reach, best first, such as
   `"kev": ["machine-2"]`. Each one is a node with `kev.port`, whose engine listens beyond the
   computer's loopback address: the gateway runs in Docker, so it can't reach an engine on another
@@ -3044,6 +3047,40 @@ How the gateway key works:
 - **The gateway must know the handle before the key works.** Change site.json, run `setup-host.sh`,
   which renders `gateway.json` and restarts the gateway, and `setup-host.sh` then runs
   `rc-service.sh`. Run `rc-service.sh` alone only when the running gateway already lists the handle.
+
+**A group of keys with a shared cap.** Several programs' keys may share one cap on the requests they
+have in flight, on top of each key's own `max_parallel`. So a set of programs, such as one key for
+each trial, can never take more than a fixed number of a model's slots, and the rest stay free for
+everyone else. Name the group in each key's gateway block, and give the group its cap in site.json's
+top-level `gateway` block:
+
+```json
+"gateway": {
+  "groups": { "trials": { "max_parallel": 2 } }
+},
+"recursicachat": {
+  "services": [
+    { "name": "example-trial-a", "account": "_program", "file": "/opt/program/run/example-trial-a.gateway-key",
+      "gateway": { "routes": ["general", "judge"], "max_parallel": 1, "daily_requests": 3000, "group": "trials" } },
+    { "name": "example-trial-b", "account": "_program", "file": "/opt/program/run/example-trial-b.gateway-key",
+      "gateway": { "routes": ["general", "judge"], "max_parallel": 1, "daily_requests": 3000, "group": "trials" } }
+  ]
+}
+```
+
+- `gateway.groups.<group>.max_parallel`: the requests every key in the group may have in flight at
+  once, together, from 1 to 64. A group's name is lowercase letters, digits and hyphens.
+- **Past the group's cap, the gateway answers 429 at once,** as past a key's own cap, and never queues
+  the request. The JSON error's `type` is `group_too_many_at_once`, with a `Retry-After` of 1 second.
+  A key's own cap is checked first. A refused request takes no slot and does not count toward the day.
+- **The spend log's line for a refused request** has status 429, the reason `group_too_many_at_once`
+  and the group's name as `group`, and no prompt or answer. A counts-only log keeps the group's name.
+- **A key that names a group with no settings is refused.** The config check stops `setup-host.sh`
+  with `recursicachat.services[<n>].gateway.group: "<group>" has no settings`, and a `gateway.json`
+  with such a key, or a group cap that is not a whole number above 0, stops the gateway at its start.
+- **The cap counts one gateway's requests.** Every key in a group must be in the same site.json, so
+  the same gateway counts them all. Requests from another gateway, such as a client or demo stack's
+  own, don't count toward it.
 
 ## Forgejo: a git server on the control Mac
 

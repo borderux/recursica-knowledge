@@ -7,7 +7,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createCaps, createGateway, dayIn } from "./router.mjs";
+import { countsOnly, createCaps, createGateway, dayIn, groupErrors } from "./router.mjs";
 import { issue } from "./keys.mjs";
 
 const listen = (handler) => new Promise((r) => { const s = http.createServer(handler); s.listen(0, "127.0.0.1", () => r(s)); });
@@ -168,4 +168,105 @@ test("createCaps: a key without caps is never counted, and release frees one slo
   assert.equal(caps.inFlight(SVC), 0, "a second release frees nothing");
   assert.equal(caps.count(SVC), 0, "with no daily cap, nothing is counted");
   assert.ok(!fs.existsSync(path.join(state, "service-counts.json")));
+});
+
+// A group of program keys with a cap they share: gateway.json's groups.<group>.max_parallel, on top of
+// each key's own max_parallel. Three keys, as for three trials: each 1 at once, 2 at once together.
+const TRIALS = ["svc-trial-a", "svc-trial-b", "svc-trial-c"];
+const groupConfig = () => ({
+  ...config(),
+  agents: {
+    ...Object.fromEntries(TRIALS.map((h) => [h, { routes: ["judge"], cloud: false, key: null, service: true, max_parallel: 1, daily_requests: 100, group: "trials" }])),
+    [SVC]: { routes: ["judge"], cloud: false, key: null, service: true, max_parallel: 4, daily_requests: 100 },
+    designer: { routes: ["judge", "local-large"], cloud: true, key: "default" },
+  },
+  groups: { trials: { max_parallel: 2 } },
+});
+
+test("past a group's max_parallel the gateway answers 429 at once, as past a key's own, and keys outside the group go on", async () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), "gw-caps-group-"));
+  const keys = Object.fromEntries([...TRIALS, SVC, "designer"].map((h) => [h, issue(state, h)]));
+  const spendLog = path.join(state, "spend.jsonl");
+  const server = await listen(createGateway({ config: groupConfig(), db, litellm: base(litellm), stateDir: state, spendLog, retryMs: 20 }));
+  const ask = (h, extra = {}) => fetch(`${base(server)}/v1/chat/completions`, {
+    method: "POST", headers: { authorization: `Bearer ${keys[h]}`, "content-type": "application/json" },
+    body: JSON.stringify({ model: "judge", messages: [{ role: "user", content: "secret prompt text" }], ...extra }),
+  });
+  try {
+    const a = ask("svc-trial-a", { hang: true });
+    const b = ask("svc-trial-b", { hang: true });
+    while (held.length < 2) await pause(10);
+    // the third trial's key has its own slot free, but the group's 2 are in flight
+    const c = await ask("svc-trial-c");
+    assert.equal(c.status, 429);
+    assert.equal(c.headers.get("retry-after"), "1");
+    const err = (await c.json()).error;
+    assert.equal(err.type, "group_too_many_at_once");
+    assert.match(err.message, /svc-trial-c's group trials already has 2 requests in flight, the group's max_parallel/);
+    // a key's own cap still comes first
+    const own = await ask("svc-trial-a");
+    assert.equal(own.status, 429);
+    assert.equal((await own.json()).error.type, "too_many_at_once");
+    // keys outside the group, a program's and an agent's, go on
+    assert.equal((await ask(SVC)).status, 200);
+    assert.equal((await ask("designer")).status, 200);
+    const report = await (await fetch(`${base(server)}/health/slots`)).json();
+    assert.deepEqual(report.groups, [{ group: "trials", max_parallel: 2, in_flight: 2 }]);
+    assert.equal(report.handles["svc-trial-c"].group, "trials");
+    assert.equal(report.handles[SVC].group, undefined);
+    release();
+    assert.equal((await a).status, 200);
+    assert.equal((await b).status, 200);
+    await pause(20);
+    // the group's slots are free again once the answers end, and a refused request took none
+    const c2 = ask("svc-trial-c", { hang: true });
+    const a2 = ask("svc-trial-a", { hang: true });
+    while (held.length < 2) await pause(10);
+    assert.equal((await ask("svc-trial-b")).status, 429);
+    release();
+    assert.equal((await c2).status, 200);
+    assert.equal((await a2).status, 200);
+    await pause(30);
+    const lines = fs.readFileSync(spendLog, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const refused = lines.filter((l) => l.reason === "group_too_many_at_once");
+    assert.equal(refused.length, 2);
+    assert.deepEqual(Object.keys(refused[0]).sort(), ["agent", "group", "key", "model", "reason", "route", "status", "task", "time"]);
+    assert.equal(refused[0].group, "trials");
+    assert.equal(refused[0].status, 429);
+    // a counts-only log keeps the group's name, a name from site.json
+    assert.equal(countsOnly(refused[0]).group, "trials");
+    assert.doesNotMatch(fs.readFileSync(spendLog, "utf8"), /secret prompt text|secret answer text/);
+  } finally { release(); stop(server); }
+});
+
+test("a key that names a group with no settings, or a group cap that is not a whole number above 0, stops the gateway at its start", () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), "gw-caps-group-bad-"));
+  assert.deepEqual(groupErrors(groupConfig()), []);
+  assert.deepEqual(groupErrors(config()), [], "no group, no groups: nothing to refuse");
+  const missing = { ...groupConfig(), groups: {} };
+  assert.deepEqual(groupErrors(missing), TRIALS.map((h) => `agents.${h}.group: "trials" has no settings in groups. Add groups.trials.max_parallel, or take the group off the key`));
+  assert.throws(() => createGateway({ config: missing, db, litellm: base(litellm), stateDir: state, spendLog: path.join(state, "spend.jsonl") }), /gateway\.json: agents\.svc-trial-a\.group: "trials" has no settings in groups/);
+  for (const bad of [0, -1, 1.5, "2", null]) {
+    assert.deepEqual(groupErrors({ ...groupConfig(), groups: { trials: { max_parallel: bad } } }), ["groups.trials.max_parallel must be a whole number above 0: the requests every key in the group may have in flight at once, together"]);
+  }
+  assert.deepEqual(groupErrors({ ...groupConfig(), groups: [] }), ["groups must be an object: each group's name, and its max_parallel"]);
+});
+
+test("createCaps: a group's cap counts every key in the group, and release frees the group's slot once", () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), "gw-caps-group-unit-"));
+  const caps = createCaps({ stateDir: state, timeZone: "UTC", now: () => Date.UTC(2026, 0, 1), groups: { trials: { max_parallel: 2 } } });
+  const key = { max_parallel: 1, group: "trials" };
+  const a = caps.take("svc-trial-a", key);
+  const b = caps.take("svc-trial-b", key);
+  assert.ok(a.ok && b.ok);
+  const c = caps.take("svc-trial-c", key);
+  assert.equal(c.ok, false);
+  assert.equal(c.type, "group_too_many_at_once");
+  assert.equal(c.group, "trials");
+  assert.equal(caps.inFlight("svc-trial-c"), 0, "a refused request holds no slot of its key");
+  assert.equal(caps.groupInFlight("trials"), 2);
+  a.release(); a.release();
+  assert.equal(caps.groupInFlight("trials"), 1, "a second release frees nothing");
+  assert.ok(caps.take("svc-trial-c", key).ok);
+  assert.equal(caps.take("svc-trial-a", key).ok, false);
 });
