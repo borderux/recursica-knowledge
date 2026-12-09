@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeChannel } from "./channel.mjs";
+import { ALERT_COLOR, makeChannel } from "./channel.mjs";
 import { buttonBlocks, localToUtc, nextAt, tzName } from "./actions.mjs";
 
 test("each message shows the sending computer's name and, when set, the computer's icon", async () => {
@@ -63,4 +63,19 @@ test("every post logs its result: posted with the ts, or no answer from Slack, w
     "slack: posted info to a stack's channel (ts 1700000000.000200)",
     "slack: the post (info) to the cluster's channel failed: no answer from Slack: connect ETIMEDOUT",
   ]);
+});
+
+test("an alert is marked red, with no buttons, and keeps its text for notifications", async () => {
+  const bodies = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => { bodies.push(JSON.parse(opts.body)); return { json: async () => ({ ok: true, ts: "1" }) }; };
+  try {
+    const chat = makeChannel({ SLACK_BOT_TOKEN: "xoxb", SLACK_CHANNEL_ID: "C1", COMPUTER: "machine-2" }, async () => ["C1"], () => {});
+    await chat.post("C1", "alert", "Provenance doesn't match");
+    await chat.post("C1", "info", "hello");
+    assert.equal(bodies[0].text, "Provenance doesn't match");
+    assert.deepEqual(bodies[0].attachments, [{ color: ALERT_COLOR, text: "Provenance doesn't match", fallback: "Provenance doesn't match" }]);
+    assert.equal("blocks" in bodies[0], false);
+    assert.equal("attachments" in bodies[1], false, "an info post stays plain");
+  } finally { globalThis.fetch = realFetch; }
 });

@@ -1,6 +1,7 @@
 // The chat tool for the cluster's alerts and buttons. Every alert goes through post():
 //
-//   post(channel, kind, text, ref)   kind is "info" (no buttons) or a button set from actions.mjs
+//   post(channel, kind, text, ref)   kind is "info" (no buttons), "alert" (no buttons, marked red)
+//                                    or a button set from actions.mjs
 //
 // Slack is the chat tool today (CHAT=slack, the default). Another chat tool, such as Microsoft
 // Teams, plugs in as a second implementation of post(), plus a bot like bot.mjs that turns the
@@ -8,6 +9,13 @@
 import { buttonBlocks, clusterTz } from "./actions.mjs";
 import { slackApi } from "./bot.mjs";
 import { senderFields } from "../kit/slack.mjs";
+
+// An alert's mark: the red bar Slack draws beside a message's attachment.
+export const ALERT_COLOR = "#d40000";
+
+// The message's own fields for a kind with no buttons: an alert carries its text in a red attachment too,
+// and the message's text stays, for notifications and for readers that don't show attachments.
+export const plainFields = (kind, text) => (kind === "alert" ? { attachments: [{ color: ALERT_COLOR, text, fallback: text }] } : {});
 
 // allowed() lists the channels this computer may post to: the cluster channel and each local
 // stack's own channel. A post to any other channel is refused, so one client's alert can never
@@ -29,7 +37,7 @@ export function makeChannel(env = process.env, allowed = () => [env.SLACK_CHANNE
         const where = to === env.SLACK_CHANNEL_ID ? "the cluster's channel" : "a stack's channel";
         try {
           const j = await api("chat.postMessage", { channel: to, text, ...senderFields(env.COMPUTER, env.SLACK_ICON),
-          ...(blocks ? { blocks } : kind === "info" ? {} : { blocks: buttonBlocks(kind, text, env.COMPUTER, ref, clusterTz(env)) }) });
+          ...(blocks ? { blocks } : kind === "info" || kind === "alert" ? plainFields(kind, text) : { blocks: buttonBlocks(kind, text, env.COMPUTER, ref, clusterTz(env)) }) });
           if (j?.ok) log(`slack: posted ${kind} to ${where} (ts ${j.ts})`);
           return j;
         } catch (e) {

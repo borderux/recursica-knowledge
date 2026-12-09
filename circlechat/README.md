@@ -2749,7 +2749,8 @@ posted it, never to `/dev/null`:
   stack's channel (ts …)", or "slack: the post failed: <Slack's error>".
 - **The cluster's posts** (`cluster/channel.mjs`, for the cluster agent, the updater, `post.mjs` and
   the reminders): "slack: posted info to the cluster's channel (ts …)", or Slack's error, or "no
-  answer from Slack".
+  answer from Slack". `post.mjs alert "<text>"` posts a message marked red, with no buttons, for a
+  problem a person must look at, such as an adapter release whose provenance doesn't match.
 
 **Each backup and restore test also logs a success line and records its result** in
 `/var/lib/agent-cluster/jobs/<job>.json` (`kit/job-status.mjs`): ok or failed, the time, and a short
