@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EXPORT_FILE, currentCommit, exportStep, stale, treeProblem } from "./knowledge-export.mjs";
+import { EXPORT_FILE, KEV_FOLDERS, currentCommit, exportStep, stale, treeProblem } from "./knowledge-export.mjs";
 
 const sha = (c) => c.repeat(40);
 const ORIGIN = "https://github.com/acme/kit.git";
@@ -35,8 +35,9 @@ function computer(given = {}) {
     unpack: async (c, d) => {
       fs.mkdirSync(path.join(d, "skills/meta/x"), { recursive: true });
       fs.writeFileSync(path.join(d, "skills/meta/x/SKILL.md"), `skill at ${c}\n`);
-      fs.mkdirSync(path.join(d, "tools/kev"), { recursive: true });
-      fs.writeFileSync(path.join(d, "tools/kev/package-lock.json"), "{}");
+      const kev = extra.kev ?? "tools/kev";
+      fs.mkdirSync(path.join(d, kev), { recursive: true });
+      fs.writeFileSync(path.join(d, kev, "package-lock.json"), "{}");
       fs.mkdirSync(path.join(d, "tools/knowledge-mcp"), { recursive: true });
       fs.writeFileSync(path.join(d, "tools/knowledge-mcp/server.mjs"), extra.code ?? "server v1");
       return { status: 0, output: "" };
@@ -66,6 +67,19 @@ test("the first export is served, with its commit beside the tree, and the serve
     assert.deepEqual(c.restarts, [sha("a")], "the installed server starts on its first export");
     assert.equal(await c.step(), "none", "nothing new on main");
     assert.deepEqual(c.posts, []);
+  } finally { c.done(); }
+});
+
+test("Kev's packages are installed in Kev's folder by its name now or before the move, and a step that loaded this code exports either commit", async () => {
+  const c = computer();
+  try {
+    assert.equal(await c.step(), "exported");
+    assert.ok(fs.existsSync(path.join(c.dir, sha("a"), "tools/kev/node_modules")), "a commit from before the move");
+    c.main(sha("b"));
+    assert.equal(await c.step({ kev: "tools/quick-qa-analyst-kev" }), "exported");
+    assert.ok(fs.existsSync(path.join(c.dir, sha("b"), "tools/quick-qa-analyst-kev/node_modules")), "a commit after the move");
+    assert.ok(!fs.existsSync(path.join(c.dir, sha("b"), "tools/kev")), "no folder under the old name");
+    assert.deepEqual(KEV_FOLDERS, ["tools/quick-qa-analyst-kev", "tools/kev"]);
   } finally { c.done(); }
 });
 
