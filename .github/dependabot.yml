@@ -7,7 +7,7 @@ updates:
       - "/"
       - "/circlechat/gateway"
       - "/circlechat/notify"
-      - "/tools/kev"
+      - "/tools/quick-qa-analyst-kev"
     schedule:
       interval: daily
     cooldown:

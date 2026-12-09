@@ -2,13 +2,14 @@
 
 **Each agent people talk to has a display name: its role first, then its name in brackets.** An example is "Research analyst (Claire)". The helpers these agents name in their messages have one too.
 
-A display name is only a label for people. The handle stays `@claire`. Folders, IDs, configs, keys and chats keep their names.
+A display name is only a label for people, and a folder name. The handle stays `@claire`. IDs, configs, keys and chats keep their names.
 
 ## Where a display name goes
 
 - In a document people read, the first mention of an agent or helper uses its display name. Later mentions use the short name.
 - Every list or table of agents uses display names.
 - Each agent's folder here is its display name as a folder name: lower case, each run of other characters a hyphen. "Research analyst (Claire)" keeps its files in `agents/research-analyst-claire/`. The handle in the front matter of its `SKILL.md` stays `claire`, and every built file, served prompt and install keeps the handle. `npm run agents:names:check` fails when a folder differs.
+- Each helper below keeps its files in a folder named the same way, under its agent's `subagents/`, such as `agents/research-analyst-claire/subagents/persona-writer-percy/`. The `id:` line in the front matter of its `SKILL.md` keeps its ID, `persona`, and every built file, served prompt and install keeps the ID. Kev's code is in `tools/quick-qa-analyst-kev/`. `npm run agents:names:check` fails when a helper's folder differs.
 - An agent's instructions keep the short name. A model reads them, and a change there is a method change.
 - On RecursicaChat, each agent's name in the chat is its display name. `circlechat/rc-sync.sh` sets it from `"displayName"` in `agents/<folder>/runtime/recursicachat.json`. `npm run agents:names:check` fails when a runtime file's name differs from this list, and CI runs it. A server too old to take a name keeps the name on the agent's page, and the sync prints one warning.
 
@@ -49,7 +50,7 @@ Otto runs in the harness only and has no folder here.
 | Question writer (Explainer) | `explainer` | Turns one of Kev's leads into a plain question for a person |
 | Theme validator (Val) | `barb-theme` | Checks that each theme token is used for its purpose |
 
-Kev lives in `tools/kev`, not under Barb's folder.
+Kev lives in `tools/quick-qa-analyst-kev/`, not under Barb's folder.
 
 ## No display name
 

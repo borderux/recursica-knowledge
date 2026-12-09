@@ -59,7 +59,7 @@ manifest takes the component's name and returns its own skill alone. It matches 
 letters and digits only, against the `recursica-skill-<name>` slugs of the `components` group.
 `Radio` is not `radio-button`, and `Text` is neither `textarea` nor `text-field`: a near name would
 check a component against another component's rules. Kev's component mode asks it
-(`tools/kev/README.md`).
+(`tools/quick-qa-analyst-kev/README.md`).
 
 ## Full text first, contracts when it will not fit
 

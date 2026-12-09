@@ -1,4 +1,5 @@
 ---
+id: feisty
 targets: claude-code, grok
 <!-- platform:front-matter -->
 ---

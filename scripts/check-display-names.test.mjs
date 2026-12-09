@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { namesIn, problems, slugOf } from "./check-display-names.mjs";
+import { helpersIn, namesIn, problems, slugOf } from "./check-display-names.mjs";
 
 const NAMES = [
   "# Agents' display names",
@@ -22,11 +22,23 @@ const NAMES = [
   "| Quote labeler (Labeler) | `labeler` | Labels quotes |",
 ].join("\n");
 
+// NAMES.md with its agents' table and no helpers.
+const AGENTS_ONLY = NAMES.slice(0, NAMES.indexOf("## Writer's helpers"));
+
 // A repository with agents/NAMES.md and one folder per entry: [handle, runtime settings or null, folder].
-function repo(agents) {
+// Each helper is [agent folder, subagent folder, id line or null].
+function repo(agents, { names = AGENTS_ONLY, helpers = [], kev = null } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "display-names-"));
   fs.mkdirSync(path.join(root, "agents"));
-  fs.writeFileSync(path.join(root, "agents", "NAMES.md"), NAMES);
+  fs.writeFileSync(path.join(root, "agents", "NAMES.md"), names);
+  for (const [agent, folder, id] of helpers) {
+    fs.mkdirSync(path.join(root, "agents", agent, "subagents", folder), { recursive: true });
+    fs.writeFileSync(path.join(root, "agents", agent, "subagents", folder, "SKILL.md"), `---\n${id ? `id: ${id}\n` : ""}<!-- platform:front-matter -->\n---\n`);
+  }
+  if (kev) {
+    fs.mkdirSync(path.join(root, "tools", kev, "bin"), { recursive: true });
+    fs.writeFileSync(path.join(root, "tools", kev, "bin", "kev.mjs"), "");
+  }
   for (const [handle, run, folder = handle] of agents) {
     fs.mkdirSync(path.join(root, "agents", folder, "runtime"), { recursive: true });
     fs.writeFileSync(path.join(root, "agents", folder, "SKILL.md"), `---\nname: ${handle}\ndescription: x\n---\n`);
@@ -39,6 +51,24 @@ test("namesIn reads only the table of agents people talk to", () => {
   assert.deepEqual([...namesIn(NAMES)], [
     ["writer", "Interview writer (Writer)"],
     ["reviewer", "Screen reviewer (Reviewer)"],
+  ]);
+});
+
+test("helpersIn reads each agent's helpers table, with the agent's handle", () => {
+  assert.deepEqual(helpersIn(NAMES), [{ owner: "writer", id: "labeler", displayName: "Quote labeler (Labeler)" }]);
+});
+
+test("problems: each helper's folder is its display name as a folder name, its ID kept by an id: line; Kev's is under tools/", () => {
+  const W = "interview-writer-writer";
+  const KEV = `${NAMES}\n\n## Reviewer's helpers\n\n| Display name | ID | What it does |\n|---|---|---|\n| Quick checker (Kev) | \`kev\` | Checks fast |\n`;
+  const agents = [["writer", null, W], ["reviewer", null, "screen-reviewer-reviewer"]];
+  assert.deepEqual(problems(repo(agents, { names: KEV, helpers: [[W, "quote-labeler-labeler", "labeler"]], kev: "quick-checker-kev" })), []);
+  assert.deepEqual(problems(repo(agents, { names: KEV, helpers: [[W, "labeler", null]], kev: "quick-checker-kev" })), [
+    `agents/${W}/subagents/labeler/: the folder of the helper \`labeler\` is subagents/quote-labeler-labeler/, its display name "Quote labeler (Labeler)" as a folder name`,
+  ]);
+  assert.deepEqual(problems(repo(agents, { names: KEV, helpers: [[W, "quote-labeler-labeler", null]], kev: "kev" })), [
+    `agents/${W}/subagents/: no folder holds the helper \`labeler\`; "Quote labeler (Labeler)" belongs in subagents/quote-labeler-labeler/ with \`id: labeler\``,
+    `tools/quick-checker-kev/: no Kev here; Kev's code lives in tools/quick-checker-kev/, "Quick checker (Kev)" as a folder name`,
   ]);
 });
 

@@ -54,7 +54,7 @@ message is in `state.db` in her home (`messages` table, `role='assistant'`).
 Her container cannot reach the host's `localhost`, even with `--network=host`, when Docker runs
 under Docker Desktop / WSL. Kev-engine must listen on `0.0.0.0` with a key set, and she reaches
 it at `host.docker.internal:8009`. Put the key in her Hermes home `.env` as
-`KEV_ENGINE_KEY=...`, never in `SOUL.md`, and check her terminal actually sees it by asking her to run `echo ${KEV_ENGINE_KEY:+set}`. If it prints nothing, Hermes is not passing that variable to her shell, and Kev will fail (which sends her to a full review, not a false clean). See `tools/kev/ENGINE.md`.
+`KEV_ENGINE_KEY=...`, never in `SOUL.md`, and check her terminal actually sees it by asking her to run `echo ${KEV_ENGINE_KEY:+set}`. If it prints nothing, Hermes is not passing that variable to her shell, and Kev will fail (which sends her to a full review, not a false clean). See `tools/quick-qa-analyst-kev/ENGINE.md`.
 
 `/workspace/kev` and `/workspace/reviews` must be writable by the container's user (the Kev
 cache and her reports live there).

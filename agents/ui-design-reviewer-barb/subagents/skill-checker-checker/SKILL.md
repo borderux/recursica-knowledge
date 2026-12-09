@@ -1,4 +1,5 @@
 ---
+id: checker
 targets: claude-code, grok
 <!-- platform:front-matter -->
 ---

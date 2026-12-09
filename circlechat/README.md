@@ -80,7 +80,7 @@ On a Mac, an admin runs `sudo KIT_RESTART_KEV=1 /opt/recursica-kit/current/circl
 
 - `kev.code`: the Kev code's repo and a full commit id. A branch or a tag is refused.
 - `kev.model`: the model the engine serves, as `org/name@<commit>`, which must be one of `kev.weights`.
-- `kev.weights`: each model the engine loads, the engine's model and the base model, each with the SHA-256 of each file in the model's snapshot. `tools/kev/ENGINE.md` says how to read the values.
+- `kev.weights`: each model the engine loads, the engine's model and the base model, each with the SHA-256 of each file in the model's snapshot. `tools/quick-qa-analyst-kev/ENGINE.md` says how to read the values.
 - `args`: the engine's other arguments, with `--port`. The kit adds `--run <kev.model>`. A `kev-engine` service's port is the node's `kev.port`.
 - `env`: may set `HF_HOME`, the Hugging Face folder of the account that runs the engine. The kit sets `HF_HUB_CACHE`, `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE`, so `env` may not.
 - A Kev engine has no `dir` and no `command`. The config check refuses either, and refuses an engine with no `kev` block.
@@ -2142,7 +2142,7 @@ root:
 
 A failed export leaves `current` as it was. The channel hears once, and the next hour tries again.
 
-**Kev runs from the export:** `/opt/recursica-knowledge/current/tools/kev/bin/kev.mjs`, with
+**Kev runs from the export:** `/opt/recursica-knowledge/current/tools/quick-qa-analyst-kev/bin/kev.mjs`, with
 `KNOWLEDGE_MCP_URL` and `KNOWLEDGE_MCP_KEY_FILE` set to the server and Kev's key file. Kev's code
 is code, so it runs from the export. Kev reads every skill through the server.
 
@@ -2944,7 +2944,7 @@ an agent's answer, instead of running an agent turn:
   answers, its line is a 502 that names each engine's failure, as the answer to the program does. A
   program that hangs up first, such as a Kev run that stopped on another request's error, gets a 499
   line instead, so a cancel never reads as an engine down. Kev itself
-  (`tools/kev`) works this way with `KEV_ENGINE_URLS` set to that address and `KEV_ENGINE_KEY` set to
+  (`tools/quick-qa-analyst-kev`) works this way with `KEV_ENGINE_URLS` set to that address and `KEV_ENGINE_KEY` set to
   the program's gateway key.
 
 **A program that only asks models leaves `agents` out.** Such a program, an eval for one, drives no

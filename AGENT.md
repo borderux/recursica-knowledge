@@ -481,9 +481,13 @@ A fragment header in `platform/*.md` is a bare kebab-case slug, matching the mar
 `## ` line that is not one is ordinary content, so a fragment may contain a markdown heading —
 Claire's does.
 
-**Subagents live at `agents/<name>/subagents/<sub>/`** and build to two places: the template
+**Subagents live at `agents/<name>/subagents/<folder>/`** and build to two places: the template
 the deploy renders per client (`nest/mcp/templates/agents/<sub>.md.tmpl`, pinned byte-identical
-like the Buzz prompt) and `portable/claude-code/agents/<sub>.md`. Unlike an agent, a subagent's
+like the Buzz prompt) and `portable/claude-code/agents/<sub>.md`. `<sub>` is the subagent's ID: the
+`id:` line in the front matter of its `SKILL.md`, or the folder's name when there is none. A helper
+with a display name in [agents/NAMES.md](agents/NAMES.md) keeps its files in a folder named by the
+display name, such as `subagents/persona-writer-percy/` with `id: persona`, and the build strips
+the `id:` line like `targets:`. Unlike an agent, a subagent's
 front matter **is** part of the artifact. The `name`, `description` and `tools` lines make the file
 a subagent, and markers work inside the front matter. A subagent's front matter may hold one
 `<!-- platform:front-matter -->` marker. Each platform's `name`, `description` and `tools` lines
@@ -630,9 +634,9 @@ Every skill in `skills/components/` follows one structure, and a new one must ma
 
 **A checklist item about how the design was made goes in the checklist's last sub-list.** Such an item names what the user confirmed or asked, the object map, or where a decision came from, and no screen's code can show the item. In a component skill or a design-rules skill, `## Pre-flight checklist` may end with the sub-heading `### Confirmed with the user, not in the code`, which holds each such item. Move each item into the sub-list word for word. Kev sets the sub-list's items aside and asks the engine no question about the items. Every other reader counts the sub-list's items as checklist items. `skills:structure:check` accepts the sub-heading once, as the last block of the checklist, with at least one `- [ ]` item. The check refuses the sub-heading anywhere else, with no items, or with other content after the items.
 
-**Every checklist item ends with an impact**, a code span after one space at the end of the item's last line: `` `impact: high` ``, `` `impact: medium` `` or `` `impact: low` ``. A review weighs each finding by the impact of the finding's item. The tag is not part of the item's words, so every reader that matches an item word for word strips the tag first: `checklistItems` in `scripts/lib/skill-sections.mjs`, and `checklist` in `tools/kev/src/skill.mjs`. `skills:structure:check` refuses an item with no tag, two tags, another value, or a tag anywhere but the end. [docs/CONTRIBUTING_SKILL.md](docs/CONTRIBUTING_SKILL.md) gives the rubric for choosing the impact.
+**Every checklist item ends with an impact**, a code span after one space at the end of the item's last line: `` `impact: high` ``, `` `impact: medium` `` or `` `impact: low` ``. A review weighs each finding by the impact of the finding's item. The tag is not part of the item's words, so every reader that matches an item word for word strips the tag first: `checklistItems` in `scripts/lib/skill-sections.mjs`, and `checklist` in `tools/quick-qa-analyst-kev/src/skill.mjs`. `skills:structure:check` refuses an item with no tag, two tags, another value, or a tag anywhere but the end. [docs/CONTRIBUTING_SKILL.md](docs/CONTRIBUTING_SKILL.md) gives the rubric for choosing the impact.
 
-`scripts/lib/skill-sections.mjs` holds the shape of each heading, and every script reads sections through it; `tools/kev` and `tools/knowledge-mcp/server.mjs` run on their own and repeat the same shapes.
+`scripts/lib/skill-sections.mjs` holds the shape of each heading, and every script reads sections through it; `tools/quick-qa-analyst-kev` and `tools/knowledge-mcp/server.mjs` run on their own and repeat the same shapes.
 
 Anatomy diagrams, spec imagery, external documentation links, and generic best practices belong to the website, not the skill.
 

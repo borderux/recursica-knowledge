@@ -1,4 +1,5 @@
 ---
+id: barb-theme
 <!-- platform:front-matter -->
 targets: harness
 ---

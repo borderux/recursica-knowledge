@@ -48,6 +48,36 @@ const agentDir = (name) => {
   return path.join(agentsDir, FOLDERS.get(name));
 };
 
+/** A subagent's ID: the `id:` line in its SKILL.md's front matter, or its folder's name. */
+const subId = (dir) =>
+  fs.readFileSync(path.join(dir, "SKILL.md"), "utf8").match(/^---\n([\s\S]*?)\n---\n/)?.[1].match(/^id:[ \t]*(\S+)/m)?.[1] ??
+  path.basename(dir);
+/** Every subagent: its agent, its folder and its ID. */
+const subagents = agentNames.flatMap((name) => {
+  const dir = path.join(agentDir(name), "subagents");
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => ({ name, folder: d.name, id: subId(path.join(dir, d.name)) }));
+});
+
+test("a subagent's built files are named by its ID, never by a folder named for its display name", () => {
+  const moved = subagents.filter((s) => s.id !== s.folder);
+  assert.ok(moved.length > 0, "no subagent has an id: line — this test is checking nothing");
+  const built = ["claude-code", "grok", "harness"].map((t) => path.join(repoRoot, "portable", t, "agents"));
+  for (const s of moved) {
+    assert.ok(
+      built.some((d) => fs.existsSync(path.join(d, `${s.id}.md`))) ||
+        fs.existsSync(path.join(repoRoot, "nest", "mcp", "templates", "agents", `${s.id}.md.tmpl`)),
+      `${s.name}/${s.folder} builds no file named ${s.id}`,
+    );
+    for (const d of built) assert.ok(!fs.existsSync(path.join(d, `${s.folder}.md`)), `${s.name}/${s.folder} built a file named by its folder`);
+  }
+  const ids = subagents.map((s) => s.id);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "two subagents share an ID");
+});
+
 test("each agent's folder is its handle or ends with -<handle>", () => {
   for (const [name, folder] of FOLDERS) assert.ok(folder === name || folder.endsWith(`-${name}`), `agents/${folder}/ holds ${name}`);
 });
@@ -131,14 +161,7 @@ test("Barb and her checkers hold no write tool", () => {
  * without one holds whatever the session holds, which for the ones here means a client's data.
  */
 test("every subagent artifact declares a tool allowlist", () => {
-  const subagentDirs = agentNames.flatMap((name) => {
-    const dir = path.join(agentDir(name), "subagents");
-    if (!fs.existsSync(dir)) return [];
-    return fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  });
+  const subagentDirs = subagents.map((s) => s.id);
   assert.ok(
     subagentDirs.length > 0,
     "found no subagents — this test is checking nothing",
