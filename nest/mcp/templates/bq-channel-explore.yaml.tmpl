@@ -8,16 +8,9 @@
 # bq-@SLUG@ allows arbitrary writes, and bq-@SLUG@-ro still carries write_finding,
 # which is Analyst's one write path and not Stu's. This one has no write path at all.
 #
-# THE EXPLORER APP IS A DIFFERENT PATH AND IS MEANT TO WRITE. That is the whole point of
-# it: a person edits, approves and rejects in the app, and each change is recorded against
-# their pubkey in edit_log. bin/stu hands the service-account key straight to the app with
-# --key and runs it under launchd — it never goes through MCP, so nothing in this file
-# reaches it. Verified both directions: the same UPDATE is permitted on the app's path and
-# refused on this one.
-#
-# So do not read this file as evidence that the service account is over-granted, and do not
-# trim its dataEditor on the strength of it. The agent's restraint lives here; the person's
-# authority lives in the app, and they are deliberately not the same thing.
+# Do not read this file as evidence that the service account is over-granted, and do not
+# trim its dataEditor on the strength of it: bq-@SLUG@ and write_finding write with that
+# grant. This file restrains one agent, not the account.
 #
 # Same fencing rationale as bq-channel.yaml.tmpl: `--prebuilt bigquery` cannot express
 # allowedDatasets and silently yields an UNFENCED server, so this file is hand-authored.

@@ -88,6 +88,9 @@ test("setup-host --secrets-only starts the gateway on the gateway's own network,
   assert.match(litellm, /--network gateway-models /);
   assert.match(litellm, /-v .*\/model-keys\.env:\/run\/secrets\/model-keys\.env:ro/);
   assert.match(litellm, /--entrypoint python ghcr\.io\/berriai\/litellm:main-stable@sha256:0123abcd \/kit\/start-litellm\.py/);
+  // LiteLLM runs the stack's copy of start-litellm.py, which Colima's VM sees on a Mac.
+  assert.ok(litellm.includes(` -v ${s.cc}/litellm-app/start-litellm.py:/kit/start-litellm.py:ro `), litellm);
+  assert.equal(fs.readFileSync(path.join(s.cc, "litellm-app/start-litellm.py"), "utf8"), fs.readFileSync(path.join(here, "gateway/start-litellm.py"), "utf8"));
   assert.doesNotMatch(litellm, /--env-file|-p /, "LiteLLM gets no environment file and publishes no port");
   // LiteLLM reaches the model servers directly, not through the outgoing filter.
   assert.match(litellm, /--add-host host\.docker\.internal:host-gateway /);
@@ -107,6 +110,25 @@ test("setup-host --secrets-only starts the gateway on the gateway's own network,
   const lock = JSON.parse(fs.readFileSync(path.join(s.cc, "images.lock"), "utf8"));
   assert.equal(lock["ghcr.io/berriai/litellm:main-stable"].ref, "ghcr.io/berriai/litellm:main-stable@sha256:0123abcd");
   assert.equal(lock["nousresearch/hermes-agent:latest"], undefined, "no Hermes image");
+});
+
+// On a Mac, Docker runs in Colima's VM, which sees the owner's home folder but not the kit's folder
+// in /opt. Docker makes an empty folder in the VM for a file mounted from the kit's folder, and
+// the container's program fails. So each container mounts a copy in the stack, never the kit's file.
+test("no container the setups start mounts a file from the kit's folder, and LiteLLM's script is copied before LiteLLM starts", () => {
+  for (const script of ["setup-host.sh", "setup-node.sh"]) {
+    const lines = fs.readFileSync(path.join(here, script), "utf8").replace(/\\\n/g, " ").split("\n");
+    const runs = lines.filter((l) => /\b(docker|dk) (run|create)\b/.test(l));
+    assert.ok(runs.length, `${script} starts a container`);
+    for (const line of runs) {
+      for (const m of line.matchAll(/(?:-v|--volume)[ =]"?([^"\s:]+)/g)) {
+        assert.doesNotMatch(m[1], /^\$\{?(HERE|KIT|KIT_RUN)\b/, `${script}: ${line.trim()}`);
+      }
+    }
+  }
+  const text = fs.readFileSync(path.join(here, "setup-host.sh"), "utf8");
+  const cp = text.indexOf('as_owner cp "$HERE/gateway/start-litellm.py" "$CC_DIR/litellm-app/"'), run = text.indexOf('docker run -d --name "cc-litellm$SUFFIX"');
+  assert.ok(cp > 0 && run > cp, "the copy comes before LiteLLM starts");
 });
 
 test("a computer set up while CircleChat 1.x ran keeps the gateway on 1.x's networks, in every mode", () => {
@@ -204,16 +226,46 @@ test("setup-host starts no gateway for a sealed stack, keeps no gateway file in 
     const calls = s.calls();
     assert.doesNotMatch(calls, /cc-litellm|cc-gateway|cc-presidio|docker network create|gateway-models/, `${mode}: nothing of the gateway in the owner's Docker`);
     assert.doesNotMatch(calls, /gateway-state|model-keys\.env|chown/, `${mode}: no gateway file in the stack's folder`);
-    for (const f of ["gateway-state", "gateway-app", "gateway-logs", "model-keys.env"]) assert.equal(fs.existsSync(path.join(s.cc, f)), false, `${mode}: ${f}`);
+    for (const f of ["gateway-state", "gateway-app", "litellm-app", "gateway-logs", "model-keys.env"]) assert.equal(fs.existsSync(path.join(s.cc, f)), false, `${mode}: ${f}`);
     // The kit's render still runs, so a broken site.json stops here as for any stack.
     assert.ok(fs.existsSync(path.join(s.cc, "kit-out", "tenant.env")), mode);
   }
 });
 
-test("setup-host passes a sealed stack's own state folder to the RecursicaChat steps, and nothing new for any other stack", () => {
+// A demo stack with site.gateway_local_port and a server of its own: its gateway runs under its own
+// account, in its own VM (gateway/install-tenant.sh), so setup-host.sh starts none in the owner's
+// Docker context, as for a sealed stack.
+const tenantStack = () => {
+  const site = sealedStack();
+  delete site.site.sealed;
+  delete site.site.cloud_models;
+  site.site.kind = "demo";
+  site.recursicachat = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  return site;
+};
+
+test("setup-host starts no gateway for a demo stack with site.gateway_local_port, keeps no gateway file in the stack's folder, and names install-tenant.sh", () => {
+  for (const mode of ["--secrets-only", "--upgrade"]) {
+    const s = sandbox(tenantStack(), { tenant: "acme" });
+    const r = s.run("setup-host.sh", mode);
+    assert.equal(r.status, 0, `${mode}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /Stack with site\.gateway_local_port: the gateway runs under its own account and is installed with: sudo SITE=\S+\/tenants\/acme\/stack\/site\.json \S+\/gateway\/install-tenant\.sh\. This setup starts no gateway\./, mode);
+    assert.match(r.stdout, /\(stack: acme\): no gateway here \(its own account's, gateway\/install-tenant\.sh\)\./, mode);
+    const calls = s.calls();
+    assert.doesNotMatch(calls, /cc-litellm|cc-gateway|cc-presidio|docker network create|gateway-models/, `${mode}: nothing of the gateway in the owner's Docker`);
+    assert.doesNotMatch(calls, /gateway-state|model-keys\.env|chown/, `${mode}: no gateway file in the stack's folder`);
+    for (const f of ["gateway-state", "gateway-app", "gateway-logs", "model-keys.env"]) assert.equal(fs.existsSync(path.join(s.cc, f)), false, `${mode}: ${f}`);
+    const env = fs.readFileSync(path.join(s.cc, "kit-out", "tenant.env"), "utf8");
+    assert.match(env, /^SEALED=off$/m, mode);
+    assert.match(env, /^OWN_GATEWAY=on$/m, mode);
+    assert.match(env, /^GATEWAY_STATE=\/opt\/gateway-acme\/home\/state$/m, mode);
+  }
+});
+
+test("setup-host passes a client or demo stack's own gateway state folder to the RecursicaChat steps, and nothing new for any other stack", () => {
   const text = fs.readFileSync(path.join(here, "setup-host.sh"), "utf8");
-  assert.match(text, /if \[ "\$\{SEALED:-off\}" = on \]; then\n  GW_STATE="\$GATEWAY_STATE"\n  SEALED_ENVS=" GW_STATE=\$GW_STATE"\nfi/);
-  assert.match(text, /^ENVS=".*OWNER_HOME=\$OWNER_HOME\$SEALED_ENVS"$/m);
+  assert.match(text, /if \[ "\$\{OWN_GATEWAY:-off\}" = on \]; then\n  GW_STATE="\$GATEWAY_STATE"\n  OWN_GATEWAY_ENVS=" GW_STATE=\$GW_STATE"\nfi/);
+  assert.match(text, /^ENVS=".*OWNER_HOME=\$OWNER_HOME\$OWN_GATEWAY_ENVS"$/m);
   assert.match(text, /CC_DIR="\$CC_DIR" SITE="\$SITE" GW_STATE="\$GW_STATE" "\$HERE\/rc-sync\.sh"/);
   assert.match(text, /GW_STATE="\$GW_STATE" KIT_NODE="\$ROOT_NODE" \/bin\/bash "\$KIT_RUN_SH" \/bin\/bash circlechat\/rc-service\.sh/);
   // Any other stack keeps the state folder in the stack's folder, as before.
@@ -628,6 +680,21 @@ test("on a Mac with Colima, the gateway's port for port jobs is on 127.0.0.1, an
   assert.match(calls, /^curl .*http:\/\/192\.168\.1\.20:4001\/health$/m);
   assert.doesNotMatch(calls, /curl .*(127\.0\.0\.1|100\.64\.0\.1):4000/, "only other addresses are checked for the gateway port");
   assert.match(r.stdout, /Gateway for port jobs: Tailscale port 4000 only, and a task key is required/);
+});
+
+// tailscale serve as the owner failed. sudo may retry only with a Tailscale command root alone can
+// change, by its full path: on a Mac, root's own build (kit/tailscale-mac.sh), which the test's
+// computer has not. The tailscale the owner's PATH finds, Homebrew's on a Mac, never runs as root.
+test("on a Mac, when tailscale serve fails as the owner, sudo never runs the tailscale the owner's PATH finds", () => {
+  const s = colimaMac();
+  s.stub("tailscale", `[ "$1 $2" = "serve status" ] && { echo '{}'; exit 0; }; [ "$1 $2" = "serve --bg" ] && exit 1; exit 0`);
+  const r = s.run("setup-host.sh", "--secrets-only");
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  const calls = s.calls();
+  assert.match(calls, /^tailscale serve --bg --tcp=4000 tcp:\/\/127\.0\.0\.1:4001$/m);
+  assert.doesNotMatch(calls, /^sudo .*tailscale/m);
+  assert.match(r.stderr, /tailscale serve failed as \S+, and sudo has no Tailscale command that only root can change to retry with: \/opt\/recursica-tools\/bin\/tailscale is missing/);
+  assert.match(r.stdout, /tailscale serve failed, so port jobs on other computers cannot reach the gateway\./);
 });
 
 test("on a Mac with Colima, the setup stops when the gateway answers on the office network, without a task key, or outside tailscale serve", () => {

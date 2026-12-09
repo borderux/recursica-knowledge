@@ -3,35 +3,49 @@
 // circlechat/rc-sync.sh runs it, at setup and from the hourly job, and hands what it prints to the
 // server's root-only CLI. Nothing of it runs inside the server, and it signs in to nothing.
 //
+// <folder> is the agent's folder in agents/: its job and name as a folder name, such as
+// research-analyst-claire for @claire (kit/agent-folders.mjs finds it from the handle).
+//
 // For each agent with agents.<handle>.recursicachat in site.json, the agent is managed on the server
 // (cli.ts manage): the API refuses changes to these five settings, and the sync sets them through the
 // CLI (cli.ts agent-set, JSON on stdin):
 //   instructions  portable/recursicachat/agents/<handle>/INSTRUCTIONS.md, which scripts/build-agents.mjs
-//                 builds from agents/<handle>/SKILL.md and platform/recursicachat.md
-//   autonomy      agents/<handle>/runtime/recursicachat.json
-//   sandbox       agents/<handle>/runtime/recursicachat.json
+//                 builds from agents/<folder>/SKILL.md and platform/recursicachat.md
+//   autonomy      agents/<folder>/runtime/recursicachat.json
+//   sandbox       agents/<folder>/runtime/recursicachat.json
 //   model         gw-<handle>:<route>, with the route from agents.<handle>.recursicachat.model in
 //                 site.json. gw-<handle> is the agent's own provider on the server, which rc-sync.sh
 //                 sets first, with the key of the gateway handle rc-<handle>
 //   budget        agents.<handle>.recursicachat.budget_usd in site.json, a monthly budget in US dollars
+//   name          "name" in agents/<folder>/runtime/recursicachat.json, the agent's Name, such as
+//                 "Claire", as agents/NAMES.md lists it. The handle never changes. A server too old to
+//                 take a name doesn't print one in agent-get, and rc-sync.sh then leaves the name and
+//                 the job out (want --no-name), with one warning.
+//   job           "job" in the same file, the agent's Job, such as "Research analyst": the server's
+//                 roleTitle. The chat shows "Claire (Research analyst)" over each message. A server too
+//                 old to take a job doesn't print a roleTitle in agent-get, and rc-sync.sh then leaves
+//                 the job out and sets the Name to "Claire (Research analyst)" (want --no-job), with
+//                 one warning.
 // and the agent's starters, the suggestions an empty chat with the agent shows: "starters" in
-// agents/<handle>/runtime/recursicachat.json, a list of one-line texts. With none, the server shows
+// agents/<folder>/runtime/recursicachat.json, a list of one-line texts. With none, the server shows
 // its generic ones. A starter with [placeholders] opens a fill-in dialog, one field per placeholder,
 // instead of sending. A server too old to keep starters doesn't print them in agent-get, and rc-sync.sh then
 // leaves them out (want --no-starters).
 // The CLI sets only the settings that differ. The server restarts an agent when the model or the
 // sandbox changes, so a sync with nothing to change restarts nothing. The sync never adds an agent,
 // and signs in as no one: only an admin adds an agent, on the server's Add an agent form. For an
-// agent missing on the server, rc-sync.sh prints what the admin enters (form), skips the agent, and
-// the other agents still sync.
+// agent missing on the server, rc-sync.sh makes the agent's own provider, prints what the admin
+// enters (form), skips the agent, and the other agents still sync.
 //
 //   node rc-sync.mjs settings <site.json>        the wrapper's settings, one per line
 //   node rc-sync.mjs server <site.json>          the server's own names, one per line (serverSettings)
 //   node rc-sync.mjs agents <site.json>          for the key step: handle, gateway handle, provider,
 //                                                model and routes, tab-separated, one agent per line
-//   node rc-sync.mjs want <site.json> <handle> [--no-starters]
+//   node rc-sync.mjs want <site.json> <handle> [--no-starters] [--no-name] [--no-job]
 //                                                the agent's settings as JSON, for cli.ts agent-set;
-//                                                --no-starters leaves the starters out
+//                                                --no-starters leaves the starters out, --no-name the
+//                                                name and the job, and --no-job the job, with the job
+//                                                in brackets after the name instead
 //   node rc-sync.mjs form <site.json> <handle>   what an admin enters on the server's Add an agent form,
 //                                                for an agent not on the server yet
 //   node rc-sync.mjs warn <site.json>            reads cli.ts agent-models on stdin; prints a warning
@@ -44,6 +58,7 @@ import { fileURLToPath } from "node:url";
 import { rcInstance, rcAgents, rcHandle, rcProvider, recursicachatErrors, svcHandle, svcKeyFile } from "./render.mjs";
 import { RC_KEY_FILE } from "./knowledge.mjs";
 import { isMain } from "./main-module.mjs";
+import { agentFolder } from "./agent-folders.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // The server's CLI refuses longer instructions (MAX_INSTRUCTIONS in the server's managed.ts).
@@ -52,6 +67,9 @@ export const MAX_INSTRUCTIONS = 20_000;
 // server's starters.ts).
 export const MAX_STARTERS = 8;
 export const MAX_STARTER_LENGTH = 200;
+// The server's CLI refuses a longer name or job (MAX_NAME and MAX_ROLE_TITLE in the server's managed.ts).
+export const MAX_NAME = 40;
+export const MAX_JOB = 60;
 
 class SetupError extends Error {}
 
@@ -108,19 +126,38 @@ export function wanted(site, handle, kitRoot = KIT_ROOT) {
   const s = site.agents?.[handle]?.recursicachat;
   if (!s) throw new Error(`site.json has no agents.${handle}.recursicachat`);
   const file = path.join(kitRoot, "portable", "recursicachat", "agents", handle, "INSTRUCTIONS.md");
-  if (!fs.existsSync(file)) throw new Error(`the kit has no RecursicaChat instructions for ${handle}. Add agents/${handle}/platform/recursicachat.md and recursicachat to the agent's targets, then run npm run agents:build`);
+  const folder = agentFolder(kitRoot, handle) ?? `agents/${handle}`;
+  if (!fs.existsSync(file)) throw new Error(`the kit has no RecursicaChat instructions for ${handle}. Add ${folder}/platform/recursicachat.md and recursicachat to the agent's targets, then run npm run agents:build`);
   const instructions = fs.readFileSync(file, "utf8");
   if (instructions.length > MAX_INSTRUCTIONS) throw new Error(`${handle}'s instructions are ${instructions.length} characters, and the server keeps only ${MAX_INSTRUCTIONS}. Shorten the instructions`);
   const token = /\{\{[A-Z0-9_]+\}\}|@[A-Z0-9_]+@/.exec(instructions);
   if (token) throw new Error(`${handle}'s instructions still hold the token ${token[0]}, and RecursicaChat fills in no token`);
-  const runFile = path.join(kitRoot, "agents", handle, "runtime", "recursicachat.json");
-  if (!fs.existsSync(runFile)) throw new Error(`the kit has no agents/${handle}/runtime/recursicachat.json, for the agent's autonomy and sandbox`);
+  const runAt = `${folder}/runtime/recursicachat.json`;
+  const runFile = path.join(kitRoot, ...runAt.split("/"));
+  if (!fs.existsSync(runFile)) throw new Error(`the kit has no ${runAt}, for the agent's autonomy and sandbox`);
   const run = JSON.parse(fs.readFileSync(runFile, "utf8"));
-  if (!["ask", "act", "auto"].includes(run.autonomy)) throw new Error(`agents/${handle}/runtime/recursicachat.json: autonomy must be ask, act or auto`);
-  if (!["docker", "local"].includes(run.sandbox)) throw new Error(`agents/${handle}/runtime/recursicachat.json: sandbox must be docker or local`);
-  const starters = startersIn(run.starters, `agents/${handle}/runtime/recursicachat.json`);
-  return { instructions, model: `${rcProvider(handle)}:${s.model}`, autonomy: run.autonomy, sandbox: run.sandbox, budgetCents: Math.round(s.budget_usd * 100), starters };
+  if (!["ask", "act", "auto"].includes(run.autonomy)) throw new Error(`${runAt}: autonomy must be ask, act or auto`);
+  if (!["docker", "local"].includes(run.sandbox)) throw new Error(`${runAt}: sandbox must be docker or local`);
+  const starters = startersIn(run.starters, runAt);
+  const name = lineIn(run.name, "name", MAX_NAME, runAt);
+  const job = lineIn(run.job, "job", MAX_JOB, runAt);
+  if (job !== undefined && name === undefined) throw new Error(`${runAt}: a "job" needs a "name"`);
+  if (job !== undefined && withJob(name, job).length > MAX_NAME)
+    throw new Error(`${runAt}: "${withJob(name, job)}" is ${withJob(name, job).length} characters, and a server too old to take a job keeps a name of at most ${MAX_NAME}`);
+  return { ...(name ? { name } : {}), ...(job ? { roleTitle: job } : {}), instructions, model: `${rcProvider(handle)}:${s.model}`, autonomy: run.autonomy, sandbox: run.sandbox, budgetCents: Math.round(s.budget_usd * 100), starters };
 }
+
+// The name or the job from the runtime file, checked as the server checks it; undefined when the
+// file has none.
+export function lineIn(value, key, max, at) {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !value.trim() || /[\r\n]/.test(value)) throw new Error(`${at}: "${key}" must be one line of text`);
+  if (value.trim().length > max) throw new Error(`${at}: "${key}" is ${value.trim().length} characters, and the server keeps at most ${max}`);
+  return value.trim();
+}
+
+// The name with the job in brackets, as the chat shows it over a message: "Claire (Research analyst)".
+export const withJob = (name, job) => `${name} (${job})`;
 
 // The starters from the runtime file, checked as the server checks them; none when it names none.
 export function startersIn(list, at) {
@@ -145,23 +182,28 @@ const SANDBOX_LABELS = { docker: "docker, its own container", local: "local, a p
 // Add an agent form. For an agent not on the server yet, rc-sync.sh prints these lines, skips the
 // agent, and keeps the rest. Once the agent is on the server, the next sync gives it its gateway
 // provider and key, marks it managed, and sets the five settings and the starters, as for every
-// agent. instance is the server's name, recursicachat.instance, or empty for the first server.
-// Throws as wanted does.
+// agent. The sync makes the agent's gateway provider before it prints these lines (rc-sync.sh step
+// 0), so the form offers the agent's own model: the form lists only the server's providers, and the
+// server's CLI changes only a provider it made (cli.ts set-provider), never one an admin adds in the
+// app. instance is the server's name, recursicachat.instance, or empty for the first server. Throws
+// as wanted does.
 export function formLines(site, handle, instance = "", kitRoot = KIT_ROOT) {
   const w = wanted(site, handle, kitRoot);
   const [, , provider, , routes] = rootAgents(site).find((r) => r[0] === handle);
-  const name = handle.charAt(0).toUpperCase() + handle.slice(1);
+  const name = w.name ?? handle.charAt(0).toUpperCase() + handle.slice(1);
   const dollars = (w.budgetCents / 100).toFixed(2);
   return [
     `skipped: @${handle} is not on the server${instance ? ` named ${instance}` : ""}. The sync adds no agent and signs in as no one: an admin adds @${handle} on the server's Add an agent form first, with:`,
     `  Name: ${name}, with the handle ${handle} (select the handle under the name to change it)`,
+    ...(w.roleTitle ? [`  Job: ${w.roleTitle}`] : []),
     "  Engine: Hermes Agent",
-    `  Model: ${w.model} (the provider ${provider}, with the models ${routes})`,
+    `  Model: ${w.model} (the provider ${provider}, which this sync made, with the models ${routes})`,
+    `  Pick no other model and add no provider: every other gw- provider is another agent's key, and an agent with no provider named runs on the server's first one. When ${w.model} isn't in the list, the sync couldn't make ${provider}: the lines above say why`,
     `  Sandbox: ${SANDBOX_LABELS[w.sandbox]}`,
     `  How much it does on its own: ${AUTONOMY_LABELS[w.autonomy]}`,
     `  Instructions: leave them empty. The sync sets them from portable/recursicachat/agents/${handle}/INSTRUCTIONS.md`,
     `  Then, on the agent's page: Monthly budget $${dollars}`,
-    `then the next sync gives @${handle} the provider ${provider} with its own gateway key, marks @${handle} managed, and sets its instructions, model, autonomy, sandbox, monthly budget and starters`,
+    `then the next sync gives @${handle} the provider ${provider} with its own gateway key, marks @${handle} managed, and sets its name, job, instructions, model, autonomy, sandbox, monthly budget and starters`,
   ];
 }
 
@@ -196,6 +238,7 @@ async function readAll(stream) {
 
 export async function main(argv = process.argv.slice(2), { stdin = process.stdin, out = (t) => process.stdout.write(t), log = console.error, kitRoot = KIT_ROOT } = {}) {
   const [cmd, file, handle, flag] = argv;
+  const flags = argv.slice(3);
   try {
     if (cmd === "settings") {
       out(wrapperSettings(readSite(file)).join("\n") + "\n");
@@ -217,11 +260,18 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
       for (const row of rootAgents(readSite(file))) out(row.join("\t") + "\n");
       return 0;
     }
-    if (cmd === "want" && handle && (flag === undefined || flag === "--no-starters")) {
+    if (cmd === "want" && handle && flags.every((f) => ["--no-starters", "--no-name", "--no-job"].includes(f)) && new Set(flags).size === flags.length) {
       const site = readSite(file);
       try {
         const w = wanted(site, handle, kitRoot);
-        if (flag) delete w.starters;
+        if (flags.includes("--no-starters")) delete w.starters;
+        if (flags.includes("--no-name")) {
+          delete w.name;
+          delete w.roleTitle;
+        } else if (flags.includes("--no-job") && w.roleTitle) {
+          w.name = withJob(w.name, w.roleTitle);
+          delete w.roleTitle;
+        }
         out(JSON.stringify(w) + "\n");
         return 0;
       } catch (e) {
@@ -244,7 +294,7 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
       for (const w of warnings(await readAll(stdin))) out(w + "\n");
       return 0;
     }
-    throw new SetupError("usage: rc-sync.mjs settings <site.json> | server <site.json> | sessions <site.json> | services <site.json> | agents <site.json> | want <site.json> <handle> [--no-starters] | form <site.json> <handle> | warn <site.json> < models");
+    throw new SetupError("usage: rc-sync.mjs settings <site.json> | server <site.json> | sessions <site.json> | services <site.json> | agents <site.json> | want <site.json> <handle> [--no-starters] [--no-name] [--no-job] | form <site.json> <handle> | warn <site.json> < models");
   } catch (e) {
     log(e instanceof SetupError ? e.message : `The sync stopped: ${e.message}`);
     return 2;

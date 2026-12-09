@@ -33,6 +33,8 @@ function scratchRepo(files, { known = {}, redactions = true } = {}) {
   for (const rel of [
     "buzz-agents/scripts/check-text-for-names.mjs",
     "buzz-agents/lib/placeholders.mjs",
+    "buzz-agents/lib/names-list.mjs",
+    "buzz-agents/local-redactions.schema.json",
     "buzz-agents/lib/personal-data.mjs",
     "buzz-agents/placeholders.json",
   ]) {
@@ -89,7 +91,10 @@ test("a built harness prompt is checked too, because a model with no tools reads
     "portable/harness/agents/acme-agent.md": `${FRONT}Code reads the rows with SQL.\n`,
   });
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /portable\/harness\/agents\/acme-agent\.md .*SQL.*line 6/);
+  assert.match(
+    r.out,
+    /portable\/harness\/agents\/acme-agent\.md .*SQL.*line 6/,
+  );
   const clean = run({
     "agents/acme-agent/SKILL.md": FRONT,
     "portable/harness/agents/acme-agent.md": `${FRONT}Code gives the rows in the message.\n`,

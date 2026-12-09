@@ -12,8 +12,9 @@
 # Everything on the server goes through the server's root-only CLI (kit/rc-cli.sh). The sync signs in
 # to nothing, so no account and no session is involved. It adds no agent: only an admin adds an
 # agent, on the server's Add an agent form. For an agent in site.json that isn't on the server yet,
-# the sync prints what the admin enters on the form (rc-sync.mjs form) and skips the agent, with no
-# provider, key or setting. That is no failure: the next sync tries again. For each agent on the server:
+# the sync makes the agent's own provider first (step 1), so the form offers its model, then prints
+# what the admin enters on the form (rc-sync.mjs form) and skips the agent, with no other setting.
+# That is no failure: the next sync tries again. For each agent on the server:
 #   1. The agent's model key: the agent's own gateway handle, rc-<handle>, never a 1.x agent's handle,
 #      and the agent's own provider on the server, gw-<handle>. When the provider's stored key is the
 #      key the gateway records for rc-<handle>, the step only refreshes the provider's address and
@@ -22,12 +23,16 @@
 #      file, clipboard or output line ever holds the key.
 #   2. The agent is managed (cli.ts manage): the server's API refuses changes to the five settings
 #      from every session, and the web app shows them read-only.
-#   3. The five settings and the starters, as JSON from kit/rc-sync.mjs, go into cli.ts agent-set on
-#      stdin. The CLI sets only the settings that differ. A server whose agent-get prints no
-#      "starters" is too old to keep them: the step leaves them out, with a note when the kit names
-#      some, and sets the rest.
+#   3. The five settings, the name, the job and the starters, as JSON from kit/rc-sync.mjs, go into cli.ts
+#      agent-set on stdin. The CLI sets only the settings that differ. A server whose agent-get prints
+#      no "starters" is too old to keep them: the step leaves them out, with a note when the kit names
+#      some, and sets the rest. A server whose agent-get prints no "name" is too old to take one: the
+#      step leaves the name and the job out, with one warning when the kit names one, and sets the
+#      rest. A server whose agent-get prints no "roleTitle" is too old to take a job: the step sets the
+#      name with the job in brackets, such as "Claire (Research analyst)", as the chat would show it
+#      over a message, with one warning, and sets the rest.
 #   4. Skills, for each Hermes agent in a Docker sandbox: the agent keeps only the bundled skills its
-#      kit settings name, in "skills" in agents/<handle>/runtime/recursicachat.json; with none named,
+#      kit settings name, in "skills" in agents/<folder>/runtime/recursicachat.json; with none named,
 #      none (kit/rc-skills.mjs). Hermes's own hermes-agent and every skill that isn't bundled, such
 #      as one the agent learned, stay. Only while the server is quiet (cluster/quiet.mjs): no turn
 #      running and no one online. The engine sees the change at its next start; nothing restarts.
@@ -59,7 +64,7 @@ CHECK=""
 GW_STATE_GIVEN="${GW_STATE:-}" CC_DIR_GIVEN="${CC_DIR:-}"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
 GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
 [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to run the sync. Set KIT_NODE."; exit 2; }
 
@@ -118,14 +123,16 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
   [ -n "$h" ] || continue
 
   # 0. Agents are added only by an admin, on the server's Add an agent form. An agent not on the
-  # server yet gets no provider, no key and no setting: the sync prints what the admin enters on the
-  # form, and skips the agent. That is no failure: the next sync tries again.
+  # server yet gets its own provider and key first (step 1): the form lists only the server's
+  # providers, so without gw-<handle> the admin could pick only another agent's provider, and the
+  # server's CLI never changes a provider an admin adds in the app. A model that names its provider
+  # never falls back to another one, so the agent never runs on another agent's key. Then the sync
+  # prints what the admin enters on the form, and skips the agent, with no other setting. That is no
+  # failure: the next sync tries again.
+  missing=""
   if ! state="$(rc_cli agent-get "$h" </dev/null 2>&1)"; then
     case "$state" in
-      *"no agent @$h"*)
-        form="$(kit form "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $form"; FAILED=1; continue; }
-        printf '%s\n' "$form"
-        continue ;;
+      *"no agent @$h"*) missing=1 ;;
       *) echo "$h: FAILED: $state"; FAILED=1; continue ;;
     esac
   fi
@@ -149,6 +156,13 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
     echo "$h: FAILED: no new key reached $provider (the lines above say why)."; FAILED=1; continue
   fi
 
+  # The form, for an agent not on the server yet: its provider is there now, so the form offers its model.
+  if [ -n "$missing" ]; then
+    form="$(kit form "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $form"; FAILED=1; continue; }
+    printf '%s\n' "$form"
+    continue
+  fi
+
   # 2. Managed: the app refuses changes to the five settings. $state is step 0's agent-get.
   case "$state" in
     *'"managed":true'*) ;;
@@ -158,14 +172,32 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
       echo "$h: marked managed" ;;
   esac
 
-  # 3. The five settings and the starters, as JSON on stdin; no starters for a server too old for them.
+  # 3. The five settings, the name, the job and the starters, as JSON on stdin; no starters, no name
+  # and no job for a server too old for them.
   want="$(kit want "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; }
+  old=()
   case "$state" in
     *'"starters":'*) ;;
     *)
       case "$want" in *'"starters":["'*) echo "$h: note: this server keeps no starters yet, so @$h's starters wait for a newer RecursicaChat" ;; esac
-      want="$(kit want "$SITE" "$h" --no-starters 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; } ;;
+      old+=(--no-starters) ;;
   esac
+  case "$state" in
+    *'"name":'*) ;;
+    *)
+      case "$want" in *'"name":"'*) echo "$h: warning: this server can't set an agent's name yet, so @$h keeps the name on its page until a newer RecursicaChat" ;; esac
+      old+=(--no-name) ;;
+  esac
+  # with a name and no job, the name carries the job in brackets, as the chat shows it over a message
+  case "$state" in
+    *'"roleTitle":'*) ;;
+    *'"name":'*)
+      case "$want" in *'"roleTitle":"'*) echo "$h: warning: this server can't set an agent's job yet, so @$h's name carries the job in brackets until a newer RecursicaChat" ;; esac
+      old+=(--no-job) ;;
+  esac
+  if [ "${#old[@]}" -gt 0 ]; then
+    want="$(kit want "$SITE" "$h" "${old[@]}" 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; }
+  fi
   if out="$(printf '%s\n' "$want" | rc_cli agent-set "$h" $CHECK 2>&1)"; then
     echo "$h: $out"
   else
@@ -183,7 +215,7 @@ HERMES_IMAGE=circlechat/engine-hermes:latest
 # The docker command is root's own copy (kit/root-tools.mjs), which recursicachat/install.sh installs.
 # Root never runs the command: the account runs the command.
 VM_DOCKER=/opt/recursica-tools/bin/docker
-dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H env HOME="$RC_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$RC_SOCK" "$VM_DOCKER" "$@"); }
+dk() { (cd / && as_root /usr/bin/sudo -u "$RC_ACCOUNT" -H /usr/bin/env HOME="$RC_HOME" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$RC_SOCK" "$VM_DOCKER" "$@"); }
 # shellcheck disable=SC2016 # the JavaScript and the container's shell read their own arguments
 skills_step() {
   local why plan h vol allow found dirs n out

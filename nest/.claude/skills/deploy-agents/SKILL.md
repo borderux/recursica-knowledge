@@ -1,6 +1,6 @@
 ---
 name: deploy-agents
-description: Set up Claire, Stu, Janice and Alan on this Mac when someone asks you to deploy, install, or set up the agents — or asks for help joining a client, fixing a half-finished install, or updating an existing one. Walks the operator through supplying their values, installs the nest, opens the agent drafts for approval, and proves the client-data fence before any data moves. Use this instead of reading INSTALL.md aloud.
+description: Set up Claire, Janice and Alan on this Mac when someone asks you to deploy, install, or set up the agents — or asks for help joining a client, fixing a half-finished install, or updating an existing one. Walks the operator through supplying their values, installs the nest, opens the agent drafts for approval, and proves the client-data fence before any data moves. Use this instead of reading INSTALL.md aloud.
 ---
 
 # Deploy the agents onto this Mac
@@ -14,7 +14,7 @@ else's Mac — if the person asking is not the owner of this machine, say so and
 | Half | What | Result if missing |
 |---|---|---|
 | **The nest** — `nest/` → `~/.buzz/` | Scripts, fenced MCP servers, guides, `settings.json` | Agents start, then find no tools |
-| **The agents** — `buzz-agents/` → Buzz Desktop | Prompts and settings for Claire, Stu, Janice, Alan | Nothing to talk to |
+| **The agents** — `buzz-agents/` → Buzz Desktop | Prompts and settings for Claire, Janice, Alan | Nothing to talk to |
 
 Both, in that order. An agent created before the nest exists is a name with nothing behind it.
 
@@ -119,7 +119,7 @@ fails open.
 before the slug settled keeps its original name for the life of the client, so a channel on
 slug `acme` can legitimately be served by `claire-acme-health-service-user`. Set `sa_slug` to
 the account's own name and leave `slug` alone; the key then lives at
-`~/.buzz/.secrets/claire-<sa_slug>-service-user.json` and `bin/stu` takes `--sa-slug`.
+`~/.buzz/.secrets/claire-<sa_slug>-service-user.json`.
 
 Only add it when the two genuinely differ — omitted, everything derives from `slug`, which is
 the normal case. Do not "fix" a mismatch by renaming the account in the console: you cannot,
@@ -620,9 +620,10 @@ Then a smoke test they run themselves, using the real name:
   `node buzz-agents/scripts/check-text-for-names.mjs` yourself. This has gone wrong for
   real, in the prose explaining a bug rather than in any diff — that paragraph is the one
   carrying the name.
-- **Add the client's bare slug to `local-redactions.json` when you join a client.** The
-  composed forms are caught by shape; the bare word can only be caught by naming it. A
-  `manual` entry for each casing is what stops it reaching a branch name.
+- **Add the client to `local-redactions.json` when you join a client.** The composed forms
+  are caught by shape; the bare word can only be caught by naming it. An entry under
+  `clients`, keyed by the client's code name, with every name, slug and domain the client
+  goes by, is what stops it reaching a branch name. Casing doesn't matter.
 - **A silent Janice is not a broken Janice.** A clean review produces no message. Do not go
   looking for a fault, and do not tell them it failed.
 - Prefer re-running bootstrap over hand-editing anything inside `~/.buzz`. Hand edits are

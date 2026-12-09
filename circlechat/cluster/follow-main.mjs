@@ -10,7 +10,8 @@
 //   2. GitHub must show each new commit in the kit's repo as verified. Any other commit stops the update, and the
 //      cluster's channel hears once about each commit that stops the update.
 //   3. The update waits until RecursicaChat 2.0 is quiet, the rule of the image pins and Homebrew
-//      updates (quiet.mjs). The channel hears once about each update that waits.
+//      updates (quiet.mjs). The channel hears once for each hold, with the agents and tasks it
+//      waits on, and the update's own post says how long it waited.
 //   4. The checkout fast-forwards to the new commit. Each git command runs with umask 022, and after
 //      the fast-forward no file in the checkout stays writable by the group or other accounts, so
 //      the next run's kit check (kit/check-kit.sh) passes.
@@ -49,8 +50,8 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { siteFile } from "../kit/stack-paths.mjs";
-import { notice } from "./notice.mjs";
+import { clusterSiteFile, stackSiteFile } from "../kit/stack-paths.mjs";
+import { notice, waitedText } from "./notice.mjs";
 import { originOk } from "./kit-repo.mjs";
 import { ownerPath } from "./owner-path.mjs";
 
@@ -338,8 +339,8 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 //   ran: setups that ran and passed; manual: { setup, command } for each setup that needs a person
 //   failed: { setup, output } for the setup that failed
 //   network: network changes in this update wait for a person, in a post of their own
-export function resultPost({ computer, from, to, count, ran = [], manual = [], failed = null, hostNote = "", network = false }) {
-  const head = `Kit on ${computer}: ${short(from)} → ${short(to)}, ${count} new commit${count === 1 ? "" : "s"} on main.`;
+export function resultPost({ computer, from, to, count, ran = [], manual = [], failed = null, hostNote = "", network = false, waited = 0 }) {
+  const head = `Kit on ${computer}: ${short(from)} → ${short(to)}, ${count} new commit${count === 1 ? "" : "s"} on main.${waited > 0 ? ` It installed after waiting ${waitedText(waited)} for RecursicaChat to be quiet.` : ""}`;
   if (failed) {
     const tail = lastLines(failed.output);
     return `:x: ${head} ${failed.setup} failed${ran.length ? ` after ${list(ran)} passed` : ""}. The checkout stays at ${short(to)} for a person to look at, and the next update waits for a newer commit on main.${network ? " Network changes wait for a person, in the next message." : ""}${tail ? `\n\`\`\`\n${tail}\n\`\`\`` : ""}`;
@@ -417,7 +418,7 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
   const hasMain = g("rev-parse", "--verify", "-q", "refs/heads/main").status === 0;
   const mainAncestor = !hasMain || g("merge-base", "--is-ancestor", "refs/heads/main", target).status === 0;
   const d = decide({ head, target, ancestor, branch, mainAncestor });
-  if (d.action === "none") { save(); return "none"; }
+  if (d.action === "none") { delete follow.waitingSince; save(); return "none"; }
   if (d.action === "stop") { await tell(d.key, `:warning: Kit on ${computer} stays at ${short(head)}: ${d.reason}.`); save(); return "stopped"; }
 
   // 2. Every new commit must be verified by GitHub.
@@ -428,12 +429,16 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
     await tell(`unverified:${v.sha}`, `:rotating_light: Kit on ${computer} stays at ${short(head)}: commit ${short(v.sha)} on main stops the update. ${v.reason}. A person checks the commit before the kit moves past the commit.`);
     save(); return "stopped";
   }
-  // 3. Wait until RecursicaChat is quiet.
+  // 3. Wait until RecursicaChat is quiet. One post for the hold, naming the work it waits on: a
+  // newer commit on main during the same hold posts nothing more. The update's own post says how
+  // long it waited.
   const q = await quiet();
   if (!q.quiet) {
-    await tell(`waiting:${target}`, `:hourglass: Kit on ${computer}: the update from ${short(head)} to ${short(target)} waits until RecursicaChat is quiet, with no agent turn running or queued and no service run open. Now: ${q.why}.`);
+    follow.waitingSince ??= now();
+    await tell(`waiting:${head}`, `:hourglass: Kit on ${computer}: the update from ${short(head)} to ${short(target)} waits until RecursicaChat is quiet, with no agent turn running or queued and no service run open. Now: ${q.why}.`);
     save(); return "waiting";
   }
+  const waited = follow.waitingSince ? now() - follow.waitingSince : 0;
   // 4. Fast-forward. A detached checkout, such as a release tag, moves to main first.
   if (branch === "") {
     const sw = g("checkout", "--quiet", "main");
@@ -487,7 +492,7 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
     ran.push(s);
   }
   // 6. One line in the cluster's channel.
-  const text = resultPost({ computer, from: head, to: target, count: shas.length, ran, manual, failed, hostNote, network: changes.length > 0 });
+  const text = resultPost({ computer, from: head, to: target, count: shas.length, ran, manual, failed, hostNote, network: changes.length > 0, waited });
   await post(text).catch(() => {});
   await tellNetwork();
   const network = follow.network ? { network: follow.network } : {};
@@ -507,8 +512,8 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
 export function realDeps({ env, stacks, afterUpgrade, prepare, platform = process.platform, spawn = spawnSync, read = (f) => fs.readFileSync(f) }) {
   const asOwner = (args, opts = {}) => spawn("sudo", ["-u", env.OWNER, "-H", ...args], { encoding: "utf8", maxBuffer: 64 << 20, ...opts });
   const kit = env.KIT;
-  const site = siteFile(env.OWNER_HOME);
-  const ownerEnv = (extra = {}) => ["env", ...Object.entries({ PATH: ownerPath(), SITE: site, KIT_HOLD_NETWORK: "1", ...extra }).map(([k, v]) => `${k}=${v}`)];
+  const site = clusterSiteFile(env.OWNER_HOME, { env });
+  const ownerEnv = (extra = {}) => ["/usr/bin/env", ...Object.entries({ PATH: ownerPath(), SITE: site, KIT_HOLD_NETWORK: "1", ...extra }).map(([k, v]) => `${k}=${v}`)];
   const tryRead = (f) => { try { return read(f); } catch { return ""; } };
   const output = (r) => `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
   const show = (r) => { process.stdout.write(output(r)); return r; };
@@ -531,12 +536,12 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
-    sudoFree: () => asOwner(["sudo", "-n", "true"], { stdio: "ignore", timeout: 30_000 }).status === 0,
+    sudoFree: () => asOwner(["/usr/bin/sudo", "-n", "/usr/bin/true"], { stdio: "ignore", timeout: 30_000 }).status === 0,
     setup: (name) => {
       const script = { "setup-host.sh": "circlechat/setup-host.sh", "setup-node.sh": "circlechat/setup-node.sh", "install-cluster.sh": "circlechat/cluster/install-cluster.sh" }[name];
       const args = name === "setup-host.sh" ? [] : [env.COMPUTER];
       // setup-host.sh sets up each stack this computer controls. The other setups serve the cluster's own stack.
-      const runs = name === "setup-host.sh" ? stacks.map((st) => ({ CC_DIR: st.ccDir, WS: st.ws, SITE: path.join(st.ccDir, "site.json"), ...(st.tenant ? { TENANT: st.tenant } : {}) })) : [{}];
+      const runs = name === "setup-host.sh" ? stacks.map((st) => ({ CC_DIR: st.ccDir, WS: st.ws, SITE: stackSiteFile(st.ccDir, { env }), ...(st.tenant ? { TENANT: st.tenant } : {}) })) : [{}];
       let all = "";
       for (const extra of runs) {
         const r = show(asOwner([...ownerEnv(extra), "bash", path.join(kit, script), ...args], { input: "", timeout: HOUR }));
@@ -551,7 +556,7 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
       for (const st of stacks) {
         let password;
         try { password = prepare(st.ccDir); } catch (e) { return { ok: false, output: e.message }; }
-        const r = show(asOwner([...ownerEnv({ KIT_ROOT_STEPS: "1", CC_DIR: st.ccDir, WS: st.ws, SITE: path.join(st.ccDir, "site.json"), ...(st.tenant ? { TENANT: st.tenant } : {}) }),
+        const r = show(asOwner([...ownerEnv({ KIT_ROOT_STEPS: "1", CC_DIR: st.ccDir, WS: st.ws, SITE: stackSiteFile(st.ccDir, { env }), ...(st.tenant ? { TENANT: st.tenant } : {}) }),
           "bash", path.join(kit, "circlechat/setup-host.sh"), "--upgrade"], { input: `${password}\n`, timeout: HOUR }));
         all += output(r);
         if (r.status !== 0) return { ok: false, output: all };

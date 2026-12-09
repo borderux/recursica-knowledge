@@ -1,7 +1,7 @@
 // Least privilege for the skills of each Hermes agent on the RecursicaChat 2.0 server: Hermes seeds
 // every agent's home with its bundled skills (apple, email, social media and dozens more), and each
 // one sits in the agent's prompt. An agent keeps only the bundled skills its kit settings name, in
-// "skills" in agents/<handle>/runtime/recursicachat.json; with none named, it keeps none. Hermes's
+// "skills" in the agent's runtime/recursicachat.json (kit/agent-folders.mjs finds its folder); with none named, it keeps none. Hermes's
 // own essential skill, hermes-agent, always stays, and so does every skill that isn't bundled, such
 // as one the agent learned.
 //
@@ -20,6 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMain } from "./main-module.mjs";
+import { agentFolder } from "./agent-folders.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // Hermes never lets this one be disabled (agent/skill_utils.py ESSENTIAL_SKILLS).
@@ -31,11 +32,12 @@ export const hermesVolume = (id) => `cc-${String(id).toLowerCase().replace(/[^a-
 
 /** The bundled skills an agent keeps, from its kit settings: none when "skills" is missing. */
 export function allowedSkills(handle, kitRoot = KIT_ROOT) {
-  const file = path.join(kitRoot, "agents", handle, "runtime", "recursicachat.json");
+  const at = `${agentFolder(kitRoot, handle) ?? `agents/${handle}`}/runtime/recursicachat.json`;
+  const file = path.join(kitRoot, ...at.split("/"));
   if (!fs.existsSync(file)) return [];
   const skills = JSON.parse(fs.readFileSync(file, "utf8")).skills ?? [];
   if (!Array.isArray(skills) || !skills.every((s) => typeof s === "string" && NAME.test(s))) {
-    throw new Error(`agents/${handle}/runtime/recursicachat.json: "skills" must be a list of skill names, such as ["github"]`);
+    throw new Error(`${at}: "skills" must be a list of skill names, such as ["github"]`);
   }
   return skills;
 }

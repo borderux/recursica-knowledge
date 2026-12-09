@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, statSync } from "node:fs";
+import { createHash, createPublicKey } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, values, fill, programs, TEMPLATES, BACKUP_TEMPLATES } from "./render.mjs";
+import { render, values, fill, programs, demoServer, clearServer, TEMPLATES, BACKUP_TEMPLATES, DEMO_TEMPLATES } from "./render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = {
@@ -20,7 +21,8 @@ const DIRS = { ownerHome: "/Users/owner", kit: "/Users/owner/kit/circlechat", cc
 
 test("every template renders with no token left", () => {
   const files = render(SITE, DIRS);
-  for (const name of [...TEMPLATES, "colima-service.sh", "build-pdftext.sh", "rc-clear.mjs"]) {
+  // Save and reset are a demo environment's alone, so RC, the cluster's own server, gets no rc-snapshot.
+  for (const name of [...TEMPLATES.filter((t) => !DEMO_TEMPLATES.includes(t)), "colima-service.sh", "build-pdftext.sh", "rc-clear.mjs"]) {
     assert.ok(files[name], name);
     assert.doesNotMatch(files[name], /@[A-Z_]+@/, name);
   }
@@ -170,6 +172,105 @@ test("install.sh installs work-roles.json only for the server's account, and rem
   assert.match(install, /"\$OUT\/work-roles\.json" \|\| fail "work-roles\.json is not valid JSON"/);
 });
 
+// The contract between the kit and the server: the app-tickets file's exact shape, and the key's file.
+test("app-tickets.json holds recursicachat.app_tickets as the server reads it, and run.sh names the list and the key", () => {
+  const app_tickets = [
+    { name: "reports", label: "Reports", url: "https://reports.example.ts.net" },
+    { name: "board-2", label: "Team board", url: "https://board.example.ts.net/" },
+  ];
+  const files = render({ recursicachat: { ...SITE.recursicachat, app_tickets } }, DIRS);
+  assert.equal(
+    files["app-tickets.json"],
+    JSON.stringify([
+      { name: "reports", label: "Reports", url: "https://reports.example.ts.net" },
+      { name: "board-2", label: "Team board", url: "https://board.example.ts.net" },
+    ]) + "\n",
+    "one line, each url its origin alone",
+  );
+  const run = files["run.sh"];
+  assert.match(run, /^APP_TICKETS=on$/m);
+  assert.match(run, /^APP_TICKETS_FILE=\/etc\/recursicachat\/app-tickets\.json$/m);
+  assert.match(run, /^APP_TICKET_KEY_FILE=\/etc\/recursicachat\/app-ticket\.pem$/m);
+  assert.match(run, /^\[ -z "\$app_tickets" \] \|\| export CIRCLECHAT_APP_TICKETS="\$app_tickets" CIRCLECHAT_APP_TICKET_KEY="\$APP_TICKET_KEY_FILE"$/m);
+  assert.match(run, /root:_recursicachat:440 \]; then\n    echo "run\.sh: \$APP_TICKET_KEY_FILE must be root:_recursicachat, mode 440, so the internal apps are off/);
+  assert.match(run, /\[ ! -L "\$APP_TICKET_KEY_FILE" \]/, "never through a link");
+  assert.doesNotMatch(run, /cat "\$APP_TICKET_KEY_FILE"/, "run.sh never reads the key itself");
+});
+
+test("with no recursicachat.app_tickets, no app-tickets.json and the internal apps off in run.sh", () => {
+  const files = render(SITE, DIRS);
+  assert.equal(files["app-tickets.json"], undefined);
+  assert.match(files["run.sh"], /^APP_TICKETS=off$/m);
+  assert.equal(files["run.sh"].match(/CIRCLECHAT_APP_TICKETS=/g).length, 1, "the export line is the only one");
+});
+
+test("a bad recursicachat.app_tickets stops the render, so the server never gets a list it turns off", () => {
+  const ok = { name: "reports", label: "Reports", url: "https://reports.example.ts.net" };
+  const bad = [
+    [[], "must list 1 to 20"],
+    [{ ...ok }, "must list 1 to 20"],
+    [Array.from({ length: 21 }, (_, i) => ({ ...ok, name: `app-${i}` })), "must list 1 to 20"],
+    [[{ ...ok, name: "Reports" }], ".name must be"],
+    [[{ ...ok, name: "a".repeat(33) }], ".name must be"],
+    [[{ ...ok, name: "a b" }], ".name must be"],
+    [[ok, { ...ok }], "repeats app_tickets[0]"],
+    [[{ ...ok, label: "" }], ".label must be"],
+    [[{ ...ok, label: " Reports" }], ".label must be"],
+    [[{ ...ok, label: "x".repeat(41) }], ".label must be"],
+    [[{ ...ok, url: "http://reports.example.ts.net" }], ".url must be"],
+    [[{ ...ok, url: "https://reports.example.ts.net/app" }], ".url must be"],
+    [[{ ...ok, url: "https://reports.example.ts.net/?a=1" }], ".url must be"],
+    [[{ ...ok, url: "reports" }], ".url must be"],
+    [[{ ...ok, roles: ["Designer"] }], ".roles is not a setting"],
+  ];
+  for (const [app_tickets, why] of bad) {
+    assert.throws(() => render({ recursicachat: { ...SITE.recursicachat, app_tickets } }, DIRS), (e) => e.message.includes(why), `${why}: ${JSON.stringify(app_tickets).slice(0, 80)}`);
+  }
+});
+
+test("install.sh makes the app ticket key once, for the server's account alone, and writes its public key for each app", () => {
+  const install = readFileSync(join(here, "install.sh"), "utf8");
+  assert.match(install, /^TICKET_KEY="\$ETC\/app-ticket\.pem"$/m);
+  assert.match(install, /^TICKET_PUB_DIR="\/etc\/agent-cluster\/app-tickets\$RC_SUFFIX"$/m);
+  assert.match(install, /install -m 440 -o root -g "\$RC_ACCOUNT" "\$OUT\/app-tickets\.json" "\$ETC\/app-tickets\.json"/);
+  assert.match(install, /^  if \[ ! -e "\$TICKET_KEY" \]; then$/m, "made only when there is none");
+  assert.match(install, /\(umask 077 && "\$NODE" "\$HERE\/app-ticket-key\.mjs" generate "\$TICKET_KEY\.new"\)/);
+  assert.match(install, /chown root:"\$RC_ACCOUNT" "\$TICKET_KEY\.new" && chmod 440 "\$TICKET_KEY\.new" && mv -f "\$TICKET_KEY\.new" "\$TICKET_KEY"/);
+  assert.match(install, /install -m 644 -o root -g wheel "\$OUT\/app-ticket\.pub\.pem" "\$pub"/);
+  assert.match(install, /^    pub="\$TICKET_PUB_DIR\/\$app-ticket\.pub\.pem"$/m);
+  assert.doesNotMatch(install, /rm -f "\$TICKET_KEY"(?!\.new)/, "the key is never removed");
+  assert.doesNotMatch(install, /cat "\$TICKET_KEY"|echo "\$\(cat/, "the key is never printed");
+  assert.match(install, /^  rm -f "\$ETC\/app-tickets\.json"$/m, "with no list, the installed list is removed");
+});
+
+test("app-ticket-key.mjs makes an Ed25519 key of mode 600, never over a file, and gives its public key and kid", { skip: process.platform === "win32" && "file modes" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "app-ticket-key-"));
+  try {
+    const key = join(dir, "app-ticket.pem");
+    const tool = join(here, "app-ticket-key.mjs");
+    const made = spawnSync(process.execPath, [tool, "generate", key], { encoding: "utf8" });
+    assert.equal(made.status, 0, made.stderr);
+    assert.equal(made.stdout, "", "nothing of the key is printed");
+    assert.equal(statSync(key).mode & 0o777, 0o600);
+    const again = spawnSync(process.execPath, [tool, "generate", key], { encoding: "utf8" });
+    assert.notEqual(again.status, 0, "never over a file");
+    assert.match(again.stderr, /already exists; nothing was written/);
+    const pub = spawnSync(process.execPath, [tool, "public", key], { encoding: "utf8" });
+    assert.equal(pub.status, 0, pub.stderr);
+    assert.match(pub.stdout, /^-----BEGIN PUBLIC KEY-----\n[\s\S]+\n-----END PUBLIC KEY-----\n$/);
+    assert.doesNotMatch(pub.stdout, /PRIVATE/);
+    const kid = spawnSync(process.execPath, [tool, "kid", key], { encoding: "utf8" });
+    const der = createPublicKey(pub.stdout).export({ type: "spki", format: "der" });
+    assert.equal(kid.stdout.trim(), createHash("sha256").update(der).digest("hex").slice(0, 16), "the kid the server's tickets name");
+    writeFileSync(join(dir, "not-a-key.pem"), "not a key\n");
+    const bad = spawnSync(process.execPath, [tool, "public", join(dir, "not-a-key.pem")], { encoding: "utf8" });
+    assert.notEqual(bad.status, 0);
+    assert.doesNotMatch(bad.stderr, /not a key/, "never quotes the file");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("install.sh copies the gateway's key into the server's key file only from a plain file with a key's shape", () => {
   const install = readFileSync(join(here, "install.sh"), "utf8");
   assert.match(install, /GW_KEY_SRC="\$GW_STATE\/rc-tasks\.key"/);
@@ -182,16 +283,23 @@ test("install.sh copies the gateway's key into the server's key file only from a
   assert.doesNotMatch(install, /echo "\$gw_key"/, "the key is never printed");
 });
 
-test("rc-clear gets each service that has a job: its name, job, account and state folder", () => {
+test("rc-clear and rc-snapshot get each service that has a job: its name, job, account, state folder and Kev label folder", () => {
   const services = [
     { name: "example-service", agents: ["designer"], account: "_program", file: "/opt/program/run/token", job: "io.example.program", state: "/opt/program/home/state" },
     { name: "no-state", agents: ["writer"], account: "_other", file: "/opt/other/run/token", job: "io.example.other" },
     { name: "no-job", agents: ["researcher"], account: "_third", file: "/opt/third/run/token" },
   ];
   const site = { recursicachat: { ...SITE.recursicachat, services } };
-  const line = "example-service:io.example.program:_program:/opt/program/home/state no-state:io.example.other:_other:";
+  const line = "example-service:io.example.program:_program:/opt/program/home/state: no-state:io.example.other:_other::";
   assert.deepEqual(programs(site), { value: line, errs: [] });
   assert.ok(render(site, DIRS)["rc-clear.sh"].split("\n").includes(`PROGRAMS="${line}"`));
+  // rc-snapshot gets the same programs, on a demo environment's own server, the only one that has it.
+  const demo = { site: { kind: "demo" }, recursicachat: { ...site.recursicachat, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 } };
+  assert.ok(render(demo, DIRS)["rc-snapshot.sh"].split("\n").includes(`PROGRAMS="${line}"`));
+
+  // A Kev label folder is the fifth field; rc-clear reads the first four.
+  const labels = { ...site, data: { repo: "example-org/example-data" }, recursicachat: { ...site.recursicachat, services: [{ ...services[0], kev_labels: "/opt/program/kev-labels" }] } };
+  assert.deepEqual(programs(labels), { value: "example-service:io.example.program:_program:/opt/program/home/state:/opt/program/kev-labels", errs: [] });
 
   // The kit's site check holds each shape: nothing that fails it reaches the root script.
   const bad = [
@@ -221,8 +329,8 @@ test("a service with a gateway block passes when site.json has its routes and th
   site.site.gateway_local_port = 4005;
   site.routes.judge = ["machine-2/ollama/large-local"];
   site.recursicachat = { ...SITE.recursicachat, services: [{ name: "example-service", agents: ["designer"], account: "_program", file: "/opt/program/run/token", job: "io.example.program", gateway: { routes: ["judge"], max_parallel: 4, daily_requests: 5000 } }] };
-  assert.deepEqual(programs(site), { value: "example-service:io.example.program:_program:", errs: [] });
-  assert.ok(render(site, DIRS)["rc-clear.sh"].includes('PROGRAMS="example-service:io.example.program:_program:"'));
+  assert.deepEqual(programs(site), { value: "example-service:io.example.program:_program::", errs: [] });
+  assert.ok(render(site, DIRS)["rc-clear.sh"].includes('PROGRAMS="example-service:io.example.program:_program::"'));
   // A route site.json lacks still fails, against the real site.
   site.recursicachat.services[0].gateway.routes = ["no-such-route"];
   assert.ok(programs(site).errs.some((e) => e.includes('"no-such-route" is not one of site.json\'s routes')));
@@ -241,7 +349,7 @@ test("the PDF text reader: built and recorded by build-pdftext.sh, checked by ru
   assert.match(build, /DOCKER_HOST="unix:\/\/\$SOCK"/, "on the server's own VM");
   assert.match(build, /ID_FILE="\$BASE\/pdftext\.image-id"/);
   assert.match(build, /^dk run --rm --network none --user 65534:65534/m, "the tools answer, with no network");
-  assert.match(build, /^dk\(\) \{ \/usr\/bin\/sudo -u "\$ACCOUNT" -H env [^\n]*\/opt\/recursica-tools\/bin\/docker "\$@"; \}$/m, "docker runs as the server's account, never as root");
+  assert.match(build, /^dk\(\) \{ \/usr\/bin\/sudo -u "\$ACCOUNT" -H \/usr\/bin\/env [^\n]*\/opt\/recursica-tools\/bin\/docker "\$@"; \}$/m, "docker runs as the server's account, never as root");
   assert.match(build, /^ACCOUNT=_recursicachat$/m);
   const run = files["run.sh"];
   assert.match(run, /^PDF_ID_FILE=\/opt\/recursicachat\/pdftext\.image-id$/m);
@@ -428,6 +536,37 @@ test("instance.env holds today's names when no instance is set", () => {
   assert.equal(render(SITE, DIRS)["instance.env"], "RC_BASE=/opt/recursicachat\nRC_ETC=/etc/recursicachat\nRC_LOG=/var/log/recursicachat\nRC_ACCOUNT=_recursicachat\nRC_LABEL=io.recursica.recursicachat\nRC_PROFILE=recursicachat\nRC_SUFFIX=\nRC_BUILD_ACCOUNT=_recursicachat_build\nRC_BUILD_HOME=/opt/recursicachat-build\n");
 });
 
+const DEMO = { site: { kind: "demo", tenant: "acme" }, recursicachat: NAMED.recursicachat };
+
+test("save and reset are a demo environment's alone: only a named server of a demo stack gets rc-snapshot", () => {
+  const snapshot = render(DEMO, DIRS)["rc-snapshot.sh"];
+  assert.ok(demoServer(DEMO));
+  assert.doesNotMatch(snapshot, /@[A-Z_]+@/);
+  // the script knows its instance, for its environment's pause and saves, and its stack's kind
+  assert.ok(snapshot.split("\n").includes('INSTANCE="-acme"'));
+  assert.ok(snapshot.split("\n").includes('KIND="demo"'));
+  // Only the lines that tell RC by its names hold the first server's names.
+  const rcLines = snapshot.split("\n").filter((l) => l.includes("RC_OWN=1"));
+  assert.equal(rcLines.length, 3, "RC's folder, job and port");
+  const rest = snapshot.split("\n").filter((l) => !l.includes("RC_OWN=1")).join("\n");
+  assert.doesNotMatch(rest, /\/opt\/recursicachat(?!-acme)\b|\/etc\/recursicachat(?!-acme)\b|\/var\/log\/recursicachat(?!-acme)\b|\b_recursicachat(?!_acme)\b|io\.recursica\.recursicachat(?!-acme)\b|127\.0\.0\.1:3100\b/);
+  // RC, the cluster's own server, even in a stack marked demo; a named server of a client stack, of
+  // the cluster's own kind, or of a stack with no kind
+  const none = {
+    rc: SITE,
+    "rc in a demo stack": { ...SITE, site: { kind: "demo" } },
+    client: { site: { kind: "client", tenant: "acme" }, recursicachat: NAMED.recursicachat },
+    internal: { site: { kind: "internal" }, recursicachat: NAMED.recursicachat },
+    "no kind": NAMED,
+  };
+  for (const [what, site] of Object.entries(none)) {
+    assert.equal(demoServer(site), false, what);
+    assert.equal(render(site, DIRS)["rc-snapshot.sh"], undefined, what);
+  }
+  // A kind that would break the root script's quotes stops the render.
+  assert.match(values({ ...DEMO, site: { kind: 'demo"; x' } }, DIRS).errs.join("\n"), /site\.kind must be/);
+});
+
 test("a named server: its own names in every file, its own port, and no backup jobs", () => {
   const files = render(NAMED, DIRS);
   assert.equal(files["instance.env"], "RC_BASE=/opt/recursicachat-acme\nRC_ETC=/etc/recursicachat-acme\nRC_LOG=/var/log/recursicachat-acme\nRC_ACCOUNT=_recursicachat_acme\nRC_LABEL=io.recursica.recursicachat-acme\nRC_PROFILE=rc\nRC_SUFFIX=-acme\nRC_BUILD_ACCOUNT=_recursicachat_acme_build\nRC_BUILD_HOME=/opt/recursicachat-acme-build\n");
@@ -491,4 +630,31 @@ test("the backups and restore tests run the kit from root's copy, on the server'
   assert.doesNotMatch(install, /--kit "\$KIT"/);
   for (const f of ["kit/slack.mjs", "kit/job-status.mjs", "kit/env-file.sh", "kit/render.mjs"]) assert.ok(install.includes(f), `install.sh checks ${f} in root's copy`);
   assert.match(install, /root_only_path "\$KIT_COPY\/\$f" \|\| fail/);
+});
+
+// rc-clear deletes a server's work. A client's server, a sealed one and one set to archive only keep
+// all of it, archived, so they never get rc-clear: neither its command nor its database work, unless
+// rc-snapshot (a demo's alone) needs that. The command they would have refuses there too (rc-clear.test.mjs).
+test("rc-clear is rendered only for the cluster's own server and a demo's, never a client's, a sealed one or one set to archive only", () => {
+  const named = { ...SITE.recursicachat, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  const cases = [
+    ["the cluster's own", SITE, true],
+    ["internal, said", { ...SITE, site: { kind: "internal" } }, true],
+    ["a demo's", { site: { kind: "demo" }, recursicachat: named }, true],
+    ["a client's", { site: { kind: "client" }, recursicachat: named }, false],
+    ["a sealed client's", { site: { kind: "client", sealed: true }, recursicachat: named }, false],
+    ["a sealed demo's", { site: { kind: "demo", sealed: true }, recursicachat: named }, false],
+    ["the cluster's own, archive only", { recursicachat: { ...SITE.recursicachat, archive_only: true } }, false],
+    ["a demo's, archive only", { site: { kind: "demo" }, recursicachat: { ...named, archive_only: true } }, false],
+  ];
+  for (const [what, site, gets] of cases) {
+    assert.equal(clearServer(site), gets, what);
+    const files = render(site, DIRS);
+    assert.equal(Boolean(files["rc-clear.sh"]), gets, `${what}: rc-clear.sh`);
+    // rc-snapshot, a demo's alone, uses rc-clear's database work.
+    assert.equal(Boolean(files["rc-clear.mjs"]), gets || demoServer(site), `${what}: rc-clear.mjs`);
+  }
+  const lines = (site) => render(site, DIRS)["rc-clear.sh"].split("\n");
+  assert.ok(lines(SITE).includes('SITE_KIND="internal"') && lines(SITE).includes('SEALED="0"') && lines(SITE).includes('ARCHIVE_ONLY="0"'));
+  assert.ok(lines({ site: { kind: "demo" }, recursicachat: named }).includes('SITE_KIND="demo"'));
 });

@@ -10,7 +10,7 @@ For detailed step-by-step setup guides (using the npm package or the Claude plug
 
 ## 🤖 Using the design agents in Claude Code
 
-Betty (builds screens), Barb (reviews them, with her helpers Checker and Feisty), Alan (maintains the rules) and Edie (edits the writing, with her helper Comparer) can be installed for every project on your machine. Edie runs in Claude Code only. You need Node 20 or newer; nothing else to install.
+Betty (UI designer), Barb (UI design reviewer) with her helpers Checker (Skill checker) and Feisty (Finding challenger), Alan (Knowledge maintainer) and Edie (Writing editor) with her helper Comparer can be installed for every project on your machine. Edie runs in Claude Code only. [agents/NAMES.md](agents/NAMES.md) lists every agent's name and job and what each one does. You need Node 20 or newer; nothing else to install.
 
 **One-time setup**
 
@@ -47,13 +47,13 @@ npm run mcp:install:check                     # report, change nothing
 
 The server runs from this folder, so it stays current as long as this checkout does.
 
-Claire, Stu and Janice are not installed this way: they work with client data, and the protection around it cannot travel in a copied file. Loki, who makes synthetic transcripts, runs on RecursicaChat 2.0 only. Stu, who answers questions about a project from the project's repos, runs in a harness only, and the knowledge MCP server serves his instructions. Agents running elsewhere update elsewhere — Buzz Desktop with `node buzz-agents/scripts/sync-prompts.mjs`, a RecursicaChat 2.0 server with `circlechat/rc-sync.sh`, and instructions pasted into a Claude app Project by hand.
+Claire (Research analyst), Stu (Project librarian) and Janice (Agent auditor) are not installed this way: they work with client data, and the protection around it cannot travel in a copied file. Loki (Synthetic interview writer) runs on RecursicaChat 2.0 only. Stu, who answers questions about a project from the project's repos, runs in a harness only, and the knowledge MCP server serves his instructions. Agents running elsewhere update elsewhere — Buzz Desktop with `node buzz-agents/scripts/sync-prompts.mjs`, a RecursicaChat 2.0 server with `circlechat/rc-sync.sh`, and instructions pasted into a Claude app Project by hand.
 
 ---
 
 ## ⚡ Using Recursica in Grok Build
 
-[Grok Build](https://x.ai/news/grok-build-cli), xAI's coding agent, installs Recursica as one marketplace plugin. The plugin holds all 66 skills, Betty and Barb with Barb's helpers Checker and Feisty, and the Recursica knowledge MCP server. You need Grok Build and Node 20 or newer.
+[Grok Build](https://x.ai/news/grok-build-cli), xAI's coding agent, installs Recursica as one marketplace plugin. The plugin holds all 66 skills, Betty (UI designer) and Barb (UI design reviewer) with Barb's helpers Checker (Skill checker) and Feisty (Finding challenger), and the Recursica knowledge MCP server. You need Grok Build and Node 20 or newer.
 
 1. Add this repository as a marketplace. Nothing installs yet:
 
@@ -82,7 +82,7 @@ In Grok the agents carry the plugin's name, so Betty is `recursica:betty` and Ba
 
 ## 🐝 Running the Buzz agents
 
-This repository is also the durable record of the Buzz agents built around this knowledge — Claire, Stu, Janice, Betty, Barb and Alan — and of the runtime tooling they need. Nothing here is loaded when you install the design-system plugin; it is a separate stack with its own install path.
+This repository is also the durable record of the Buzz agents built around this knowledge — Claire (Research analyst), Stu (Project librarian), Janice (Agent auditor), Betty (UI designer), Barb (UI design reviewer) and Alan (Knowledge maintainer) — and of the runtime tooling they need. Nothing here is loaded when you install the design-system plugin; it is a separate stack with its own install path.
 
 | If you want to…                                | Read                                                                     |
 | ---------------------------------------------- | ------------------------------------------------------------------------ |

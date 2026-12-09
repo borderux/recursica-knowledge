@@ -5,10 +5,9 @@ updates:
   - package-ecosystem: npm
     directories:
       - "/"
-      - "/buzz-agents/agents/stu/app/web"
       - "/circlechat/gateway"
       - "/circlechat/notify"
-      - "/tools/kev"
+      - "/tools/quick-qa-analyst-kev"
     schedule:
       interval: daily
     cooldown:

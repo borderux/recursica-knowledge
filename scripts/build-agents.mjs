@@ -2,7 +2,7 @@
 /**
  * Compose each agent's portable core into the artifact a given platform wants.
  *
- * Git is the source of truth. `agents/<name>/SKILL.md` holds everything portable, with
+ * Git is the source of truth. `agents/<folder>/SKILL.md` holds everything portable, with
  * `<!-- platform:NAME -->` markers where the surface differs; `agents/<name>/platform/*.md`
  * supplies the text for each marker; `agents/<name>/runtime/*.json` holds the settings that
  * are pure platform config and never belong in a prompt.
@@ -47,7 +47,11 @@
  *                   The front matter is the `front-matter` block of platform/harness.md, name and
  *                   description only, because a model with no tools has no allowlist to carry.
  *
- * Subagents live at agents/<name>/subagents/<sub>/ and build to two places:
+ * Subagents live at agents/<name>/subagents/<folder>/ and build to the places below, named by
+ * the subagent's ID, <sub>: the `id:` line in the front matter of its SKILL.md, or the folder's
+ * name when there is none. A helper with a name and job keeps its files in a folder named by
+ * its job and name, such as subagents/persona-writer-percy/, with `id: persona`, so every
+ * built file, served prompt and install keeps the ID (agents/NAMES.md).
  *
  *   nest          → nest/mcp/templates/agents/<sub>.md.tmpl
  *                   The template deploy-claire-channel.sh renders per client. Same seam as the
@@ -391,10 +395,24 @@ if (!names.length) { console.log("No agents/ sources yet."); process.exit(0); }
 
 console.log(`\n\x1b[1mBuilding agents\x1b[0m${CHECK ? "   (--check: nothing will be written)" : ""}`);
 
-for (const name of names) {
-  const base = path.join(agentsDir, name);
+// Each subagent's ID, with the agent and folder that hold it: two with one ID would build to the same files.
+const subIds = new Map();
+for (const folder of names) {
+  const base = path.join(agentsDir, folder);
   const { meta, body } = parseSkill(path.join(base, "SKILL.md"));
-  console.log(`\n\x1b[1m${name}\x1b[0m`);
+  /**
+   * An agent's artifacts are named by its handle, the `name` in its front matter, never by its
+   * folder. The folder carries the role, such as agents/research-analyst-claire/ (agents/NAMES.md),
+   * and the handle stays claire: so every artifact, every served prompt and every install keeps
+   * its path when a folder is renamed. The folder must end with the handle.
+   */
+  const name = meta.name;
+  if (!name || !/^[a-z][a-z0-9-]*$/.test(name) || !(folder === name || folder.endsWith(`-${name}`))) {
+    console.log(`\n\x1b[1m${folder}\x1b[0m`);
+    bad(`agents/${folder}/SKILL.md: the front matter's name must be the handle, and the folder must be the handle or end with -<handle>`);
+    continue;
+  }
+  console.log(`\n\x1b[1m${folder === name ? name : `${name} (agents/${folder})`}\x1b[0m`);
 
   /**
    * `targets:` in the front matter narrows which platforms an agent is built for.
@@ -438,8 +456,8 @@ for (const name of names) {
    */
   const subDir = path.join(base, "subagents");
   if (!fs.existsSync(subDir)) continue;
-  for (const sub of fs.readdirSync(subDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
-    const subBase = path.join(subDir, sub);
+  for (const folder of fs.readdirSync(subDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
+    const subBase = path.join(subDir, folder);
     // Read whole. Unlike an agent, a subagent's front matter IS the artifact — `name`,
     // `description` and `tools` are what make the file a subagent — and both targets want the
     // same shape, so there is nothing to strip and re-render. Markers work inside it.
@@ -449,6 +467,21 @@ for (const name of names) {
     // appearing in the prose below it is left alone.
     const fm = raw.match(/^---\n([\s\S]*?)\n---\n/);
     const declared = fm?.[1].match(/^targets:[ \t]*(.*)$/m)?.[1] ?? null;
+    // `id:` is build metadata too: the subagent's ID, which names every file it builds to. With
+    // no `id:` line the folder's name is the ID.
+    const idLine = fm?.[1].match(/^id:[ \t]*(.*)$/m)?.[1]?.trim() ?? null;
+    const sub = idLine ?? folder;
+    if (!/^[a-z][a-z0-9-]*$/.test(sub) || (idLine !== null && idLine === folder)) {
+      console.log(`  \x1b[1m${folder}\x1b[0m`);
+      bad(idLine === folder ? `${name}/${folder}: drop the \`id:\` line, which only repeats the folder's name` : `${name}/${folder}: the ID "${sub}" must be lower case letters, digits and hyphens`);
+      continue;
+    }
+    if (subIds.has(sub)) {
+      console.log(`  \x1b[1m${folder}\x1b[0m`);
+      bad(`${name}/${folder}: the ID "${sub}" is also ${subIds.get(sub)}'s, and both would build to the same files`);
+      continue;
+    }
+    subIds.set(sub, `${name}/${folder}`);
     // Trailing newlines are trimmed after the removal: when `targets:` is the last line of the
     // block, dropping it otherwise leaves the newline that preceded it and the artifact ships with
     // a blank line before its closing `---`.
@@ -456,10 +489,11 @@ for (const name of names) {
       : raw.slice(0, fm.index + 4)
         + fm[1].replace(/^targets:[ \t]*.*\n?/m, "").replace(/\n+$/, "")
         + raw.slice(fm.index + 4 + fm[1].length);
+    const text = idLine === null ? body : body.replace(/^(---\n[\s\S]*?)^id:[ \t]*.*\n/m, "$1");
 
     const wantedSubs = declared ? declared.split(/[\s,]+/).filter(Boolean) : Object.keys(SUBAGENT_TARGETS).filter((t) => !SUBAGENT_TARGETS[t].optIn);
     const unknownSubs = wantedSubs.filter((t) => !(t in SUBAGENT_TARGETS));
-    console.log(`  \x1b[1m${sub}\x1b[0m`);
+    console.log(`  \x1b[1m${sub}\x1b[0m${sub === folder ? "" : ` (subagents/${folder})`}`);
     if (unknownSubs.length) {
       console.log(`    \x1b[31m✗\x1b[0m unknown target${unknownSubs.length > 1 ? "s" : ""}: ${unknownSubs.join(", ")}`);
       failed++;
@@ -469,7 +503,7 @@ for (const name of names) {
       console.log(`    \x1b[90m—\x1b[0m ${skipped}: not a target for this subagent (front matter \`targets:\`)`);
     }
     for (const [target, spec] of Object.entries(SUBAGENT_TARGETS).filter(([t]) => wantedSubs.includes(t))) {
-      buildArtifact({ source: { meta: {}, body }, base: subBase, target, spec, outName: sub, label: `${name}/${sub}` });
+      buildArtifact({ source: { meta: {}, body: text }, base: subBase, target, spec, outName: sub, label: `${name}/${sub}` });
     }
   }
 }

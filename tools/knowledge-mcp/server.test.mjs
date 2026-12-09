@@ -409,8 +409,8 @@ test('agent_prompt with no target is the claude-code target, exactly as before',
   }
 })
 
-test('agent_prompt with target harness serves Claire, four of her subagents, porter-adapter, porter-starter, Betty\'s twelve specialists, barb-theme and Stu, and nothing else', async () => {
-  assert.deepEqual(HARNESS_PROMPTS, ['analyst', 'barb-theme', 'betty-accessibility', 'betty-copy', 'betty-data-display', 'betty-dialogs', 'betty-flows', 'betty-forms', 'betty-frame', 'betty-mock-data', 'betty-objects', 'betty-responsive', 'betty-screens', 'betty-states', 'claire', 'lexicon', 'persona', 'porter-adapter', 'porter-starter', 'stu', 'tagger'])
+test('agent_prompt with target harness serves Claire, four of her subagents, porter-adapter, porter-starter, porter-release, Betty\'s twelve specialists, barb-theme, Barb\'s explainer and Stu, and nothing else', async () => {
+  assert.deepEqual(HARNESS_PROMPTS, ['analyst', 'barb-theme', 'betty-accessibility', 'betty-copy', 'betty-data-display', 'betty-dialogs', 'betty-flows', 'betty-forms', 'betty-frame', 'betty-mock-data', 'betty-objects', 'betty-responsive', 'betty-screens', 'betty-states', 'claire', 'explainer', 'lexicon', 'persona', 'porter-adapter', 'porter-release', 'porter-starter', 'stu', 'tagger'])
   for (const name of HARNESS_PROMPTS) {
     const ok = await callTool('agent_prompt', { name, target: 'harness' })
     assert.equal(ok.isError, undefined, name)
@@ -427,7 +427,7 @@ test('agent_prompt with target harness serves Claire, four of her subagents, por
   for (const name of ['scribe', 'porter', 'betty', 'frame', 'barb', 'checker', 'nobody', '../claire', 'claire.md']) {
     const no = await callTool('agent_prompt', { name, target: 'harness' })
     assert.equal(no.isError, true, name)
-    assert.match(no.content[0].text, /no prompt served for .* with target harness\. This server serves only: analyst, barb-theme, betty-accessibility, betty-copy, betty-data-display, betty-dialogs, betty-flows, betty-forms, betty-frame, betty-mock-data, betty-objects, betty-responsive, betty-screens, betty-states, claire, lexicon, persona, porter-adapter, porter-starter, stu, tagger/)
+    assert.match(no.content[0].text, /no prompt served for .* with target harness\. This server serves only: analyst, barb-theme, betty-accessibility, betty-copy, betty-data-display, betty-dialogs, betty-flows, betty-forms, betty-frame, betty-mock-data, betty-objects, betty-responsive, betty-screens, betty-states, claire, explainer, lexicon, persona, porter-adapter, porter-release, porter-starter, stu, tagger/)
   }
   const unknownTarget = await callTool('agent_prompt', { name: 'claire', target: 'opencode' })
   assert.equal(unknownTarget.isError, true)

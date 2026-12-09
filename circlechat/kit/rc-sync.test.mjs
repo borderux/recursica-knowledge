@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
-import { MAX_INSTRUCTIONS, MAX_STARTERS, formLines, main, rootAgents, serverSettings, startersIn, wanted, warnings, wrapperSettings } from "./rc-sync.mjs";
+import { MAX_INSTRUCTIONS, MAX_NAME, MAX_STARTERS, MAX_JOB, lineIn, withJob, formLines, main, rootAgents, serverSettings, startersIn, wanted, warnings, wrapperSettings } from "./rc-sync.mjs";
 import { recursicachatErrors, validate } from "./render.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -36,6 +36,28 @@ const sink = () => { const s = { text: "", write: (t) => { s.text += t; } }; ret
 test("wanted: the instructions from the built file, autonomy and sandbox from the kit, the route and budget from site.json, on the agent's own provider", () => {
   const w = wanted(site(), "standin", kit());
   assert.deepEqual(w, { instructions: "You are Standin.\n", model: "gw-standin:local-large", autonomy: "ask", sandbox: "docker", budgetCents: 500, starters: [] });
+});
+
+test("wanted: the name and the job from the kit's runtime file, trimmed, and checked as the server checks them", () => {
+  const run = (more) => kit({ run: { autonomy: "ask", sandbox: "docker", ...more } });
+  const w = wanted(site(), "standin", run({ name: " Standin ", job: " Stand-in writer " }));
+  assert.deepEqual([w.name, w.roleTitle], ["Standin", "Stand-in writer"], "the job is the server's roleTitle");
+  assert.equal(withJob(w.name, w.roleTitle), "Standin (Stand-in writer)");
+  const plain = wanted(site(), "standin", kit());
+  assert.equal("name" in plain || "roleTitle" in plain, false, "none named: no name or job, and the server keeps the ones it has");
+  assert.equal("roleTitle" in wanted(site(), "standin", run({ name: "Standin" })), false, "a name with no job");
+  assert.equal(lineIn(undefined, "name", MAX_NAME, "x"), undefined);
+  for (const [more, why] of [
+    [{ name: "" }, /"name" must be one line of text/],
+    [{ name: "Two\nlines" }, /"name" must be one line of text/],
+    [{ name: 5 }, /"name" must be one line of text/],
+    [{ name: "x".repeat(MAX_NAME + 1) }, /"name" is 41 characters, and the server keeps at most 40/],
+    [{ name: "Standin", job: "" }, /"job" must be one line of text/],
+    [{ name: "Standin", job: "x".repeat(MAX_JOB + 1) }, /"job" is 61 characters, and the server keeps at most 60/],
+    [{ job: "Stand-in writer" }, /a "job" needs a "name"/],
+    [{ name: "Standin", job: "x".repeat(31) }, /is 41 characters, and a server too old to take a job keeps a name of at most 40/],
+  ])
+    assert.throws(() => wanted(site(), "standin", run(more)), why, JSON.stringify(more));
 });
 
 test("wanted: the starters from the kit's runtime file, trimmed, and checked as the server checks them", () => {
@@ -75,6 +97,23 @@ test("main want prints the JSON agent-set reads, and fails without printing for 
   const old = sink();
   assert.equal(await main(["want", file, "standin", "--no-starters"], { out: old.write, log: () => {}, kitRoot: dir }), 0);
   assert.equal("starters" in JSON.parse(old.text), false, "--no-starters leaves them out");
+  const named = kit({ run: { autonomy: "ask", sandbox: "docker", name: "Standin", job: "Stand-in writer", starters: ["What can you do?"] } });
+  const namedFile = path.join(named, "site.json");
+  fs.writeFileSync(namedFile, JSON.stringify(site()));
+  const both = sink();
+  assert.equal(await main(["want", namedFile, "standin", "--no-starters", "--no-name"], { out: both.write, log: () => {}, kitRoot: named }), 0);
+  assert.deepEqual(Object.keys(JSON.parse(both.text)).sort(), ["autonomy", "budgetCents", "instructions", "model", "sandbox"], "--no-name leaves the name and the job out, with --no-starters too");
+  const withName = sink();
+  assert.equal(await main(["want", namedFile, "standin", "--no-starters"], { out: withName.write, log: () => {}, kitRoot: named }), 0);
+  assert.deepEqual([JSON.parse(withName.text).name, JSON.parse(withName.text).roleTitle], ["Standin", "Stand-in writer"]);
+  const noJob = sink();
+  assert.equal(await main(["want", namedFile, "standin", "--no-job"], { out: noJob.write, log: () => {}, kitRoot: named }), 0);
+  assert.equal(JSON.parse(noJob.text).name, "Standin (Stand-in writer)", "--no-job: the name carries the job in brackets");
+  assert.equal("roleTitle" in JSON.parse(noJob.text), false, "--no-job leaves the job out");
+  const noNameNoJob = sink();
+  assert.equal(await main(["want", namedFile, "standin", "--no-name", "--no-job"], { out: noNameNoJob.write, log: () => {}, kitRoot: named }), 0);
+  assert.equal("name" in JSON.parse(noNameNoJob.text) || "roleTitle" in JSON.parse(noNameNoJob.text), false, "--no-name wins");
+  assert.equal(await main(["want", namedFile, "standin", "--no-name", "--no-name"], { out: sink().write, log: () => {}, kitRoot: named }), 2, "a flag given twice is a usage error");
   assert.equal(await main(["want", file, "standin", "--other"], { out: sink().write, log: () => {}, kitRoot: dir }), 2);
   const none = sink();
   const err = [];
@@ -146,7 +185,7 @@ test("site.json: the recursicachat block and each agent's settings are checked, 
 const NEW_KEY = "ccg_" + "ab".repeat(24);
 // A second server, named acme, for a client stack (recursicachat.instance).
 const NAMED = { instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
-function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, args = [], liveRun = false, named = false, asRoot = false, extraEnv = {}, missing = false, knowledge = false } = {}) {
+function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1", issueFails = false, managed = false, account = false, setFails = false, starters = true, names = true, jobs = true, args = [], liveRun = false, named = false, asRoot = false, extraEnv = {}, missing = false, knowledge = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-sync-"));
   const log = path.join(dir, "calls.log");
   const bin = path.join(dir, "bin");
@@ -161,7 +200,7 @@ function wrapper({ nodeMajor = 24, keyFile = true, stored = "h1", recorded = "h1
     `case "$cmd" in`,
     `  provider-key-hash) echo "cli provider-key-hash $* key=\${CIRCLECHAT_MASTER_KEY:-none}" >> "${log}"; ${stored ? `echo ${stored}` : "true"} ;;`,
     `  set-provider) k="$(cat)"; echo "cli set-provider $* stdin=$k" >> "${log}" ;;`,
-    `  agent-get) echo "cli agent-get $*" >> "${log}"; [ -z "\${FAKE_AGENT_GET:-}" ] || { echo "$FAKE_AGENT_GET" >&2; exit 3; }; ${missing ? `echo "no agent @$1" >&2; exit 3;` : ""} m=false; [ -f "${dir}/managed" ] && m=true; echo "{\\"handle\\":\\"standin\\",\\"managed\\":$m${starters ? ',\\"starters\\":[]' : ""}}" ;;`,
+    `  agent-get) echo "cli agent-get $*" >> "${log}"; [ -z "\${FAKE_AGENT_GET:-}" ] || { echo "$FAKE_AGENT_GET" >&2; exit 3; }; ${missing ? `echo "no agent @$1" >&2; exit 3;` : ""} m=false; [ -f "${dir}/managed" ] && m=true; echo "{\\"handle\\":\\"standin\\"${names ? ',\\"name\\":\\"Standin\\"' : ""}${names && jobs ? ',\\"roleTitle\\":\\"Agent\\"' : ""},\\"managed\\":$m${starters ? ',\\"starters\\":[]' : ""}}" ;;`,
     `  manage) echo "cli manage $*" >> "${log}"; touch "${dir}/managed" ;;`,
     `  agent-set) j="$(cat)"; printf '%s' "$j" > "${dir}/set.json"; echo "cli agent-set $*" >> "${log}"; ${setFails ? `echo "the model gw-standin:local-large names the provider \\"gw-standin\\", which the server does not have" >&2; exit 3` : `echo "\${2:+would }set model"`} ;;`,
     `  agent-models) echo "cli agent-models" >> "${log}"; printf 'standin\\tgw-standin:local-large\\nunpinned\\tlarge\\n' ;;`,
@@ -207,8 +246,10 @@ test("rc-sync.sh marks the agent managed and sets the five settings through the 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(calls, /^cli manage loki$/m);
   assert.match(calls, /^cli manage loki\n(.*\n)*cli agent-set loki$/m, "managed before the settings");
-  assert.deepEqual(Object.keys(JSON.parse(set)).sort(), ["autonomy", "budgetCents", "instructions", "model", "sandbox", "starters"]);
+  assert.deepEqual(Object.keys(JSON.parse(set)).sort(), ["autonomy", "budgetCents", "instructions", "model", "name", "roleTitle", "sandbox", "starters"]);
   assert.equal(JSON.parse(set).model, "gw-loki:local-large");
+  assert.deepEqual([JSON.parse(set).name, JSON.parse(set).roleTitle], ["Loki", "Synthetic interview writer"], "Loki's name and job, from the kit");
+  assert.doesNotMatch(r.stdout, /can't set an agent's (name|job)/);
   assert.equal(JSON.parse(set).starters.length, 5, "Loki's starters");
   assert.doesNotMatch(r.stdout, /keeps no starters/);
   assert.match(r.stdout, /^loki: marked managed$/m);
@@ -224,9 +265,33 @@ test("rc-sync.sh marks the agent managed and sets the five settings through the 
 test("rc-sync.sh: a server too old to keep starters gets the other settings, and a note that the starters wait", () => {
   const { r, set } = wrapper({ managed: true, starters: false });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.deepEqual(Object.keys(JSON.parse(set)).sort(), ["autonomy", "budgetCents", "instructions", "model", "sandbox"]);
+  assert.deepEqual(Object.keys(JSON.parse(set)).sort(), ["autonomy", "budgetCents", "instructions", "model", "name", "roleTitle", "sandbox"]);
   assert.match(r.stdout, /^loki: note: this server keeps no starters yet, so @loki's starters wait for a newer RecursicaChat$/m);
   assert.match(r.stdout, /^loki: set model$/m);
+});
+
+test("rc-sync.sh: a server too old to take a job gets the name with the job in brackets, and one warning", () => {
+  const { r, set } = wrapper({ managed: true, jobs: false });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(Object.keys(JSON.parse(set)).sort(), ["autonomy", "budgetCents", "instructions", "model", "name", "sandbox", "starters"]);
+  assert.equal(JSON.parse(set).name, "Loki (Synthetic interview writer)", "as the chat shows it over a message");
+  assert.equal(r.stdout.match(/can't set an agent's job/g)?.length, 1, "one warning");
+  assert.match(r.stdout, /^loki: warning: this server can't set an agent's job yet, so @loki's name carries the job in brackets until a newer RecursicaChat$/m);
+  assert.doesNotMatch(r.stdout, /can't set an agent's name/);
+});
+
+test("rc-sync.sh: a server too old to take a name gets the other settings, and one warning that the name waits", () => {
+  const { r, set } = wrapper({ managed: true, names: false });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(Object.keys(JSON.parse(set)).sort(), ["autonomy", "budgetCents", "instructions", "model", "sandbox", "starters"]);
+  assert.equal(r.stdout.match(/can't set an agent's name/g)?.length, 1, "one warning");
+  assert.match(r.stdout, /^loki: warning: this server can't set an agent's name yet, so @loki keeps the name on its page until a newer RecursicaChat$/m);
+  assert.doesNotMatch(r.stdout, /can't set an agent's job/, "no second warning for the job");
+  assert.match(r.stdout, /^loki: set model$/m);
+
+  const neither = wrapper({ managed: true, names: false, starters: false });
+  assert.equal(neither.r.status, 0, neither.r.stdout + neither.r.stderr);
+  assert.deepEqual(Object.keys(JSON.parse(neither.set)).sort(), ["autonomy", "budgetCents", "instructions", "model", "sandbox"], "neither starters nor a name");
 });
 
 test("rc-sync.sh: a managed agent is not marked again, and --check changes nothing", () => {
@@ -368,7 +433,7 @@ test("rc-sync.sh: as root, a named server syncs with its own folders, and its ga
 test("rc-sync.sh takes the Docker socket and the knowledge key file from the server's own names", () => {
   const script = fs.readFileSync(path.join(here, "../rc-sync.sh"), "utf8");
   // Docker's command runs as the server's account, never as root (root-tools.test.mjs).
-  assert.match(script, /^dk\(\) \{ \(cd \/ && as_root \/usr\/bin\/sudo -u "\$RC_ACCOUNT" -H env HOME="\$RC_HOME" PATH=\/opt\/recursica-tools\/bin:\/opt\/recursica-tools\/lima\/bin:\/usr\/bin:\/bin:\/usr\/sbin:\/sbin DOCKER_HOST="unix:\/\/\$RC_SOCK" "\$VM_DOCKER" "\$@"\); \}$/m);
+  assert.match(script, /^dk\(\) \{ \(cd \/ && as_root \/usr\/bin\/sudo -u "\$RC_ACCOUNT" -H \/usr\/bin\/env HOME="\$RC_HOME" PATH=\/opt\/recursica-tools\/bin:\/opt\/recursica-tools\/lima\/bin:\/usr\/bin:\/bin:\/usr\/sbin:\/sbin DOCKER_HOST="unix:\/\/\$RC_SOCK" "\$VM_DOCKER" "\$@"\); \}$/m);
   assert.match(script, /^VM_DOCKER=\/opt\/recursica-tools\/bin\/docker$/m, "root's own docker, which the server's account runs");
   assert.match(script, /rc-knowledge\.mjs" form "\$RC_DATA\/circlechat\.db" "\$url" "\$agents" "\$RC_KNOWLEDGE_KEY"/);
   assert.doesNotMatch(script, /RC_KNOWLEDGE_RECORD|rc_cli (session|end-sessions)|builder/, "no record, no session and no builder account");
@@ -381,13 +446,17 @@ test("formLines: what an admin enters on the Add an agent form, for an agent not
     "skipped: @standin is not on the server named acme. The sync adds no agent and signs in as no one: an admin adds @standin on the server's Add an agent form first, with:",
     "  Name: Standin, with the handle standin (select the handle under the name to change it)",
     "  Engine: Hermes Agent",
-    "  Model: gw-standin:local-large (the provider gw-standin, with the models local-large)",
+    "  Model: gw-standin:local-large (the provider gw-standin, which this sync made, with the models local-large)",
+    "  Pick no other model and add no provider: every other gw- provider is another agent's key, and an agent with no provider named runs on the server's first one. When gw-standin:local-large isn't in the list, the sync couldn't make gw-standin: the lines above say why",
     "  Sandbox: docker, its own container",
     "  How much it does on its own: Asks first",
     "  Instructions: leave them empty. The sync sets them from portable/recursicachat/agents/standin/INSTRUCTIONS.md",
     "  Then, on the agent's page: Monthly budget $5.00",
-    "then the next sync gives @standin the provider gw-standin with its own gateway key, marks @standin managed, and sets its instructions, model, autonomy, sandbox, monthly budget and starters",
+    "then the next sync gives @standin the provider gw-standin with its own gateway key, marks @standin managed, and sets its name, job, instructions, model, autonomy, sandbox, monthly budget and starters",
   ]);
+  const named = formLines(s, "standin", "acme", kit({ run: { autonomy: "ask", sandbox: "docker", name: "Standin", job: "Stand-in writer" } }));
+  assert.equal(named[1], "  Name: Standin, with the handle standin (select the handle under the name to change it)", "the name, from the kit");
+  assert.equal(named[2], "  Job: Stand-in writer", "the job, from the kit");
   assert.throws(() => formLines(s, "standin", "acme", kit({ instructions: null })), /no RecursicaChat instructions/);
   // The first server: the same lines, with no name.
   const first = formLines(site(), "standin", "", kit());
@@ -395,25 +464,45 @@ test("formLines: what an admin enters on the Add an agent form, for an agent not
   assert.deepEqual(first.slice(1), formLines(s, "standin", "acme", kit()).slice(1));
 });
 
-test("rc-sync.sh: an agent not on the server gets the form's settings and is skipped, with no provider, key or setting", () => {
-  const { r, calls } = wrapper({ named: true, asRoot: true, missing: true });
+test("rc-sync.sh: an agent not on the server gets its own provider and key first, then the form's settings, and is skipped with no other setting", () => {
+  const { r, calls } = wrapper({ named: true, asRoot: true, missing: true, stored: "" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+  // its own provider, with its own new key, before the form: the form lists only the server's providers
+  assert.match(calls, new RegExp(`^cli set-provider gw-loki --base-url \\S+ --models local-large stdin=${NEW_KEY}$`, "m"), "gw-loki made, with loki's own key");
+  assert.match(r.stdout, /^loki: issued a new gateway key for rc-loki, and set it in gw-loki$/m);
+  assert.ok(r.stdout.indexOf("loki: issued a new gateway key") < r.stdout.indexOf("loki: skipped:"), "the provider is there before the form's lines");
   assert.match(r.stdout, /^loki: skipped: @loki is not on the server named acme\. The sync adds no agent and signs in as no one: an admin adds @loki on the server's Add an agent form first, with:$/m);
-  assert.match(r.stdout, /^loki: {3}Model: gw-loki:local-large \(the provider gw-loki, with the models local-large\)$/m);
+  assert.match(r.stdout, /^loki: {3}Model: gw-loki:local-large \(the provider gw-loki, which this sync made, with the models local-large\)$/m);
+  assert.match(r.stdout, /^loki: {3}Pick no other model and add no provider: every other gw- provider is another agent's key/m);
   assert.match(r.stdout, /^loki: {3}Then, on the agent's page: Monthly budget \$5\.00$/m);
-  assert.doesNotMatch(calls, /^(cli (provider-key-hash|set-provider|manage|agent-set|session)|gwkey)/m, "no provider, no key, no setting and no sign-in");
+  assert.doesNotMatch(calls, /^cli (manage|agent-set|session)/m, "no other setting and no sign-in");
+  // a later sync, the agent still missing and its key current: the provider is refreshed, never a new key
+  const again = wrapper({ named: true, asRoot: true, missing: true });
+  assert.equal(again.r.status, 0, again.r.stdout + again.r.stderr);
+  assert.doesNotMatch(again.calls, /^gwkey issue/m);
+  assert.match(again.calls, /^cli set-provider gw-loki --base-url \S+ --models local-large stdin=$/m);
+  assert.match(again.r.stdout, /^loki: skipped: @loki is not on the server named acme/m);
+  // --check changes nothing: it says what it would issue, then the form
+  const check = wrapper({ named: true, asRoot: true, missing: true, stored: "", args: ["--check"] });
+  assert.equal(check.r.status, 0, check.r.stdout + check.r.stderr);
+  assert.match(check.r.stdout, /^loki: would issue a new gateway key for rc-loki, and set it in gw-loki$/m);
+  assert.doesNotMatch(check.calls, /^(gwkey issue|cli (set-provider|manage|agent-set))/m);
+  assert.match(check.r.stdout, /^loki: skipped: @loki is not on the server named acme/m);
   // The first server: the same, with no name. A missing agent is no failure.
-  const first = wrapper({ missing: true });
+  const first = wrapper({ missing: true, stored: "" });
   assert.equal(first.r.status, 0, first.r.stdout + first.r.stderr);
+  assert.match(first.calls, new RegExp(`^cli set-provider gw-loki --base-url \\S+ --models local-large stdin=${NEW_KEY}$`, "m"), "gw-loki made, with loki's own key");
+  assert.ok(first.r.stdout.indexOf("loki: issued a new gateway key") < first.r.stdout.indexOf("loki: skipped:"), "the provider is there before the form's lines");
   assert.match(first.r.stdout, /^loki: skipped: @loki is not on the server\. The sync adds no agent and signs in as no one: an admin adds @loki on the server's Add an agent form first, with:$/m);
   assert.match(first.r.stdout, /^loki: {3}Engine: Hermes Agent$/m);
   assert.doesNotMatch(first.r.stdout, /FAILED/);
-  assert.doesNotMatch(first.calls, /^(cli (provider-key-hash|set-provider|manage|agent-set|session)|gwkey)/m, "no provider, no key, no setting and no sign-in");
+  assert.doesNotMatch(first.calls, /^cli (manage|agent-set|session)/m, "no other setting and no sign-in");
   // --check prints the same lines, and changes nothing.
-  const check = wrapper({ missing: true, args: ["--check"] });
-  assert.equal(check.r.status, 0, check.r.stdout + check.r.stderr);
-  assert.match(check.r.stdout, /^loki: skipped: @loki is not on the server\./m);
-  // Another failure of agent-get still fails the run.
+  const firstCheck = wrapper({ missing: true, stored: "", args: ["--check"] });
+  assert.equal(firstCheck.r.status, 0, firstCheck.r.stdout + firstCheck.r.stderr);
+  assert.doesNotMatch(firstCheck.calls, /^(gwkey issue|cli (set-provider|manage|agent-set))/m);
+  assert.match(firstCheck.r.stdout, /^loki: skipped: @loki is not on the server\./m);
+  // Another failure of agent-get still fails the run, with no provider, key or setting.
   const broken = wrapper({ extraEnv: { FAKE_AGENT_GET: "the database is locked" } });
   assert.equal(broken.r.status, 1, broken.r.stdout + broken.r.stderr);
   assert.match(broken.r.stdout, /^loki: FAILED: the database is locked$/m);

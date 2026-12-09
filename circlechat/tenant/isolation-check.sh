@@ -76,7 +76,7 @@ ports() { node -e '
 if [ -f "$SITE" ]; then
   mine="$(ports "$SITE")"; clash=""
   # The cluster's own stack and each client stack, each by its folder's new or old name.
-  others=("$(stack_dir "$HOME")/site.json")
+  others=("$(cluster_site_file "$HOME")")
   for t in "$HOME"/tenants/*/; do [ -d "$t" ] && others+=("$(stack_dir "$HOME" "$(basename "$t")")/site.json"); done
   for f in "${others[@]}"; do
     [ -f "$f" ] && [ "$f" != "$SITE" ] || continue

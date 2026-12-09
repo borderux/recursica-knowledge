@@ -16,10 +16,22 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/../kit/lib.sh"
 . "$HERE/../kit/stack-paths.sh"
 STACK_DIR="$HOME/tenants/$CLIENT"
+# One of the stack's tailscale serve rules, off: serve_off --https=<port> or --tcp=<port>. On a Mac,
+# tailscaled lets only root or an admin change what it serves, and the owner's account needn't be an
+# admin, so when the owner's try fails, the command an admin runs, with root's own Tailscale command
+# (kit/tailscale-mac.sh), is kept in SERVE_LEFT for the end. Never a reason to stop.
+SERVE_LEFT=""
+serve_off() {
+  tailscale serve "$1" off >/dev/null 2>&1 && return 0
+  if [ "$OS" = Darwin ]; then SERVE_LEFT="$SERVE_LEFT
+  sudo /opt/recursica-tools/bin/tailscale serve $1 off"; fi
+  return 0
+}
 # The stack's folder: ~/tenants/<client>/stack, or CircleChat 1.x's old name before a person moved it.
 CC_DIR="$(stack_dir "$HOME" "$CLIENT")"
-# The cluster's own stack's folder.
+# The cluster's own stack's folder, and its site.json (SITE_FILE when set, kit/stack-paths.sh).
 CLUSTER_DIR="$(stack_dir "$HOME")"
+CLUSTER_SITE_FILE="$(cluster_site_file "$HOME")"
 export RCLONE_CONFIG="${RCLONE_CONFIG:-$HOME/.config/rclone/rclone.conf}"
 
 case "$CMD" in
@@ -66,11 +78,11 @@ remove)
     # The last three are CircleChat 1.x's containers, on a stack set up before 1.x was removed.
     docker rm -f "betty-proto-$CLIENT" "cc-gateway-$CLIENT" "cc-litellm-$CLIENT" "cc-slack-notify-$CLIENT" "cc-egress-$CLIENT" "cc-cloud-requests-$CLIENT" >/dev/null 2>&1 || true
     PORT="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).site?.port ?? "")' "$CC_DIR/site.json")"
-    [ -n "$PORT" ] && { tailscale serve --https="$PORT" off >/dev/null 2>&1 || true; }
+    [ -n "$PORT" ] && serve_off --https="$PORT"
     # setup-host.sh gives the app preview a tailscale serve rule too.
-    [ -n "${PREVIEW_PORT:-}" ] && { tailscale serve --https="$PREVIEW_PORT" off >/dev/null 2>&1 || true; }
+    [ -n "${PREVIEW_PORT:-}" ] && serve_off --https="$PREVIEW_PORT"
     # On a Mac, tailscale serve passes the stack's gateway port to the gateway (setup-host.sh).
-    [ -n "${GATEWAY_PORT:-}" ] && { tailscale serve --tcp="$GATEWAY_PORT" off >/dev/null 2>&1 || true; }
+    [ -n "${GATEWAY_PORT:-}" ] && serve_off --tcp="$GATEWAY_PORT"
     # The client's nightly backups: the archive replaces them, and this computer can read them.
     if [ -n "${BACKUP_REMOTE:-}" ]; then rclone purge "$BACKUP_REMOTE/$CLIENT" >/dev/null 2>&1 || true; fi
     unset DOCKER_CONTEXT
@@ -98,6 +110,7 @@ remove)
   # Root owns files a container wrote on a computer with no Docker VM. Only those need sudo.
   rm -rf "$STACK_DIR" "$HOME/.recursica-node.$CLIENT.env" "$HOME/.recursica-jobs-$CLIENT" /tmp/*-"$CLIENT".log 2>/dev/null \
     || sudo rm -rf "$STACK_DIR" "$HOME/.recursica-node.$CLIENT.env" "$HOME/.recursica-jobs-$CLIENT" /tmp/*-"$CLIENT".log
+  [ -z "$SERVE_LEFT" ] || echo "tailscale serve refused to turn off a rule of the stack's, or had none. If tailscale serve status --json still lists the port, an admin turns it off with root's own Tailscale command:$SERVE_LEFT"
   echo "Removed client $CLIENT from $(hostname -s). Run: offboard.sh check $CLIENT"
   [ -n "${PICKED:-}" ] && echo "The stack ran on: $PICKED. Run offboard.sh remove $CLIENT, then check, on each of those computers."
   true
@@ -127,10 +140,10 @@ check)
   # The cluster's own stack runs as before: its model servers, Kev's model, job runner and services
   # on this computer, and its gateway on the control computer.
   COMPUTER="${CLUSTER_COMPUTER:-$(sed -n 's/^COMPUTER=//p' /etc/agent-cluster.conf 2>/dev/null || true)}"
-  if [ -f "$CLUSTER_DIR/site.json" ] && [ -n "$COMPUTER" ]; then
-    while IFS=$'\t' read -r what result; do row "$what" "$result"; done < <(node "$HERE/cluster-intact.mjs" "$CLUSTER_DIR/site.json" "$COMPUTER")
+  if [ -f "$CLUSTER_SITE_FILE" ] && [ -n "$COMPUTER" ]; then
+    while IFS=$'\t' read -r what result; do row "$what" "$result"; done < <(node "$HERE/cluster-intact.mjs" "$CLUSTER_SITE_FILE" "$COMPUTER")
   else
-    echo "Skipped the cluster's own stack: no $CLUSTER_DIR/site.json, or no computer name in /etc/agent-cluster.conf."
+    echo "Skipped the cluster's own stack: no $CLUSTER_SITE_FILE, or no computer name in /etc/agent-cluster.conf."
   fi
   [ "$fail" = 0 ] && echo "Nothing of client $CLIENT remains on $(hostname -s), and the cluster's own stack runs as before." || { echo "A check failed on $(hostname -s): see each FAIL above."; exit 1; }
   ;;

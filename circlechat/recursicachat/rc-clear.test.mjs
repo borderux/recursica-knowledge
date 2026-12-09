@@ -271,6 +271,36 @@ test("the command line: check reads only, and the exit code says what happened",
   assert.equal(run("empty", file).code, 2);
 });
 
+// rc-snapshot copies the whole database, so it refuses only a database rc-clear does not know: not the
+// server's, or with a table neither list names. A trigger that points at a chat is no reason to refuse.
+test("the command line: tables refuses only an unknown database or table, and reads only", () => {
+  const dir = tmp();
+  const file = path.join(dir, "t.db");
+  makeDb(file, { more: "INSERT INTO triggers VALUES ('tr_1', 'c_1');" }).close();
+  const run = (...args) => {
+    const out = [];
+    const err = [];
+    return { code: main(args, (l) => out.push(l), (l) => err.push(l)), out: out.join("\n"), err: err.join("\n") };
+  };
+  assert.equal(run("check", file).code, 3, "rc-clear refuses the trigger");
+  assert.deepEqual(run("tables", file), { code: 0, out: `work ${WORK_LINE}\nkept ${KEPT_LINE}`, err: "" });
+
+  const db = new DatabaseSync(file);
+  db.exec("CREATE TABLE example_notes (id TEXT PRIMARY KEY);");
+  db.close();
+  const unknown = run("tables", file);
+  assert.equal(unknown.code, 3);
+  assert.equal(unknown.out, "The database has a table rc-clear does not list: example_notes. Add each one to rc-clear.mjs first, as work or as kept.");
+
+  const other = path.join(dir, "other.db");
+  const o = new DatabaseSync(other);
+  o.exec("CREATE TABLE notes (id TEXT PRIMARY KEY);");
+  o.close();
+  assert.match(run("tables", other).out, /no chats table/);
+  assert.equal(run("tables", path.join(dir, "none.db")).code, 1);
+  assert.ok(!fs.existsSync(path.join(dir, "none.db")), "a missing database is never made");
+});
+
 // ---- rc-clear.sh ----
 
 function script(dir, name, body) {
@@ -293,6 +323,10 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
   makeDb(path.join(data, "circlechat.db"), { schema, more }).close();
   for (const f of ["f_one", "f_two", "notes.txt"]) fs.writeFileSync(path.join(data, "files", f), `${f}\n`);
   for (const f of ["state.db", "state.db-wal"]) fs.writeFileSync(path.join(state, f), `${f}\n`);
+  // the program's Kev label folder, the fifth field of its entry: rc-clear leaves it alone
+  const labels = path.join(dir, "program", "kev-labels");
+  fs.mkdirSync(labels, { recursive: true });
+  fs.writeFileSync(path.join(labels, "labels.jsonl"), '{"label":"example"}\n');
   if (agents) {
     // a_1: a Watch view, a working folder with a draft and a folder in it, and the engine's settings
     const a1 = path.join(data, "agents", "a_1");
@@ -352,7 +386,7 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
         RC_CLEAR_BASE: base,
         RC_CLEAR_NODE: process.execPath,
         RC_CLEAR_TOOL: path.join(here, "rc-clear.mjs"),
-        RC_CLEAR_PROGRAMS: programs ?? `example-program:test.program:${me}:${state}`,
+        RC_CLEAR_PROGRAMS: programs ?? `example-program:test.program:${me}:${state}:${labels}`,
         ...extra,
       },
       encoding: "utf8",
@@ -373,7 +407,7 @@ function setup({ more = "", schema = SCHEMA, programs, agents = false } = {}) {
       log: fs.existsSync(path.join(base, "rc-clear.log")) ? fs.readFileSync(path.join(base, "rc-clear.log"), "utf8") : "",
     };
   };
-  return { run, base, data, state, copies, dir };
+  return { run, base, data, state, labels, copies, dir };
 }
 const UNTOUCHED = { stored: ["f_one", "f_two", "notes.txt"], state: ["state.db", "state.db-wal"] };
 const STOPPED_AND_STARTED = ["bootout test.program", "bootout test.rc-clear", "bootstrap test.rc-clear", "bootstrap test.program"];
@@ -405,6 +439,7 @@ test("rc-clear stops the program then the server, copies aside, empties the work
   assert.deepEqual(r.stored, ["notes.txt"], "only the server's stored files go");
   assert.deepEqual(r.state, []);
   assert.deepEqual(r.dataFolder, ["files"], "no working copy is left in the data folder");
+  assert.deepEqual(ls(s.labels), ["labels.jsonl"], "the program's Kev labels stay");
   assert.ok(!fs.existsSync(path.join(s.base, ".rc-clear.lock")), "the lock is gone");
   assert.match(r.log, /copied the database \(\d+ bytes\), 3 stored files/);
 });
@@ -579,11 +614,56 @@ test("rc-clear checks its setup first, refuses a second run at once, waits for r
   assert.equal(deploying.out, "rc-clear: rc-deploy is running. Nothing changed.\n");
   assert.deepEqual(deploying.now, { work: WORK_LINE, kept: KEPT_LINE });
 
+  const w = setup();
+  fs.mkdirSync(path.join(w.base, ".rc-snapshot.lock"));
+  const snapshotting = w.run();
+  assert.equal(snapshotting.r.status, 1);
+  assert.equal(snapshotting.out, "rc-clear: rc-snapshot is running. Nothing changed.\n");
+  assert.deepEqual(snapshotting.calls, []);
+  assert.deepEqual(snapshotting.now, { work: WORK_LINE, kept: KEPT_LINE });
+
   if (process.getuid() !== 0) {
-    const plain = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });
+    // The cluster's own server's values filled in, as render.mjs fills them: then only sudo is missing.
+    const filled = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "rc-clear-filled-")), "rc-clear.sh");
+    fs.writeFileSync(filled, fs.readFileSync(path.join(here, "rc-clear.sh"), "utf8").replace('"@SITE_KIND@"', '"internal"').replace('"@SEALED@"', '"0"').replace('"@ARCHIVE_ONLY@"', '"0"'));
+    const plain = spawnSync("/bin/bash", [filled], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });
     assert.equal(plain.status, 2);
     assert.match(plain.stdout, /run it with sudo/);
   }
+});
+
+// ---- Never on a client's, sealed or archive-only server ----
+// rc-clear deletes work. A client's server, a sealed one and one set to archive only keep every piece of
+// work, archived, never deleted, so rc-clear refuses there at its very start, before it reads, stops or
+// copies anything. render.mjs doesn't render it for such a server (clearServer), and install.sh removes
+// an earlier copy; this refusal holds even for a copy left behind.
+
+test("rc-clear refuses on a client's server, a sealed one, one set to archive only, and with its values unfilled, before anything", () => {
+  const cases = [
+    [{ RC_CLEAR_SITE_KIND: "client" }, "kind client, sealed 0, archive only 0"],
+    [{ RC_CLEAR_SEALED: "1" }, "kind internal, sealed 1, archive only 0"],
+    [{ RC_CLEAR_SITE_KIND: "demo", RC_CLEAR_SEALED: "1" }, "kind demo, sealed 1, archive only 0"],
+    [{ RC_CLEAR_ARCHIVE_ONLY: "1" }, "kind internal, sealed 0, archive only 1"],
+    [{ RC_CLEAR_SITE_KIND: "other" }, "kind other, sealed 0, archive only 0"],
+  ];
+  for (const [extra, said] of cases) {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "rc-clear-refuse-"));
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "rc-clear-refuse-bin-"));
+    const calls = path.join(base, "calls");
+    // Any command it ran would leave a line here.
+    for (const c of ["launchctl", "curl", "sudo", "docker", "node", "cp", "rm", "mkdir"]) script(bin, c, `echo "${c}" >> "${calls}"`);
+    const r = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], {
+      env: { ...process.env, PATH: `${bin}:/usr/bin:/bin`, RC_CLEAR_TEST: "1", RC_CLEAR_BASE: base, RC_CLEAR_NODE: process.execPath, RC_CLEAR_TOOL: path.join(here, "rc-clear.mjs"), ...extra },
+      encoding: "utf8",
+    });
+    assert.equal(r.status, 2, JSON.stringify(extra));
+    assert.equal(r.stdout, `rc-clear: REFUSED. This server's work is never deleted, only archived: rc-clear runs only on the cluster's own server or a demo's, never sealed or archive-only (this one: ${said}). Nothing changed.\n`);
+    assert.deepEqual(fs.readdirSync(base), [], "nothing ran and nothing was written");
+  }
+  // The template itself, with its values unfilled, as root would find a copy that render.mjs never filled.
+  const raw = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });
+  assert.equal(raw.status, 2);
+  assert.match(raw.stdout, /^rc-clear: REFUSED\. .*kind @SITE_KIND@, sealed @SEALED@, archive only @ARCHIVE_ONLY@\)\. Nothing changed\.$/m);
 });
 
 // ---- Hermes history ----

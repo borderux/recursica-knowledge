@@ -106,12 +106,28 @@ if (
     .filter(Boolean);
   const names = agentsIn(files);
   const skill = (name) => `agents/${name}/SKILL.md`;
-  const before = (name) => {
+  const show = (file) => {
     try {
-      return git("show", `${base}:${skill(name)}`);
+      return execFileSync("git", ["-C", ROOT, "show", `${base}:${file}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     } catch {
       return null;
     }
+  };
+  // A folder moved to carry the agent's role (agents/NAMES.md) is the same agent: on the base
+  // branch, its SKILL.md is the one whose front matter names the same handle.
+  const handleOf = (text) =>
+    /^---\n[\s\S]*?^name:\s*["']?([a-z][a-z0-9-]*)["']?\s*$/m.exec(text ?? "")?.[1] ?? null;
+  const before = (name) => {
+    const same = show(skill(name));
+    if (same !== null) return same;
+    const handle = handleOf(after(name));
+    if (!handle) return null;
+    const folders = git("ls-tree", "-d", "--name-only", `${base}:agents`).split("\n").filter(Boolean);
+    for (const f of folders) {
+      const text = show(`agents/${f}/SKILL.md`);
+      if (text !== null && handleOf(text) === handle) return text;
+    }
+    return null;
   };
   const after = (name) => {
     const file = path.join(ROOT, skill(name));

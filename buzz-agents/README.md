@@ -48,11 +48,11 @@ buzz-agents/
 │   └── <name>/
 │       ├── agent.json                portable settings
 │       ├── SYSTEM_PROMPT.md          the prompt, as reviewable markdown
-│       ├── avatar.png                the agent's picture
-│       └── app/                      only where an agent ships one — see below
+│       └── avatar.png                the agent's picture
 ├── placeholders.json                 the tokens, what each one is, where to find it
 ├── local-values.example.json         copy to local-values.json (gitignored)
-├── local-redactions.example.json     shape of local-redactions.json (gitignored)
+├── local-redactions.example.json     shape of local-redactions.json (gitignored), made-up names
+├── NAMES-LIST.md                     the names list: what goes in it, where its copies live
 ├── lib/
 │   ├── placeholders.mjs
 │   ├── avatars.mjs
@@ -69,29 +69,6 @@ The prompt is a separate `.md` file rather than a string inside `agent.json` on
 purpose. A prompt stored as JSON is one long line of escaped `\n`s: no useful diff, no
 `git blame`, nothing reviewable in a PR. Branching and versioning prompts is the whole
 reason this directory exists, so the prompt is stored as text.
-
-### When an agent ships an application
-
-An agent whose job is to run a program keeps that program in `agents/<name>/app/`, beside
-the prompt that describes it. Today that is only
-[`agents/stu/app/`](agents/stu/app/README.md) — the traceability explorer Stu launches.
-The alternative was `nest/`, with the rest of the runtime tooling; the prompt and the thing
-the prompt talks about drifting apart in review is the failure worth avoiding, so they sit
-together.
-
-`nest/` still owns the launcher. [`nest/bin/stu`](../nest/bin/stu) is what `bootstrap-nest.mjs`
-installs into `~/.buzz/bin`, and it runs the app **out of this checkout**: bootstrap resolves
-`{{STU_APP}}` to the absolute path of `agents/stu/app` in the clone it ran from, so nothing
-here is copied into the nest. Move or rename the clone and the launcher stops resolving until
-bootstrap is re-run; `STU_APP` in the environment overrides it for a second checkout.
-An `app/` directory is source, not configuration — the
-export and restore scripts read `agent.json`, `SYSTEM_PROMPT.md` and `avatar.png` by name and
-ignore everything else, so adding one does not change what they do. `export-agents.mjs` does
-scan it for redaction patterns, which is a feature: a client's slug or a participant's id
-committed into application source gets caught on the next export.
-
-Anything an app needs that names a real client — project id, channel uuid, slug, keys — stays
-out, the same rule as the prompts. `agents/stu/app/stu.env.example` is the pattern.
 
 ## What is and is not stored
 
@@ -193,12 +170,18 @@ nothing. **That argument is retired.** The working tree is what a person reads, 
 clone ships, and what a search engine indexes; "already leaked" is not a licence to leak
 again. They were removed, and nothing identifying goes back in.
 
-Everything literal lives in **`local-redactions.json`**, gitignored, in two halves:
+Everything literal lives in **`local-redactions.json`**, the names list, gitignored. Its shape is
+the JSON Schema [`local-redactions.schema.json`](local-redactions.schema.json), and every reader
+refuses a list that doesn't fit. [NAMES-LIST.md](NAMES-LIST.md) says what goes in it and where its
+copies live:
 
-| Half         | Where it comes from                                        | Survives regeneration |
-| ------------ | ---------------------------------------------------------- | --------------------- |
-| `redactions` | Generated from the live dataset                            | No — rebuilt each run |
-| `manual`     | Hand-written: client slug, operator name, dead credentials | **Yes**               |
+| Part            | Each spelling becomes, and is reported as | Where it comes from             | Survives regeneration |
+| --------------- | ----------------------------------------- | ------------------------------- | --------------------- |
+| `people`        | `Person A`                                | Written by hand                 | **Yes**               |
+| `clients`       | the client's code name                    | Written by hand                 | **Yes**               |
+| `client_people` | `Acme person A`, for `acme_A`             | Written by hand                 | **Yes**               |
+| `vendors`       | `Vendor A`, for `vendor_A`                | Written by hand                 | **Yes**               |
+| `participants`  | `Participant 1`                           | Generated from the live dataset | No — rebuilt each run |
 
 ```bash
 node buzz-agents/scripts/refresh-local-redactions.mjs \
@@ -208,8 +191,8 @@ node buzz-agents/scripts/refresh-local-redactions.mjs \
 
 It reads `participants.participant_name` and `conversations.document_name`, so that half
 derives from the data rather than from whoever last noticed a leak. **Re-run it after
-ingesting new transcripts** — the guard only covers names it has seen. It carries `manual`
-through untouched, because nothing can re-derive a client slug: delete that half and it is
+ingesting new transcripts** — the guard only covers names it has seen. It carries every other
+group through untouched, because nothing can re-derive a client's names: delete them and they are
 gone for good.
 
 `export-agents.mjs` **refuses to run** when the file is absent. It writes prompts into the

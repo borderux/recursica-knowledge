@@ -33,7 +33,13 @@
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-service.sh
 # Its programs' gateway keys go to GW_STATE when the caller sets it, else to $CC_DIR/gateway-state
 # when the caller sets CC_DIR, else to the gateway-state folder beside its site.json.
-# RC_SERVICE_ROOT_OWNER is for the tests: the account a folder must belong to (root).
+# Root writes, replaces or removes a token or key file only in the entry account's own run folder,
+# <base>/run beside the account's home <base>/home as the computer's account directory gives it,
+# never in another folder of root's and never over a file another account owns (kit/run-folder.mjs).
+# site.json names the files, and a person's account may be able to change site.json. An entry that
+# fails the check keeps its old file, and the run fails.
+# RC_SERVICE_ROOT_OWNER and RUN_FOLDER_HOMES (kit/run-folder.mjs) are for the tests: the account a
+# folder must belong to (root), and the accounts' homes.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROTATE=""
@@ -51,9 +57,12 @@ fi
 # shellcheck disable=SC2034
 GW_STATE_GIVEN="${GW_STATE:-}" CC_DIR_GIVEN="${CC_DIR:-}"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 ROOT_OWNER="${RC_SERVICE_ROOT_OWNER:-root}"
+# The owner kit/run-folder.mjs wants for the run folders: root's uid, or the tests' account's.
+RUN_FOLDER_ROOT_UID="$(id -u "$ROOT_OWNER")" || { echo "There is no account $ROOT_OWNER."; exit 2; }
+export RUN_FOLDER_ROOT_UID
 KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
 [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to read site.json. Set KIT_NODE."; exit 2; }
 
@@ -89,8 +98,15 @@ SERVICES="$(kit services "$SITE")" || { echo "$SERVICES"; exit 2; }
 say() { echo "$(date -u +%FT%TZ) $1"; }
 # The gateway's key records, as root. The key goes only to stdout, which the caller sends to a file.
 gw_key() { "$KIT_NODE" "$HERE/kit/rc-gateway-key.mjs" "$@" </dev/null; }
-# A file's owner and mode bits: BSD stat on a Mac, GNU stat on Linux.
-stat_owner_mode() { if [ "$(uname -s)" = Darwin ]; then stat -f '%Su %Lp' "$1"; else stat -c '%U %a' "$1"; fi; }
+# Whether root may write, replace or remove <file> for <account>: only in the account's own run
+# folder, never over another account's file (kit/run-folder.mjs). Returns 1, with a line that says why.
+#   run_file_ok <name> <account> <file>
+run_file_ok() {
+  local why
+  why="$("$KIT_NODE" "$HERE/kit/run-folder.mjs" check "$2" "$3" </dev/null)" && return 0
+  say "$1: ${why:-the run folder check failed}. The file is left as it was"
+  return 1
+}
 # The service's line in service-list, such as "name  token: yes  agents: @a @b  made: ...".
 list_line() { rc_cli service-list 2>/dev/null | awk -v n="$1" '$1 == n { print; exit }'; }
 
@@ -100,6 +116,7 @@ list_line() { rc_cli service-list 2>/dev/null | awk -v n="$1" '$1 == n { print; 
 gateway_key() {
   local name="$1" account="$2" gw="$3" keyfile="$4" routes="$5" dir tmp need=""
   dir="$(dirname "$keyfile")"
+  run_file_ok "$name" "$account" "$keyfile" || return 1
   if [ -z "$routes" ]; then
     if [ -n "$(gw_key hash "$GW_STATE" "$gw")" ]; then
       gw_key revoke "$GW_STATE" "$gw" >/dev/null || { say "$name: could not revoke the gateway key of $gw"; return 1; }
@@ -137,7 +154,7 @@ gateway_key() {
 
 # Sets up one service. Returns 1, with a line that says why.
 one() {
-  local name="$1" account="$2" file="$3" agents="$4" gw="$5" keyfile="$6" routes="$7" dir tmp owner mode line err a have need=""
+  local name="$1" account="$2" file="$3" agents="$4" gw="$5" keyfile="$6" routes="$7" dir tmp line err a have need=""
   # A program's installer makes its account. Until then the entry waits: one note, and the run goes on
   # and passes, so site.json can list the program before the program is installed. --rotate for it
   # still fails, since a person asked for that service by name.
@@ -147,10 +164,10 @@ one() {
     return 0
   fi
   dir="$(dirname "$file")"
-  [ -d "$dir" ] && [ ! -L "$dir" ] || { say "$name: the folder $dir is missing"; return 1; }
-  read -r owner mode <<<"$(stat_owner_mode "$dir")"
-  # Only the folder's owner may change it: no write bit for the group or for others.
-  [ "$owner" = "$ROOT_OWNER" ] && [ $((8#$mode & 8#022)) = 0 ] || { say "$name: $dir must belong to $ROOT_OWNER, with no write for the group or others"; return 1; }
+  # Only the account's own run folder, a real folder of root's that no other account can change, and
+  # never over another account's file: checked before the server is asked for anything.
+  run_file_ok "$name" "$account" "$file" || return 1
+  [ "$keyfile" = "$file" ] || run_file_ok "$name" "$account" "$keyfile" || return 1
   # A program that only asks models (no agents in its entry, "-" in the list): its file is its
   # gateway key file, and the server gets no service and no token for it.
   if [ "$agents" = - ] && [ "$file" = "$keyfile" ]; then

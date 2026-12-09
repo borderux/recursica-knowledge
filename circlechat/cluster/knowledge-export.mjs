@@ -10,8 +10,11 @@
 //      commit stops the step, and the cluster's channel hears once.
 //   4. The export, as the export account, which has no other power: git archive of the commit, run
 //      as the owner, unpacked by the export account into a new folder of its own, with no .git. Then
-//      Kev's packages, from tools/kev's lock file, with npm ci --omit=dev --ignore-scripts, as the
-//      export account: no package's install script runs.
+//      Kev's packages, from the lock file in Kev's folder, with npm ci --omit=dev --ignore-scripts,
+//      as the export account: no package's install script runs. Kev's folder is
+//      tools/quick-qa-analyst-kev, or tools/kev in a commit from before the move (KEV_FOLDERS).
+//      This code installs either, because the hourly job runs the export code it loaded at its
+//      start, from the kit's commit before, on main's new commit.
 //   5. Root takes the folder: root owns every file, no account can change one, every account can
 //      read one. A link that leads out of the export stops the step. The folder gets the commit's
 //      name, /opt/recursica-knowledge/<commit>, and .knowledge-export.json, with the commit and
@@ -23,7 +26,8 @@
 //      exports, and any folder a failed run left, are removed.
 //   8. When the server's own code changed between the two exports, the server restarts, so it runs
 //      the new code, once RecursicaChat is quiet (quiet.mjs). Until then the old code serves the new
-//      commit. A change of the skills alone restarts nothing.
+//      commit. The cluster's channel hears once that the restart waits, with the work it waits on,
+//      and once more when the server restarts. A change of the skills alone restarts nothing.
 // A failed export leaves `current` as it was, and the next hour tries again.
 //
 //   node knowledge-export.mjs once     the step once, for setup-host.sh's first export, with the
@@ -34,12 +38,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { gitAsOwner } from "./follow-main.mjs";
 import { isRepo } from "./kit-repo.mjs";
-import { notice } from "./notice.mjs";
+import { notice, waitedText } from "./notice.mjs";
 import { verifiedOnMain } from "./root-copies.mjs";
 import { KNOWLEDGE_EXPORTS, KNOWLEDGE_STATE, KNOWLEDGE_UNIT, knowledgeAccounts } from "../kit/knowledge.mjs";
 import { isMain } from "../kit/main-module.mjs";
 
 export const KEEP = 3;
+// Kev's folder in a commit: its name now, then its name before the knowledge repo moved it.
+export const KEV_FOLDERS = ["tools/quick-qa-analyst-kev", "tools/kev"];
 export const EXPORT_FILE = ".knowledge-export.json";
 // The server's own code: a change here restarts the server.
 export const SERVER_CODE = "tools/knowledge-mcp/server.mjs";
@@ -125,15 +131,24 @@ export async function exportStep({ computer, kitRepo, git, verify, quiet, post, 
   const tell = (key, text) => notice(k, "told", key, text, post, now());
   const current = currentCommit(exportsDir, fsx);
 
-  // A restart that waited for a quiet RecursicaChat.
+  // A restart that waits for a quiet RecursicaChat: one post for the hold, naming the work it
+  // waits on, and one more when the restart is done.
+  const done = () => { delete k.restart; delete k.restartWaitingSince; delete k.restartTold; };
   const restartIfDue = async () => {
-    if (!k.restart || !(await installed())) { delete k.restart; return; }
+    if (!k.restart || !(await installed())) { done(); return; }
     const q = await quiet();
-    if (!q.quiet) { log(`knowledge: the server's restart for ${short(k.restart)} waits until RecursicaChat is quiet (${q.why})`); return; }
+    if (!q.quiet) {
+      log(`knowledge: the server's restart for ${short(k.restart)} waits until RecursicaChat is quiet (${q.why})`);
+      k.restartWaitingSince ??= now();
+      await notice(k, "restartTold", "waiting", `:hourglass: Knowledge on ${computer}: the knowledge MCP server's restart for ${short(k.restart)}, so it runs the new code, waits until RecursicaChat is quiet, with no agent turn running or queued and no service run open. Until then the old code serves the new skills. Now: ${q.why}.`, post, now());
+      return;
+    }
     const r = await restart();
-    if (r?.ok) log(`knowledge: restarted the server for ${short(k.restart)}, so it runs the new code`);
-    else await post(`:x: Knowledge on ${computer}: the knowledge MCP server's restart for ${short(k.restart)} failed. ${String(r?.output ?? "").trim().split("\n").slice(-3).join(" ")}`.trim()).catch(() => {});
-    delete k.restart;
+    if (r?.ok) {
+      log(`knowledge: restarted the server for ${short(k.restart)}, so it runs the new code`);
+      if (k.restartWaitingSince) await post(`:arrows_counterclockwise: Knowledge on ${computer}: restarted the knowledge MCP server for ${short(k.restart)}, so it runs the new code, after waiting ${waitedText(now() - k.restartWaitingSince)} for RecursicaChat to be quiet.`).catch(() => {});
+    } else await post(`:x: Knowledge on ${computer}: the knowledge MCP server's restart for ${short(k.restart)} failed. ${String(r?.output ?? "").trim().split("\n").slice(-3).join(" ")}`.trim()).catch(() => {});
+    done();
   };
 
   if (kitRepo?.problem || !isRepo(g("remote", "get-url", "origin").out, kitRepo?.repo)) {
@@ -166,9 +181,9 @@ export async function exportStep({ computer, kitRepo, git, verify, quiet, post, 
     try { claim(fresh); } catch (e) { return fail(e.message); }
     const u = await unpack(target, fresh);
     if (u.status !== 0) return fail(`git archive failed: ${String(u.output ?? "").trim().split("\n").slice(-3).join(" ")}`);
-    if (fsx.existsSync(path.join(fresh, "tools/kev/package-lock.json"))) {
-      const n = await npm(path.join(fresh, "tools/kev"));
-      if (n.status !== 0) return fail(`npm ci in tools/kev failed: ${String(n.output ?? "").trim().split("\n").slice(-3).join(" ")}`);
+    for (const kev of KEV_FOLDERS.filter((d) => fsx.existsSync(path.join(fresh, d, "package-lock.json")))) {
+      const n = await npm(path.join(fresh, kev));
+      if (n.status !== 0) return fail(`npm ci in ${kev} failed: ${String(n.output ?? "").trim().split("\n").slice(-3).join(" ")}`);
     }
     const p = problem(fresh, fsx);
     if (p) return fail(p);
@@ -214,7 +229,7 @@ export function realExportDeps({ env, platform = process.platform, spawn = spawn
     const r = spawn(cmd, args, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 30 * 60_000, ...opts });
     return { status: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`, stdout: r.stdout, stderr: r.stderr };
   };
-  const asExporter = (args, opts) => run("sudo", ["-u", exporter, "-H", "env", `HOME=${home}`, `PATH=${nodeBin}:/usr/bin:/bin`, `npm_config_cache=${path.join(home, "npm-cache")}`, ...args], opts);
+  const asExporter = (args, opts) => run("sudo", ["-u", exporter, "-H", "/usr/bin/env", `HOME=${home}`, `PATH=${nodeBin}:/usr/bin:/bin`, `npm_config_cache=${path.join(home, "npm-cache")}`, ...args], opts);
   return {
     git: (...a) => run("sudo", ["-u", env.OWNER, "-H", ...gitAsOwner(env.KIT, a)]),
     get: async (url) => {

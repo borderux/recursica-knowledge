@@ -68,7 +68,7 @@ export function kevEngineErrors(n, s) {
   for (const k of Object.keys(s)) if (!KEV_ENGINE_SETTINGS.includes(k) && !["dir", "command"].includes(k)) errs.push(`${at}.${k} is not a setting of a Kev engine: ${KEV_ENGINE_SETTINGS.join(", ")}`);
   const k = s.kev;
   if (!k || typeof k !== "object" || Array.isArray(k)) {
-    errs.push(`${at}: a Kev engine needs a kev block: code (repo and commit), model and weights (tools/kev/ENGINE.md)`);
+    errs.push(`${at}: a Kev engine needs a kev block: code (repo and commit), model and weights (tools/quick-qa-analyst-kev/ENGINE.md)`);
   } else {
     for (const key of Object.keys(k)) if (!["code", "model", "weights"].includes(key)) errs.push(`${at}.kev.${key} is not a setting: code, model and weights`);
     const c = k.code;

@@ -57,7 +57,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 setup_as setup-host.sh "$HERE/.." "$@"
 CC_DIR="${CC_DIR:-$(stack_dir "$OWNER_HOME" "${TENANT:-}")}"
 WS="${WS:-$(workspace_dir "$OWNER_HOME" "${TENANT:-}")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 # The owner's jobs run from the owner's checkout.
 OWNER_HERE="$KIT_CHECKOUT/circlechat"
 # Every mode installs jobs that root runs from this checkout. The checkout must sit outside the
@@ -99,7 +99,7 @@ fi
 # stack's computers are checked against the cluster's own site.json, and each model that does not
 # fit the stack's computers is left out, with a line that says so.
 KIT_OUT="$CC_DIR/kit-out"
-CLUSTER_SITE_FILE="$(stack_dir "$OWNER_HOME")/site.json"
+CLUSTER_SITE_FILE="$(cluster_site_file "$OWNER_HOME")"
 if [ -n "${TENANT:-}" ] && [ -f "$CLUSTER_SITE_FILE" ]; then export CLUSTER_SITE="$CLUSTER_SITE_FILE"; fi
 node "$HERE/kit/render.mjs" "$SITE" "$KIT_OUT"
 load_env_file "$KIT_OUT/app.env"
@@ -153,8 +153,9 @@ if [ -n "$SLACK_CHANNEL_ID" ]; then set_env SLACK_CHANNEL "$SLACK_CHANNEL_ID"; e
 MODEL_NET="gateway-models$SUFFIX"
 OLD_NET="${COMPOSE_PROJECT_NAME}_default"
 OLD_MODEL_NET="${COMPOSE_PROJECT_NAME}_models"
-# A sealed stack's gateway has its own VM (gateway/install-sealed.sh), so no network here.
-if [ "${SEALED:-off}" = on ]; then
+# A client or demo stack's gateway under its own account, sealed or not, has its own VM
+# (gateway/install-tenant.sh), so no network here.
+if [ "${OWN_GATEWAY:-off}" = on ]; then
   NET="$MODEL_NET"
 elif ! docker network inspect "$MODEL_NET" >/dev/null 2>&1 && docker network inspect "$OLD_MODEL_NET" >/dev/null 2>&1; then
   MODEL_NET="$OLD_MODEL_NET"
@@ -175,17 +176,18 @@ JOBS_NET="jobs-egress$SUFFIX"
 # MODEL_KEY_DEFAULT, the default key's secret, and leaves .env.
 MODEL_KEYS="$CC_DIR/model-keys.env"
 GW_STATE="$CC_DIR/gateway-state"
-# A sealed stack (site.sealed): its gateway runs under an account of its own, in a Colima VM of its
-# own, with its keys, settings and logs in a folder of its own (gateway/install-sealed.sh). So this
-# setup starts no gateway for the stack, and keeps no gateway file in the stack's folder. The
-# RecursicaChat steps below write the agents' gateway keys in the gateway's own state folder.
-SEALED_ENVS=""
-if [ "${SEALED:-off}" = on ]; then
+# A client or demo stack's own gateway (kit/render.mjs ownGateway): a sealed stack's, or one with
+# site.gateway_local_port. The gateway runs under an account of its own, in a Colima VM of its own,
+# with its keys, settings and logs in a folder of its own (gateway/install-tenant.sh). So this setup
+# starts no gateway for the stack, and keeps no gateway file in the stack's folder. The RecursicaChat
+# steps below write the agents' gateway keys in the gateway's own state folder.
+OWN_GATEWAY_ENVS=""
+if [ "${OWN_GATEWAY:-off}" = on ]; then
   GW_STATE="$GATEWAY_STATE"
-  SEALED_ENVS=" GW_STATE=$GW_STATE"
+  OWN_GATEWAY_ENVS=" GW_STATE=$GW_STATE"
 fi
 # With the secrets helper, the helper made the secrets file and the state folder as root.
-if [ "$HELPER" = false ] && [ "${SEALED:-off}" != on ]; then
+if [ "$HELPER" = false ] && [ "${OWN_GATEWAY:-off}" != on ]; then
   as_root test -f "$MODEL_KEYS" || as_root install -m 600 /dev/null "$MODEL_KEYS"
   as_root mkdir -p "$GW_STATE" && as_root chmod 700 "$GW_STATE"
   # LiteLLM's master key: only the router uses the key, so the key lives in the gateway's state
@@ -229,15 +231,22 @@ refresh_job_filter() { [ "$EGRESS" = on ] || return 0; refresh_egress "$(egress_
 # On a Mac with Colima: tailscale serve passes site.gateway_port on the Tailscale address to the
 # router's port for port jobs, on 127.0.0.1. The other modes run without a sudo password, so they
 # try sudo only where sudo asks for nothing.
-# A setup root started on a Mac asks the owner's tailscale alone: root runs no tailscale from the
-# owner's Homebrew (kit/setup-as.sh).
+# A setup root started on a Mac runs root's own tailscale alone (root_tailscale, kit/setup-as.sh),
+# never the owner's: the owner's account needn't be an admin, and the owner's is Homebrew's.
 # One tailscale serve rule: as the owner, then with sudo where sudo asks for nothing, then, in the
 # full setup only, with sudo. Each caller starts with network_held (kit/lib.sh).
+# sudo runs only a Tailscale command that root alone can change, by its full path, never the one the
+# owner's PATH finds: on a Mac that is Homebrew's, which the owner's account can change. On a Mac,
+# root's own build in /opt/recursica-tools/bin (kit/tailscale-mac.sh); on Linux, the system's package.
+TS_ROOT_CLI=/opt/recursica-tools/bin/tailscale
+[ "$OS" = Darwin ] || TS_ROOT_CLI=/usr/bin/tailscale
 # network-step begin: tailscale serve for the gateway's port for port jobs
 ts_serve() {
   if [ -n "$KIT_ROOT_STARTED" ]; then tailscale serve --bg "$@" >/dev/null; return; fi
-  tailscale serve --bg "$@" >/dev/null 2>&1 || sudo -n tailscale serve --bg "$@" >/dev/null 2>&1 \
-    || { [ "$SECRETS_ONLY" = false ] && as_root tailscale serve --bg "$@" >/dev/null; }
+  tailscale serve --bg "$@" >/dev/null 2>&1 && return 0
+  root_only_path "$TS_ROOT_CLI" || { echo "tailscale serve failed as $(id -un), and sudo has no Tailscale command that only root can change to retry with: $TS_ROOT_CLI is missing, or another account can change it. On a Mac, circlechat/kit/tailscale-mac.sh builds root's own." >&2; return 1; }
+  sudo -n "$TS_ROOT_CLI" serve --bg "$@" >/dev/null 2>&1 \
+    || { [ "$SECRETS_ONLY" = false ] && as_root "$TS_ROOT_CLI" serve --bg "$@" >/dev/null; }
 }
 gateway_serve() {
   network_held "tailscale serve for the gateway's port for port jobs" && return 0
@@ -311,17 +320,27 @@ start_gateway() {
     echo "Sealed stack: the gateway runs under its own account and is installed with: sudo SITE=$SITE $HERE/gateway/install-sealed.sh. This setup starts no gateway."
     return 0
   fi
+  if [ "${OWN_GATEWAY:-off}" = on ]; then
+    echo "Stack with site.gateway_local_port: the gateway runs under its own account and is installed with: sudo SITE=$SITE $HERE/gateway/install-tenant.sh. This setup starts no gateway."
+    return 0
+  fi
   start_masking
   # The model gateway, in two containers.
   # LiteLLM (cc-litellm): one address for every cluster model, with fallbacks in route order, and
   # one model per cloud key (key/<name>). start-litellm.py reads the keys from the secrets file, so
   # no key is in an environment variable. LiteLLM joins only the models' network.
+  # LiteLLM runs a copy of start-litellm.py in the stack's litellm-app folder. On a Mac, Docker runs
+  # in Colima's VM, which sees the owner's home folder but not the kit's folder in /opt, so no
+  # container mounts a file from the kit's folder. The router can write gateway-app, so the copy
+  # goes in a folder of its own: the router never changes the code that holds the cloud keys.
   docker rm -f "cc-litellm$SUFFIX" >/dev/null 2>&1 || true
+  as_owner mkdir -p "$CC_DIR/litellm-app"
+  as_owner cp "$HERE/gateway/start-litellm.py" "$CC_DIR/litellm-app/"
   local mask=()
   [ "$MASK_PII" = on ] && mask=(-e PRESIDIO_ANALYZER_API_BASE=http://presidio-analyzer:3000 -e PRESIDIO_ANONYMIZER_API_BASE=http://presidio-anonymizer:3000)
   docker run -d --name "cc-litellm$SUFFIX" --restart unless-stopped --network "$MODEL_NET" ${mask[@]+"${mask[@]}"} \
     --add-host host.docker.internal:host-gateway \
-    -v "$KIT_OUT/litellm.yaml":/app/config.yaml:ro -v "$HERE/gateway/start-litellm.py":/kit/start-litellm.py:ro \
+    -v "$KIT_OUT/litellm.yaml":/app/config.yaml:ro -v "$CC_DIR/litellm-app/start-litellm.py":/kit/start-litellm.py:ro \
     -v "$MODEL_KEYS":/run/secrets/model-keys.env:ro -v "$GW_STATE/litellm-master.key":/run/secrets/litellm-master.key:ro \
     --entrypoint python "$(pin_image ghcr.io/berriai/litellm:main-stable)" \
     /kit/start-litellm.py /app/config.yaml /run/secrets/model-keys.env /run/secrets/litellm-master.key --port 4000
@@ -367,6 +386,7 @@ if [ "$SECRETS_ONLY" = true ]; then
   [ "$UPGRADE_ONLY" = true ] && refresh_job_filter
   if [ "$UPGRADE_ONLY" = true ]; then what="Upgrade applied"; else what="Secrets applied"; fi
   if [ "${SEALED:-off}" = on ]; then echo "$what${TENANT:+ (stack: $TENANT)}: no gateway here (sealed stack)."
+  elif [ "${OWN_GATEWAY:-off}" = on ]; then echo "$what${TENANT:+ (stack: $TENANT)}: no gateway here (its own account's, gateway/install-tenant.sh)."
   else echo "$what${TENANT:+ (stack: $TENANT)}: gateway recreated."; fi
   exit 0
 fi
@@ -402,7 +422,7 @@ start_gateway
 refresh_job_filter
 
 # Background jobs, the native way for this OS (systemd on Linux, launchd on macOS).
-ENVS="CC_DIR=$CC_DIR WS=$WS SITE=$SITE OWNER=$OWNER OWNER_HOME=$OWNER_HOME$SEALED_ENVS"
+ENVS="CC_DIR=$CC_DIR WS=$WS SITE=$SITE OWNER=$OWNER OWNER_HOME=$OWNER_HOME$OWN_GATEWAY_ENVS"
 # Root's jobs below run from root's own copy of the kit, /opt/recursica-kit/current, through
 # cluster/kit-run.sh, with a Node only root can change (kit/lib.sh root_node, kit_export_once). The
 # owner's account can change this checkout and Homebrew's files, so root runs neither. The copy is
@@ -555,7 +575,7 @@ retired_leftovers() {
   names="$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)"
   grep -qx "betty-proto$SUFFIX" <<<"$names" \
     && echo "  The container betty-proto$SUFFIX is still there. Remove it: docker rm -f betty-proto$SUFFIX"
-  owner_command tailscale >/dev/null && tailscale serve status --json 2>/dev/null | node -e '
+  tailscale_here && tailscale serve status --json 2>/dev/null | node -e '
     const s = JSON.parse(require("fs").readFileSync(0, "utf8") || "{}");
     if (Object.keys(s.Web ?? {}).some((k) => k.endsWith(`:${process.argv[1]}`)) || s.TCP?.[process.argv[1]])
       console.log(`  tailscale serve still passes HTTPS port ${process.argv[1]}. Turn it off: tailscale serve --https=${process.argv[1]} off`);
@@ -572,8 +592,12 @@ elif [ "$PROXY" = other ]; then
   ADDRESS="Point an HTTPS reverse proxy on this computer at http://127.0.0.1:$PREVIEW_PORT for the app preview."
 elif network_held "tailscale serve for the app preview"; then
   ADDRESS="tailscale serve for the app preview waits for a person: run setup-host.sh by hand."
-elif ! owner_command tailscale >/dev/null; then
-  ADDRESS="Tailscale is not installed. Install Tailscale, then run: tailscale serve --bg --https=$PREVIEW_PORT http://127.0.0.1:$PREVIEW_PORT"
+elif ! tailscale_here; then
+  if [ -n "$KIT_ROOT_STARTED" ]; then
+    ADDRESS="Root's own Tailscale command, $KIT_ROOT_TAILSCALE, is not there: sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh build builds it. Then run setup-host.sh again."
+  else
+    ADDRESS="Tailscale is not installed. Install Tailscale, then run: tailscale serve --bg --https=$PREVIEW_PORT http://127.0.0.1:$PREVIEW_PORT"
+  fi
 else
   ts_serve "--https=$PREVIEW_PORT" "http://127.0.0.1:$PREVIEW_PORT" \
     || { echo "tailscale serve failed, so the tailnet cannot reach the app preview. Run setup-host.sh in a terminal."; exit 1; }

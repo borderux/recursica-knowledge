@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EXPORT_FILE, currentCommit, exportStep, stale, treeProblem } from "./knowledge-export.mjs";
+import { EXPORT_FILE, KEV_FOLDERS, currentCommit, exportStep, stale, treeProblem } from "./knowledge-export.mjs";
 
 const sha = (c) => c.repeat(40);
 const ORIGIN = "https://github.com/acme/kit.git";
@@ -35,8 +35,9 @@ function computer(given = {}) {
     unpack: async (c, d) => {
       fs.mkdirSync(path.join(d, "skills/meta/x"), { recursive: true });
       fs.writeFileSync(path.join(d, "skills/meta/x/SKILL.md"), `skill at ${c}\n`);
-      fs.mkdirSync(path.join(d, "tools/kev"), { recursive: true });
-      fs.writeFileSync(path.join(d, "tools/kev/package-lock.json"), "{}");
+      const kev = extra.kev ?? "tools/kev";
+      fs.mkdirSync(path.join(d, kev), { recursive: true });
+      fs.writeFileSync(path.join(d, kev, "package-lock.json"), "{}");
       fs.mkdirSync(path.join(d, "tools/knowledge-mcp"), { recursive: true });
       fs.writeFileSync(path.join(d, "tools/knowledge-mcp/server.mjs"), extra.code ?? "server v1");
       return { status: 0, output: "" };
@@ -69,6 +70,19 @@ test("the first export is served, with its commit beside the tree, and the serve
   } finally { c.done(); }
 });
 
+test("Kev's packages are installed in Kev's folder by its name now or before the move, and a step that loaded this code exports either commit", async () => {
+  const c = computer();
+  try {
+    assert.equal(await c.step(), "exported");
+    assert.ok(fs.existsSync(path.join(c.dir, sha("a"), "tools/kev/node_modules")), "a commit from before the move");
+    c.main(sha("b"));
+    assert.equal(await c.step({ kev: "tools/quick-qa-analyst-kev" }), "exported");
+    assert.ok(fs.existsSync(path.join(c.dir, sha("b"), "tools/quick-qa-analyst-kev/node_modules")), "a commit after the move");
+    assert.ok(!fs.existsSync(path.join(c.dir, sha("b"), "tools/kev")), "no folder under the old name");
+    assert.deepEqual(KEV_FOLDERS, ["tools/quick-qa-analyst-kev", "tools/kev"]);
+  } finally { c.done(); }
+});
+
 test("a new commit switches current; the server restarts only for new code, and only when RecursicaChat is quiet", async () => {
   const c = computer({ quiet: false });
   try {
@@ -83,6 +97,29 @@ test("a new commit switches current; the server restarts only for new code, and 
     assert.deepEqual(c.restarts, [], "new code waits while RecursicaChat is busy");
     assert.equal(c.state.knowledge.restart, sha("c"));
     assert.match(c.logs.join("\n"), /waits until RecursicaChat is quiet \(1 agent turn running\)/);
+  } finally { c.done(); }
+});
+
+test("a restart held for a busy RecursicaChat posts once with what it waits on, and once more when it restarts", async () => {
+  const c = computer({ quiet: false });
+  try {
+    await c.step();
+    const held = (p) => p.startsWith(":hourglass: Knowledge on machine-1:");
+    assert.equal(c.posts.filter(held).length, 1);
+    assert.match(c.posts[0], /^:hourglass: Knowledge on machine-1: the knowledge MCP server's restart for aaaaaaa, so it runs the new code, waits until RecursicaChat is quiet, .* Now: 1 agent turn running\.$/);
+    // Each later hour of the same hold posts nothing, a newer commit included.
+    await c.step();
+    c.main(sha("b"));
+    await c.step({ code: "server v2" });
+    assert.equal(c.posts.filter(held).length, 1, "one post for the hold");
+    assert.deepEqual(c.restarts, []);
+    c.opts.quiet = true;
+    await c.step();
+    assert.deepEqual(c.restarts, [sha("b")]);
+    assert.match(c.posts.at(-1), /^:arrows_counterclockwise: Knowledge on machine-1: restarted the knowledge MCP server for bbbbbbb, so it runs the new code, after waiting \d+ min for RecursicaChat to be quiet\.$/);
+    assert.equal(c.state.knowledge.restart, undefined);
+    assert.equal(c.state.knowledge.restartWaitingSince, undefined);
+    assert.equal(c.state.knowledge.restartTold, undefined);
   } finally { c.done(); }
 });
 

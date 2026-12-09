@@ -228,9 +228,6 @@ if (!values) {
 const hadTranscriptDir = Boolean(values.TRANSCRIPT_DIR);
 values = deriveValues(values, NEST);
 if (!hadTranscriptDir) ok(`TRANSCRIPT_DIR derived → ${values.TRANSCRIPT_DIR}`);
-// bin/stu reads the app out of this checkout rather than a copy in the nest, so say which
-// checkout it was pointed at. Moving the clone breaks the launcher until bootstrap re-runs.
-ok(`STU_APP derived → ${values.STU_APP}`);
 
 const provided = Object.entries(values).filter(([k, v]) => !k.startsWith("$") && v).length;
 ok(`${provided} value${provided === 1 ? "" : "s"} loaded from ${path.relative(repoRoot, valuesFile) || valuesFile}`);
@@ -270,8 +267,7 @@ for (const f of manifest.files ?? []) {
    * It exists for the portable agent artifacts. `portable/claude-code/agents/*.md` is already
    * exactly what a Claude Code install needs — front matter, tool allowlist, prompt — and it is
    * a build output of `scripts/build-agents.mjs`. Copying those into nest/ so the manifest could
-   * reach them would fork the tree the first time somebody edited the copy, which is the same
-   * reason Stu's app is deliberately not in this manifest.
+   * reach them would fork the tree the first time somebody edited the copy.
    */
   const srcRoot = f.fromRoot ? repoRoot : nestSrc;
   const src = path.join(srcRoot, f.from);

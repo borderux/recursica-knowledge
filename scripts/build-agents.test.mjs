@@ -32,10 +32,55 @@ const frontmatter = (file) => {
 const toolsOf = (file) =>
   (frontmatter(file).tools ?? "").split(/,\s*/).filter(Boolean);
 
-const agentNames = fs
-  .readdirSync(agentsDir, { withFileTypes: true })
-  .filter((d) => d.isDirectory())
-  .map((d) => d.name);
+// Each agent by its handle, the `name` in its SKILL.md's front matter, with its folder. A folder
+// carries the agent's role, such as agents/research-analyst-claire/ for claire (agents/NAMES.md),
+// and every artifact is named by the handle.
+const FOLDERS = new Map(
+  fs
+    .readdirSync(agentsDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => [frontmatter(path.join(agentsDir, d.name, "SKILL.md")).name, d.name]),
+);
+const agentNames = [...FOLDERS.keys()];
+/** An agent's folder, by its handle. */
+const agentDir = (name) => {
+  assert.ok(FOLDERS.has(name), `no agent named ${name} in agents/`);
+  return path.join(agentsDir, FOLDERS.get(name));
+};
+
+/** A subagent's ID: the `id:` line in its SKILL.md's front matter, or its folder's name. */
+const subId = (dir) =>
+  fs.readFileSync(path.join(dir, "SKILL.md"), "utf8").match(/^---\n([\s\S]*?)\n---\n/)?.[1].match(/^id:[ \t]*(\S+)/m)?.[1] ??
+  path.basename(dir);
+/** Every subagent: its agent, its folder and its ID. */
+const subagents = agentNames.flatMap((name) => {
+  const dir = path.join(agentDir(name), "subagents");
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => ({ name, folder: d.name, id: subId(path.join(dir, d.name)) }));
+});
+
+test("a subagent's built files are named by its ID, never by a folder named for its job and name", () => {
+  const moved = subagents.filter((s) => s.id !== s.folder);
+  assert.ok(moved.length > 0, "no subagent has an id: line — this test is checking nothing");
+  const built = ["claude-code", "grok", "harness"].map((t) => path.join(repoRoot, "portable", t, "agents"));
+  for (const s of moved) {
+    assert.ok(
+      built.some((d) => fs.existsSync(path.join(d, `${s.id}.md`))) ||
+        fs.existsSync(path.join(repoRoot, "nest", "mcp", "templates", "agents", `${s.id}.md.tmpl`)),
+      `${s.name}/${s.folder} builds no file named ${s.id}`,
+    );
+    for (const d of built) assert.ok(!fs.existsSync(path.join(d, `${s.folder}.md`)), `${s.name}/${s.folder} built a file named by its folder`);
+  }
+  const ids = subagents.map((s) => s.id);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "two subagents share an ID");
+});
+
+test("each agent's folder is its handle or ends with -<handle>", () => {
+  for (const [name, folder] of FOLDERS) assert.ok(folder === name || folder.endsWith(`-${name}`), `agents/${folder}/ holds ${name}`);
+});
 
 /**
  * A file in .claude/agents/ with no `tools:` line inherits the session's tools. That is a
@@ -45,9 +90,7 @@ const agentNames = fs
  */
 test("every claude-code artifact carries its runtime tool allowlist", () => {
   for (const name of agentNames) {
-    const runtimeFile = path.join(
-      agentsDir,
-      name,
+    const runtimeFile = path.join(agentDir(name),
       "runtime",
       "claude-code.json",
     );
@@ -79,11 +122,11 @@ const MODEL_NAME = /\b(opus|sonnet|haiku|fable)\b|claude-(opus|sonnet|haiku|fabl
 test("no agent's runtime settings or instructions name a model", () => {
   for (const name of agentNames) {
     for (const dir of ["runtime", "platform"]) {
-      const d = path.join(agentsDir, name, dir);
+      const d = path.join(agentDir(name), dir);
       if (!fs.existsSync(d)) continue;
       for (const f of fs.readdirSync(d)) {
         const lines = fs.readFileSync(path.join(d, f), "utf8").split("\n");
-        lines.forEach((l, i) => assert.doesNotMatch(l, MODEL_NAME, `agents/${name}/${dir}/${f}:${i + 1} names a model`));
+        lines.forEach((l, i) => assert.doesNotMatch(l, MODEL_NAME, `agents/${FOLDERS.get(name)}/${dir}/${f}:${i + 1} names a model`));
       }
     }
   }
@@ -118,14 +161,7 @@ test("Barb and her checkers hold no write tool", () => {
  * without one holds whatever the session holds, which for the ones here means a client's data.
  */
 test("every subagent artifact declares a tool allowlist", () => {
-  const subagentDirs = agentNames.flatMap((name) => {
-    const dir = path.join(agentsDir, name, "subagents");
-    if (!fs.existsSync(dir)) return [];
-    return fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  });
+  const subagentDirs = subagents.map((s) => s.id);
   assert.ok(
     subagentDirs.length > 0,
     "found no subagents — this test is checking nothing",
@@ -663,7 +699,7 @@ test("Loki is built for CircleChat and RecursicaChat 2.0 only", () => {
   assert.ok(!fs.existsSync(path.join(artifactDir, "loki.md")), "no claude-code artifact");
   assert.ok(!fs.existsSync(path.join(repoRoot, "buzz-agents", "agents", "loki")), "no Buzz agent");
   assert.match(
-    fs.readFileSync(path.join(agentsDir, "loki", "SKILL.md"), "utf8"),
+    fs.readFileSync(path.join(agentDir("loki"), "SKILL.md"), "utf8"),
     /^targets: circlechat, recursicachat$/m,
   );
   assert.ok(fs.existsSync(path.join(repoRoot, "portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md")), "the RecursicaChat 2.0 instructions");
@@ -676,7 +712,7 @@ test("Loki is built for CircleChat and RecursicaChat 2.0 only", () => {
  */
 test("Claire's RecursicaChat instructions come from SKILL.recursicachat.md, with her repo tools and nothing of BigQuery", () => {
   const built = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "claire", "INSTRUCTIONS.md"), "utf8");
-  const own = fs.readFileSync(path.join(agentsDir, "claire", "SKILL.recursicachat.md"), "utf8");
+  const own = fs.readFileSync(path.join(agentDir("claire"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(built.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.doesNotMatch(built, /BigQuery|bq-|Drive folder|execute_sql|\{\{|@[A-Z_]+@/, "nothing of her other targets, and no token: rc-sync refuses a token");
   assert.ok(built.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
@@ -684,7 +720,7 @@ test("Claire's RecursicaChat instructions come from SKILL.recursicachat.md, with
   assert.match(built, /one transcript and one pass at a time/i);
   const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "claire", "SYSTEM_PROMPT.md"), "utf8");
   assert.doesNotMatch(buzz, /claire_repos__/, "her Buzz prompt is still SKILL.md's");
-  const runtime = JSON.parse(fs.readFileSync(path.join(agentsDir, "claire", "runtime", "recursicachat.json"), "utf8"));
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("claire"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox], ["ask", "docker"]);
 });
 
@@ -714,7 +750,7 @@ test("Claire's RecursicaChat instructions take a term's evidence from the quotes
  */
 test("Barb's RecursicaChat instructions come from SKILL.recursicachat.md: the fixed order, never Kev skipped, no tools", () => {
   const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "barb", "INSTRUCTIONS.md"), "utf8");
-  const own = fs.readFileSync(path.join(agentsDir, "barb", "SKILL.recursicachat.md"), "utf8");
+  const own = fs.readFileSync(path.join(agentDir("barb"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
@@ -731,7 +767,7 @@ test("Barb's RecursicaChat instructions come from SKILL.recursicachat.md: the fi
   assert.doesNotMatch(built, /entry file is under 300 lines|screen-skill-manifest|KEV_ENGINE|share_files|\/workspace|delegated sub-task/, "nothing of her other targets");
   const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "barb", "SYSTEM_PROMPT.md"), "utf8");
   assert.doesNotMatch(buzz, /`@barb review <screen path or pull request>`/, "her Buzz prompt is still SKILL.md's");
-  const runtime = JSON.parse(fs.readFileSync(path.join(agentsDir, "barb", "runtime", "recursicachat.json"), "utf8"));
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("barb"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
 });
 
@@ -744,7 +780,7 @@ test("Barb's RecursicaChat instructions come from SKILL.recursicachat.md: the fi
  */
 test("Betty's RecursicaChat instructions come from SKILL.recursicachat.md: the brief stage, her messages, people decide", () => {
   const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "betty", "INSTRUCTIONS.md"), "utf8");
-  const own = fs.readFileSync(path.join(agentsDir, "betty", "SKILL.recursicachat.md"), "utf8");
+  const own = fs.readFileSync(path.join(agentDir("betty"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
@@ -765,7 +801,7 @@ test("Betty's RecursicaChat instructions come from SKILL.recursicachat.md: the b
   assert.doesNotMatch(built, /write_file|task_comment|update_task|create_task|component_api|screen-skill-manifest|BETTY_GITHUB_TOKEN|HEARTBEAT_OK/, "no tool of her other targets");
   const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "betty", "SYSTEM_PROMPT.md"), "utf8");
   assert.doesNotMatch(buzz, /`@betty brief <design slug>`/, "her Buzz prompt is still SKILL.md's");
-  const runtime = JSON.parse(fs.readFileSync(path.join(agentsDir, "betty", "runtime", "recursicachat.json"), "utf8"));
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("betty"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
   assert.ok(runtime.starters.includes("@betty brief [design slug]"), "the brief starter");
 });
@@ -780,7 +816,7 @@ test("Betty's RecursicaChat instructions come from SKILL.recursicachat.md: the b
  */
 test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his messages, a run's parts, never a merge", () => {
   const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "alan", "INSTRUCTIONS.md"), "utf8");
-  const own = fs.readFileSync(path.join(agentsDir, "alan", "SKILL.recursicachat.md"), "utf8");
+  const own = fs.readFileSync(path.join(agentDir("alan"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
@@ -799,7 +835,7 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
   assert.doesNotMatch(built, /proposals checkout|read-snippy-report|ALAN_GITHUB_TOKEN|\/workspace|task_comment|update_task|check-text-for-names/, "nothing of his other targets");
   const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "alan", "SYSTEM_PROMPT.md"), "utf8");
   assert.doesNotMatch(buzz, /`@alan signals`/, "his Buzz prompt is still SKILL.md's");
-  const runtime = JSON.parse(fs.readFileSync(path.join(agentsDir, "alan", "runtime", "recursicachat.json"), "utf8"));
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("alan"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
   assert.deepEqual(runtime.routes, ["judge", "reasoning"], "his runs ask for routes by role");
   assert.ok(runtime.routes.every((r) => ROLES.includes(r)), "every route is a role");
@@ -809,12 +845,12 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these twenty-one (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these twenty-three (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, Betty's twelve specialists', barb-theme's and Stu's, with name and description only and no tool", () => {
+test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, porter-release's, Betty's twelve specialists', barb-theme's, Barb's explainer's and Stu's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-starter.md", "stu.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "explainer.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-release.md", "porter-starter.md", "stu.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -828,7 +864,7 @@ test("the harness prompts are Claire's, four of her subagents', porter-adapter's
   assert.match(claire, /^Orchestrate only\./m, "Claire's body is SKILL.md's, not SKILL.recursicachat.md's");
   assert.notEqual(
     frontmatter(path.join(dir, "claire.md")).description,
-    frontmatter(path.join(agentsDir, "claire", "SKILL.md")).description,
+    frontmatter(path.join(agentDir("claire"), "SKILL.md")).description,
     "the description comes from platform/harness.md, not SKILL.md's tool-holding description",
   );
   assert.ok(!fs.existsSync(path.join(dir, "scribe.md")), "Scribe has no harness pass");
@@ -843,7 +879,7 @@ test("the harness prompts are Claire's, four of her subagents', porter-adapter's
  * rather than a guess.
  */
 test("Betty's twelve specialists are built for the harness only, and five are more than a scaffold", () => {
-  const subs = path.join(agentsDir, "betty", "subagents");
+  const subs = path.join(agentDir("betty"), "subagents");
   const names = fs.readdirSync(subs).filter((d) => fs.statSync(path.join(subs, d)).isDirectory()).sort();
   assert.deepEqual(names, ["betty-accessibility", "betty-copy", "betty-data-display", "betty-dialogs", "betty-flows", "betty-forms", "betty-frame", "betty-mock-data", "betty-objects", "betty-responsive", "betty-screens", "betty-states"]);
   const scaffold = "This method is a scaffold: its steps are filled in when its harness pass is built.";
@@ -917,24 +953,57 @@ test("porter-starter is built for the harness only, and its prompt says the docu
     );
   }
   assert.deepEqual(
-    fs.readdirSync(path.join(agentsDir, "porter", "subagents", "porter-starter", "platform")),
+    fs.readdirSync(path.join(agentDir("porter"), "subagents", "porter-starter", "platform")),
     ["harness.md"],
     "its one platform file is the harness note",
   );
 });
 
 /**
- * Stu answers questions about a project from the project's repos, and has a harness build only. Code
- * gives the question and numbered evidence records in the message, checks every quote word for
- * word, and adds the links and the approved or draft labels. The old role, launching an app on a
- * person's machine, has no build left.
+ * porter-release has a harness build only: code gives one adapter release's notes and the
+ * components a prototype repo imports in the message, and parses the reply's one JSON object. The
+ * prompt states the reply's fields and the four kinds word for word, because code reads them.
  */
-test("Stu is built for the harness only, and his prompt answers from quoted evidence and nothing else", () => {
+test("porter-release is built for the harness only, and its prompt states the reply's fields and kinds", () => {
+  const file = path.join(repoRoot, "portable", "harness", "agents", "porter-release.md");
+  assert.ok(fs.existsSync(file), "the build writes portable/harness/agents/porter-release.md");
+  const text = fs.readFileSync(file, "utf8");
+  assert.equal(frontmatter(file).name, "porter-release");
+  assert.match(text, /^The input is \*\*one release-notes package\*\*/m, "the method body is SKILL.md's");
+  assert.match(text, /calls no tool, writes no file, runs no command and opens no pull request/);
+  assert.match(text, /Score the entry's text, never the entry's heading\./);
+  assert.match(text, /Never judge whether the release is safe from attack\./);
+  assert.ok(
+    text.includes('{ "entries": [ { "id": "e3", "plain": "...", "kind": "breaks", "breaks": 0.8, "quote": "..." } ] }'),
+    "the reply's shape, as code parses it",
+  );
+  for (const field of ["entries", "id", "plain", "kind", "breaks", "quote"]) assert.match(text, new RegExp(`^- \`${field}\`: `, "m"), field);
+  for (const kind of ["breaks", "looks", "adds", "inside"]) assert.match(text, new RegExp(`^\\| \`${kind}\` \\| `, "m"), kind);
+  for (const target of ["claude-code", "grok", "opencode"]) {
+    assert.ok(
+      !fs.existsSync(path.join(repoRoot, "portable", target, "agents", "porter-release.md")),
+      `porter-release has no ${target} build`,
+    );
+  }
+  assert.deepEqual(
+    fs.readdirSync(path.join(agentDir("porter"), "subagents", "porter-release", "platform")),
+    ["harness.md"],
+    "its one platform file is the harness note",
+  );
+});
+
+/**
+ * Stu answers questions about a project from the project's repos, and has a harness build and a
+ * RecursicaChat build only. Code gives the question and numbered evidence records in the message,
+ * checks every quote word for word, and adds the links and the approved or draft labels. The old
+ * role, launching an app on a person's machine, has no build left.
+ */
+test("Stu is built for the harness and RecursicaChat only, and his prompt answers from quoted evidence and nothing else", () => {
   const file = path.join(repoRoot, "portable", "harness", "agents", "stu.md");
   assert.ok(fs.existsSync(file), "the build writes portable/harness/agents/stu.md");
   const text = fs.readFileSync(file, "utf8");
   assert.equal(frontmatter(file).name, "stu");
-  assert.match(frontmatter(path.join(agentsDir, "stu", "SKILL.md")).targets, /^harness$/);
+  assert.match(frontmatter(path.join(agentDir("stu"), "SKILL.md")).targets, /^harness, recursicachat$/);
   assert.match(text, /Stu calls no tool, reads no store and writes no file\./);
   assert.match(text, /\*\*Use only the evidence given\.\*\*/);
   assert.match(text, /\*\*Back each claim with 1 to 3 exact quotes\.\*\*/);
@@ -946,6 +1015,25 @@ test("Stu is built for the harness only, and his prompt answers from quoted evid
   for (const target of ["claude-code", "grok", "opencode"]) {
     assert.ok(!fs.existsSync(path.join(repoRoot, "portable", target, "agents", "stu.md")), `Stu has no ${target} build`);
   }
-  assert.deepEqual(fs.readdirSync(path.join(agentsDir, "stu", "platform")), ["harness.md"], "his one platform file is the harness note");
-  assert.ok(!fs.existsSync(path.join(agentsDir, "stu", "runtime")), "a model with no tools has no runtime settings");
+  assert.deepEqual(fs.readdirSync(path.join(agentDir("stu"), "platform")).sort(), ["harness.md", "recursicachat.md"], "the harness note and the RecursicaChat block");
+  assert.deepEqual(fs.readdirSync(path.join(agentDir("stu"), "runtime")), ["recursicachat.json"], "runtime settings for RecursicaChat alone: the harness's model has no tools");
+});
+
+/**
+ * Stu's harness drives him on RecursicaChat 2.0: it answers each message to @stu as Stu, and the
+ * server's engine runs no turn of his. His instructions there are SKILL.md with the RecursicaChat
+ * identity block, so the agent's page shows the messages people send and his method word for word,
+ * and the harness prompt stays the method with the harness block.
+ */
+test("Stu's RecursicaChat instructions are his method with the RecursicaChat block: his messages, the same rules", () => {
+  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "stu", "INSTRUCTIONS.md"), "utf8");
+  assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
+  assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
+  const method = fs.readFileSync(path.join(agentDir("stu"), "SKILL.md"), "utf8").split("<!-- platform:identity -->")[1].trim();
+  assert.ok(raw.includes(method), "the method follows word for word");
+  const built = raw.replace(/\s+/g, " ");
+  for (const m of ["@stu <question>", "@stu <record id>", "@stu"]) assert.ok(built.includes(`\`${m}\``), `the message ${m}`);
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("stu"), "runtime", "recursicachat.json"), "utf8"));
+  assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
+  assert.ok(runtime.starters.every((s) => s.startsWith("@stu")), "every starter mentions @stu, so the harness gets it");
 });

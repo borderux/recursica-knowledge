@@ -124,8 +124,10 @@ Two things about it are deliberate and worth not "fixing":
 **A bare client slug is only caught if your local rules name it.** It is an ordinary word —
 no shape distinguishes one from any other short lowercase word, which is why the composed
 forms (`research_<slug>`, `claire-<slug>-service-user`) are the ones matched structurally. Every
-client you can reach needs a `manual` entry in `local-redactions.json` for the bare slug in
-each casing. One was missing here, and a branch named after that client passed clean.
+client you can reach needs an entry under `clients` in `local-redactions.json`, keyed by its code
+name, with the bare slug among its spellings. A spelling matches in any casing. One was missing
+here, and a branch named after that client passed clean. [buzz-agents/NAMES-LIST.md](buzz-agents/NAMES-LIST.md)
+says what goes in the list and where its copies live.
 
 **The prose is where this leaks, not the diff.** Diffs get read closely; the paragraph
 explaining which client hit the bug does not, and it is the one carrying the name. Both real
@@ -155,8 +157,10 @@ and the failure names the commit and the line, never the address. Set `git confi
 GitHub no-reply address before the first commit: a rewrite after a push leaves the old commit
 fetchable by its id.
 
-**CI checks client names only if the `LOCAL_REDACTIONS_JSON` repository secret holds a copy of
-`local-redactions.json`.** Without it the log says so and the other rules still run.
+**CI checks client names only if the `LOCAL_REDACTIONS_JSON` secret holds a copy of
+`local-redactions.json`.** It is an org secret, shared with this repo and the stacks repo, set by
+`buzz-agents/scripts/names-list.mjs sync` from the one source. Without it the log says so and the
+other rules still run. Each run prints the list's fingerprint, never its contents.
 
 **None of this stops a push.** A pushed branch is public before CI starts, so CI decides whether
 a change can merge, not whether it was published. What stops publication is the pre-commit hook
@@ -370,7 +374,7 @@ the guard is present and never invoked.
 
 ## 🧳 Portable agents
 
-`agents/<name>/` is the source of truth for an agent. `SKILL.md` holds everything portable;
+`agents/<name>/` is the source of truth for an agent. [agents/NAMES.md](agents/NAMES.md) gives each agent people talk to, and each helper those agents name in their messages, a name and a job, shown as the name with the job in brackets, such as "Claire (Research analyst)". Each agent's folder is its job and name as a folder name, such as `agents/research-analyst-claire/`, and `npm run agents:names:check` holds it to `NAMES.md`. The handle, the front matter's `name`, stays `claire`, and every built artifact, served prompt and install is named by the handle, never the folder. IDs keep the short name. `SKILL.md` holds everything portable;
 `platform/*.md` holds only the passages where the surface differs; `runtime/*.json` holds
 settings that never belong in a prompt. Nothing under `buzz-agents/agents/*/SYSTEM_PROMPT.md`
 or `portable/` is edited by hand — those are build outputs.
@@ -481,9 +485,13 @@ A fragment header in `platform/*.md` is a bare kebab-case slug, matching the mar
 `## ` line that is not one is ordinary content, so a fragment may contain a markdown heading —
 Claire's does.
 
-**Subagents live at `agents/<name>/subagents/<sub>/`** and build to two places: the template
+**Subagents live at `agents/<name>/subagents/<folder>/`** and build to two places: the template
 the deploy renders per client (`nest/mcp/templates/agents/<sub>.md.tmpl`, pinned byte-identical
-like the Buzz prompt) and `portable/claude-code/agents/<sub>.md`. Unlike an agent, a subagent's
+like the Buzz prompt) and `portable/claude-code/agents/<sub>.md`. `<sub>` is the subagent's ID: the
+`id:` line in the front matter of its `SKILL.md`, or the folder's name when there is none. A helper
+with a name and job in [agents/NAMES.md](agents/NAMES.md) keeps its files in a folder named by its
+job and name, such as `subagents/persona-writer-percy/` with `id: persona`, and the build strips
+the `id:` line like `targets:`. Unlike an agent, a subagent's
 front matter **is** part of the artifact. The `name`, `description` and `tools` lines make the file
 a subagent, and markers work inside the front matter. A subagent's front matter may hold one
 `<!-- platform:front-matter -->` marker. Each platform's `name`, `description` and `tools` lines
@@ -513,10 +521,10 @@ agent its whole toolset when a `tools:` line names a tool Grok does not recogniz
 method and `platform/harness.md`: the prompt for a model with no tools, which a harness gives the
 material in the message. Code states the reply's format, checks the reply and writes the files.
 The front matter is the fragment's `front-matter` block, `name` and `description` only. Today that
-is Claire, Analyst, Lexicon, Percy, Tagger, Porter's porter-adapter and porter-starter, Betty's
-twelve specialists, `betty-frame` to `betty-accessibility`, Barb's `barb-theme`, and Stu, who
-answers questions about a project from the project's repos and is built for the harness only. The
-knowledge MCP server serves those twenty-one with `agent_prompt` and `target: "harness"`. It does not serve
+is Claire, Analyst, Lexicon, Percy, Tagger, Porter's porter-adapter, porter-starter and porter-release, Betty's
+twelve specialists, `betty-frame` to `betty-accessibility`, Barb's `barb-theme` and explainer, and Stu, who
+answers questions about a project from the project's repos and is built for the harness and RecursicaChat 2.0 only. The
+knowledge MCP server serves those twenty-three with `agent_prompt` and `target: "harness"`. It does not serve
 Claire's claude-code prompts, which name the client data's stores and tools.
 
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
@@ -525,12 +533,12 @@ runtime reads. Claire's subagents build to the nest template the deploy renders 
 do not, because a design reviewer touches no client data and writing hers into the per-client
 deploy would hand every client two agents that have nothing to do with them.
 
-**Barb is the design reviewer, and she is the one agent here that touches no client data.** She
+**Barb (UI design reviewer) is the one agent here that touches no client data.** She
 reads `skills/` and an application and reports which rules the screens violate, with a file and line
 per claim. She writes nothing — no `Write`, no `Edit` — and that is the whole property rather than a
 precaution: a reviewer that can edit the code under review can make a finding vanish, and one that
 can edit `skills/` can resolve a violation by softening the rule. See
-[agents/barb/PORTING.md](agents/barb/PORTING.md), and note the two leaks it names even on Claude
+[agents/ui-design-reviewer-barb/PORTING.md](agents/ui-design-reviewer-barb/PORTING.md), and note the two leaks it names even on Claude
 Code — `Bash` is a write path, and per-subagent `tools:` lines only hold if the platform honors them.
 
 **She is built for Buzz as well**, so `restore-agents.mjs` deploys her with the others and any agent
@@ -539,11 +547,11 @@ all, though, so that property arrives as prose and the two mechanisms that look 
 it — `agent_args`, a per-agent `CLAUDE_CODE_EXECUTABLE` — are both recorded failures. Her PORTING.md
 has the one that works, what it is worth, and what it costs.
 
-**Edie is the editor.** Edie rewrites skills, agent instructions and docs to follow
+**Edie (Writing editor)** rewrites skills, agent instructions and docs to follow
 [WRITING.md](WRITING.md) and opens a pull request. A read-only `comparer` subagent checks every
 rewrite against the old version for rules that were lost, narrowed, widened or added, and Edie
 fixes each one before the pull request opens. Edie changes wording, never rules, and never
-merges. Built for Claude Code only for now; see [agents/edie/PORTING.md](agents/edie/PORTING.md).
+merges. Built for Claude Code only for now; see [agents/writing-editor-edie/PORTING.md](agents/writing-editor-edie/PORTING.md).
 
 **`agents/intake/` is a shared harness step, not an agent anyone talks to.** The intake prompt reads
 one new chat message to an agent, with the agent's menu of actions and the recent messages, and
@@ -630,9 +638,9 @@ Every skill in `skills/components/` follows one structure, and a new one must ma
 
 **A checklist item about how the design was made goes in the checklist's last sub-list.** Such an item names what the user confirmed or asked, the object map, or where a decision came from, and no screen's code can show the item. In a component skill or a design-rules skill, `## Pre-flight checklist` may end with the sub-heading `### Confirmed with the user, not in the code`, which holds each such item. Move each item into the sub-list word for word. Kev sets the sub-list's items aside and asks the engine no question about the items. Every other reader counts the sub-list's items as checklist items. `skills:structure:check` accepts the sub-heading once, as the last block of the checklist, with at least one `- [ ]` item. The check refuses the sub-heading anywhere else, with no items, or with other content after the items.
 
-**Every checklist item ends with an impact**, a code span after one space at the end of the item's last line: `` `impact: high` ``, `` `impact: medium` `` or `` `impact: low` ``. A review weighs each finding by the impact of the finding's item. The tag is not part of the item's words, so every reader that matches an item word for word strips the tag first: `checklistItems` in `scripts/lib/skill-sections.mjs`, and `checklist` in `tools/kev/src/skill.mjs`. `skills:structure:check` refuses an item with no tag, two tags, another value, or a tag anywhere but the end. [docs/CONTRIBUTING_SKILL.md](docs/CONTRIBUTING_SKILL.md) gives the rubric for choosing the impact.
+**Every checklist item ends with an impact**, a code span after one space at the end of the item's last line: `` `impact: high` ``, `` `impact: medium` `` or `` `impact: low` ``. A review weighs each finding by the impact of the finding's item. The tag is not part of the item's words, so every reader that matches an item word for word strips the tag first: `checklistItems` in `scripts/lib/skill-sections.mjs`, and `checklist` in `tools/quick-qa-analyst-kev/src/skill.mjs`. `skills:structure:check` refuses an item with no tag, two tags, another value, or a tag anywhere but the end. [docs/CONTRIBUTING_SKILL.md](docs/CONTRIBUTING_SKILL.md) gives the rubric for choosing the impact.
 
-`scripts/lib/skill-sections.mjs` holds the shape of each heading, and every script reads sections through it; `tools/kev` and `tools/knowledge-mcp/server.mjs` run on their own and repeat the same shapes.
+`scripts/lib/skill-sections.mjs` holds the shape of each heading, and every script reads sections through it; `tools/quick-qa-analyst-kev` and `tools/knowledge-mcp/server.mjs` run on their own and repeat the same shapes.
 
 Anatomy diagrams, spec imagery, external documentation links, and generic best practices belong to the website, not the skill.
 

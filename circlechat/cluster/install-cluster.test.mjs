@@ -67,6 +67,21 @@ test("with KIT_HOLD_NETWORK=1, install-cluster.sh changes no firewall rule, and 
   }
 });
 
+test("on a Mac, install-cluster.sh installs root's pinned age from root's copy of the kit, and needs no age of the owner's", () => {
+  const s = sandbox("Darwin");
+  fs.rmSync(path.join(s.bin, "age"));
+  const r = s.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(s.calls(), /^sudo \/bin\/bash \/opt\/recursica-kit\/current\/circlechat\/kit\/root-tools\.sh \S+ age$/m);
+  // Linux keeps the distribution's age, which the owner installs.
+  const l = sandbox("Linux");
+  fs.rmSync(path.join(l.bin, "age"));
+  const lr = l.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(lr.status, 1);
+  assert.match(lr.stdout, /^age is not installed\. Linux: sudo apt install age\./m);
+  assert.doesNotMatch(l.calls(), /root-tools\.sh/);
+});
+
 test("without KIT_HOLD_NETWORK, install-cluster.sh loads the Linux firewall rules and records the kit commit it applied", () => {
   const s = sandbox("Linux");
   const r = s.run();
@@ -109,6 +124,39 @@ test("the guard loads the installed Linux lockdown rules, or the kit's own file 
   assert.equal(NFT_LOCKDOWN, "/var/lib/agent-cluster/nft-lockdown.nft");
   assert.equal(nftLockdownFile(() => true), NFT_LOCKDOWN);
   assert.equal(nftLockdownFile(() => false), path.join(here, "firewall/nft-lockdown.nft"));
+});
+
+// macOS's sudo sets no secure_path, so a bare program after sudo was found on the caller's PATH.
+test("on a Mac, install-cluster.sh sets sudo's secure_path in a file visudo checks first; on Linux it leaves sudoers alone", () => {
+  const mac = sandbox("Darwin");
+  const r = mac.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(mac.written("agent-cluster-secure-path.new"), /^Defaults secure_path="\/usr\/bin:\/bin:\/usr\/sbin:\/sbin(:\/usr\/local\/bin)?"\n$/);
+  const calls = mac.calls().split("\n");
+  const at = (re) => calls.findIndex((l) => re.test(l));
+  const write = at(/^sudo tee \/etc\/sudoers\.d\/agent-cluster-secure-path\.new$/);
+  const mode = at(/^sudo chmod 440 \/etc\/sudoers\.d\/agent-cluster-secure-path\.new$/);
+  const check = at(/^sudo \/usr\/sbin\/visudo -cf \/etc\/sudoers\.d\/agent-cluster-secure-path\.new$/);
+  const move = at(/^sudo mv -f \/etc\/sudoers\.d\/agent-cluster-secure-path\.new \/etc\/sudoers\.d\/agent-cluster-secure-path$/);
+  assert.ok(write >= 0 && write < mode && mode < check && check < move, calls.join("\n"));
+  assert.match(r.stdout, /^sudo's secure_path is now \S+ \(\/etc\/sudoers\.d\/agent-cluster-secure-path\)\. .* --accept sudoers$/m);
+  const linux = sandbox("Linux");
+  assert.equal(linux.run({ KIT_HOLD_NETWORK: "1" }).status, 0);
+  assert.doesNotMatch(linux.calls(), /sudoers|secure_path/);
+});
+
+test("a secure_path file that fails visudo's check is removed, never moved into place, and the script stops", () => {
+  const s = sandbox("Darwin");
+  s.stub("sudo", 'case "$1" in tee) cat > /dev/null ;; /usr/sbin/visudo) exit 1 ;; esac; exit 0');
+  const r = s.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /failed visudo's check, so it was removed, and sudoers is unchanged/);
+  const calls = s.calls().split("\n");
+  const check = calls.findIndex((l) => l.startsWith("sudo /usr/sbin/visudo -cf "));
+  const removed = calls.findLastIndex((l) => l === "sudo rm -f /etc/sudoers.d/agent-cluster-secure-path.new");
+  assert.ok(check >= 0 && removed > check, calls.join("\n"));
+  assert.ok(!calls.some((l) => l.startsWith("sudo mv -f /etc/sudoers.d/")), "nothing moves into place");
+  assert.ok(!calls.some((l) => l.includes("cluster-agent")), "nothing after the step runs");
 });
 
 test("install-cluster.sh writes each computer's cluster agent at the computer's Tailscale address", () => {
@@ -199,6 +247,26 @@ test("install-cluster.sh installs the nightly security check on the control Mac 
   assert.doesNotMatch(linux.calls(), /cluster-security-check/);
 });
 
+test("install-cluster.sh installs the gateway health check on the control Mac only, hourly, from root's copy", () => {
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const s = sandbox("Darwin");
+  const r = s.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[0].name);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const unit = s.unitText("Darwin", "cluster-gateway-health");
+  assert.match(unit, /<key>Label<\/key><string>io\.recursica\.cluster-gateway-health<\/string>/);
+  assert.match(unit, /<key>UserName<\/key><string>root<\/string>/);
+  assert.match(unit, /<key>StartInterval<\/key><integer>3600<\/integer>/);
+  assert.match(unit, new RegExp(`/bin/bash /opt/recursica-kit/current/circlechat/cluster/kit-run\\.sh ${esc(process.execPath)} circlechat/cluster/gateway-health\\.mjs`));
+  assert.match(unit, /\. \/etc\/agent-cluster\.conf; \. \/etc\/agent-cluster\.env;/, "the job reads the cluster's settings and secrets, for the Slack post");
+  assert.match(unit, /<key>StandardOutPath<\/key><string>\/var\/lib\/agent-cluster\/cluster-gateway-health\.log<\/string>/);
+  const helper = sandbox("Darwin");
+  assert.equal(helper.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[1].name).status, 0);
+  assert.equal(helper.unitText("Darwin", "cluster-gateway-health"), "");
+  const linux = sandbox("Linux");
+  assert.equal(linux.run({ KIT_HOLD_NETWORK: "1" }, example.nodes[0].name).status, 0);
+  assert.equal(linux.unitText("Linux", "cluster-gateway-health"), "");
+});
+
 // Started by root on a Mac, from any admin's account (kit/setup-as.sh): the owner comes from the
 // cluster's settings, and the settings install-cluster.sh writes keep that owner and the owner's
 // home folder, never root or the admin who ran sudo. Root's steps run with no sudo, and each owner's
@@ -220,11 +288,19 @@ test("started by root on a Mac, install-cluster.sh writes the cluster's owner, n
   rootStep("chmod", "/bin/chmod");
   rootStep("install", "/usr/bin/install");
   rootStep("tee", "/usr/bin/tee");
+  // sudo's secure_path file (install-cluster.sh): its moves land in the test's folder, and visudo passes it.
+  rootStep("rm", "/bin/rm");
+  rootStep("chown", "\"$(PATH=/usr/bin:/bin:/usr/sbin:/sbin command -v chown)\""); // /usr/sbin on a Mac, /usr/bin on Linux
+  rootStep("mv", "/bin/mv");
+  s.stub("visudo", "exit 0");
   s.stub("env", `case "$*" in *kit-export.mjs*) echo "no copy of the kit in a test" >&2; exit 1 ;; esac\nexec /usr/bin/env "$@"`);
   const r = s.run({
-    CLUSTER_CONF: conf, CLUSTER_CONF_ROOT_UID: String(process.getuid()), SUDO_USER: "admin-b",
+    CLUSTER_CONF: conf, CLUSTER_CONF_ROOT_UID: String(process.getuid()), SUDO_USER: "admin-b", KIT_VISUDO: path.join(s.bin, "visudo"),
     KIT_SETUP_COPIES: path.join(s.dir, "no-copies"), KIT_SETUP_ROOT_PATH: `${s.bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
     KIT_OWNER_PATH: `${s.bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
+    // Root's own Tailscale command (kit/setup-as.sh root_tailscale): the test's stand-in, which the
+    // runner's account owns.
+    KIT_ROOT_TAILSCALE: path.join(s.bin, "tailscale"), KIT_ROOT_TAILSCALE_CHECK: "off",
   });
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, new RegExp(`for the cluster's owner, ${me}, run by admin-b`));
@@ -239,5 +315,22 @@ test("started by root on a Mac, install-cluster.sh writes the cluster's owner, n
   const calls = s.calls();
   assert.match(calls, /^tee \/etc\/agent-cluster\.conf$/m, "root writes the settings itself");
   assert.doesNotMatch(calls, /^sudo (?!-u )/m, "no sudo but the owner's steps");
+  assert.match(calls, /^tailscale ip -4$/m, "root asks root's own tailscale for this computer's address");
+  assert.doesNotMatch(calls, /^sudo -u \S+ -H \S+ (.* )?tailscale\b/m, "never the owner's tailscale");
+  assert.doesNotMatch(r.stdout, /No Tailscale address found/);
   assert.match(calls, new RegExp(`^sudo -u ${me} -H /usr/bin/env -i HOME=\\S+ USER=${me} LOGNAME=${me} PATH=\\S+ (\\w+=\\S+ )*node --input-type=module `, "m"), "the owner's Node reads site.json as the owner");
+});
+
+// The Mac's firewall step reads /etc/pf.conf, which only a Mac has, so this test reads the step's
+// lines. A rerun with an unchanged start-up job used to write the rule files and load none of them.
+test("on a Mac, the firewall step loads the anchor from root's copy after writing the rules, before the start-up job and the lists", () => {
+  const text = fs.readFileSync(path.join(here, "install-cluster.sh"), "utf8");
+  const step = text.slice(text.indexOf("# network-step begin"), text.indexOf("# network-step end"));
+  const mac = step.slice(step.indexOf("pf_rules \"$f\""));
+  const at = (s) => { const i = mac.indexOf(s); assert.ok(i >= 0, s); return i; };
+  const load = at('as_root "$ROOT_NODE" "$KIT_RUN/circlechat/cluster/firewall/anchor-load.mjs" || {');
+  assert.ok(at("pf_rules \"$f\" | as_root tee") < load, "the rule files are written first");
+  assert.ok(at("as_root tee /etc/pf.conf") < load, "and pf.conf");
+  assert.ok(load < at("install_unit agentguard-firewall"), "the anchor loads before the start-up job, which loads the main rules");
+  assert.ok(load < at('as_root "$ROOT_NODE" /var/lib/agent-cluster/lists.mjs load'), "the lists load after, refilling the anchor's tables");
 });

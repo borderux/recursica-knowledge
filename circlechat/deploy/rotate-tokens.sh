@@ -206,7 +206,7 @@ fi
 
 # 3. KEV_API_KEY and KEV_ENGINE_KEY, the same value: one computer at a time, best engine first, so
 # one engine still answers while the other one restarts. Kev moves on to the next engine when an
-# engine refuses its key (tools/kev/src/failover.mjs).
+# engine refuses its key (tools/quick-qa-analyst-kev/src/failover.mjs).
 if wants kev; then
   echo "KEV_API_KEY and KEV_ENGINE_KEY: one new value, then one computer at a time, best engine first."
   KEY="$(new_value)"

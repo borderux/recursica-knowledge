@@ -4,7 +4,7 @@
 # main only through a pull request a person merged (push-data.sh opens each one). Off unless
 # site.json sets data.repo.
 #
-# Writes the two files Kev's training reads its labels from (tools/kev/evals/README.md):
+# Writes the two files Kev's training reads its labels from (tools/quick-qa-analyst-kev/evals/README.md):
 #   $CC_DIR/kev-reviewed/kev-labels.jsonl          only the real-review labels: a line whose run
 #                                                  isn't "review", or that isn't a label, is
 #                                                  dropped and counted (kev-labels.mjs filter), so
@@ -23,7 +23,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/stack-paths.sh"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 . "$HERE/lib.sh"
 DATA_REPO="$(site_get data.repo)"; [ -n "$DATA_REPO" ] || exit 0
 . "$HERE/kev-data-auth.sh"

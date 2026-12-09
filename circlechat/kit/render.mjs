@@ -220,6 +220,45 @@ export function gatewayServices(site) {
   return (Array.isArray(list) ? list : []).filter((s) => s && typeof s === "object" && s.gateway !== undefined);
 }
 
+// The gateway health check (cluster/gateway-health.mjs): a root job on the control computer that
+// sends one small chat request each hour through the cluster's own gateway, with a key of its own.
+// The key's handle is svc-gateway-health: one route, no cloud model, one request at a time, and a
+// small daily cap. site.json may set gateway_health: { "route": "<route>", "daily_requests": <int> };
+// the route defaults to the first of site.json's routes whose every model is a cluster model, and the
+// cap to 48 a day. The cluster's own stack alone gets the handle, and only with
+// site.gateway_local_port, where root reaches the gateway. A service may not be named gateway-health.
+export const HEALTH_NAME = "gateway-health";
+export const HEALTH_HANDLE = svcHandle(HEALTH_NAME);
+export const HEALTH_DAILY = 48;
+export const HEALTH_MAX_DAILY = 1000;
+// The health check's key: root's alone, mode 400, never in the owner's folders.
+export const HEALTH_KEY_FILE = "/var/lib/agent-cluster/gateway-health.key";
+const routeOnCluster = (site, r) => {
+  const bs = Object.hasOwn(site.routes ?? {}, r) ? site.routes[r] : null;
+  const cluster = gatewayModels(site);
+  return Array.isArray(bs) && bs.length > 0 && bs.every((b) => cluster.has(b));
+};
+/** The health check's { route, daily_requests, url }, or null for a stack that gets no health check. */
+export function gatewayHealth(site = {}) {
+  const t = site.site ?? {};
+  if (t.tenant !== undefined || t.gateway_local_port === undefined) return null;
+  const g = site.gateway_health && typeof site.gateway_health === "object" ? site.gateway_health : {};
+  const route = g.route ?? Object.keys(site.routes ?? {}).find((r) => routeOnCluster(site, r));
+  if (!route) return null;
+  return { route, daily_requests: g.daily_requests ?? HEALTH_DAILY, url: `http://127.0.0.1:${t.gateway_local_port}/v1` };
+}
+export function gatewayHealthErrors(site = {}) {
+  const g = site.gateway_health;
+  if (g === undefined) return [];
+  if (!g || typeof g !== "object" || Array.isArray(g)) return ["gateway_health must be an object: route and daily_requests"];
+  const errs = [];
+  for (const k of Object.keys(g)) if (!["route", "daily_requests"].includes(k)) errs.push(`gateway_health.${k} is not a setting: route and daily_requests`);
+  if (site.site?.tenant !== undefined) errs.push("gateway_health is for the cluster's own site.json only: the health check asks the cluster's own gateway");
+  if (g.route !== undefined && !routeOnCluster(site, g.route)) errs.push(`gateway_health.route: ${JSON.stringify(g.route)} must be one of site.json's routes, with cluster models only`);
+  if (g.daily_requests !== undefined && !(Number.isInteger(g.daily_requests) && g.daily_requests >= 1 && g.daily_requests <= HEALTH_MAX_DAILY)) errs.push(`gateway_health.daily_requests must be a whole number from 1 to ${HEALTH_MAX_DAILY}`);
+  return errs;
+}
+
 // The address a computer's Kev-engine listens on: the --host in its kev-engine service's args (or
 // the command of a service from before the kev block), or the computer's address when the engine
 // listens on every address or names none.
@@ -320,6 +359,49 @@ export function workRoles(site = {}) {
   // unlisted only when given, so a file without it reads exactly as before
   return { roles: [...w.roles], newPeople: [...(w.new_people ?? [])], ...(w.unlisted?.length ? { unlisted: [...w.unlisted] } : {}) };
 }
+// Internal apps on the RecursicaChat 2.0 server: sites of the team's own, each on its own address,
+// that a signed-in person with a work role opens from the sidebar with a short-lived ticket the server
+// signs. site.json's recursicachat.app_tickets lists them: [{ name, label, url }]. The kit writes the
+// list to the server's app-tickets file (appTickets, which recursicachat/install.sh installs as
+// /etc/recursicachat/app-tickets.json, and run.sh hands the server as CIRCLECHAT_APP_TICKETS), and
+// makes the key that signs the tickets (CIRCLECHAT_APP_TICKET_KEY). With no block, there are no app
+// links. The checks are the server's own: the server turns the feature off on a bad list.
+export const APP_TICKETS_MAX = 20;
+export const APP_TICKET_LABEL_MAX = 40;
+export const APP_TICKET_NAME = /^[a-z0-9-]{1,32}$/;
+export function appTicketsErrors(rc = {}) {
+  const list = rc.app_tickets;
+  if (list === undefined) return [];
+  const at = "recursicachat.app_tickets";
+  if (!Array.isArray(list) || list.length < 1 || list.length > APP_TICKETS_MAX) {
+    return [`${at} must list 1 to ${APP_TICKETS_MAX} internal apps, each { "name", "label", "url" }, such as [{ "name": "reports", "label": "Reports", "url": "https://reports.example.ts.net" }], or be left out for none`];
+  }
+  const errs = [], seen = new Map();
+  list.forEach((a, i) => {
+    const ai = `${at}[${i}]`;
+    if (!isPlainObject(a)) return void errs.push(`${ai} must be { "name", "label", "url" }`);
+    for (const k of Object.keys(a)) if (!["name", "label", "url"].includes(k)) errs.push(`${ai}.${k} is not a setting: name, label and url`);
+    if (typeof a.name !== "string" || !APP_TICKET_NAME.test(a.name)) errs.push(`${ai}.name must be 1 to 32 lowercase letters, digits and -, such as "reports": the app's ticket names it, and so does its public key's file, <name>-ticket.pub.pem`);
+    else if (seen.has(a.name)) errs.push(`${ai}.name ${JSON.stringify(a.name)} repeats app_tickets[${seen.get(a.name)}]: list each app once`);
+    else seen.set(a.name, i);
+    if (typeof a.label !== "string" || a.label.length < 1 || a.label.length > APP_TICKET_LABEL_MAX || a.label.trim() !== a.label || /[\u0000-\u001f\u007f]/.test(a.label)) {
+      errs.push(`${ai}.label must be the sidebar's name for the app, 1 to ${APP_TICKET_LABEL_MAX} characters, with no space at either end, such as "Reports"`);
+    }
+    let u = null;
+    try { u = typeof a.url === "string" ? new URL(a.url) : null; } catch { u = null; }
+    if (!u || u.protocol !== "https:" || u.username || u.password || u.search || u.hash || u.pathname !== "/" || !(a.url === u.origin || a.url === `${u.origin}/`)) {
+      errs.push(`${ai}.url must be the app's https address alone, with no path or query, such as https://reports.example.ts.net`);
+    }
+  });
+  return errs;
+}
+// The app-tickets file's text, exactly as the server reads it (each url its origin alone), or null with
+// no block: run.sh then starts the server with no app links.
+export function appTickets(site = {}) {
+  const list = site.recursicachat?.app_tickets;
+  if (list === undefined) return null;
+  return list.map((a) => ({ name: a.name, label: a.label, url: new URL(a.url).origin }));
+}
 // The gateway's side: the server's gateway listener, on the Mac's 127.0.0.1, as the gateway's
 // container reaches it (host.docker.internal, as LiteLLM reaches the Mac's Ollama), the key file in
 // the gateway's state folder, the stall, and each agent's gateway name and handle on the server.
@@ -392,21 +474,26 @@ export function gatewayConfig(site) {
   const all = Object.keys(site.routes ?? {});
   const handles = new Set([...Object.keys(site.agents ?? {}), ...Object.values(keys).flatMap((k) => k.agents)]);
   const entry = (h) => ({ routes: site.agents?.[h]?.routes ?? all, cloud: site.agents?.[h]?.cloud !== false, key: agentKey(keys, h) });
+  const health = gatewayHealth(site);
   const agents = Object.fromEntries([
     ...[...handles].map((h) => [h, entry(h)]),
     ...rcAgents(site).map((h) => [rcHandle(h), entry(h)]),
     ...gatewayServices(site).map((s) => [svcHandle(s.name), { routes: s.gateway.routes, cloud: false, key: null, service: true, max_parallel: s.gateway.max_parallel, daily_requests: s.gateway.daily_requests, ...svcKev(s, site) }]),
+    // The gateway health check's key: one route, one request at a time, a small daily cap (gatewayHealth).
+    ...(health ? [[HEALTH_HANDLE, { routes: [health.route], cloud: false, key: null, service: true, max_parallel: 1, daily_requests: health.daily_requests }]] : []),
   ].sort(([a], [b]) => a.localeCompare(b)));
   // The name whose share of a model's slots each handle's requests use (slotsAgents).
   for (const [h, name] of Object.entries(slotsAgents(site))) if (agents[h]) agents[h].slots_agent = name;
-  const services = gatewayServices(site).length > 0;
+  const services = gatewayServices(site).length > 0 || health !== null;
   const rcTasks = rcTaskSource(site);
   return {
     // The stack's permission for cloud models. The gateway keeps every request on the cluster
     // without it, whatever a task's setting says.
     cloud_allowed: cloudAllowed(site),
-    // A sealed stack's spend log keeps only the count and timing fields (gateway/router.mjs countsOnly).
-    ...(sealed(site) ? { log: "counts" } : {}),
+    // A sealed stack's spend log keeps only the count and timing fields (gateway/router.mjs countsOnly),
+    // and so does any other client or demo stack's own gateway (ownGateway): only root reads its log,
+    // in the gateway's home folder, and nothing on the cluster sums it.
+    ...(ownGateway(site) ? { log: "counts" } : {}),
     agents,
     // The day a service's daily_requests counts: midnight to midnight in the cluster's time zone,
     // site.timezone, or the control computer's own time zone, as for the cluster's reboot times.
@@ -529,10 +616,12 @@ export const NEEDS_PERMISSION = ["client", "demo"];
 // a usage export, Slack notices and backups. The gateway's spend log keeps a fixed list of count and
 // timing fields, and LiteLLM logs no message (gatewayConfig, render).
 export const sealed = (site) => site.site?.sealed === true;
-// A sealed stack's model gateway runs under an account of its own, in a Colima VM of its own, with
-// every file of it in a folder of its own (gateway/install-sealed.sh), so the owner's account reads
-// none of its traffic, keys or logs. setup-host.sh starts no gateway for a sealed stack. The names,
-// from site.tenant, such as "acme" (a dash in the tenant becomes an underscore in the account):
+// A client or demo stack's model gateway runs under an account of its own, in a Colima VM of its
+// own, with every file of it in a folder of its own (gateway/install-tenant.sh), so the owner's
+// account reads none of its traffic, keys or logs. Two kinds of stack get such a gateway: a sealed
+// stack, and a client or demo stack that sets site.gateway_local_port, the port its own RecursicaChat
+// server reaches the gateway at. setup-host.sh starts no gateway for either kind. The names, from
+// site.tenant, such as "acme" (a dash in the tenant becomes an underscore in the account):
 //   account  _gateway_acme
 //   folder   /opt/gateway-acme                     root:wheel 755: bin/ and home/
 //   home     /opt/gateway-acme/home                the account's own, mode 700: the VM and every file below
@@ -541,12 +630,13 @@ export const sealed = (site) => site.site?.sealed === true;
 //   logs     /opt/gateway-acme/home/logs           the spend log in gateway/, and the VM's colima.log
 //   label    io.recursica.gateway-acme             the VM's launchd job is <label>-colima
 //   profile  gw                                    the Colima VM, short for its socket paths (kit/colima-paths.mjs)
-// The router's agents' port is site.gateway_local_port, on the Mac's 127.0.0.1 only. Null for a stack
-// that is not sealed.
+// The router's agents' port is site.gateway_local_port, on the Mac's 127.0.0.1 only.
+export const ownGateway = (site = {}) => typeof site.site?.tenant === "string" && site.site.tenant !== "" && (sealed(site) || site.site?.gateway_local_port !== undefined);
 export const SEALED_TENANT_MAX = 16;
-export function sealedGateway(site = {}) {
-  const tenant = site.site?.tenant;
-  if (!sealed(site) || typeof tenant !== "string" || !tenant) return null;
+/** The names of a client or demo stack's own gateway (ownGateway), or null for any other stack. */
+export function tenantGateway(site = {}) {
+  if (!ownGateway(site)) return null;
+  const tenant = site.site.tenant;
   const base = `/opt/gateway-${tenant}`;
   const home = `${base}/home`;
   return {
@@ -563,6 +653,25 @@ export function sealedGateway(site = {}) {
     profile: "gw",
     port: site.site?.gateway_local_port ?? null,
   };
+}
+/** A sealed stack's gateway names (tenantGateway). Null for a stack that is not sealed. */
+export const sealedGateway = (site = {}) => (sealed(site) ? tenantGateway(site) : null);
+// A client or demo stack's own gateway that is not sealed (ownGateway). Unlike a sealed stack, the
+// stack may reach Kev: a program's gateway.kev, and kev_labels, which stay in the stack
+// (svcKevLabelsErrors). Like a sealed stack, the gateway holds no cloud key: install-tenant.sh gives
+// it an empty secrets file, and the cluster's models only.
+export function tenantGatewayErrors(site = {}) {
+  if (!ownGateway(site) || sealed(site)) return [];
+  const t = site.site;
+  const errs = [];
+  const why = "a client or demo stack's gateway under its own account (site.gateway_local_port, gateway/install-tenant.sh)";
+  if (t.tenant.length > SEALED_TENANT_MAX) errs.push(`site.tenant must be at most ${SEALED_TENANT_MAX} characters with site.gateway_local_port: the gateway's account and folder carry it`);
+  else for (const e of colimaPathErrors("site.tenant", tenantGateway(site).home, tenantGateway(site).profile)) errs.push(e);
+  if (t.cloud_models?.allowed === true) errs.push(`site.cloud_models.allowed must not be true: ${why} uses the cluster's models only`);
+  if (site.model_keys !== undefined) errs.push(`model_keys must be left out: ${why} has no cloud key`);
+  for (const [r, bs] of Object.entries(site.routes ?? {})) for (const b of Array.isArray(bs) ? bs : []) if (CLOUD_PREFIXES.some((p) => String(b).startsWith(p))) errs.push(`routes.${r} names the cloud model ${b}, and ${why} has no cloud key`);
+  if (site.privacy?.mask_pii === true) errs.push(`privacy.mask_pii must be left out: it masks cloud calls, and ${why} makes none`);
+  return errs;
 }
 export function sealedErrors(site = {}) {
   const t = site.site ?? {};
@@ -773,8 +882,9 @@ export function placeStack(site) {
 // computer for a RecursicaChat 2.0 server that runs on the computer itself, outside Docker. The port
 // takes only an agent's gateway key, as port 4000 does for the agents. Only a stack with a server of
 // its own sets the port: the cluster's own stack, which the first server serves, or a client or demo
-// stack whose recursicachat block names a server of its own (recursicachat.instance). A sealed stack
-// sets it too: its gateway, under an account of its own, listens there (sealedGateway).
+// stack whose recursicachat block names a server of its own (recursicachat.instance), or a sealed
+// stack. The gateway of a client or demo stack with the port runs under an account of its own and
+// listens there (tenantGateway, gateway/install-tenant.sh).
 export function gatewayLocalPortErrors(site = {}) {
   const t = site.site ?? {};
   const p = t.gateway_local_port;
@@ -904,10 +1014,11 @@ export function rcSessionErrors(rc) {
 // recursicachat.services: a program that drives agents on the server through a service account
 // (circlechat/rc-service.sh). Each entry: the service's name, the agents it drives, the macOS account
 // that runs the program, and the file that holds its token. An agent has at most one service.
-// Two optional settings are for sudo rc-clear alone (recursicachat/rc-clear.sh): job, the program's
-// launchd job, which rc-clear stops and starts, and state, the folder that holds only the program's
-// state, which rc-clear copies aside and clears. All four of an entry's name, job, account and state
-// land in rc-clear.sh, a root script, so each shape allows no space, quote, colon or dollar sign.
+// Two optional settings are for sudo rc-clear and sudo rc-snapshot (recursicachat/rc-clear.sh and
+// rc-snapshot.sh): job, the program's launchd job, which rc-clear stops and starts, and state, the
+// folder that holds only the program's state, which rc-clear copies aside and clears. An entry's name,
+// job, account, state and kev_labels land in both root scripts, so each shape allows no space, quote,
+// colon or dollar sign. rc-snapshot also saves and restores the kev_labels folder.
 // A third optional setting, health_report: true, gives the program each finished day's usage in
 // <state>/usage/<day>/ and its note in the morning summary (cluster/usage-export.mjs).
 const RC_SERVICE_NAME = /^[a-z][a-z0-9-]{1,39}$/;
@@ -960,6 +1071,14 @@ export function svcGatewayErrors(s, at, site = {}) {
 // data, so only there. The folder sits outside the server's folders, the program's state (sudo
 // rc-clear clears it), and every checkout and stack folder, where a label could be committed or
 // reach training without a person's review: the push itself also refuses a folder in a git checkout.
+//
+// A client or demo stack whose gateway runs under an account of its own and is not sealed
+// (ownGateway, gateway/install-tenant.sh) may keep Kev labels too. The labels stay in the label
+// folder, on the stack's side: the stack leaves data.repo out, so no push job sends them, and the
+// cluster's push reads only the cluster's own site.json. Nothing of the stack reaches Kev's training.
+// Whether a demo's labels may ever feed training is still open. To let them, change this rule
+// (TENANT_KEV_LABELS_STAY) and give the stack a push of its own: nothing else sends them.
+export const TENANT_KEV_LABELS_STAY = "a client or demo stack's Kev labels stay in the stack's label folders";
 export const KEV_LABELS_NOT_IN = [".git", "recursica-knowledge", "recursica-stack", "circlechat", "recursica-workspace", "circlechat-workspace", "tenants", "kev-data-private", "kev-reviewed"];
 export function svcKevLabelsErrors(s, at, site = {}, serverDirs = []) {
   const d = s.kev_labels;
@@ -973,7 +1092,9 @@ export function svcKevLabelsErrors(s, at, site = {}, serverDirs = []) {
     if (inside) errs.push(`${at}.kev_labels must be outside every checkout and stack folder, and ${d} is in ${inside}`);
     if (typeof s.state === "string" && (dir.startsWith(`${s.state.replace(/\/+$/, "")}/`) || `${s.state.replace(/\/+$/, "")}/`.startsWith(dir))) errs.push(`${at}.kev_labels must be apart from state: sudo rc-clear clears state`);
   }
-  if (site.site?.tenant !== undefined || ["client", "demo"].includes(site.site?.kind)) errs.push(`${at}.kev_labels is for the cluster's own stack only: review data from a client's or a demo's code never leaves its stack`);
+  if (ownGateway(site) && !sealed(site)) {
+    if (site.data?.repo !== undefined) errs.push(`${at}.kev_labels: ${TENANT_KEV_LABELS_STAY}, so leave data.repo out`);
+  } else if (site.site?.tenant !== undefined || ["client", "demo"].includes(site.site?.kind)) errs.push(`${at}.kev_labels is for the cluster's own stack only: review data from a client's or a demo's code never leaves its stack`);
   else if (!site.data?.repo) errs.push(`${at}.kev_labels needs data.repo: the labels go only to that private repo, for a person to review`);
   return errs;
 }
@@ -1016,6 +1137,7 @@ export function rcServiceErrors(rc, site = {}) {
       if (s.job === undefined) errs.push(`${at}.state needs job, the launchd job rc-clear stops before the state is cleared`);
     }
     if (typeof s.name !== "string" || !RC_SERVICE_NAME.test(s.name)) errs.push(`${at}.name must be 2 to 40 of a-z, 0-9 and -, starting with a letter`);
+    if (s.name === HEALTH_NAME) errs.push(`${at}.name: ${HEALTH_NAME} is the gateway health check's own name (gatewayHealth)`);
     else if (names.has(s.name)) errs.push(`${at}.name ${s.name} is listed twice`);
     else names.add(s.name);
     if (gatewayOnly(s)) { /* a program that only asks models drives no agent */ }
@@ -1076,6 +1198,7 @@ export function recursicachatErrors(site = {}) {
   errs.push(...rcSessionErrors(rc));
   errs.push(...rcServiceErrors(rc, site));
   errs.push(...workRolesErrors(rc));
+  errs.push(...appTicketsErrors(rc));
   for (const [h, a] of synced) {
     const s = a.recursicachat;
     const at = `agents.${h}.recursicachat`;
@@ -1086,7 +1209,7 @@ export function recursicachatErrors(site = {}) {
     const routes = Array.isArray(a.routes) ? a.routes : Object.keys(site.routes ?? {});
     if (typeof s.model !== "string" || !routes.includes(s.model)) errs.push(`${at}.model must be one of ${h}'s routes (${routes.join(", ") || "none"}), such as ${routes[0] ?? "local-large"}. The sync sets ${rcProvider(h)}:<route> on the server`);
     if (typeof s.budget_usd !== "number" || !(s.budget_usd > 0) || s.budget_usd > 100000) errs.push(`${at}.budget_usd must be the monthly budget in US dollars, more than 0`);
-    for (const k of Object.keys(s)) if (!["model", "budget_usd"].includes(k)) errs.push(`${at}.${k} is not a setting. autonomy and sandbox come from agents/${h}/runtime/recursicachat.json in the kit`);
+    for (const k of Object.keys(s)) if (!["model", "budget_usd"].includes(k)) errs.push(`${at}.${k} is not a setting. autonomy and sandbox come from ${h}'s runtime/recursicachat.json in the kit's agents/ folder`);
   }
   return errs;
 }
@@ -1138,8 +1261,10 @@ export function validate(site, { cluster } = {}) {
     errs.push(`site.gateway_port + 1 (${jobsLocal}) is the gateway's port for port jobs on a Mac, and must differ from site.port and site.preview_port`);
   }
   errs.push(...gatewayLocalPortErrors(site));
+  errs.push(...gatewayHealthErrors(site));
   errs.push(...recursicachatErrors(site));
   errs.push(...sealedErrors(site));
+  errs.push(...tenantGatewayErrors(site));
   // Each agent's share of a model's slots (slotsAgents).
   errs.push(...slotsErrors(site));
   // The knowledge MCP server on the control computer (kit/knowledge.mjs).
@@ -1398,8 +1523,9 @@ export function render(site) {
     model_list,
     router_settings: { fallbacks, num_retries: 1, timeout: WAIT },
     ...(maskPii(site) ? { guardrails: [{ guardrail_name: "presidio-pii", litellm_params: { guardrail: "presidio", mode: "pre_call", default_on: true } }] } : {}),
-    // A sealed stack: LiteLLM keeps no message in its logs, and no spend or error log of its own.
-    ...(sealed(site) ? { litellm_settings: { turn_off_message_logging: true, redact_messages_in_exceptions: true }, general_settings: { disable_spend_logs: true, disable_error_logs: true } } : {}),
+    // A client or demo stack's own gateway, sealed or not (ownGateway): LiteLLM keeps no message in
+    // its logs, and no spend or error log of its own.
+    ...(ownGateway(site) ? { litellm_settings: { turn_off_message_logging: true, redact_messages_in_exceptions: true }, general_settings: { disable_spend_logs: true, disable_error_logs: true } } : {}),
   };
 
   const kev = nodes
@@ -1453,10 +1579,11 @@ export function render(site) {
     `APP_PREVIEW=${st.app_preview === "retired" ? "retired" : "on"}`,
     `GATEWAY_PORT=${st.gateway_port ?? 4000}`,
     `GATEWAY_LOCAL_PORT=${st.gateway_local_port ?? ""}`,
-    // A sealed stack: setup-host.sh starts no gateway, and the gateway's state folder is its own
-    // (sealedGateway, gateway/install-sealed.sh).
+    // A client or demo stack's own gateway, sealed or not: setup-host.sh starts no gateway, and the
+    // gateway's state folder is its own (tenantGateway, gateway/install-tenant.sh).
     `SEALED=${sealed(site) ? "on" : "off"}`,
-    `GATEWAY_STATE=${sealedGateway(site)?.state ?? ""}`,
+    `OWN_GATEWAY=${ownGateway(site) ? "on" : "off"}`,
+    `GATEWAY_STATE=${tenantGateway(site)?.state ?? ""}`,
     // The knowledge MCP server's port on 127.0.0.1, with a knowledge block (kit/knowledge.mjs).
     `KNOWLEDGE_PORT=${site.knowledge?.port ?? ""}`,
     `DOCKER_CONTEXT=${st.docker_context ?? ""}`,

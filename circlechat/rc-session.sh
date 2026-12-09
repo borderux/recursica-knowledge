@@ -22,7 +22,12 @@
 # A second server on the same Mac, named by recursicachat.instance in its stack's site.json, runs
 # this as root only (kit/rc-server.sh), with the stack's own site.json:
 #   sudo OWNER=$(id -un) SITE=<the stack's site.json> circlechat/rc-session.sh --once
-# RC_SESSION_ROOT_OWNER is for the tests: the account a folder must belong to (root).
+# Root writes a session file only in the entry account's own run folder, <base>/run beside the
+# account's home <base>/home as the computer's account directory gives it, never in another folder
+# of root's and never over a file another account owns (kit/run-folder.mjs). site.json names the file,
+# and a person's account may be able to change site.json.
+# RC_SESSION_ROOT_OWNER and RUN_FOLDER_HOMES (kit/run-folder.mjs) are for the tests: the account a
+# folder must belong to (root), and the accounts' homes.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ONCE=""
@@ -32,10 +37,13 @@ ONCE=""
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/kit/stack-paths.sh"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 EVERY="${RC_SESSION_EVERY:-2700}"
 RETRY="${RC_SESSION_RETRY:-60}"
 ROOT_OWNER="${RC_SESSION_ROOT_OWNER:-root}"
+# The owner kit/run-folder.mjs wants for the run folders: root's uid, or the tests' account's.
+RUN_FOLDER_ROOT_UID="$(id -u "$ROOT_OWNER")" || { echo "There is no account $ROOT_OWNER."; exit 2; }
+export RUN_FOLDER_ROOT_UID
 KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
 [ -n "$KIT_NODE" ] && [ -x "$KIT_NODE" ] || { echo "No Node to read site.json. Set KIT_NODE."; exit 2; }
 [[ "$EVERY" =~ ^[0-9]+$ && "$EVERY" -ge 60 && "$EVERY" -le 3000 ]] || { echo "RC_SESSION_EVERY must be 60 to 3000 seconds: a session lasts 60 minutes."; exit 2; }
@@ -68,18 +76,15 @@ SESSIONS="$(kit sessions "$SITE")" || { echo "$SESSIONS"; exit 2; }
 . "$HERE/kit/rc-cli.sh"
 
 say() { echo "$(date -u +%FT%TZ) $1"; }
-# A file's owner and mode bits: BSD stat on a Mac, GNU stat on Linux.
-stat_owner_mode() { if [ "$(uname -s)" = Darwin ]; then stat -f '%Su %Lp' "$1"; else stat -c '%U %a' "$1"; fi; }
 
 # Makes one session into its file. Returns 1, with a line that says why, and keeps the old file.
 one() {
-  local email="$1" account="$2" file="$3" dir tmp owner mode role
+  local email="$1" account="$2" file="$3" dir tmp role why
   id -u "$account" >/dev/null 2>&1 || { say "$email: there is no account $account"; return 1; }
   dir="$(dirname "$file")"
-  [ -d "$dir" ] && [ ! -L "$dir" ] || { say "$email: the folder $dir is missing"; return 1; }
-  read -r owner mode <<<"$(stat_owner_mode "$dir")"
-  # Only the folder's owner may change it: no write bit for the group or for others.
-  [ "$owner" = "$ROOT_OWNER" ] && [ $((8#$mode & 8#022)) = 0 ] || { say "$email: $dir must belong to $ROOT_OWNER, with no write for the group or others"; return 1; }
+  # Only the account's own run folder, a real folder of root's that no other account can change, and
+  # never over another account's file (kit/run-folder.mjs).
+  why="$("$KIT_NODE" "$HERE/kit/run-folder.mjs" check "$account" "$file" </dev/null)" || { say "$email: ${why:-the run folder check failed}. The old file stays"; return 1; }
   # A member account only (kit/rc-member.mjs), read as root.
   role="$("$KIT_NODE" "$HERE/kit/rc-member.mjs" "$RC_DATA/circlechat.db" "$email" 2>&1)" || { say "$email: $role"; return 1; }
   [ "$role" = member ] || { say "$email: the server${RC_NAME:+ named $RC_NAME} gets sessions for member accounts only, and the role of this account is: $role"; return 1; }

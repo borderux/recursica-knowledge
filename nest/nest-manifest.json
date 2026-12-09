@@ -20,12 +20,6 @@
     "           replaced. Everything without this flag is ours and is kept in sync.",
     "",
     "Deliberately NOT in this manifest:",
-    "  Stu's app              buzz-agents/agents/stu/app is source, not configuration.",
-    "                         bin/stu reads it out of the checkout: bootstrap resolves",
-    "                         {{STU_APP}} to that absolute path on the way in. Copying it",
-    "                         would fork the tree the moment someone edited the copy, and",
-    "                         the first run builds web/dist inside it. Move the clone and",
-    "                         re-run bootstrap; STU_APP in the environment overrides.",
     "  bin/toolbox            154 MB. Fetched from upstream by version + checksum.",
     "  mcp/bq-<slug>.yaml     Generated per channel by deploy-claire-channel.sh from",
     "                         mcp/templates/. Versioning rendered output invites edits",
@@ -327,7 +321,7 @@
         "",
         "fromRoot and resolve:true for the same reasons as the ingest tool below."
       ],
-      "from": "agents/claire/subagents/tagger/scripts/tagger-batch.mjs",
+      "from": "agents/research-analyst-claire/subagents/quote-labeler-tagger/scripts/tagger-batch.mjs",
       "to": "bin/tagger-batch.mjs",
       "mode": "0755",
       "resolve": true,
@@ -336,7 +330,7 @@
     {
       "$comment": [
         "The transcript ingest Scribe runs instead of walking the document herself. It lives",
-        "under agents/claire/subagents/scribe/ rather than in nest/bin/ because it is the",
+        "under agents/research-analyst-claire/subagents/transcript-recorder-scribe/ rather than in nest/bin/ because it is the",
         "subagent's tool: the prompt that invokes it and the script it invokes version together,",
         "and a change to one that forgets the other is the failure worth designing out. That is",
         "the Claude skill layout — a SKILL.md beside the resources it uses.",
@@ -349,7 +343,7 @@
         "build-agents.mjs reads only SKILL.md out of a subagent directory and ignores the rest,",
         "which is what lets the tool sit beside its own documentation without being rendered."
       ],
-      "from": "agents/claire/subagents/scribe/scripts/scribe-ingest.mjs",
+      "from": "agents/research-analyst-claire/subagents/transcript-recorder-scribe/scripts/scribe-ingest.mjs",
       "to": "bin/scribe-ingest.mjs",
       "mode": "0755",
       "resolve": true,
@@ -398,12 +392,6 @@
       "to": "bin/check-agents-md-drift.mjs",
       "mode": "0755",
       "resolve": false
-    },
-    {
-      "from": "bin/stu",
-      "to": "bin/stu",
-      "mode": "0755",
-      "resolve": true
     },
     {
       "from": "bin/wake-janice.sh",
@@ -590,7 +578,7 @@
         "review.",
         "",
         "fromRoot because these are build outputs of scripts/build-agents.mjs, whose source is",
-        "agents/barb/. Run `npm run agents:build` before bootstrapping if they are missing.",
+        "agents/ui-design-reviewer-barb/. Run `npm run agents:build` before bootstrapping if they are missing.",
         "",
         "resolve:false — they carry no {{TOKEN}}. Barb is told where the checkout is by",
         "whoever dispatches her, which is what lets the same file serve a Buzz agent and a",

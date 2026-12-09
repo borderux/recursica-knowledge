@@ -18,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { homebrewProblems, rootRun } from "./root-run.mjs";
-import { ROOT_TOOLS, ROOT_TOOLS_BIN, ROOT_TOOLS_LIMA, VM_COLIMA, VM_DOCKER, VM_LIMACTL, VM_TOOLS_PATH, listingProblems, toolLines, treeProblems } from "./root-tools.mjs";
+import { ROOT_AGE, ROOT_TOOLS, ROOT_TOOLS_BIN, ROOT_TOOLS_LIMA, VM_COLIMA, VM_DOCKER, VM_LIMACTL, VM_TOOLS_PATH, listingProblems, toolLines, treeProblems } from "./root-tools.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const kit = path.join(here, "..");
@@ -56,8 +56,8 @@ test("no script or LaunchDaemon root runs reaches a program in Homebrew's folder
   for (const want of [
     "rc-sync.sh", // the hourly job, as root (setup-host.sh)
     "recursicachat/backup.sh", "recursicachat/restore-test.sh", "recursicachat/stack-backup.sh", "recursicachat/stack-restore-test.sh",
-    "recursicachat/rc-clear.sh", "recursicachat/build-pdftext.sh", "recursicachat/install.sh",
-    "forgejo/install.sh", "gateway/install-sealed.sh", "rustdesk/backup-rustdesk.sh", "deploy/apply-secrets.sh",
+    "recursicachat/rc-clear.sh", "recursicachat/rc-snapshot.sh", "recursicachat/build-pdftext.sh", "recursicachat/install.sh",
+    "forgejo/install.sh", "gateway/install-tenant.sh", "rustdesk/backup-rustdesk.sh", "deploy/apply-secrets.sh",
   ]) assert.ok(names.includes(want), `${want} is in the list of what root runs`);
   const problems = [...scripts, ...daemons].flatMap((f) => homebrewProblems(read(f)).map((l) => `${rel(f)}: ${l}`));
   t.diagnostic(`checked ${scripts.length} scripts and ${daemons.length} LaunchDaemons that root runs`);
@@ -67,7 +67,7 @@ test("no script or LaunchDaemon root runs reaches a program in Homebrew's folder
 
 test("the pins: each tool's own release, for both Mac processors, with a SHA-256 each", () => {
   assert.equal(ROOT_TOOLS_BIN, "/opt/recursica-tools/bin");
-  assert.deepEqual(Object.keys(ROOT_TOOLS).sort(), ["colima", "docker", "lima", "rclone", "restic"]);
+  assert.deepEqual(Object.keys(ROOT_TOOLS).sort(), ["age", "colima", "docker", "lima", "rclone", "restic"]);
   // Each tool's own release, and the name each release gives the two Mac processors.
   const release = {
     restic: ["https://github.com/restic/restic/releases/download/", { arm64: "arm64", amd64: "amd64" }],
@@ -75,6 +75,7 @@ test("the pins: each tool's own release, for both Mac processors, with a SHA-256
     colima: ["https://github.com/abiosoft/colima/releases/download/", { arm64: "arm64", amd64: "x86_64" }],
     lima: ["https://github.com/lima-vm/lima/releases/download/", { arm64: "arm64", amd64: "x86_64" }],
     docker: ["https://download.docker.com/mac/static/stable/", { arm64: "aarch64", amd64: "x86_64" }],
+    age: ["https://github.com/FiloSottile/age/releases/download/", { arm64: "darwin-arm64", amd64: "darwin-amd64" }],
   };
   // The addresses kit/root-tools.sh accepts.
   const accepted = [/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases\/download\//, /^https:\/\/download\.docker\.com\/mac\/static\/stable\/(aarch64|x86_64)\/docker-[0-9.]+\.tgz$/];
@@ -94,14 +95,17 @@ test("the pins: each tool's own release, for both Mac processors, with a SHA-256
     }
   }
   assert.equal(ROOT_TOOLS.lima.kind, "tree", "Lima's whole release: limactl finds its guest agents and templates beside it");
-  assert.equal(new Set(Object.values(ROOT_TOOLS).flatMap((t) => Object.values(t.archives).map((a) => a.sha256))).size, 10, "a hash for each archive");
+  assert.equal(new Set(Object.values(ROOT_TOOLS).flatMap((t) => Object.values(t.archives).map((a) => a.sha256))).size, 12, "a hash for each archive");
   for (const arch of ["arm64", "amd64"]) {
     const lines = toolLines(arch);
-    assert.equal(lines.length, 5);
+    assert.equal(lines.length, 6);
     for (const l of lines) assert.match(l, /^[a-z]+ (bz2|zip|tgz|file|tree) \S+ [0-9a-f]{64} https:\/\/(github\.com|download\.docker\.com)\/\S+$/);
     assert.match(lines.find((l) => l.startsWith("lima ")), /^lima tree - /);
   }
   assert.throws(() => toolLines("ppc"), /no pinned archive for ppc/);
+  // The guard's age: the program alone, from the release's age/ folder, at the place the guard reads.
+  assert.equal(ROOT_AGE, `${ROOT_TOOLS_BIN}/age`);
+  for (const a of Object.values(ROOT_TOOLS.age.archives)) assert.equal(a.member, "age/age");
 });
 
 test("each service account's VM runs root's Colima, Lima and Docker's command, and only those", () => {
@@ -158,7 +162,7 @@ test("the backups and restore tests run root's pinned restic, and start rclone a
 
 // kit/root-tools.sh, as this test's account: ROOT_TOOLS_* settings, a stand-in for curl and a fake
 // release. Root ignores the settings, so the test never runs as root.
-function installer({ archive, sha, kind = "bz2", member = "-", name = "restic", url = `https://github.com/acme/example/releases/download/v1.0.0/example.${kind}` }) {
+function installer({ archive, sha, kind = "bz2", member = "-", name = "restic", url = `https://github.com/acme/example/releases/download/v1.0.0/example.${kind}`, extra = "" }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "root-tools-"));
   const root = path.join(dir, "tools");
   const log = path.join(dir, "curl.log");
@@ -167,9 +171,9 @@ function installer({ archive, sha, kind = "bz2", member = "-", name = "restic", 
   fs.writeFileSync(curl, `#!/usr/bin/env bash\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; https://*) echo "$1" >> "${log}"; shift ;; *) shift ;; esac; done\ncp "${archive}" "$out"\n`);
   fs.chmodSync(curl, 0o755);
   const pins = path.join(dir, "pins");
-  const pin = (h) => fs.writeFileSync(pins, `${name} ${kind} ${member} ${h} ${url}\n`);
+  const pin = (h) => fs.writeFileSync(pins, `${name} ${kind} ${member} ${h} ${url}\n${extra}`);
   pin(sha);
-  const run = () => spawnSync("bash", [path.join(here, "root-tools.sh"), process.execPath], {
+  const run = (...tools) => spawnSync("bash", [path.join(here, "root-tools.sh"), process.execPath, ...tools], {
     encoding: "utf8", env: { ...process.env, ROOT_TOOLS_ROOT: root, ROOT_TOOLS_PINS: pins, ROOT_TOOLS_CURL: curl },
   });
   const calls = () => (fs.existsSync(log) ? read(log).trim().split("\n").length : 0);
@@ -210,6 +214,23 @@ test("root-tools.sh installs a release whose SHA-256 matches the pin, once, and 
   assert.match(refused.stdout, /the restic archive's SHA-256 is [0-9a-f]{64}, and kit\/root-tools\.mjs pins 0{64}\. restic was not installed\./);
   assert.ok(!fs.existsSync(path.join(bad.root, "bin", "restic")), "nothing installed");
   assert.ok(!fs.existsSync(path.join(bad.root, "restic.sha256")));
+});
+
+test("root-tools.sh with tools named installs only those, and a name it doesn't pin stops it before any download", { skip: asRoot && "never as root" }, () => {
+  const { archive } = fakeRelease();
+  // A second pin whose archive would fail its hash: installing it would stop the run.
+  const t = installer({ archive, sha: sha256(archive), extra: `other bz2 - ${"0".repeat(64)} https://github.com/acme/other/releases/download/v1.0.0/other.bz2\n` });
+  const r = t.run("restic");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(fs.existsSync(path.join(t.root, "bin", "restic")));
+  assert.ok(!fs.existsSync(path.join(t.root, "bin", "other")), "the other pin is left alone");
+  assert.match(r.stdout, /^root-tools\.sh: 1 tool\(s\) checked in /m);
+  assert.equal(t.calls(), 1, "one download");
+  const none = t.run("nope");
+  assert.equal(none.status, 1, none.stdout + none.stderr);
+  assert.match(none.stdout, /^root-tools\.sh: this kit pins no nope \(kit\/root-tools\.mjs\)\. Nothing was installed\.$/m);
+  assert.equal(t.calls(), 1, "no download for a name it doesn't pin");
+  assert.equal(t.run("Bad/name").status, 1);
 });
 
 test("root-tools.sh takes the program out of a zip archive at the pinned member", { skip: (asRoot && "never as root") || (spawnSync("zip", ["-v"]).status !== 0 && "no zip on this computer") }, () => {

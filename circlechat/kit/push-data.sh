@@ -21,7 +21,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/stack-paths.sh"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"; WS="${WS:-$(workspace_dir "$HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 . "$HERE/lib.sh"
 DATA_REPO="$(site_get data.repo)"; [ -n "$DATA_REPO" ] || exit 0
 KNOWLEDGE="$(site_get repos.knowledge)"

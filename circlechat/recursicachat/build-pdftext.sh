@@ -39,7 +39,7 @@ unpinned="$(printf '%s\n' "$froms" | grep -vE '^FROM [^ ]+@sha256:[0-9a-f]{64}( 
 
 # docker as the server's account, from /, a folder the account can read
 cd /
-dk() { /usr/bin/sudo -u "$ACCOUNT" -H env HOME="$HOME_DIR" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" /opt/recursica-tools/bin/docker "$@"; }
+dk() { /usr/bin/sudo -u "$ACCOUNT" -H /usr/bin/env HOME="$HOME_DIR" PATH=/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin DOCKER_HOST="unix://$SOCK" /opt/recursica-tools/bin/docker "$@"; }
 dk info >/dev/null 2>&1 || fail "the server VM's Docker at $SOCK does not answer"
 dk build --pull=false -q -t "$TAG" "$DIR" >/dev/null || fail "the image did not build"
 id="$(dk image inspect -f '{{.Id}}' "$TAG")"

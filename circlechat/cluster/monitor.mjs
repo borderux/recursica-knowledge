@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { RC_DEFAULTS, clusterStackName } from "../kit/render.mjs";
-import { siteFile, tenantStacks } from "../kit/stack-paths.mjs";
+import { clusterSiteFile, tenantStacks } from "../kit/stack-paths.mjs";
 import { cleanServices } from "./services.mjs";
 
 const DOWN_AFTER_MS = 3 * 60_000;
@@ -40,7 +40,7 @@ export async function stackAnswers(site, get = http) {
 //   report in /status. Without a name, every stack, each up: the channels this computer may post to.
 export async function localStacks(home, { computer, check = stackAnswers } = {}) {
   const sites = [];
-  const own = siteFile(home);
+  const own = clusterSiteFile(home);
   if (fs.existsSync(own)) sites.push([null, own]);
   for (const { tenant, dir } of tenantStacks(home)) {
     const f = path.join(dir, "site.json");

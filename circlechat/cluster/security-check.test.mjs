@@ -7,10 +7,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  ACCEPT, BASELINE, PF_BASE, PF_CONF, PF_MAIN_SH, ROOT_RUSTDESK, RUSTDESK_TOML, SCRIPT,
+  ACCEPT, BASELINE, PF_BASE, PF_CONF, PF_MAIN_SH, REQUIRED_JOBS, ROOT_RUSTDESK, RUSTDESK_TOML, SCRIPT,
   accept, capped, chainProblems, checkFirewall, checkHome, checkOllamaRustdesk, checkRootCopies, checkRootPath,
-  checkRootTools, checkSealed, checkServe, compareServe, hashChanges, homebrewIn, listeners, main, nightly,
-  normalizePfRules, ollamaCloud, readBaseline, readConf, readSite, ruleDiff, runChecks, serveEntries, slackText,
+  allowedServe, checkRootTools, checkSealed, checkServe, compareServe, environmentServices, hashChanges, homebrewIn, listeners, main, nightly,
+  normalizePfRules, ollamaCloud, readBaseline, readConf, readSite, ruleDiff, runChecks, securePath, serveEntries, slackText,
   statusDetail, treeOwnership, writeBaseline,
 } from "./security-check.mjs";
 import { ROOT_TOOLS, treeHash, treeLines } from "../kit/root-tools.mjs";
@@ -129,18 +129,25 @@ const plutil = (jobs) => [/^\/usr\/bin\/plutil /, (line) => {
 }];
 const DAEMON = (n) => `/Library/LaunchDaemons/${n}.plist`;
 
-test("check 1 passes: root's PATH holds only root's folders, and no root job names Homebrew's folder", () => {
+// The required jobs: the gateway health check's LaunchDaemon, and its last run, recorded an hour ago.
+const CHECK_NOW = Date.parse("2026-12-08T12:00:00Z");
+const HEALTH = DAEMON("io.recursica.cluster-gateway-health");
+const HEALTH_JOB = { Label: "io.recursica.cluster-gateway-health", UserName: "root", ProgramArguments: ["/bin/bash", "-c", "exec x"] };
+const healthRan = (at = CHECK_NOW - 3600_000) => ({ "/var/lib/agent-cluster/jobs/gateway-health.json": { file: JSON.stringify({ ok: true, at, detail: "x" }) } });
+
+test("check 1 passes: root's PATH holds only root's folders, no root job names Homebrew's folder, and each required job is there and ran", () => {
   const f = fakeFs({ ...confFile(), "/opt/node/v24.0.0/bin": { dir: true }, "/usr/bin": { dir: true }, "/bin": { dir: true },
-    [DAEMON("io.example.a")]: { file: "" }, [DAEMON("io.example.b")]: { file: "" }, [DAEMON("io.example.c")]: { file: "" } });
+    [DAEMON("io.example.a")]: { file: "" }, [DAEMON("io.example.b")]: { file: "" }, [DAEMON("io.example.c")]: { file: "" }, [HEALTH]: { file: "" }, ...healthRan() });
   const run = fakeRun([plutil({
+    [HEALTH]: HEALTH_JOB,
     [DAEMON("io.example.a")]: { Label: "a", ProgramArguments: ["/bin/bash", "-lc", "exec /opt/node/v24.0.0/bin/node x.mjs"], EnvironmentVariables: { HOME: "/var/root" } },
     [DAEMON("io.example.b")]: { Label: "b", UserName: "root", Program: "/usr/bin/true" },
     // Another account's job may name Homebrew's folder.
     [DAEMON("io.example.c")]: { Label: "c", UserName: "person-a", Program: "/opt/homebrew/bin/ollama" },
   })]);
-  const r = checkRootPath(ctxOf(f, run));
+  const r = checkRootPath({ ...ctxOf(f, run), now: CHECK_NOW });
   assert.deepEqual(r.failures, []);
-  assert.equal(r.covered, 3 + 2);
+  assert.equal(r.covered, 3 + 3 + REQUIRED_JOBS.length);
   assert.ok(run.calls.every((c) => c.opts.timeout > 0), "every command has a time limit");
 });
 
@@ -163,6 +170,19 @@ test("check 1 fails: a folder another account can change, a link, Homebrew's fol
   // Two PATH lines, or none, fail.
   const two = checkRootPath(ctxOf(fakeFs(confFile(`${CONF_TEXT}PATH=/usr/bin\n`)), fakeRun()));
   assert.ok(two.failures.includes("/etc/agent-cluster.conf must hold one PATH= line, not 2"));
+});
+
+test("check 1 fails for a required job that is gone, runs as another account, never ran, or stopped running", () => {
+  const paths = { ...confFile(), "/usr/bin": { dir: true }, "/bin": { dir: true }, "/Library/LaunchDaemons": { dir: true } };
+  const conf = CONF_TEXT.replace("PATH=/opt/node/v24.0.0/bin:/usr/bin:/bin", "PATH=/usr/bin:/bin");
+  const one = (files, job = HEALTH_JOB) => checkRootPath({ ...ctxOf(fakeFs({ ...paths, ...confFile(conf), ...files }), fakeRun([plutil({ [HEALTH]: job })])), now: CHECK_NOW }).failures;
+  assert.deepEqual(one(healthRan()), ["the gateway health check's job is missing: no /Library/LaunchDaemons/io.recursica.cluster-gateway-health.plist"]);
+  assert.deepEqual(one({ [HEALTH]: { file: "" }, ...healthRan() }, { ...HEALTH_JOB, UserName: "person-a" }), [`${HEALTH} does not run as root`]);
+  assert.deepEqual(one({ [HEALTH]: { file: "" } }), ["the gateway health check has recorded no run in /var/lib/agent-cluster/jobs"]);
+  assert.deepEqual(one({ [HEALTH]: { file: "" }, ...healthRan(CHECK_NOW - 5 * 3600_000) }), ["the gateway health check last recorded a run 5 hours ago, at 2026-12-08T07:00:00.000Z"]);
+  // Within the hour plus 3 hours, the job is fine.
+  assert.deepEqual(one({ [HEALTH]: { file: "" }, ...healthRan(CHECK_NOW - 4 * 3600_000 + 60_000) }), []);
+  assert.deepEqual(REQUIRED_JOBS.map((j) => j.label), ["io.recursica.cluster-gateway-health"]);
 });
 
 // --- 2. Root's tools ------------------------------------------------------------------------------
@@ -371,7 +391,7 @@ test("serveEntries: one entry for each top-level port and each Service, with its
 test("compareServe: an extra entry, a missing entry and another target each fail; Funnel fails", () => {
   const { entries } = serveEntries(SERVE);
   assert.deepEqual(compareServe(EXPECTED, entries), []);
-  assert.deepEqual(compareServe(EXPECTED.filter((e) => e.name !== "svc:demo"), entries), ["svc:demo is served, to http://127.0.0.1:5400/demo/, and security.serve doesn't list it"]);
+  assert.deepEqual(compareServe(EXPECTED.filter((e) => e.name !== "svc:demo"), entries), ["svc:demo is served, to http://127.0.0.1:5400/demo/, and neither security.serve nor any environment's file lists it"]);
   assert.deepEqual(compareServe([...EXPECTED, { name: "svc:docs", to: "http://127.0.0.1:7000" }], entries), ["svc:docs is in security.serve, and tailscale serve doesn't serve it"]);
   assert.deepEqual(compareServe(EXPECTED.map((e) => (e.name === "tcp:4000" ? { ...e, to: "127.0.0.1:4002" } : e)), entries), ["tcp:4000 serves to 127.0.0.1:4001, and security.serve says 127.0.0.1:4002"]);
   const funnel = serveEntries({ ...SERVE, AllowFunnel: { "node-a.example.ts.net:443": true }, Services: { "svc:demo": { ...SERVE.Services["svc:demo"], AllowFunnel: { "demo.example.ts.net:443": true } } } });
@@ -380,23 +400,158 @@ test("compareServe: an extra entry, a missing entry and another target each fail
 
 const siteWith = (security, servers = [{ id: "ollama", kind: "ollama", port: 11434 }]) => ({ value: { nodes: [{ name: "node-a", control: true, servers }], ...(security ? { security } : {}) } });
 
-test("check 5 runs tailscale serve status as the owner, never as root, and compares with security.serve", () => {
+// Root's own Tailscale command, root:wheel 755, in root's tools folder.
+const rootTailscale = (extra = {}) => ({ "/opt/recursica-tools/bin/tailscale": { file: "tailscale", mode: 0o755, ...extra } });
+
+test("check 5 runs root's own tailscale serve status, never the owner's, and compares with security.serve", () => {
+  const fsx = fakeFs({ ...confFile(), ...rootTailscale() });
   const run = fakeRun([[/tailscale serve status --json$/, { stdout: JSON.stringify(SERVE) }]]);
-  const r = checkServe(ctxOf(fakeFs(confFile()), run, { site: siteWith({ serve: EXPECTED }) }));
+  const r = checkServe(ctxOf(fsx, run, { site: siteWith({ serve: EXPECTED }) }));
   assert.deepEqual(r.failures, []);
   assert.equal(r.covered, 3);
+  assert.equal(run.calls.length, 1);
   const call = run.calls[0];
-  assert.match(call.line, new RegExp(`^/usr/bin/sudo -u person-a -H /usr/bin/env -i HOME=${HOME} PATH=/opt/node/v24\\.0\\.0/bin:\\S+ tailscale serve status --json$`));
-  assert.equal(call.opts.cwd, "/");
+  assert.equal(call.line, "/opt/recursica-tools/bin/tailscale serve status --json", "root's own build, by its full path: no sudo, no owner, no PATH lookup");
+  assert.equal(call.opts.cwd, undefined, "realSystem runs from / with the system's PATH");
+  assert.equal(call.opts.env, undefined);
   assert.ok(call.opts.timeout > 0);
   const funnel = fakeRun([[/tailscale serve status/, { stdout: JSON.stringify({ ...SERVE, AllowFunnel: { "node-a.example.ts.net:443": true } }) }]]);
-  const f = checkServe(ctxOf(fakeFs(confFile()), funnel, { site: siteWith({ serve: EXPECTED }) }));
+  const f = checkServe(ctxOf(fsx, funnel, { site: siteWith({ serve: EXPECTED }) }));
   assert.deepEqual(f.failures, ["Funnel is on for the computer's own serve"]);
   assert.ok(f.failures.every((l) => !/ts\.net/.test(l)), "no host name reaches Slack");
-  const nolist = checkServe(ctxOf(fakeFs(confFile()), funnel, { site: siteWith(null) }));
+  const nolist = checkServe(ctxOf(fsx, funnel, { site: siteWith(null) }));
   assert.ok(nolist.failures.includes("site.json has no security.serve, so the check has no list to compare with"));
-  const broken = checkServe(ctxOf(fakeFs(confFile()), fakeRun([[/tailscale/, { status: 1, stderr: "not running" }]]), { site: siteWith({ serve: EXPECTED }) }));
+  const broken = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { status: 1, stderr: "not running" }]]), { site: siteWith({ serve: EXPECTED }) }));
   assert.deepEqual(broken.failures, ["tailscale serve status failed (exit 1)"]);
+  const garbled = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { stdout: "not json" }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(garbled.failures, ["tailscale serve status gave no JSON"]);
+});
+
+test("check 5 runs no tailscale another account could change: missing, not root's, writable or a link", () => {
+  const cases = [
+    [{}, /^root's own Tailscale command can't be run: \/opt\/recursica-tools\/bin\/tailscale is missing$/],
+    [rootTailscale({ uid: 501 }), /tailscale is not root's$/],
+    [rootTailscale({ mode: 0o775 }), /tailscale can be changed by its group$/],
+    [{ "/opt/recursica-tools/bin/tailscale": { link: "/opt/homebrew/bin/tailscale" } }, /tailscale is a link$/],
+    [{ ...rootTailscale(), "/opt/recursica-tools/bin": { dir: true, uid: 501 } }, /\/opt\/recursica-tools\/bin is not root's$/],
+  ];
+  for (const [entries, want] of cases) {
+    const run = fakeRun([[/tailscale/, { stdout: JSON.stringify(SERVE) }]]);
+    const r = checkServe(ctxOf(fakeFs({ ...confFile(), ...entries }), run, { site: siteWith({ serve: EXPECTED }) }));
+    assert.equal(r.failures.length, 1, JSON.stringify(r.failures));
+    assert.match(r.failures[0], want);
+    assert.deepEqual(run.calls, [], "nothing runs");
+  }
+});
+
+test("check 5 needs no owner: it reads tailscale serve even when the cluster's settings can't be read", () => {
+  const run = fakeRun([[/tailscale serve status --json$/, { stdout: JSON.stringify(SERVE) }]]);
+  const r = checkServe(ctxOf(fakeFs(rootTailscale()), run, { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(r.failures, []);
+  assert.ok(!run.calls.some((c) => /sudo|-u person-a/.test(c.line)));
+});
+
+// An environment's rendered file, as deploy/environment.sh writes it: root:wheel 600, with lines the
+// check never reads.
+const envFile = (name, lines, extra = {}) => ({
+  [`/opt/${name}-environment/environment.env`]: {
+    file: [`NAME=${name}`, "RC_VAULT_KEY=/opt/recursicachat-acme/etc/vault.key", ...lines, ""].join("\n"),
+    mode: 0o600,
+    ...extra,
+  },
+});
+const ACME_ENV = envFile("acme", [
+  "TS_CHAT_SERVICE=svc:acme-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400",
+  "TS_EXPLORER_SERVICE=svc:acme-explorer", "TS_EXPLORER_TARGET=http://127.0.0.1:20452",
+]);
+const acmeServe = (chat = "http://127.0.0.1:20400") => ({
+  ...SERVE,
+  Services: {
+    ...SERVE.Services,
+    "svc:acme-chat": { TCP: { 443: { HTTPS: true } }, Web: { "acme-chat.example.ts.net:443": { Handlers: { "/": { Proxy: chat } } } } },
+    "svc:acme-explorer": { TCP: { 443: { HTTPS: true } }, Web: { "acme-explorer.example.ts.net:443": { Handlers: { "/": { Proxy: "http://127.0.0.1:20452" } } } } },
+  },
+});
+
+test("environmentServices: each environment's own Services from its root-owned file, and nothing else", () => {
+  const fsx = fakeFs({
+    ...ACME_ENV,
+    ...envFile("acmetemp", ["TS_CHAT_SERVICE=svc:acme-chat-temp", "TS_CHAT_TARGET=http://127.0.0.1:20500"]),
+    "/opt/cluster-environment/site.json": { file: "{}", mode: 0o640 },
+    "/opt/empty-environment/stacks-commit": { file: C1 },
+  });
+  const r = environmentServices(fsx);
+  assert.deepEqual(r.services, [
+    { name: "svc:acme-chat", to: "http://127.0.0.1:20400", from: "/opt/acme-environment/environment.env" },
+    { name: "svc:acme-explorer", to: "http://127.0.0.1:20452", from: "/opt/acme-environment/environment.env" },
+    { name: "svc:acme-chat-temp", to: "http://127.0.0.1:20500", from: "/opt/acmetemp-environment/environment.env" },
+  ]);
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.log, ["serve: /opt/empty-environment has no environment.env, so it declares no Service"]);
+  assert.ok(!JSON.stringify(r).includes("vault"), "only NAME and the TS_ lines are read");
+  assert.deepEqual(environmentServices(fakeFs({ "/etc/x": { file: "" } })), { services: [], problems: [], log: [] });
+});
+
+test("environmentServices: a file another account could change declares nothing, and says why", () => {
+  const cases = [
+    [{ mode: 0o620 }, /environment\.env can be changed by its group/],
+    [{ uid: 501 }, /environment\.env is not root's/],
+  ];
+  for (const [extra, want] of cases) {
+    const r = environmentServices(fakeFs(envFile("acme", ["TS_CHAT_SERVICE=svc:acme-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400"], extra)));
+    assert.deepEqual(r.services, []);
+    assert.equal(r.problems.length, 1);
+    assert.match(r.problems[0], /^\/opt\/acme-environment\/environment\.env declares no Service: another account could change it/);
+    assert.match(r.problems[0], want);
+  }
+  const folder = environmentServices(fakeFs({ ...ACME_ENV, "/opt/acme-environment": { dir: true, mode: 0o777 } }));
+  assert.match(folder.problems[0], /\/opt\/acme-environment can be changed by any account/);
+  const link = environmentServices(fakeFs({ "/opt/acme-environment/environment.env": { link: "/tmp/env" } }));
+  assert.match(link.problems[0], /environment\.env is a link/);
+});
+
+test("environmentServices: a file may declare only its own Services, each to a local port", () => {
+  const r = environmentServices(fakeFs({
+    ...envFile("acme", ["TS_CHAT_SERVICE=svc:recursica-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400", "TS_GIT_SERVICE=svc:acme-git", "TS_GIT_TARGET=http://0.0.0.0:20410"]),
+    ...envFile("other", ["TS_CHAT_SERVICE=svc:other-chat", "TS_CHAT_TARGET=http://127.0.0.1:20600"], {}),
+  }));
+  assert.deepEqual(r.problems, [
+    "/opt/acme-environment/environment.env: TS_CHAT_SERVICE isn't svc:acme-chat, the environment's own, so it isn't accepted",
+    "/opt/acme-environment/environment.env: svc:acme-git has no target of the form http://127.0.0.1:<port>, so it isn't accepted",
+  ]);
+  assert.deepEqual(r.services.map((e) => e.name), ["svc:other-chat"]);
+  const renamed = environmentServices(fakeFs({ "/opt/acme-environment/environment.env": { file: "NAME=other\nTS_CHAT_SERVICE=svc:other-chat\nTS_CHAT_TARGET=http://127.0.0.1:20600\n", mode: 0o600 } }));
+  assert.deepEqual(renamed.problems, ["/opt/acme-environment/environment.env names another environment, so it declares no Service"]);
+});
+
+test("allowedServe: a Service in security.serve and an environment's file must name one target", () => {
+  const env = [{ name: "svc:demo", to: "http://127.0.0.1:9999", from: "/opt/demo-environment/environment.env" }];
+  assert.deepEqual(allowedServe(EXPECTED, env).problems, ["svc:demo: /opt/demo-environment/environment.env says http://127.0.0.1:9999, and security.serve says http://127.0.0.1:5400/demo/"]);
+  assert.deepEqual(allowedServe(EXPECTED, [{ ...env[0], to: "http://127.0.0.1:5400/demo/" }]), { allowed: EXPECTED, problems: [] });
+});
+
+test("check 5 accepts an environment's own Services on the ports its file names, and only those", () => {
+  const fsx = fakeFs({ ...confFile(), ...rootTailscale(), ...ACME_ENV });
+  const ok = checkServe(ctxOf(fsx, fakeRun([[/tailscale serve status --json$/, { stdout: JSON.stringify(acmeServe()) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(ok.failures, []);
+  assert.ok(ok.log.includes("serve: svc:acme-chat to http://127.0.0.1:20400 is /opt/acme-environment's"));
+  // Another port than the file names fails.
+  const moved = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { stdout: JSON.stringify(acmeServe("http://127.0.0.1:20401")) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(moved.failures, ["svc:acme-chat serves to http://127.0.0.1:20401, and /opt/acme-environment/environment.env says http://127.0.0.1:20400"]);
+  // With no environment's file, the same Services fail, as before.
+  const none = checkServe(ctxOf(fakeFs({ ...confFile(), ...rootTailscale() }), fakeRun([[/tailscale/, { stdout: JSON.stringify(acmeServe()) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(none.failures, [
+    "svc:acme-chat is served, to http://127.0.0.1:20400, and neither security.serve nor any environment's file lists it",
+    "svc:acme-explorer is served, to http://127.0.0.1:20452, and neither security.serve nor any environment's file lists it",
+  ]);
+  // An environment's Service that isn't served yet is logged, not failed.
+  const down = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { stdout: JSON.stringify(SERVE) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(down.failures, []);
+  assert.ok(down.log.includes("serve: svc:acme-chat to http://127.0.0.1:20400 is /opt/acme-environment's, not served now"));
+  // A file another account could change accepts nothing, and says so.
+  const loose = checkServe(ctxOf(fakeFs({ ...confFile(), ...rootTailscale(), ...envFile("acme", ["TS_CHAT_SERVICE=svc:acme-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400"], { mode: 0o666 }) }), fakeRun([[/tailscale/, { stdout: JSON.stringify(acmeServe()) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.equal(loose.failures.length, 3);
+  assert.match(loose.failures[0], /environment\.env declares no Service: another account could change it/);
 });
 
 test("the site check takes security.serve as svc:<name> or tcp:<port> entries with a target", () => {
@@ -457,16 +612,21 @@ test("check 6: a missing settings file is a log line, not a failure", async () =
 
 const SUDOERS_FILES = { "/etc/sudoers": { file: "root ALL=(ALL) ALL\n", mode: 0o440 }, "/etc/sudoers.d/admin-b": { file: "admin-b ALL=(ALL) ALL\n", mode: 0o440 } };
 const sudoersBaseline = (files = SUDOERS_FILES) => ({ sudoers: Object.fromEntries(Object.entries(files).map(([f, e]) => [f, sha(e.file)])) });
-const homeRun = (rootOwned) => fakeRun([
+// What sudo -V prints to root, in part: the secure_path line install-cluster.sh's file sets.
+const SUDO_V = (secure = "/usr/bin:/bin:/usr/sbin:/sbin") => `Sudo version 1.9.13p2\nSudoers policy plugin version 1.9.13p2\n${secure === null ? "" : `Value to override user's $PATH with: ${secure}\n`}Path to authentication methods: none\n`;
+const homeRun = (rootOwned, secure) => fakeRun([
+  [/^\/usr\/bin\/sudo -V$/, { stdout: SUDO_V(secure) }],
   [/find -x \/Users\/person-a -maxdepth 4 -user 0 -print0$/, { stdout: rootOwned.map((p) => `${p}\0`).join(""), status: 1, stderr: `find: ${HOME}/Library/Mail: Operation not permitted\n` }],
   [/find -x \/Users\/person-a -maxdepth 4 -print0$/, { stdout: [HOME, `${HOME}/a`, `${HOME}/acme-client`, `${HOME}/acme-client/notes`].map((p) => `${p}\0`).join(""), status: 1, stderr: `find: ${HOME}/Library/Mail: Operation not permitted\n` }],
 ]);
-const homeFs = (baseline = sudoersBaseline(), files = SUDOERS_FILES) => fakeFs({ ...confFile(), ...files, ...(baseline ? { [BASELINE]: { file: JSON.stringify(baseline), mode: 0o600 } } : {}) });
+// The system's folders in sudo's secure_path, root's with no group or other write.
+const SYSTEM_DIRS = Object.fromEntries(["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map((d) => [d, { dir: true }]));
+const homeFs = (baseline = sudoersBaseline(), files = SUDOERS_FILES) => fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...files, ...(baseline ? { [BASELINE]: { file: JSON.stringify(baseline), mode: 0o600 } } : {}) });
 
 test("check 7 passes: nothing in the owner's home is root's, a folder macOS keeps from root is only logged, sudoers matches", () => {
   const r = checkHome(ctxOf(homeFs(), homeRun([])));
   assert.deepEqual(r.failures, []);
-  assert.equal(r.covered, 4 + 2);
+  assert.equal(r.covered, 4 + 2 + 4, "home entries, sudoers files and secure_path's folders");
   assert.ok(r.log.includes("home: macOS kept 1 folder from root"));
   assert.ok(r.log.includes(`home: kept from root: ${HOME}/Library/Mail`));
 });
@@ -492,9 +652,25 @@ test("check 7: sudoers files changed, added or removed against the baseline each
   const removed = { "/etc/sudoers": SUDOERS_FILES["/etc/sudoers"], "/etc/sudoers.d/.keep": { dir: true } };
   assert.ok(checkHome(ctxOf(homeFs(sudoersBaseline(), removed), homeRun([]))).failures.includes("/etc/sudoers.d/admin-b was removed since the accepted baseline"));
   assert.deepEqual(checkHome(ctxOf(homeFs(null), homeRun([]))).failures, [`no accepted baseline: run sudo ${NODE} ${SCRIPT} --accept sudoers`]);
-  const loose = fakeFs({ ...confFile(), ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o644 } });
+  const loose = fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o644 } });
   assert.deepEqual(checkHome(ctxOf(loose, homeRun([]))).failures, [`${BASELINE} is not a plain file only root can read and change`]);
   assert.deepEqual(hashChanges({ a: "1", b: "2" }, { a: "1", c: "3" }), { changed: [], added: ["c"], removed: ["b"] });
+});
+
+test("check 7: sudo must set a secure_path, and each folder in it, and above it, is root's with no group or other write", () => {
+  assert.equal(securePath(SUDO_V()), "/usr/bin:/bin:/usr/sbin:/sbin");
+  assert.equal(securePath(SUDO_V(null)), null);
+  assert.equal(securePath("Value to override user's $PATH with: \n"), null);
+  // No secure_path: sudo finds a bare program on the caller's PATH.
+  assert.deepEqual(checkHome(ctxOf(homeFs(), homeRun([], null))).failures, ["sudo sets no secure_path: a program named by its bare name after sudo is found on the PATH of the account that ran sudo"]);
+  // /usr/local/bin is the owner's: it fails by name. A relative folder fails too.
+  const owned = fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o600 }, "/usr/local/bin": { dir: true, uid: 501 } });
+  assert.deepEqual(checkHome(ctxOf(owned, homeRun([], "/usr/bin:/bin:/usr/local/bin"))).failures, ["sudo's secure_path: /usr/local/bin is not root's"]);
+  const loose = fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o600 }, "/opt/tools/bin": { dir: true, mode: 0o775 } });
+  assert.deepEqual(checkHome(ctxOf(loose, homeRun([], "/usr/bin:/opt/tools/bin:bin"))).failures, ["sudo's secure_path: /opt/tools/bin can be changed by its group", "sudo's secure_path holds a folder that is not a full path"]);
+  // sudo -V that fails says so, and the rest of the check still runs.
+  const broken = fakeRun([[/find/, { stdout: "" }], [/sudo -V/, { status: 1 }]]);
+  assert.ok(checkHome(ctxOf(homeFs(), broken)).failures.includes("sudo -V exit 1, so sudo's secure_path can't be read"));
 });
 
 // --- 8. Root's copies -----------------------------------------------------------------------------

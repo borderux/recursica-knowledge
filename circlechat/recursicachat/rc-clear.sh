@@ -18,6 +18,9 @@
 # apps and access, service accounts, the tool log and the cost totals stay. rc-clear.mjs lists the
 # tables. No table is ever dropped.
 #
+# 0. It refuses on any server but the cluster's own or a demo's: never on a client's, a sealed one or
+#    one set to archive only, whose work is never deleted (render.mjs clearServer). render.mjs doesn't
+#    render it for such a server either, and install.sh removes an earlier copy.
 # 1. Check, before anything changes. rc-clear refuses when a trigger, a bridge or a chat grant
 #    points at a chat, and when the database has a table rc-clear.mjs does not list.
 # 2. Stop each program that drives an agent, then the server, and check that no agent's engine
@@ -47,7 +50,8 @@ DAEMONS=/Library/LaunchDaemons
 COPIES=/var/root
 LOG=@RC_LOG@/rc-clear.log
 URL=http://127.0.0.1:@RC_PORT@
-# One "<name>:<launchd job>:<account>:<state folder>" for each program, with a space between two.
+# One "<name>:<launchd job>:<account>:<state folder>:<Kev label folder>" for each program, with a
+# space between two. rc-clear leaves the Kev label folder alone: rc-snapshot reads it.
 PROGRAMS="@PROGRAMS@"
 KEEP_DAYS=7
 STOP_WAIT=30
@@ -57,6 +61,23 @@ HEALTH_WAIT=180
 # VM's socket, as build-pdftext.sh does. The docker command is root's own copy in
 # /opt/recursica-tools/bin (kit/root-tools.mjs), and root never runs the command (dk below).
 HERMES_IMAGE=circlechat/engine-hermes:latest
+# What this server is (render.mjs clearServer). rc-clear deletes work, so it runs only on the cluster's
+# own server or a demo's, never one that is sealed or set to archive only: on any other, a client's
+# above all, the work is only ever archived. A value that isn't one of these, a token left unfilled
+# included, refuses too.
+SITE_KIND="@SITE_KIND@"
+SEALED="@SEALED@"
+ARCHIVE_ONLY="@ARCHIVE_ONLY@"
+if [ -n "${RC_CLEAR_TEST:-}" ]; then
+  SITE_KIND="${RC_CLEAR_SITE_KIND:-internal}" SEALED="${RC_CLEAR_SEALED:-0}" ARCHIVE_ONLY="${RC_CLEAR_ARCHIVE_ONLY:-0}"
+fi
+case "$SITE_KIND:$SEALED:$ARCHIVE_ONLY" in
+  internal:0:0 | demo:0:0) ;;
+  *)
+    echo "rc-clear: REFUSED. This server's work is never deleted, only archived: rc-clear runs only on the cluster's own server or a demo's, never sealed or archive-only (this one: kind $SITE_KIND, sealed $SEALED, archive only $ARCHIVE_ONLY). Nothing changed."
+    exit 2
+    ;;
+esac
 if [ -n "${RC_CLEAR_TEST:-}" ]; then
   # The kit's tests, as any account, with stand-ins for launchctl and curl: never the real server's
   # job, port or folders, even if a stand-in is missing. sudo hands a command none of the caller's
@@ -72,7 +93,7 @@ elif [ "$(id -u)" = 0 ]; then
   # Runs a command as an account: as <account> <command> [args...]
   as() { local who="$1"; shift; sudo -u "$who" -H "$@"; }
   # Runs Docker's command as the server's account: dk <docker arguments...>
-  dk() { sudo -u "$ACCOUNT" -H env HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock /opt/recursica-tools/bin/docker "$@"; }
+  dk() { sudo -u "$ACCOUNT" -H /usr/bin/env HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock /opt/recursica-tools/bin/docker "$@"; }
   mkdir -p "$(dirname "$LOG")"
 else
   echo "rc-clear: run it with sudo"
@@ -96,6 +117,7 @@ log() { echo "$(date -u +%FT%TZ) $1" >> "$LOG"; }
 
 LOCK="$BASE/.rc-clear.lock"
 [ ! -e "$BASE/.rc-deploy.lock" ] || { echo "rc-clear: rc-deploy is running. Nothing changed."; exit 1; }
+[ ! -e "$BASE/.rc-snapshot.lock" ] || { echo "rc-clear: rc-snapshot is running. Nothing changed."; exit 1; }
 mkdir "$LOCK" 2>/dev/null || { echo "rc-clear: another rc-clear is running (or $LOCK was left behind: remove it if not)"; exit 1; }
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
@@ -111,7 +133,7 @@ done'
 agent_work() { as "$ACCOUNT" /bin/sh -c "$AGENT_WORK" sh "$DATA"; }
 
 # One program's values, from its entry in $PROGRAMS.
-program() { IFS=: read -r name job account state <<<"$1"; }
+program() { IFS=: read -r name job account state _ <<<"$1"; }
 loaded() { launchctl print "system/$1" >/dev/null 2>&1; }
 answers() { [ "$(curl -fsS -m 2 "$URL/healthz" 2>/dev/null)" = ok ]; }
 # A program's state folder: a real folder, not a link, that belongs to the program's account.

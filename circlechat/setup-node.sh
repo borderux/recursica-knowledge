@@ -60,7 +60,7 @@ if [ -n "${TENANT:-}" ]; then
   SECRETS="${SECRETS:-$OWNER_HOME/tenants/$TENANT/node.env}"
   export UNIT_LOG_DIR="$OWNER_HOME/tenants/$TENANT/logs"
 fi
-DEFAULT_SITE="$(stack_dir "$OWNER_HOME" "${TENANT:-}")/site.json"
+DEFAULT_SITE="$(stack_site_file "$(stack_dir "$OWNER_HOME" "${TENANT:-}")")"
 SITE="${SITE:-$DEFAULT_SITE}"
 SECRETS="${SECRETS:-$OWNER_HOME/.recursica-node.env}"
 [ -f "$SITE" ] || { echo "No $SITE. Copy this deployment's site.json here (it holds no secrets)."; exit 1; }
@@ -69,7 +69,7 @@ SECRETS="${SECRETS:-$OWNER_HOME/.recursica-node.env}"
 # refused Kev engines stays in a file of root's own.
 OUT="$(as_owner mktemp -d)"; REFUSED="$OUT/kev-refused"
 if [ -n "$KIT_ROOT_STARTED" ]; then REFUSED="$(mktemp)"; trap 'rm -rf "$OUT" "$REFUSED"' EXIT; else trap 'rm -rf "$OUT"' EXIT; fi
-CLUSTER_SITE_FILE="$(stack_dir "$OWNER_HOME")/site.json"
+CLUSTER_SITE_FILE="$(cluster_site_file "$OWNER_HOME")"
 if [ -n "${TENANT:-}" ] && [ -f "$CLUSTER_SITE_FILE" ]; then export CLUSTER_SITE="$CLUSTER_SITE_FILE"; fi
 node "$HERE/kit/render.mjs" "$SITE" "$OUT" >/dev/null
 SPEC="$OUT/services/$NODE.json"

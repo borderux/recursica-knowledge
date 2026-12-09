@@ -81,8 +81,8 @@ const SHA = /^[0-9a-f]{40}$/
 // of the client's data.
 //
 // The harness target serves the harness prompts of Claire and four of her subagents, of Porter's
-// porter-adapter and porter-starter, of Betty's twelve specialists and of Barb's barb-theme,
-// portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
+// porter-adapter, porter-starter and porter-release, of Betty's twelve specialists and of Barb's
+// barb-theme, portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
 // with no tools, given the material in the message, replying in the format the message states.
 // Those prompts name no store, tool, path, token or client (agents:terms:check reads them), so
 // serving them publishes nothing the public repo does not already hold. Claire's harness runs each
@@ -92,7 +92,10 @@ const SHA = /^[0-9a-f]{40}$/
 // reply's edits, runs the checks and commits. It makes each new prototype starter with
 // porter-starter's words the same way: code gives the starter package and the target adapter's
 // usage documents in the message, copies the golden starter, writes the reply's files, runs the
-// checks and commits. Porter is not served: code dispatches.
+// checks and commits. The adapter updater reads each adapter release's notes for one prototype
+// repo with porter-release's words: code gives the notes' entries and the components the repo
+// imports in the message, checks each quote word for word, and posts the plain-words result to
+// people. Porter is not served: code dispatches.
 //
 // The harness target also serves Betty's twelve specialists, each named betty-<part> because this
 // list is flat: betty-frame (the app's shell), betty-forms, betty-data-display, betty-states and
@@ -100,7 +103,8 @@ const SHA = /^[0-9a-f]{40}$/
 // built. Code gives each one a slice of the brief, map and research in
 // the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
 // her stages. Barb's barb-theme, a scaffold too, checks that each token on a settled version's screens
-// is used for the token's stated purpose, after code's own token checks.
+// is used for the token's stated purpose, after code's own token checks. Barb's explainer turns one
+// of Kev's leads into a plain question a person can judge by looking at the screen.
 //
 // Stu answers questions about a project from the project's repos. Code reads the repos, gives the
 // question and numbered evidence records in the message, checks every quote in the reply word for
@@ -123,9 +127,11 @@ export const HARNESS_PROMPTS = [
   'betty-screens',
   'betty-states',
   'claire',
+  'explainer',
   'lexicon',
   'persona',
   'porter-adapter',
+  'porter-release',
   'porter-starter',
   'stu',
   'tagger',

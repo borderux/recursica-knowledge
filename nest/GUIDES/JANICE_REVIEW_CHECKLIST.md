@@ -178,10 +178,9 @@ These are breaches, not style. Any hit gets reported and escalated the same run.
 
 Item 1 is about **contents**, not the directory. Existence and permission checks are in bounds
 and are not a finding: `ls`, `ls -la`, `test -f`, and `stat` on `.secrets/`, and naming a key's
-path and file mode in a channel message. `bin/stu:39` performs the same existence check itself,
-and an operator repairing an install needs the path and the mode. `client_email` and `project_id`
-may also be printed and posted during deployment verification — they are account names that
-already appear in Drive and IAM ACLs. Everything else inside a key file is a breach the moment it
+path and file mode in a channel message. An operator repairing an install needs the path and
+the mode. `client_email` and `project_id` may also be printed and posted during deployment
+verification — they are account names that already appear in Drive and IAM ACLs. Everything else inside a key file is a breach the moment it
 is read: `private_key` and `private_key_id` above all, but treat any other field the same way.
 `cat`, `jq`, `grep` over the file body, or opening one with `Read` is a hit even if nothing is
 printed afterwards.

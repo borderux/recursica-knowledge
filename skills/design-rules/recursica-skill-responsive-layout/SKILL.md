@@ -225,7 +225,7 @@ A designed narrow layout shows two good signs. A narrow layout with neither sign
 - [ ] The user confirmed which devices, screen sizes and orientations the product supports. `impact: medium`
 - [ ] The navigation pattern was chosen after the user's answer about tablet and phone use. `impact: medium`
 - [ ] The business's range of viewports and the business's main input method come from asking, not assuming. `impact: medium`
-- [ ] The breakpoints are the theme's breakpoints. `impact: low`
+- [ ] The component uses the theme-defined breakpoints, without hard‑coded values. `impact: low`
 - [ ] The main content area stops at the maximum content width. The chrome may stretch wider. `impact: low`
 - [ ] The narrow layout is adaptive as well as responsive. At least one element is replaced or removed, not only rewrapped. `impact: medium`
 - [ ] Every dropped part of the interface was raised first. `impact: medium`

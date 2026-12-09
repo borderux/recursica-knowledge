@@ -93,8 +93,8 @@ export const vmName = (v) => (v.account ? `${v.name} (${v.account})` : v.name);
 // The owner's Colima runs with the owner's PATH (owner-path.mjs): root's PATH holds no Homebrew.
 export function colimaRunner({ run, owner, envPath, timeout }) {
   return (where, args) => where.account
-    ? run("sudo", ["-u", where.account, "-H", "env", `HOME=${where.home}`, `PATH=${where.path ?? VM_TOOLS_PATH}`, `COLIMA_HOME=${path.join(where.home, ".colima")}`, "colima", ...args], { timeout })
-    : run("sudo", ["-u", owner, "-H", "env", `PATH=${envPath}`, `COLIMA_HOME=${where.home}`, "colima", ...args], { timeout });
+    ? run("sudo", ["-u", where.account, "-H", "/usr/bin/env", `HOME=${where.home}`, `PATH=${where.path ?? VM_TOOLS_PATH}`, `COLIMA_HOME=${path.join(where.home, ".colima")}`, "colima", ...args], { timeout })
+    : run("sudo", ["-u", owner, "-H", "/usr/bin/env", `PATH=${envPath}`, `COLIMA_HOME=${where.home}`, "colima", ...args], { timeout });
 }
 
 //   run(cmd, args, opts): the command's output, or "" on a failure

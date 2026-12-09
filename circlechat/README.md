@@ -65,7 +65,10 @@ On a Mac, an admin runs `sudo KIT_RESTART_KEV=1 /opt/recursica-kit/current/circl
     "code": { "repo": "https://github.com/example/kev", "commit": "<40 hex>" },
     "model": "example/kev-small@<40 hex>",
     "weights": {
-      "example/kev-small@<40 hex>": { "adapter_model.safetensors": "<64 hex>", "head.pt": "<64 hex>" },
+      "example/kev-small@<40 hex>": {
+        "adapter_model.safetensors": "<64 hex>",
+        "head.pt": "<64 hex>"
+      },
       "example/base@<40 hex>": { "model.safetensors": "<64 hex>" }
     }
   },
@@ -77,7 +80,7 @@ On a Mac, an admin runs `sudo KIT_RESTART_KEV=1 /opt/recursica-kit/current/circl
 
 - `kev.code`: the Kev code's repo and a full commit id. A branch or a tag is refused.
 - `kev.model`: the model the engine serves, as `org/name@<commit>`, which must be one of `kev.weights`.
-- `kev.weights`: each model the engine loads, the engine's model and the base model, each with the SHA-256 of each file in the model's snapshot. `tools/kev/ENGINE.md` says how to read the values.
+- `kev.weights`: each model the engine loads, the engine's model and the base model, each with the SHA-256 of each file in the model's snapshot. `tools/quick-qa-analyst-kev/ENGINE.md` says how to read the values.
 - `args`: the engine's other arguments, with `--port`. The kit adds `--run <kev.model>`. A `kev-engine` service's port is the node's `kev.port`.
 - `env`: may set `HF_HOME`, the Hugging Face folder of the account that runs the engine. The kit sets `HF_HUB_CACHE`, `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE`, so `env` may not.
 - A Kev engine has no `dir` and no `command`. The config check refuses either, and refuses an engine with no `kev` block.
@@ -221,7 +224,8 @@ A model that sets neither keeps the server's settings, as before. The first requ
 ```
 
 - A share counts the requests the agent has in flight on the model at once. Each request counts on its route's first cluster model.
-- A request whose agent already has its share in flight waits at the gateway, oldest first. The request goes when one of the agent's requests on the model ends. A request never fails for being over its share.
+- A request whose agent already has its share in flight waits at the gateway, oldest first. The request goes when one of the agent's requests on the model ends.
+- A request that waits for its share longer than 10 minutes in all gets 429, with a `Retry-After` of 60 seconds. The error names the share, the share's slots and the request's place in the share's queue. The spend log gets a line with `failure: "share_wait"`. The bound is `SHARE_WAIT_MS` in `gateway/router.mjs`. The queue refuses no request at once, so an agent's requests keep their order.
 - An agent that `slots` leaves out goes at once, as before. A model without `slots` holds no request.
 - A name in `slots` is an agent in `agents`, or a program in `recursicachat.services` with a `gateway` block. An agent's share covers the agent's own gateway handle, the agent's `rc-<agent>` handle on RecursicaChat 2.0, and the `svc-<name>` handle of each program that drives that one agent alone. A program named in `slots` uses its own share instead, on every model. A program that drives several agents uses no agent's share.
 - The wait for a share is part of the spend log's `gateway_wait_ms`, and `slots` on the log line names the share ("The spend log"). The wait counts inside a task's wait for the cluster. A caller that hangs up leaves the queue.
@@ -392,6 +396,16 @@ computer. So the kit keeps three rules:
 - Set `stack_name` once, before the stack's first backup. A new name starts a new backup history and needs a GitHub environment with that name.
 - The name is lowercase letters, digits and hyphens, and never starts with `client-`.
 
+### The cluster's own site.json, outside the owner's home
+
+**The cluster's own `site.json` can sit in a folder of root's, such as `/opt/cluster-environment/site.json`, instead of the owner's `~/recursica-stack`.** The setting is `SITE_FILE` in `/etc/agent-cluster.conf`. The harness's `environment.sh site cluster` writes the file from the stacks repo's main, root's, group `_recursicasite`, mode 640. That group's only member is the cluster's owner, so the owner's own steps can read the file and no agent's account can.
+
+- **Turn it on:** `sudo SITE_FILE=/opt/cluster-environment/site.json /opt/recursica-kit/current/circlechat/cluster/install-cluster.sh <computer>`. The run stops when the file isn't there. It writes `SITE_FILE` to `/etc/agent-cluster.conf`, and later runs keep it.
+- **Turn it off:** the same command with `SITE_FILE=` and no path. Every reader then reads `~/recursica-stack/site.json` again.
+- **Who reads it:** every reader of the cluster's `site.json` finds the file through `clusterSiteFile` or `stackSiteFile` in `kit/stack-paths.mjs`, or `cluster_site_file` or `stack_site_file` in `kit/stack-paths.sh`. Root's jobs, the firewall step (`install-cluster.sh`, `firewall/pf-apply-tailnet.sh`), the installers, `rc-sync.sh`, `rc-service.sh`, `rc-session.sh` and the owner's tools all do. A client or demo stack's `site.json` is always its own. `kit/stack-paths.test.mjs` fails on a new reader that builds the path from the owner's stack folder.
+- **What still reads the owner's copy:** the backup of the stack's files, `recursicachat/stack-backup.sh`, and its restore test. Keep `~/recursica-stack/site.json` as it is until those move too.
+- **A conf the reader can't trust is ignored.** `SITE_FILE` counts only in a plain file root owns, with no write for group or others, and only as a full path of plain names.
+
 ### The kit checkout
 
 **Clone this repo to `~/recursica-knowledge`, and run each kit command from that checkout.** The app's checkout sits in the agents' workspace, `~/recursica-workspace`. An agent could change a checkout inside the workspace, so the kit's checkout sits outside it.
@@ -403,12 +417,14 @@ computer. So the kit keeps three rules:
 - **Each hour:** the update job copies the checkout's new commit after the follow step and before the restarts. The cluster's channel gets one line for each new copy, and one alert for a commit that stops the copy. The last 3 copies stay.
 - **Root's Node:** a Node 22 or newer that only root can change: the file and every folder above it belong to root, and neither the group nor other accounts can write to one (`root_node` in `kit/lib.sh`). The newest `/opt/node/v*/bin/node` comes first, then `/usr/local/bin/node` and `/usr/bin/node`. Homebrew's Node fails the rule. Set `KIT_ROOT_NODE` to name another.
 - **Root's PATH:** only root's Node's folder and folders only root can change, in `/etc/agent-cluster.conf` (`install-cluster.sh`) and in the first copy's command (`kit_export_once` in `kit/lib.sh`). A folder another account can change, such as `/opt/homebrew/bin`, or a `/usr/local/bin` the owner can write, is never on it: a root script that called a tool by its bare name would reach a program that account can change, which is how the backups once ran Homebrew's `restic`. Root runs a program as another account only through `sudo -u`, and each such command sets that account's PATH itself, with `env PATH=...`. The owner's PATH comes from `cluster/owner-path.mjs`: root's Node, the system's folders, then `/opt/homebrew/bin` last, for the owner's Colima VM, `brew upgrade` and the owner's `git`. A service account's PATH holds root's own Colima, Lima and Docker's command (`VM_TOOLS_PATH` in `kit/root-tools.mjs`). Root runs `docker` as the owner for the owner's Colima VM, and as the RecursicaChat server's account, `_recursicachat`, for the server's VM (`rc-sync.sh`, `rc-clear.sh` and `build-pdftext.sh`). `kit/root-tools.test.mjs` fails when a script or LaunchDaemon root runs reaches a program in `/opt/homebrew/bin` without `sudo -u`. The test finds what root runs four ways (`kit/root-run.mjs`): the LaunchDaemons that run as root, the units the kit installs for root, the scripts that test for root, and root's copies of kit scripts. `kit/homebrew-free.test.mjs` fails when a file the kit installs names `/opt/homebrew` outside the owner's own lines the test lists, each with its reason, and when a PATH that root's scripts, root's LaunchDaemons or a service account's VM job sets holds a folder another account can change.
+- **sudo's PATH:** on a Mac, `install-cluster.sh` writes `/etc/sudoers.d/agent-cluster-secure-path`, root:wheel, mode 440, with `Defaults secure_path="/usr/bin:/bin:/usr/sbin:/sbin"`, and `/usr/local/bin` last when only root can change it. macOS's own sudoers sets no `secure_path`, so a program named by its bare name after `sudo` was found on the PATH of the account that ran sudo, which can hold `~/.local/bin` or Homebrew's folder. The script writes the file under a name sudo ignores (`agent-cluster-secure-path.new`), checks it with `/usr/sbin/visudo -cf`, and moves it into place only when the check passes. A file that fails is removed, and the script stops. A new or changed file makes the nightly security check's sudoers part fail until a person accepts it ("A person accepts a change" below). On Linux, the distribution's sudoers sets `secure_path`. The kit's own `sudo` calls name `env`, `bash`, `true` and `cat` by their full paths.
 - **The services:** the cluster agent, the update job, the cluster's Slack app, the GitHub token service, `rc-sync` and `rc-session` start through `cluster/kit-run.sh`, which resolves `current` once, so each service runs one commit from start to end. The secrets helper and the knowledge MCP server run root's Node too.
 - **The RecursicaChat server's backups and restore tests:** `recursicachat/install.sh` writes `/opt/recursica-kit/current/circlechat` into the four scripts as the kit, and stops when a kit file the scripts run is missing from root's copy or another account can change one. The scripts run the kit's files on the server's own Node, `/opt/recursicachat/node/<version>/bin/node`, which only root can change. Their PATH holds only the system's folders, and no Homebrew folder.
-- **Root's tools:** the four scripts run `restic` and `rclone` from `/opt/recursica-tools/bin`, never Homebrew's. Each service account's VM runs root's Colima, Lima and Docker's command too ("Each service account's VM" below). `kit/root-tools.sh` installs each one as root, root:wheel, mode 755: `recursicachat/install.sh` runs it before it installs the scripts, and `forgejo/install.sh` and `gateway/install-sealed.sh` run it before they start a VM. `kit/root-tools.mjs` pins each tool's release by version, with the SHA-256 of each archive from the release's own checksum file: restic, rclone, Colima and Lima from each project's GitHub release, and Docker's command from Docker's own static downloads, `download.docker.com/mac/static/stable/`. The script downloads each archive as root, into a folder only root opens. An archive whose SHA-256 differs from the pin installs nothing, and the installer stops. `/opt/recursica-tools/<tool>.sha256` records the archive's hash, so a tool already at the pin is never downloaded again. To move to a newer release, change the version, the addresses and the hashes in `kit/root-tools.mjs`, then run each installer again.
+- **Root's tools:** the four scripts run `restic` and `rclone` from `/opt/recursica-tools/bin`, never Homebrew's, and the cluster's guard runs `age` from there (the lockdown evidence, below). Each service account's VM runs root's Colima, Lima and Docker's command too ("Each service account's VM" below). `kit/root-tools.sh` installs each one as root, root:wheel, mode 755: `recursicachat/install.sh` runs it before it installs the scripts, and `forgejo/install.sh` and `gateway/install-tenant.sh` run it before they start a VM. `kit/root-tools.mjs` pins each tool's release by version, with the SHA-256 of each archive from the release's own checksum file: restic, rclone, Colima and Lima from each project's GitHub release, Docker's command from Docker's own static downloads, `download.docker.com/mac/static/stable/`, and age from its GitHub release, whose own digest of each archive is the source because the release has no checksum file. `kit/root-tools.sh <node> <tool>...` installs only the tools named. The script downloads each archive as root, into a folder only root opens. An archive whose SHA-256 differs from the pin installs nothing, and the installer stops. `/opt/recursica-tools/<tool>.sha256` records the archive's hash, so a tool already at the pin is never downloaded again. To move to a newer release, change the version, the addresses and the hashes in `kit/root-tools.mjs`, then run each installer again.
 - **Each service account's VM:** the RecursicaChat server's, each Forgejo's and each sealed stack's gateway. Each VM's LaunchDaemon runs `colima-service.sh` with the PATH `/opt/recursica-tools/bin:/opt/recursica-tools/lima/bin` and the system's folders, so Colima finds root's `limactl` and `docker`. Lima comes as its whole release, in `/opt/recursica-tools/lima`: `limactl` finds its guest agents, templates and helpers beside its own folder. Before the release goes in, `kit/root-tools.sh` checks each name in the archive (no name outside the release's folder, no odd character), then the unpacked folder: only folders, files and links that lead to a file inside the folder, and no setuid or setgid bit. The new folder replaces the old one in one rename. The pins match the Homebrew versions each VM ran before the switch, Colima 0.10.3, Lima 2.3.0 and Docker 29.10.1, so a VM keeps its disk, its Lima files and its Docker engine. A running VM keeps the programs it started with until the VM's job restarts.
+- **Root's Tailscale:** on a Mac, `tailscaled` runs as root, so it runs root's own build of Tailscale, never Homebrew's, which the owner's account can change ("Root's Tailscale on a Mac" below).
 - **rclone never runs as root.** An rclone remote can name a command to run, and the owner's account can change the owner's rclone settings. So restic starts rclone through restic's `rclone.program` option, as the owner, with `sudo -u`, with the owner's rclone settings. rclone runs root's pinned copy, and sees only what restic has already encrypted.
-- **The lockdown evidence:** the guard encrypts the evidence with `age`, as root, only from a copy only root can change, such as `/usr/local/bin/age` installed from age's own release after checking its checksum. A copy of Homebrew's `age` doesn't pass on trust: the owner's account could have changed it. Without one, the evidence stays on the computer in a folder only root opens. `rclone` uploads the encrypted file as the owner.
+- **The lockdown evidence:** the guard encrypts the evidence with `age`, as root. On a Mac it runs only root's pinned copy, `/opt/recursica-tools/bin/age`: `cluster/install-cluster.sh` installs it from root's copy of the kit with `kit/root-tools.sh <node> age`, from age's own release with the archive's SHA-256 checked, and the nightly security check compares it with its pin. Only the `age` program goes in, since the guard only encrypts. On Linux the guard runs the first `age` on root's PATH that only root can change, such as the distribution's. A copy of Homebrew's `age` never counts: the owner's account could have changed it. Without a copy, the evidence stays on the computer in a folder only root opens. `rclone` uploads the encrypted file as the owner.
 
 `install-cluster.sh` and `setup-host.sh` make the first copy, from the checkout, as root. They stop when the checkout's commit isn't verified on main, and each root service keeps the unit it had. A kit repo off GitHub can't be verified, so `install-cluster.sh` stops for one.
 
@@ -431,7 +447,7 @@ The refusal names the file and the command that fixes the checkout.
 
 A root-owned folder with the sticky bit, such as `/tmp`, passes above a checkout. Other accounts cannot rename or delete the owner's folder there.
 
-**Root's installers take the owner from the cluster's settings, not from the account that ran sudo.** `recursicachat/install.sh`, `forgejo/install.sh` and `gateway/install-sealed.sh` read the owner from the one `OWNER=` line of `/etc/agent-cluster.conf`, which `install-cluster.sh` writes (`kit/cluster-owner.sh`). So any admin may run them with sudo, and the owner's account doesn't need to be an admin.
+**Root's installers take the owner from the cluster's settings, not from the account that ran sudo.** `recursicachat/install.sh`, `forgejo/install.sh` and `gateway/install-tenant.sh` read the owner from the one `OWNER=` line of `/etc/agent-cluster.conf`, which `install-cluster.sh` writes (`kit/cluster-owner.sh`). So any admin may run them with sudo, and the owner's account doesn't need to be an admin.
 
 - The file must be a plain file, not a link, root's, with no write for its group or others, and it must name one account other than root. Otherwise the installer stops before it changes anything.
 - An `OWNER` given to the installer must be that same account.
@@ -547,7 +563,7 @@ To apply it on a Mac set up before the file existed:
 A port is too long and too heavy for an agent turn, so each port runs as a **job** on a **job
 runner** (`circlechat/jobd`): one container per job, capped at the node's `jobs.memory_gb`, at most
 `jobs.slots` at once. A port goes to the first job runner with room, best first by
-`jobs.priority`. `agents/porter/runtime/hermes.md` explains the design.
+`jobs.priority`. `agents/adapter-dev-porter/runtime/hermes.md` explains the design.
 
 1. **Give Porter a GitHub App** with Contents and Pull requests on the target adapters only
    (`porter.targets`), and no merge rights, as "GitHub access for agents" describes. Protect
@@ -1027,7 +1043,9 @@ Any mix works: one key for every agent, one key per agent, or a key shared by a 
 | Cloud now          | Cloud from the start                       | The agent's cloud key, from the first request, so the work runs beside the cluster's other work                                       |
 
 - **The stack's permission comes first.** With no permission for cloud models (a client or demo stack without `site.cloud_models.allowed`), with the agent's cloud switch off, or with no cloud key for the agent, every request uses the cluster, whatever the task's setting says.
-- **A request waits for the cluster as long as the cluster needs.** A busy or failing cluster is never a reason to call a cloud model. The gateway tries the cluster again until the cluster answers.
+- **A request waits for a busy cluster as long as the cluster needs.** A busy or failing cluster is never a reason to call a cloud model. A cluster that answers 429 is busy, and the gateway tries again until the cluster answers, with a back-off of up to 1 minute.
+- **A request stops waiting when LiteLLM keeps failing.** LiteLLM fails when LiteLLM refuses or drops the connection, or answers 5xx. After 2 minutes of such failures in a row, across every request, the gateway answers 503 with a `Retry-After` of 60 seconds. The error names LiteLLM's last error, such as "LiteLLM, the model server's front, isn't answering: ECONNREFUSED". Any answer from LiteLLM, a 429 included, starts the count again. The bound is `LITELLM_DOWN_MS` in `gateway/router.mjs`.
+- **Each failed try gets a line in the spend log** ("The spend log"), so a wait at the gateway always shows.
 - **The task's clock starts at the gateway's first request for the task.** The stall counts from the first request, and ends at the cluster's first answer. There is no time to finish: once the cluster has answered, a long task stays on the cluster. A changed setting starts the clock again, so a task turned from Cloud from the start to Local, then cloud tries the cluster again for a fresh stall.
 - **An unknown setting, or a task source that does not answer, means the cluster only.**
 - **A request outside a task uses the cluster only,** such as a chat mention or a heartbeat.
@@ -1109,8 +1127,29 @@ Keep `site.gateway_port + 1` free on a Mac. The config check refuses `site.port`
 
 - `reply_cap`: the cap the gateway sent, when the cap was the reply's limit, and `at_reply_cap: true` on a reply that stopped there ("Reply caps")
 - status 499: the caller hung up before the answer ended. A cluster model may go on generating to the cap.
+- a failed try to the cluster, while the request goes on: `try_failed: true`, the status, `reason`, `failure` and `retry_in_ms`, the back-off before the next try. The status is 502 when LiteLLM didn't answer, or the cluster's own status, such as 503 or 429. `tries` counts the tries so far. Each request still ends with one line of its own, so a count of requests skips the `try_failed` lines.
+- `failure`, a fixed word for what went wrong, on a failed try or a request the gateway ended:
+  - `litellm_unreachable`: LiteLLM refused or dropped the connection.
+  - `cluster_error`: the cluster answered 5xx.
+  - `cluster_busy`: the cluster answered 429.
+  - `litellm_down`: status 503, after LiteLLM failed for 2 minutes in a row ("Cloud models and the model gateway").
+  - `share_wait`: status 429, after the request waited 10 minutes for the agent's share ("Model servers").
+  - `answer_broke_off`: status 502, LiteLLM's answer stopped before the answer's end.
+  - `gateway_error`: status 502, the gateway could not reach a model.
 
 The log holds no prompt and no answer.
+
+**`GET /health/slots` shows what each request holds, for a person on the control computer.** The route answers only 127.0.0.1 inside the gateway's container:
+
+```bash
+docker exec cc-gateway node -e 'fetch("http://127.0.0.1:4000/health/slots").then((r) => r.text()).then(console.log)'
+```
+
+- `handles`: each gateway handle's model requests in flight, with `max_parallel`, `daily_requests` and `sent_today` for a program's key with caps.
+- `shares`: each agent's share of each model, with `cap`, `busy` and `waiting`.
+- `litellm`: `failing`, and while LiteLLM fails, `failing_since`, `failed_tries` and `last_error`.
+
+The answer holds handle and model names and numbers only, with no key, prompt or answer. The slots live in the gateway's memory, so a restart of the gateway starts with every slot free. The day's count of a program's requests stays on disk.
 
 **The model server's wait is an estimate.** Ollama's timings hold the server's work, not the server's wait, so the gateway counts the requests it sends to each cluster model. A model has the slots of its server's `parallel` in site.json, and an mlx-lm server has one. A request sent while every slot is busy waits until the oldest request ahead of it ends. A request to a route counts on the route's first cluster model. Requests that reach the server some other way, such as a bench, don't count, so the estimate is a floor. A server with no `parallel` in site.json uses its own default, which the gateway can't see, so its requests log no `server_wait_ms`.
 
@@ -1139,13 +1178,15 @@ Error text and the caller's own words, such as the model name a request asked fo
 
 The cluster's updater and the morning summary read only the cluster stack's own spend log. A sealed stack set up under its own account, with its own Docker VM (`site.docker_context`), shares neither the log nor the VM with the cluster stack.
 
-### A sealed stack's gateway
+### A client or demo stack's gateway
 
-**A sealed stack's model gateway runs under an account of its own, in a Colima VM of its own.** `setup-host.sh` starts no gateway for a sealed stack. It says so, and names the command. Every other stack is set up as before.
+**A client or demo stack's model gateway runs under an account of its own, in a Colima VM of its own, when the stack is sealed or sets `site.gateway_local_port`.** `setup-host.sh` starts no gateway for such a stack. It says so, and names the command. The cluster's own stack, and a client or demo stack without the port, are set up as before (`kit/render.mjs`, `ownGateway`).
 
-A sealed stack sets `site.gateway_local_port`. The gateway's agents' port listens there, on the Mac's 127.0.0.1 only. The site check refuses a sealed stack without it, and a tenant longer than 16 characters, because each name below carries the tenant.
+The stack sets `site.gateway_local_port`. The gateway's agents' port listens there, on the Mac's 127.0.0.1 only. The site check refuses a sealed stack without it, and a tenant longer than 16 characters, because each name below carries the tenant.
 
-The names, from `site.tenant` (`kit/render.mjs`, `sealedGateway`). A dash in the tenant becomes an underscore in the account.
+The gateway holds no cloud key. The site check refuses `model_keys`, `site.cloud_models.allowed: true`, a route that names a cloud model, and `privacy.mask_pii` on such a stack. The spend log keeps only the count and timing fields, as a sealed stack's does ("A sealed stack"), and LiteLLM keeps no message in its logs. Only root reads the log, in the gateway's home folder, and nothing on the cluster sums it.
+
+The names, from `site.tenant` (`kit/render.mjs`, `tenantGateway`). A dash in the tenant becomes an underscore in the account.
 
 | What               | For the tenant `acme`                        |
 | ------------------ | -------------------------------------------- |
@@ -1158,13 +1199,15 @@ The names, from `site.tenant` (`kit/render.mjs`, `sealedGateway`). A dash in the
 | Colima profile     | `gw`, short for its socket paths             |
 | containers         | `cc-litellm-acme` and `cc-gateway-acme`      |
 
-Install or update it from root's kit checkout, from the owner's account:
+Install or update it from root's kit checkout, from the owner's account, with a Node only root can change:
 
 ```bash
-sudo SITE=/path/to/site.json circlechat/gateway/install-sealed.sh
+sudo SITE=/path/to/site.json GATEWAY_NODE=/opt/node/bin/node circlechat/gateway/install-tenant.sh
 ```
 
-The script refuses a site.json that isn't sealed, before it changes anything. It then makes the account and the folders, writes the kit's own `litellm.yaml` and `gateway.json` and the router's code into the home folder, starts the VM and its launchd job, and starts LiteLLM and the router. At the end it runs `gateway/check.sh`, which checks that:
+For a sealed stack, `gateway/install-sealed.sh` takes the same `SITE` and `GATEWAY_NODE`, and runs `install-tenant.sh`. Run that way, the install refuses a site.json that isn't sealed.
+
+The script refuses the cluster's own stack's site.json, and a stack without `site.gateway_local_port`, before it changes anything. It then makes the account and the folders, writes the kit's own `litellm.yaml` and `gateway.json` and the router's code into the home folder, starts the VM and its launchd job, and starts LiteLLM and the router. At the end it runs `gateway/check.sh`, which checks that:
 
 - the router answers `/health` on `127.0.0.1:<port>`, and refuses a request with no gateway key;
 - the router answers on no other address of the Mac, Tailscale's included;
@@ -1173,9 +1216,13 @@ The script refuses a site.json that isn't sealed, before it changes anything. It
 
 **What the owner's account can't see.** Every file of the gateway sits in the home folder, which only the gateway's account and root can open: the requests in flight, the keys, the settings and the spend log. The VM is the gateway account's, so the owner's Docker can't reach its containers. Nothing of the gateway is in the owner's home. The stack's folder keeps only what the kit renders from site.json, as for any stack.
 
-**The running gateway needs no network.** The router imports only Node's own modules, so `gateway/package.json` lists no package, and the container starts with `node router.mjs` alone. LiteLLM reads its model price list from its image. The first install pulls both images from their registries, so it needs the network once. The script records each image's digest in `/opt/gateway-<tenant>/images.lock`, and every later install uses the same digest. There is no port on Tailscale: a sealed stack runs no port jobs on other computers. LiteLLM reaches the Mac's Ollama at `host.docker.internal`, as every stack's gateway does.
+**A stack that isn't sealed may reach Kev.** A program's `gateway.kev` lists Kev's computers, as on the cluster's own stack ("A program that drives an agent"). The router in the gateway's VM reaches a Mac control computer's engine at `host.docker.internal`. The script copies `KEV_ENGINE_KEY` from the cluster's own `.env` into `state/kev-engine.key`, reading the `.env` as the owner, and the router sends that key to the engine. Run the script again after a `KEV_ENGINE_KEY` rotation: the secrets helper writes only the cluster's own gateway's copy. A stack with no `gateway.kev` keeps no copy of the key.
 
-**The agents' gateway keys go in the gateway's own state folder.** `rc-sync.sh` and `rc-service.sh` write each agent's and each program's gateway key in the folder `GW_STATE` names. For a sealed stack, `setup-host.sh` passes the state folder from the table. A person who runs either script by hand passes it too:
+**A stack that isn't sealed may keep Kev labels, and the labels stay in the stack.** A program's entry may name `kev_labels`, and the stack leaves `data.repo` out. No push job sends the labels: the cluster's hourly push reads only the cluster's own site.json. So nothing of the stack reaches Kev's training. Whether a demo's labels may ever feed training is an open decision. `svcKevLabelsErrors` in `kit/render.mjs` holds the rule, `TENANT_KEV_LABELS_STAY`.
+
+**The running gateway needs no network.** The router imports only Node's own modules, so `gateway/package.json` lists no package, and the container starts with `node router.mjs` alone. LiteLLM reads its model price list from its image. The first install pulls both images from their registries, so it needs the network once. The script records each image's digest in `/opt/gateway-<tenant>/images.lock`, and every later install uses the same digest. There is no port on Tailscale: the stack runs no port jobs on other computers. LiteLLM reaches the Mac's Ollama at `host.docker.internal`, as every stack's gateway does.
+
+**The agents' gateway keys go in the gateway's own state folder.** `rc-sync.sh` and `rc-service.sh` write each agent's and each program's gateway key in the folder `GW_STATE` names. For such a stack, `setup-host.sh` passes the state folder from the table. A person who runs either script by hand passes it too:
 
 ```bash
 sudo OWNER=$(id -un) GW_STATE=/opt/gateway-acme/home/state CC_DIR=... SITE=... circlechat/rc-service.sh
@@ -1275,7 +1322,7 @@ On a Mac, launchd gives a job no `HOME`. Each job that runs as root, such as a b
 
 ## Security services
 
-`~/recursica-knowledge/circlechat/cluster/install-cluster.sh <computer>` installs the security services on one computer. Run the script on each computer, after `setup-host.sh` or `setup-node.sh`. The script installs six parts:
+`~/recursica-knowledge/circlechat/cluster/install-cluster.sh <computer>` installs the security services on one computer. Run the script on each computer, after `setup-host.sh` or `setup-node.sh`. The script installs seven parts:
 
 - **Firewall rules:** each new incoming connection is refused, except from the computer itself, Tailscale, Docker's internal networks and allowed sources. The rules load at every start-up. On macOS the guard's rules sit in the `agentguard` anchor, and they apply only while the main pf rules use that anchor. A macOS update replaces `/etc/pf.conf` with Apple's own, which doesn't use it, so each start-up builds the main rules again from `/etc/pf.conf` with `firewall/pf-main.sh`. Each minute the guard checks that the main rules use the anchor, and posts one loud alert when they don't. On Linux, the rules delete the `agentguard` table and make the table again, which empties the blocked and allowed sets. So `install-cluster.sh` and the start-up job load the rules with `firewall/nft-load.sh`, which adds each set's addresses back in the same `nft -f`, and a rerun unblocks nothing. The start-up job runs a root-owned copy in `/var/lib/agent-cluster`, made when a person applies the firewall rules, so a kit update changes it only then. The firewall keeps the blocked and allowed addresses in memory only, so a restart empties both lists. The guard writes each list to a root-only file, `/var/lib/agent-cluster/blocked-sources.json` and `allowed-sources.json`, whenever the guard blocks or allows an address. After the rules, `install-cluster.sh` and the start-up job load both files with `/var/lib/agent-cluster/lists.mjs`, a root-owned copy of `cluster/firewall/lists.mjs` made in the same held step, never the kit checkout's file. The copy imports nothing from the kit, only node's own modules. The loader sits in `firewall/`, so the update job holds a change to the loader and posts it as a network change, with `install-cluster.sh` to run by hand. An entry that isn't an address is skipped with one log line, and the other entries still load. On Windows, run `circlechat/cluster/windows/install-windows-guard.ps1` once in an Administrator PowerShell, after Tailscale is up.
 - **Decoys:** OpenCanary runs a fake SSH login, FTP server and web page on ports 2222, 2121 and 8088. Nobody legitimate touches a decoy, so any touch starts a lockdown. The fake SSH login's host keys live in `/var/lib/opencanary`, a folder only root reads, each key mode 600. `install-cluster.sh` moves keys an earlier install left in `/var/tmp` (`cluster/canary-keys.sh`), so the decoy keeps the decoy's fingerprint.
@@ -1283,6 +1330,7 @@ On a Mac, launchd gives a job no `HOME`. Each job that runs as root, such as a b
 - **The update job,** hourly: one job for every kind of update.
 - **The Slack app,** on the control computer only.
 - **The nightly security check,** on the control Mac only ("The nightly security check").
+- **The gateway health check,** hourly, on the control Mac only ("The gateway health check").
 
 ### Firewall rules on a Mac and on Windows
 
@@ -1301,7 +1349,7 @@ listen 11434 _recursicaollama   # only this account listens on port 11434
 local _stackchat                # this account connects only over loopback
 ```
 
-The folder and each file must be root's alone: owned by root, with no write bit for the group or other accounts. `install-cluster.sh` makes the folder. `firewall/rules.sh` reads the files with `firewall/loopback.mjs` and puts the rules in place of `@LOOPBACK@` in `pf-base.conf` and `pf-lockdown.conf`, so a lockdown keeps them. A file that isn't root's alone, a rule that doesn't parse, an account the Mac doesn't have, or one port with two accounts stops the setup, and nothing loads. The rules load with the firewall step, so a new file takes effect when a person runs `install-cluster.sh`. The update job holds that step. Linux and Windows have no such rules: nftables can't match the account that listens.
+The folder and each file must be root's alone: owned by root, with no write bit for the group or other accounts. `install-cluster.sh` makes the folder. `firewall/rules.sh` reads the files with `firewall/loopback.mjs` and puts the rules in place of `@LOOPBACK@` in `pf-base.conf` and `pf-lockdown.conf`, so a lockdown keeps them. A file that isn't root's alone, a rule that doesn't parse, an account the Mac doesn't have, or one port with two accounts stops the setup, and nothing loads. The rules load with the firewall step, so a new file takes effect when a person runs `install-cluster.sh`. The update job holds that step. The step writes `pf-base.conf` and `pf-lockdown.conf`, then `firewall/anchor-load.mjs` compares the `agentguard` anchor's loaded rules with the file and loads the file only when they differ. During a lockdown it loads `pf-lockdown.conf`, so a rerun never ends the lockdown. While a `pf-apply-tailnet.sh` apply is pending it loads nothing, and says so. Before this, a rerun whose start-up job hadn't changed wrote the files and loaded nothing until the next start-up. Linux and Windows have no such rules: nftables can't match the account that listens.
 
 **On a Mac, a Tailscale address passes from Tailscale's interface, whatever its number.** Tailscale takes the first free `utun` number at each start, and macOS has no interface groups. A rule that names `utun` interfaces can miss Tailscale's interface after a restart, and pf then refuses every connection over Tailscale, remote access too. So `pf-base.conf` and `pf-lockdown.conf` work the other way round, in two steps:
 
@@ -1330,7 +1378,7 @@ On Windows, Windows accepts a packet for a Tailscale address only on the Tailsca
 sudo ~/recursica-knowledge/circlechat/cluster/firewall/pf-apply-tailnet.sh
 ```
 
-The script reads the owner's `site.json` where `install-cluster.sh` reads it: `~/recursica-stack/site.json`, or `~/circlechat/site.json` on a computer a person has not moved yet (`kit/stack-paths.sh`). The owner's home comes from `/etc/agent-cluster.conf`. `--site <site.json>` names another file. The script prints one line for each step:
+The script reads the cluster's `site.json` where `install-cluster.sh` reads it: `SITE_FILE` in `/etc/agent-cluster.conf` when set, else `~/recursica-stack/site.json`, or `~/circlechat/site.json` on a computer a person has not moved yet (`kit/stack-paths.sh`). The owner's home comes from `/etc/agent-cluster.conf`. `--site <site.json>` names another file. The script prints one line for each step:
 
 ```text
 Rendered the new rules from <kit>/circlechat/cluster/firewall with <owner home>/recursica-stack/site.json.
@@ -1485,24 +1533,33 @@ An incoming connection that no rule allows, or a touch on a decoy, starts a lock
 
 "Release lockdown" and "Allow this source" need a 6-digit authenticator code. Three wrong codes lock both buttons for an hour. The guard records only traffic to the cluster's own computers, and never acts against the source.
 
+### The gateway health check
+
+**Each hour, the control Mac checks that the cluster's model gateway answers** (`cluster/gateway-health.mjs`). A root job, `cluster-gateway-health`, runs the check from root's copy of the kit. `install-cluster.sh` installs the job on the control Mac only. Each run does two things:
+
+1. **The containers.** `cc-gateway` and `cc-litellm`, read as the owner with `docker inspect`, must both be running. A container that is restarting, has exited or is missing fails the run.
+2. **One small chat request** through the gateway at `site.gateway_local_port`, with a key made only for this check. The key's handle, `svc-gateway-health`, has one route, one request at a time and 48 requests a day. Set `gateway_health: { "route": "<route>", "daily_requests": <1 to 1000> }` in the cluster's site.json to choose them. The route defaults to the first route whose every model is a cluster model. Choose a route whose model stays loaded: each request asks that model. The key is root's alone, mode 400, in `/var/lib/agent-cluster/gateway-health.key`, and a run makes a new one when the gateway no longer records it.
+
+**Posts.** One failed run posts nothing, so a restart doesn't alert. After two failed runs in a row, the cluster's channel gets one post with the reason, and one more when the gateway answers again. The gateway reads its settings when it starts, so after the kit update that adds the handle, the key has no route until the gateway's next restart. Until then each run checks the containers and the gateway's `/health`, and the channel hears that once. Each run records its result for the morning summary ("Gateway health check"). The nightly security check fails when the job is missing or hasn't recorded a run for 4 hours.
+
 ### The nightly security check
 
 **Each day at 05:30, the control Mac checks its own security settings** (`cluster/security-check.mjs`). A root job, `cluster-security-check`, runs the check from root's copy of the kit. `install-cluster.sh` installs the job on the control Mac only, and removes the job from every other computer. The check reads and compares. The check fixes nothing.
 
 The check runs eight checks. Each check counts the items the check looked at. A check that looked at no item fails, so a check that silently reads nothing never passes.
 
-1. **Root's PATH and jobs.** Each folder on root's PATH in `/etc/agent-cluster.conf`, and each folder above the folder, belongs to root, with no group or other write and no link. No LaunchDaemon that runs as root names Homebrew's folder in the job's program, arguments or PATH.
+1. **Root's PATH and jobs.** Each folder on root's PATH in `/etc/agent-cluster.conf`, and each folder above the folder, belongs to root, with no group or other write and no link. No LaunchDaemon that runs as root names Homebrew's folder in the job's program, arguments or PATH. Each job in `REQUIRED_JOBS`, today the hourly gateway health check, has its LaunchDaemon, runs as root and recorded a run within its interval plus 3 hours, so a health check that is gone or stopped running fails the check.
 2. **Root's tools.** Each tool in `/opt/recursica-tools` matches the tool's two pins in `kit/root-tools.mjs`: the hash of the release's archive, and the hash of the installed program. Lima's pin is a hash of the whole release folder. Every file and folder there belongs to root and group wheel, with no group or other write.
 3. **The firewall.** pf is on, the main rules use the `agentguard` anchor, and the anchor holds exactly the rules of `/var/lib/agent-cluster/pf-base.conf`. The lockdown rules in the anchor fail the check. `/etc/pf.conf` matches the accepted baseline, and still loads the anchor.
 4. **Sealed checks.** `cluster/sealed-check.mjs` passes for each `/opt/*-environment/sealed-check.conf` ("The sealed stack check").
-5. **Tailscale serve.** `tailscale serve status --json`, run as the owner, never as root, lists only what `security.serve` in the cluster's `site.json` lists, with the same targets. Every entry in `security.serve` must be served. Funnel must be off everywhere.
+5. **Tailscale serve.** `tailscale serve status --json`, run by root with root's own Tailscale command, `/opt/recursica-tools/bin/tailscale`, lists only what `security.serve` in the cluster's `site.json` lists, and each environment's own Services, with the same targets. Every entry in `security.serve` must be served. Funnel must be off everywhere. The check runs that command only while it and each folder above it are root's alone, and never the owner's `tailscale`, which on a Mac is Homebrew's.
 6. **Ollama and RustDesk.** The control computer's Ollama server answers that cloud is off. Neither the owner's RustDesk settings nor the copy the RustDesk service keeps in root's home turns on direct IP access (`direct-server = 'Y'`). A missing settings file is only logged. Nothing listens on ports 21118 to 21120, the ports `remote_access.direct_ip: false` keeps closed.
-7. **The owner's home and sudoers.** No file or folder in the owner's home, up to 4 levels deep, belongs to root. `/etc/sudoers` and each file in `/etc/sudoers.d` match the accepted baseline: a changed, added or removed file fails.
+7. **The owner's home and sudoers.** No file or folder in the owner's home, up to 4 levels deep, belongs to root. `/etc/sudoers` and each file in `/etc/sudoers.d` match the accepted baseline: a changed, added or removed file fails. sudo sets a `secure_path`, as `sudo -V` reports it to root, and each folder in it, and each folder above, belongs to root with no group or other write.
 8. **Root's copies.** `/opt/recursica-kit`, `/opt/recursica-harness-deploy`, `/opt/recursica-kev`, `/opt/recursica-ollama` and `/opt/node` belong to root, with no group or other write, and none is a link. GitHub shows the kit copy's commit as verified and on main. The harness copy's commit is on main in the harness build account's mirror. Each Kev copy's commit is on `origin/main` in the copy's own clone. The check reads only the owners and modes of Ollama's and Node's releases.
 
 **One post in the cluster's channel each night.** The post says how many checks pass and how many items the checks covered, such as `:white_check_mark: Security check on node-a: 8 of 8 checks pass (5120 items).` A failed check adds one line for each problem. A line names a system path, a count, a port or a commit, never a file's contents or a secret. A path in the owner's home never reaches Slack, because a folder name there could name a client: the post gives the count of root's files, and root's log, `/var/lib/agent-cluster/cluster-security-check.log`, lists the paths. Only root can open that folder. The job also records the run for the morning summary, where the line "Security check" shows the last result ("Posts, results and the morning summary").
 
-`security.serve` in `site.json` lists each entry tailscale serve may serve:
+`security.serve` in `site.json` lists each entry of the cluster's own, such as RecursicaChat's, that tailscale serve may serve:
 
 ```json
 "security": {
@@ -1513,6 +1570,15 @@ The check runs eight checks. Each check counts the items the check looked at. A 
   ]
 }
 ```
+
+An environment the harness's `deploy/environment.sh up` stands up lists its own Services in its rendered file, `/opt/<env>-environment/environment.env`: `TS_CHAT_SERVICE` and `TS_CHAT_TARGET`, and the same for `GIT` and `EXPLORER`. The check accepts those Services too, and only those:
+
+- **The file must be root's alone to change.** The file, its folder and each folder above it must be root's, not writable by a group or other accounts, and no link. Otherwise the file declares nothing, and the check says which file and why.
+- **Each Service is the environment's own,** such as `svc:<env>-chat`, or `svc:<env>-chat-temp` for its copy, to `http://127.0.0.1:<port>`. A file that names another Service declares nothing for it.
+- **The target is the one the file names.** A Service served to another port fails.
+- **A Service the file names and tailscale serve doesn't serve is logged, not failed.** An environment part way up serves none yet.
+
+`/opt/cluster-environment` holds the cluster's own `site.json`, not an environment, and is skipped. A Service that neither `security.serve` nor any environment's file names still fails.
 
 `name` is `svc:<service>` for a Tailscale Service, or `tcp:<port>` for one of the computer's own ports. `to` is the proxy's address, or the TCP forward's address. A Service on more than one port, or a port with more than one web path, lists each part as `<port> <target>` or `<path> <target>`, joined with `, `. The check's log in root's log shows each entry as the check reads the entry.
 
@@ -1599,7 +1665,7 @@ Homebrew's `tailscale` and `ollama` are only the owner's own clients, so their u
 
 A request unchanged for more than a day counts as abandoned, so a service that crashed can't hold every update for good. A server too old to have service requests has no service runs. A database that can't be read counts as busy. A computer with no `recursicachat` block in site.json runs no server, and is always quiet.
 
-**The cluster's channel, `SLACK_CHANNEL_ID`, hears about each update that waits**, with the reason, such as one agent message in a turn. The post goes out once, then every 24 hours while the update waits. The update installs at the first quiet hour, and the usual "Installed" post follows. Every other Homebrew update installs as before. The 7-day wait and the rule for CISA's list come first. A waiting image refresh runs again each hour, not each day.
+**The cluster's channel, `SLACK_CHANNEL_ID`, hears about each update that waits**, with the reason. The reason names the work, up to three items: each agent, the task it works on or else the chat, and how long the item has been open, such as `@designer has a service request open on the task "Write the brief", for 2 h`. The rest are counted. A task title or a chat name is people's text, so it is cut to 60 characters, on one line, with no mention and no link. Only the cluster's own server, RecursicaChat on the cluster's own stack, is named. Slack is a cloud service, so a sealed stack, a client, demo or trial stack, and any named server get counts only, and the update job never reads their database for a name. The post goes out once, then every 24 hours while the update waits. The update installs at the first quiet hour, and the usual "Installed" post follows. Every other Homebrew update installs as before. The 7-day wait and the rule for CISA's list come first. A waiting image refresh runs again each hour, not each day.
 
 #### A live model run
 
@@ -1658,7 +1724,7 @@ A helper computer hosts no stack, so with `"releases"` the update job never move
 
 1. The kit checkout's `origin` must name the kit's repo, `KIT_REPO` in `/etc/agent-cluster.conf`, as "The kit's repo" describes. The job then fetches `origin/main` into the kit checkout, as the owner. Each of the job's git commands runs with umask 022, so no file git writes is writable by the group. With no new commit, the job stops here.
 2. GitHub must show each new commit as verified. One commit that GitHub doesn't verify stops the whole update, and the kit checkout stays where the checkout was. The cluster's channel, `SLACK_CHANNEL_ID`, gets one alert for each such commit.
-3. The update waits until RecursicaChat 2.0 is quiet, as "Updates that interrupt work" describes. The channel hears about each update that waits once, then again every 24 hours while the update waits. A helper runs no RecursicaChat server, so a helper never waits.
+3. The update waits until RecursicaChat 2.0 is quiet, as "Updates that interrupt work" describes. The channel hears once for each hold, with the agents and tasks it waits on, then again every 24 hours while the update waits. A newer commit on main during the same hold posts nothing more. When the update installs, its post says how long it waited. A helper runs no RecursicaChat server, so a helper never waits.
 4. The kit checkout fast-forwards to the new commit. After the fast-forward, the job removes group and other write in the checkout (`chmod -R go-w`), so the next hour's kit check passes. A checkout on a release tag moves to the `main` branch first. A checkout on another branch, or with commits main lacks, stays, and the channel gets one alert.
 5. The job runs each setup the change touches again, as the owner, without the setup's network steps. A change touches a setup when the change edits a kit file the setup reads. The table below lists the setups.
 6. The channel gets one line with the computer, the old and new commit, and the result. A network change that waits for a person gets one post of its own.
@@ -1698,10 +1764,11 @@ The job never runs `rc-deploy`. A new RecursicaChat 2.0 server still waits for `
 | jobd                     | `jobd/jobd.mjs`                                                                            | At once                     |
 | The GitHub token service | `github/token-service.mjs` and the service's imports                                       | At once                     |
 | The model gateway        | The copy of `gateway/*.mjs` and `gateway/package.json` in the stack's `gateway-app` folder | When RecursicaChat is quiet |
-| LiteLLM                  | `gateway/start-litellm.py`                                                                 | When RecursicaChat is quiet |
+| LiteLLM                  | The copy of `gateway/start-litellm.py` in the stack's `litellm-app` folder                 | When RecursicaChat is quiet |
 | kev-engine               | None in the kit: kev-engine runs from the kit's copy of the Kev code, `/opt/recursica-kev` | Never for a kit change      |
 
 - The model gateway runs a copy of the router's files. When the copy differs from the kit's files, the job copies the kit's files into `gateway-app` and restarts the gateway.
+- LiteLLM runs a copy of `gateway/start-litellm.py` in `litellm-app`, and restarts the same way. On a Mac, Colima's VM sees the owner's home folder but not root's copy of the kit in `/opt`. So no container mounts a file from the kit's folder. The router can write `gateway-app`, so LiteLLM's script has a folder of its own.
 - Quiet means no agent turn running or queued and no service run open, as "Updates that interrupt work" describes. The channel hears once that the heavy services wait, then again every 24 hours.
 - Each restart posts one line in the cluster's channel, with the service and the kit's commit. A failed restart posts the last lines of the output.
 - The job leaves alone a service that isn't installed, isn't running, or has no known start time. On Linux, the start time comes from systemd. On a Mac, the start time comes from the job's process. A container's start time comes from Docker.
@@ -1780,7 +1847,7 @@ sudo bash -c 'set -a; . /etc/agent-cluster.conf; set +a; node "$KIT_RUN/circlech
 - The command prints `sudo launchctl bootstrap system <plist>` for each daemon it booted out. Run those lines to start the VMs again without a restart.
 - Restart soon after the command. A setup or install run, such as the update job's, starts a booted-out daemon again. At the next start-up, launchd starts each VM.
 
-**Root never runs Homebrew's Tailscale.** The tailscale daemon runs a root-owned copy of `tailscaled` in `/usr/local/bin`. Homebrew's Tailscale belongs to the account that installed Homebrew, so the update job never runs Homebrew's `tailscaled install-system-daemon` as root to copy it again. A Homebrew upgrade of tailscale replaces only the owner's own copy, and the daemon keeps running its copy. A formula the owner pins with `brew pin` waits for the owner: the update job leaves it out.
+**Root never runs Homebrew's Tailscale.** Homebrew's Tailscale belongs to the account that installed Homebrew, so the update job never runs Homebrew's `tailscaled install-system-daemon` as root. A Homebrew upgrade of tailscale replaces only the owner's own command, and the daemon keeps running its program. A formula the owner pins with `brew pin` waits for the owner: the update job leaves it out.
 
 **A new kit reaches the two commands that are root-owned copies of kit files.** Root owns each copy. The account that runs the command cannot change the command.
 
@@ -1799,9 +1866,32 @@ Each hour, after the kit step, the update job takes five steps for each installe
 
 The job replaces only a copy a person installed. A computer without the copy gets none. The firewall's copies in `/var/lib/agent-cluster` wait for a person, as "A kit that follows main" describes.
 
-**Lima and Colima on Linux and WSL come from each project's GitHub releases, outside apt.** `setup-pc.sh` installs each one at a pinned version and checksum. The update job reads each installed version each hour. A new release waits 7 days, then posts once in Slack. To take the release, move `LIMA_VERSION` or `COLIMA_VERSION` and the checksum in `circlechat/tenant/setup-pc.sh` by pull request. Then rerun `setup-pc.sh`. On a Mac, the owner's own Colima VM runs Homebrew's Colima, and the Homebrew updates cover it. Each service account's VM runs root's pinned Colima, Lima and Docker's command ("The kit checkout"). The update job reads root's copies each hour, Colima's and Lima's newest releases on GitHub, and the newest version in Docker's static downloads. A new release waits 7 days, then posts once in Slack, with the pin to move in `kit/root-tools.mjs`. After the pull request merges, rerun `recursicachat/install.sh`, `forgejo/install.sh` and `gateway/install-sealed.sh` in a quiet window. Each VM moves to the new release at its next restart.
+**Lima and Colima on Linux and WSL come from each project's GitHub releases, outside apt.** `setup-pc.sh` installs each one at a pinned version and checksum. The update job reads each installed version each hour. A new release waits 7 days, then posts once in Slack. To take the release, move `LIMA_VERSION` or `COLIMA_VERSION` and the checksum in `circlechat/tenant/setup-pc.sh` by pull request. Then rerun `setup-pc.sh`. On a Mac, the owner's own Colima VM runs Homebrew's Colima, and the Homebrew updates cover it. Each service account's VM runs root's pinned Colima, Lima and Docker's command ("The kit checkout"). The update job reads root's copies each hour, Colima's and Lima's newest releases on GitHub, and the newest version in Docker's static downloads. A new release waits 7 days, then posts once in Slack, with the pin to move in `kit/root-tools.mjs`. After the pull request merges, rerun `recursicachat/install.sh`, `forgejo/install.sh` and `gateway/install-tenant.sh` in a quiet window. Each VM moves to the new release at its next restart.
 
 Operating system packages are checked each hour, and each stack's container images once a day. Every image the kit starts runs at an exact version from the stack's `images.lock`: LiteLLM, the router, the app preview, Kev's install and Presidio's two services (`KIT_PINS` in `cluster/images.mjs`). A pin moves after the newer version has been out for 7 days. Then `setup-host.sh --upgrade` recreates the gateway on the new pins. When the `--upgrade` fails, every pin goes back, the failed versions are never used again, and Slack gets a message. `images.lock` can still hold the pins of CircleChat 1.x's images. Those pins never move, and the refresh pulls no 1.x image. macOS and Windows updates are read once a day and installed by a person ("macOS and Windows updates").
+
+#### Root's Tailscale on a Mac
+
+`tailscaled`, the Tailscale daemon, runs as root from `/usr/local/bin/tailscaled`, through the LaunchDaemon `com.tailscale.tailscaled`. Tailscale publishes no macOS program to pin outside its app, so `kit/tailscale-mac.sh` builds `tailscale` and `tailscaled` from Tailscale's source, at the pins in `kit/tailscale-mac.mjs`:
+
+- **Tailscale:** the release's version, its tag, and the full commit the tag names. The build fetches that commit from Tailscale's repository on GitHub, and stops when the tag names another commit.
+- **Go:** the version the commit's `go.mod` names, from Go's own macOS release on go.dev, with the SHA-256 of each archive from go.dev's list, `https://go.dev/dl/?mode=json&include=all`.
+
+Run each step with sudo, from root's copy of the kit. The script stops when another account can change the script, its pins or its Node.
+
+```bash
+sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh build    # root's copies; the daemon is untouched
+sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh swap     # in a quiet window, at the computer
+sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh status   # changes nothing
+```
+
+- **The build never runs as root.** The build account `_tailscale_build` builds both programs: a hidden account with no shell, no password and a group of its own, never in the admin, staff, wheel or docker group. Its home, `/opt/tailscale-build`, is its own, mode 700, and keeps Go's caches between builds.
+- **Root checks Go before anything is unpacked.** Root downloads Go's archive into a folder only root opens and checks its SHA-256 against the pin. Then root checks each entry: only folders and plain files, all in `go/`. Root unpacks Go into a folder root owns, which the build account can read and not change, and removes it after the build.
+- **The build is Tailscale's own.** The build account builds as Tailscale's `build_dist.sh` does: `go build -trimpath`, with the version stamps. `GOTOOLCHAIN=local` stops Go from downloading another Go, and `-mod=readonly` checks each module against the commit's `go.sum`, through Go's own proxy and checksum database.
+- **Root installs checked copies.** Root copies each program into `/opt/recursica-tools/bin`, root:wheel 755, and checks that it is a program for the Mac's processor. The build account runs each copy, never root, to check the version and the commit. Then both copies move into place, and `/opt/recursica-tools/tailscale.build` records the pins and each program's SHA-256. A build already at the pins is never built again.
+- **The swap.** `tailscaled` stops, and the tailnet drops for a few seconds, so a person using the computer over Tailscale loses the session. Run it at the computer, in a quiet window. Root keeps a copy of the program the daemon ran, `/opt/recursica-tools/tailscaled.before-swap`, then runs `/opt/recursica-tools/bin/tailscaled install-system-daemon` from root's copy, with the system's PATH. Tailscale's own step copies the program to `/usr/local/bin/tailscaled`, writes the LaunchDaemon and starts it. The script checks the copy, the LaunchDaemon and the daemon's version, and prints the undo: `sudo /opt/recursica-tools/tailscaled.before-swap install-system-daemon`.
+- **A new release:** the update job reads root's build's version, and a new Tailscale release posts once, 7 days after the job first sees it, with the pins to move and the two steps. Move the pins by pull request: the version, the tag and the commit, and Go's version and hashes when the release's `go.mod` names a newer Go. The workflow `.github/workflows/tailscale-mac.yml` builds the new pins on a Mac as root before the pull request merges.
+- **`tailscale serve` with sudo:** `setup-host.sh` runs `tailscale serve` as the owner first. When that fails, sudo retries only with root's own command, `/opt/recursica-tools/bin/tailscale` on a Mac or `/usr/bin/tailscale` on Linux, once only root can change it. sudo never runs the `tailscale` the owner's PATH finds. A setup root started on a Mac runs root's own command alone, as root, from `/`, and never the owner's `tailscale` (`kit/setup-as.sh` `root_tailscale`). tailscaled lets only root or an admin change what it serves, so this keeps working when the owner's account is not an admin. `tenant/offboard.sh`, which a person runs, tries as the owner and, on a Mac, prints the command an admin runs with root's own Tailscale command for any rule the owner couldn't turn off.
 
 ### Uptime
 
@@ -1941,9 +2031,9 @@ An earlier setup used a personal access token, `KEV_DATA_GITHUB_PAT`. The secret
 
 **The agents run on the stack's RecursicaChat 2.0 server.** "Agents on RecursicaChat 2.0" describes how `rc-sync.sh` sets each agent up from the kit and site.json.
 
-**Each agent's instructions are the built file `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`**, made by `npm run agents:build` from `agents/<handle>/SKILL.md` and `agents/<handle>/platform/recursicachat.md`. So a change to how an agent works goes in `agents/<handle>/SKILL.md`, and a change to how it runs on the server goes in its `platform/recursicachat.md`.
+**Each agent's instructions are the built file `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`**, made by `npm run agents:build` from `agents/<folder>/SKILL.md` and `agents/<folder>/platform/recursicachat.md`. So a change to how an agent works goes in `agents/<folder>/SKILL.md`, and a change to how it runs on the server goes in its `platform/recursicachat.md`.
 
-Never paste `agents/<handle>/SKILL.md` in directly. It still holds unfilled
+Never paste `agents/<folder>/SKILL.md` in directly. It still holds unfilled
 `<!-- platform:NAME -->` markers, and pasting it silently drops whole passages — Barb once lost
 her identity line, her intake paragraph and her write fence that way.
 
@@ -1971,8 +2061,9 @@ commit. The tools are in `tools/knowledge-mcp/README.md`.
 - **`port`:** the server's port on 127.0.0.1. The render refuses a port that another part of the
   stack uses, such as `site.gateway_local_port` or the GitHub token service's port, 4010 by default.
 - **A caller with `account` and `file`:** one program, such as a harness service. Its key file
-  belongs to the account, mode 400, in a folder that belongs to root with no write for the group or
-  others. The program's own installer makes the folder.
+  belongs to the account, mode 400, in the account's own run folder. The program's own installer
+  makes the folder.
+- **Root writes a key, token or session file only in the account's own run folder**, `<base>/run` beside the account's home `<base>/home`, as the computer's account directory gives it, such as `/opt/recursica-example/run` for an account whose home is `/opt/recursica-example/home` (`kit/run-folder.mjs`). The run folder and `<base>` must be root's, with no write for the group or others. Root never writes in another folder of root's, and never replaces or removes a file another account owns, a link or anything but a plain file. site.json names the file, and a person's account may be able to change site.json, so the path alone is never enough. An account whose home is anything else, such as a person's `/Users/<name>`, has no run folder, and its entry keeps its old file and fails with the reason.
 - **A caller with `files`:** a program that runs under several accounts, such as Kev, which each
   design review runs. One key, with a copy in each account's own file.
 - **The `recursicachat` caller:** the RecursicaChat 2.0 server's own key, which the kit keeps in
@@ -2059,7 +2150,10 @@ root:
    cluster's channel hears once.
 3. The owner's git writes `git archive` of the commit, and the export account unpacks it into a new
    folder of the export account's own. Then, as the export account, `npm ci --omit=dev
---ignore-scripts` installs Kev's packages in `tools/kev`, so no package's install script runs.
+--ignore-scripts` installs Kev's packages in Kev's folder, so no package's install script runs.
+   Kev's folder is `tools/quick-qa-analyst-kev`, or `tools/kev` in a commit from before the move.
+   The step installs either, because the hourly job runs the export code it loaded at its start,
+   from the kit's commit before, on main's new commit.
 4. Root takes the folder: root owns every file, every account can read a file, and no account can
    change one. A link that leads out of the export stops the step. The folder becomes
    `/opt/recursica-knowledge/<commit>`, with `.knowledge-export.json`, which names the commit.
@@ -2069,11 +2163,12 @@ root:
 6. The three newest exports stay, so a call that began on an older export finishes on it. Older
    exports are removed.
 7. When the server's own code, `tools/knowledge-mcp/server.mjs`, changed, the server restarts once
-   RecursicaChat is quiet. Until then, the old code serves the new commit.
+   RecursicaChat is quiet. Until then, the old code serves the new commit. The channel hears once
+   that the restart waits, with the work it waits on, and once more when the server restarts.
 
 A failed export leaves `current` as it was. The channel hears once, and the next hour tries again.
 
-**Kev runs from the export:** `/opt/recursica-knowledge/current/tools/kev/bin/kev.mjs`, with
+**Kev runs from the export:** `/opt/recursica-knowledge/current/tools/quick-qa-analyst-kev/bin/kev.mjs`, with
 `KNOWLEDGE_MCP_URL` and `KNOWLEDGE_MCP_KEY_FILE` set to the server and Kev's key file. Kev's code
 is code, so it runs from the export. Kev reads every skill through the server.
 
@@ -2160,17 +2255,23 @@ The check works in a throwaway chat with the agent. A member cannot archive a ch
 
 **`circlechat/rc-sync.sh` sets each agent's settings on the stack's RecursicaChat 2.0 server from the
 kit and site.json, through the server's API.** Nobody pastes an agent's instructions by hand. The
-sync sets five settings, the agent's starters and a model key for each agent with
+sync sets five settings, the agent's name, the agent's starters and a model key for each agent with
 `agents.<handle>.recursicachat` in site.json:
 
-| Setting        | Source                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| Instructions   | `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`, built from `agents/<handle>/`       |
-| Autonomy       | `agents/<handle>/runtime/recursicachat.json` in the kit                                       |
-| Sandbox        | `agents/<handle>/runtime/recursicachat.json` in the kit                                       |
-| Model          | `gw-<handle>:<route>`, with the route from `agents.<handle>.recursicachat.model` in site.json |
-| Monthly budget | `agents.<handle>.recursicachat.budget_usd` in site.json, in US dollars                        |
-| Starters       | `"starters"` in `agents/<handle>/runtime/recursicachat.json` in the kit                       |
+| Setting        | Source                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Instructions   | `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`, built from `agents/<folder>/`        |
+| Autonomy       | `agents/<folder>/runtime/recursicachat.json` in the kit                                        |
+| Sandbox        | `agents/<folder>/runtime/recursicachat.json` in the kit                                        |
+| Model          | `gw-<handle>:<route>`, with the route from `agents.<handle>.recursicachat.model` in site.json  |
+| Monthly budget | `agents.<handle>.recursicachat.budget_usd` in site.json, in US dollars                         |
+| Starters       | `"starters"` in `agents/<folder>/runtime/recursicachat.json` in the kit                        |
+| Name           | `"name"` in `agents/<folder>/runtime/recursicachat.json`, as `agents/NAMES.md` lists it        |
+| Job            | `"job"` in `agents/<folder>/runtime/recursicachat.json`, as `agents/NAMES.md` lists it         |
+
+`<folder>` is the agent's folder in the kit: its job and name as a folder name, such as
+`agents/research-analyst-claire/` for `@claire`. The sync finds it from the handle
+(`kit/agent-folders.mjs`), and the handle never changes.
 
 - **`setup-host.sh` runs the sync once, then installs the hourly job `rc-sync`.** The job runs as
   root, because only root may run the server's CLI. The sync itself runs as the owner.
@@ -2186,14 +2287,27 @@ sync sets five settings, the agent's starters and a model key for each agent wit
   `[placeholders]` in square brackets opens a fill-in dialog, one field per placeholder, instead of
   sending. A server too old to keep starters prints none in `cli.ts agent-get`: the sync then sets the
   other settings and notes that the starters wait for a newer RecursicaChat.
+- **The name and the job are the ones people see in the chat,** such as "Claire" and "Research
+  analyst". The chat shows "Claire (Research analyst)" over each message, and "Claire" everywhere
+  else, with the job as a tooltip. The handle never changes. On a managed agent the page shows the
+  name and the job as plain text.
+- **A server too old to take a job** prints no `roleTitle` in `cli.ts agent-get`: the sync then sets
+  the name with the job in brackets, "Claire (Research analyst)", sets the other settings, and prints
+  one warning for the agent. A server too old to take a name prints none: the sync then sets neither,
+  leaves the name on the agent's page as it is, and prints one warning.
 - **The sync never adds an agent.** Only an admin adds an agent, on the server's Add an agent form,
-  with the agent's handle from site.json. For an agent that isn't on the server yet, the sync prints
-  what the admin enters (`rc-sync.mjs form`): the name and handle, the engine, the model with its
-  provider and models, the sandbox, how much it does on its own, and the monthly budget, which is on
-  the agent's page. The sync then skips the agent with no provider, key or setting, and the other
-  agents still sync. A skipped agent is no failure. Once the agent is on the server, the next sync
-  gives it its own provider and gateway key, marks it managed, and sets its five settings and
-  starters.
+  with the agent's handle from site.json. For an agent that isn't on the server yet, the sync first
+  makes the agent's own provider, `gw-<handle>`, with the agent's own gateway key, because the form
+  lists only the server's providers. Then it prints what the admin enters (`rc-sync.mjs form`): the
+  name and handle, the job, the engine, the model with its provider and models, the sandbox, how much
+  it does on its own, and the monthly budget, which is on the agent's page. The sync then skips the
+  agent with no other setting, and the other agents still sync. A skipped agent is no failure.
+- **For the model, the admin picks the agent's own, `gw-<handle>:<model>`, and adds no provider.**
+  Every other `gw-` provider is another agent's key, and an agent whose model names no provider runs
+  on the server's first provider. The server's CLI changes only a provider it made, so a
+  `gw-<handle>` an admin adds in the app stops the sync for that agent until the admin removes it.
+  Once the agent is on the server, the next sync refreshes its provider and gateway key, marks it
+  managed, and sets its five settings, its name, its job and its starters.
 - **No account is needed.** Earlier kits signed in as a builder account made for the sync. The sync
   no longer uses `recursicachat.account`, and says so while site.json still names the account: remove
   the line, and remove the account in RecursicaChat.
@@ -2229,6 +2343,7 @@ The `recursicachat` block in site.json:
 | `google_domain`         | none                      | The domain whose accounts sign in with Google                                                                                     |
 | `agent_direct_messages` | `true`                    | `false` turns direct messages to agents off, `CIRCLECHAT_AGENT_DIRECT_MESSAGES=off`: people talk to an agent in a channel with it |
 | `work_roles`            | none                      | The work roles people can hold, and the roles each new account gets; see "Work roles on RecursicaChat 2.0"                        |
+| `app_tickets`           | none                      | Internal apps people with a work role open from the sidebar with a signed ticket; see "Internal apps on RecursicaChat 2.0"        |
 | `archive_only`          | `false`                   | `true` makes the server refuse every delete, `CIRCLECHAT_ARCHIVE_ONLY=1`: nothing is deleted, only archived                       |
 | `environment_label`     | none                      | The browser tab shows `Recursica Chat - <label>`, `CIRCLECHAT_ENVIRONMENT_LABEL`: 1 to 40 letters, digits, spaces and `.-&()_`    |
 
@@ -2244,7 +2359,7 @@ a key gets no route and no cloud model, and the router refuses the key outright,
 **Each Hermes agent keeps only the bundled skills its settings name.** Hermes seeds every agent's
 home with dozens of bundled skills (apple, email, social media, devops and more), and each one sits
 in the agent's prompt. The hourly sync's fourth step removes each bundled skill an agent's
-`agents/<handle>/runtime/recursicachat.json` doesn't list in `"skills"`, such as
+`agents/<folder>/runtime/recursicachat.json` doesn't list in `"skills"`, such as
 `"skills": ["github"]`. With no `skills`, the agent keeps none.
 
 - **What stays:** Hermes's own `hermes-agent`, which Hermes never lets go, and every skill that
@@ -2310,27 +2425,81 @@ sudo circlechat/recursicachat/install.sh   # work-roles.json and run.sh
 sudo launchctl kickstart -k system/io.recursica.recursicachat
 ```
 
+### Internal apps on RecursicaChat 2.0
+
+**An internal app is a site of the team's own, on its own address, that a person opens from the server's sidebar.** The person must be signed in and hold a work role ("Work roles on RecursicaChat 2.0"). The server signs a short-lived ticket for the app with an Ed25519 key, and the person's browser posts the ticket to the app. The app checks the ticket with the key's public key and keeps its own session. The app never sees the server's cookie, and the server holds no app code or data.
+
+**site.json's `recursicachat.app_tickets` lists the apps.** For example:
+
+```json
+"app_tickets": [
+  { "name": "reports", "label": "Reports", "url": "https://recursica-reports.example.ts.net" }
+]
+```
+
+- **`name`:** 1 to 32 lowercase letters, digits and `-`, each app once. The app's tickets name the app (`aud`), and so does the app's public key file.
+- **`label`:** the sidebar's name for the app, 1 to 40 characters, with no space at either end.
+- **`url`:** the app's https address alone, with no path or query.
+- **1 to 20 apps.** No block: the server shows no app links, and the ticket route answers 404.
+- **The config check holds the server's own rules** (`appTicketsErrors` in `kit/render.mjs`), and `recursicachat/render.mjs` refuses to render with a bad list. The server turns the apps off when its list breaks a rule.
+
+**`recursicachat/install.sh` writes the list and makes the key.**
+
+- **The list:** `/etc/recursicachat/app-tickets.json`, `root:_recursicachat`, mode 440 (`appTickets` in `kit/render.mjs`). `run.sh` hands its text to the server as `CIRCLECHAT_APP_TICKETS`. With no block, `install.sh` removes an installed copy.
+- **The private key:** `/etc/recursicachat/app-ticket.pem`, `root:_recursicachat`, mode 440, like the Google secret. `install.sh` makes it once, the first time site.json lists an app, with root's Node (`recursicachat/app-ticket-key.mjs generate`). The key is never printed, passed as an argument or put in the environment: `run.sh` names the file to the server in `CIRCLECHAT_APP_TICKET_KEY`. `install.sh` never replaces or removes the key, and it puts a wrong owner or mode right.
+- **The public key:** `/etc/agent-cluster/app-tickets/<name>-ticket.pub.pem`, one file for each app in the list, all from the same key: `root:wheel`, mode 644, since a public key is public. The folder is `root:wheel` 755. The program that checks an app's tickets copies its file from there. `install.sh` prints the key's id (`kid`), the first 16 hex characters of the SHA-256 of the public key's SPKI DER, which each ticket names. A named server writes to `/etc/agent-cluster/app-tickets-<instance>/`.
+- **`run.sh` starts the server with no app links** when it can't read the list or the key, or when the key isn't `root:_recursicachat` 440, and says why in the server's log.
+- **An app taken out of the list keeps its public key file.** Remove the file by hand when no program reads it.
+
+**Each app gets its own Tailscale Service,** never a path under the server's address, so the app's cookies, scripts and failures stay apart from the server's. The app's program listens on `127.0.0.1` alone. Tailscale serves it on 443, with TLS ending at Tailscale.
+
+**The Service is named after its environment and the app, beside the server's own:** `svc:<environment>-<app>` next to `svc:<environment>-chat`. The cluster's own server is `svc:recursica-chat`, so its `reports` app is `svc:recursica-reports`, and Stu's explorer is `svc:recursica-explorer`. An environment's server is `svc:<env>-chat`, and its explorer `svc:<env>-explorer`. Each environment's app then has its own address, key folder (`app-tickets-<instance>`) and port, and never takes another server's tickets.
+
+1. **A Tailscale admin makes the Service** in the admin console: Services, Add a Service, named as above (such as `recursica-reports`), port 443, with the control Mac as its host (by its tag). The tailnet policy grants the Service's tcp:443 to the same people as the server's own Service, and its auto-approvers approve the control Mac for it, or an admin approves the Mac in the console.
+2. **The owner serves it,** as the owner's account, never with sudo, as the server's own Service is served:
+
+   ```bash
+   tailscale serve --service=svc:recursica-reports --https=443 http://127.0.0.1:<the app's port>
+   tailscale serve advertise svc:recursica-reports
+   tailscale serve status    # svc:recursica-reports, 443 to http://127.0.0.1:<the app's port>
+   ```
+
+3. **Add the Service to `security.serve`** in site.json, `{ "name": "svc:recursica-reports", "to": "http://127.0.0.1:<the app's port>" }`, so the nightly security check expects it ("The nightly security check").
+4. **The app's port needs a loopback rule** for the account that listens on it, in `/etc/agent-cluster/loopback.d` ("Firewall rules on a Mac and on Windows").
+
+**To change keys,** later: make a second key, give each app's program the new public key beside the old one (a program keeps several, by `kid`), point the server at the new key and restart it, then take the old public key away. The kit has no step for this yet: today `install.sh` keeps the one key it made.
+
+**To turn the apps on or change the list,** change site.json, then:
+
+```bash
+sudo circlechat/recursicachat/install.sh   # app-tickets.json, the key once, the public keys and run.sh
+sudo launchctl kickstart -k system/io.recursica.recursicachat
+```
+
+The server must be a version that knows `CIRCLECHAT_APP_TICKETS`. An older server ignores both settings.
+
 ### The RecursicaChat 2.0 server's service, backup and restore test
 
 **`circlechat/recursicachat/` holds the server's own scripts and launchd jobs, for the control Mac.**
 This is the start of phase 5: the kit installs the server that rc-sync.sh already configures.
 
-| File                                                                   | What it does                                                                            |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `run.sh`, `io.recursica.recursicachat.plist`                           | Checks the setup, waits for Docker, starts the server as `_recursicachat`               |
-| `io.recursica.recursicachat-colima.plist`                              | The server's own Colima VM, through `kit/colima-service.sh`                             |
-| `backup.sh`, `io.recursica.recursicachat-backup.plist`                 | The nightly backup, as root, at 03:30                                                   |
-| `restore-test.sh`, `io.recursica.recursicachat-restore-test.plist`     | The monthly test restore, as root, on the 1st at 05:00                                  |
-| `stack-backup.sh`, `io.recursica.stack-backup.plist`                   | The nightly backup of the stack's own files, as root, at 04:00                          |
-| `stack-restore-test.sh`, `io.recursica.stack-restore-test.plist`       | Its monthly test restore, as root, on the 1st at 05:30                                  |
-| `rc-deploy.sh`, linked as `/usr/local/bin/rc-deploy`                   | Puts the latest commit of the server's branch into service                              |
-| `rc-clear.sh` with `rc-clear.mjs`, linked as `/usr/local/bin/rc-clear` | Empties the server's work, and keeps a copy of what it removes                          |
-| `build-pdftext.sh`                                                     | Builds the PDF text reader's image for people's uploads, and records its ID             |
-| `lima-override.yaml`                                                   | The ports the server's Colima VM forwards to the Mac: `127.0.0.1` only, none below 1024 |
+| File                                                                   | What it does                                                                                          |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `run.sh`, `io.recursica.recursicachat.plist`                           | Checks the setup, waits for Docker, starts the server as `_recursicachat`                             |
+| `io.recursica.recursicachat-colima.plist`                              | The server's own Colima VM, through `kit/colima-service.sh`                                           |
+| `backup.sh`, `io.recursica.recursicachat-backup.plist`                 | The nightly backup, as root, at 03:30                                                                 |
+| `restore-test.sh`, `io.recursica.recursicachat-restore-test.plist`     | The monthly test restore, as root, on the 1st at 05:00                                                |
+| `stack-backup.sh`, `io.recursica.stack-backup.plist`                   | The nightly backup of the stack's own files, as root, at 04:00                                        |
+| `stack-restore-test.sh`, `io.recursica.stack-restore-test.plist`       | Its monthly test restore, as root, on the 1st at 05:30                                                |
+| `rc-deploy.sh`, linked as `/usr/local/bin/rc-deploy`                   | Puts the latest commit of the server's branch into service                                            |
+| `rc-clear.sh` with `rc-clear.mjs`, linked as `/usr/local/bin/rc-clear` | Empties the server's work, and keeps a copy of what it removes                                        |
+| `rc-snapshot.sh`, linked as `/usr/local/bin/rc-snapshot-<instance>`    | A demo environment's server only: saves its work and the listed programs' state, and puts a save back |
+| `build-pdftext.sh`                                                     | Builds the PDF text reader's image for people's uploads, and records its ID                           |
+| `lima-override.yaml`                                                   | The ports the server's Colima VM forwards to the Mac: `127.0.0.1` only, none below 1024               |
 
 **Install them from root's kit checkout, with `sudo circlechat/recursicachat/install.sh`.**
 `render.mjs` fills each template from site.json (`recursicachat.public_url`, `google_client_id`,
-`google_domain`, `node`, `services` and `work_roles`) and from the installing account (its home folder, this kit and `$CC_DIR`). The
+`google_domain`, `node`, `services`, `work_roles` and `app_tickets`) and from the installing account (its home folder, this kit and `$CC_DIR`). The
 installer then copies only the files that changed. The installer first installs root's pinned tools
 in `/opt/recursica-tools`: `restic` and `rclone` for the backups, and Colima, Lima and Docker's command
 for the server's VM ("The kit checkout" describes the copies). It loads a changed backup or restore-test job at
@@ -2401,6 +2570,12 @@ there are no earlier start lines to compare. A first app that fails is stopped a
 summary line, with the counts of what stays and the path of the copy. Each step's output goes to
 `/var/log/recursicachat/rc-clear.log`.
 
+**Only the cluster's own server and a demo's have `rc-clear`.** A client's server (`site.kind` client),
+a sealed one (`site.sealed`) and one set to archive only (`recursicachat.archive_only`) keep all their
+work, archived, never deleted. `recursicachat/render.mjs` (`clearServer`) renders no `rc-clear.sh` for
+them, and no `rc-clear.mjs` unless `rc-snapshot` uses it. `install.sh` removes a copy and link an
+earlier kit installed there. A copy that is left anyway refuses at its start and changes nothing.
+
 - **The work:** every chat with its members and read marks, messages, tasks and plans with each
   task's progress line, the person who last set its status, its comments, the answer that moved it on, its description and the step that stopped on it, agents' status messages with the Stop and Background requests people made on them, files and the text read from them, deliveries, service requests, approvals, engine sessions, chat memories and
   trigger runs.
@@ -2460,6 +2635,53 @@ running, with its state. Run `install.sh` again after a change to either setting
 
 Then start the server and the programs.
 
+**`sudo rc-snapshot-<inst>` saves a demo environment's server and the listed programs' state, and puts a save back.**
+A demo uses it to start from the same point each time. It prints one summary line, and each step's
+output goes to `/var/log/recursicachat-<inst>/rc-snapshot.log`.
+
+```bash
+sudo rc-snapshot-<inst> save    /var/root/demo-saves/<inst>/<name> <program>...
+sudo rc-snapshot-<inst> restore /var/root/demo-saves/<inst>/<name> <program>...
+```
+
+- **Save and reset are for a demo environment's own server only.** That server is a named server,
+  instance `<inst>`, of a stack whose `site.kind` is `demo`. The install gives no other server
+  `rc-snapshot`. RC, the cluster's own server, never gets one, because the team works there and a
+  restore would wipe the team's work. The install removes a copy and a link an earlier kit put on
+  another server. The script refuses RC too, by its missing instance or by RC's folder, job or port,
+  and refuses a server of any other kind. A refusal changes nothing.
+- **The save's folder** is a real folder directly in `/var/root/demo-saves/<inst>`, root's own,
+  mode 700. The save is `<folder>/rc`. A save goes only into a folder with no `rc` yet.
+- **Each `<program>` is a listed program:** the name of an entry in `recursicachat.services` that has
+  a `job`. A name that is not one is refused.
+- **A save holds** what `rc-clear` copies aside: the database, the stored files, each agent's Watch
+  view and working folder, and each Hermes agent's history. It also holds each listed program's
+  `state` folder and `kev_labels` folder. `manifest.txt` comes last, with each file's SHA-256, size
+  and path, and a `program <name>` line for each listed program.
+- **Both commands need a pause.** The environment's programs hold at its pause,
+  `/opt/recursica-runs/<inst>/pause`, or at the Mac's, `/opt/recursica-runs/pause`. Either one counts
+  when it is a file that root owns, with one name: a hard link pauses nothing. Another environment's
+  pause never counts. Each listed program must also have paused:
+  `/opt/recursica-runs/<inst>/<name>.paused`, one line of JSON with a `pid`, names a process that
+  runs. A program writes that file once its step has ended, so `rc-snapshot` never stops a listed
+  program in the middle of a step. A listed program that launchd does not run needs no file. Without
+  the pause, both commands refuse and change nothing.
+- **`save`** checks, stops each program and then the server, copies into `<folder>/rc`, writes the
+  manifest, and starts the server and the programs. A failure removes `<folder>/rc` and starts
+  everything again.
+- **`restore`** refuses a save whose files differ from its manifest, and a save of other programs
+  than the ones listed. It stops each program and then the server. It copies the current state to
+  `/var/root/rc-work-<time>/`, the same way a save is made, and deletes the copies older than 7 days.
+  Then each account puts its part of the save in place, and the server and the programs start.
+  A state file gets mode 0600 and a Kev label file 0640. Each folder keeps its owner and mode.
+- **A restore that fails after its stop starts nothing.** It names the step and the copy of the
+  state before the restore, and exits with 3. Run the same restore again: it puts every file in
+  place again, and a stopped program needs no `.paused` file. To go back to the state before the
+  restore, move that copy into a save's folder as `rc`, and restore it.
+- **Programs that aren't listed** are stopped and started, and keep their state.
+- **`rc-snapshot` refuses while `rc-deploy` or `rc-clear` runs,** and `rc-clear` refuses while
+  `rc-snapshot` runs.
+
 ### A second RecursicaChat 2.0 server on the same Mac
 
 One Mac can run a second server beside the first, for a stack whose data must stay apart from it. The second server shares no folder, account, key, port, job, Colima VM or command with the first. Name it in its stack's site.json:
@@ -2478,21 +2700,21 @@ One Mac can run a second server beside the first, for a stack whose data must st
 - `url` and `gateway_listener_port` are the server's own ports, on 127.0.0.1. Neither may be 3100 or 3101, the first server's ports, and the two must differ.
 - `app` and `data` may be left out. If set, they must be the named server's folders.
 
-A client or demo stack (one with `site.tenant`) may have a RecursicaChat 2.0 server only if it names its own this way, since the first server serves the cluster's own stack. Such a stack may then set `site.gateway_local_port`, the port on the Mac's 127.0.0.1 where its server reaches its own gateway. Pick a port no other stack's gateway uses.
+A client or demo stack (one with `site.tenant`) may have a RecursicaChat 2.0 server only if it names its own this way, since the first server serves the cluster's own stack. Such a stack may then set `site.gateway_local_port`, the port on the Mac's 127.0.0.1 where its server reaches its own gateway. Pick a port no other stack's gateway uses. With the port, the stack's gateway runs under an account of its own ("A client or demo stack's gateway").
 
 Every name but the Colima profile then carries the instance. For `acme`, those names are:
 
-| What                        | The first server                        | The `acme` server                                 |
-| --------------------------- | --------------------------------------- | ------------------------------------------------- |
-| Folder                      | `/opt/recursicachat`                    | `/opt/recursicachat-acme`                         |
-| Keys                        | `/etc/recursicachat`                    | `/etc/recursicachat-acme`                         |
-| Logs of rc-deploy, rc-clear | `/var/log/recursicachat`                | `/var/log/recursicachat-acme`                     |
-| Account                     | `_recursicachat`                        | `_recursicachat_acme`                             |
-| launchd jobs                | `io.recursica.recursicachat`, `-colima` | `io.recursica.recursicachat-acme`, `-acme-colima` |
-| Colima profile              | `recursicachat`                         | `rc`                                              |
-| Commands                    | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`       |
-| Build account               | `_recursicachat_build`                  | `_recursicachat_acme_build`                       |
-| Build account's home        | `/opt/recursicachat-build`              | `/opt/recursicachat-acme-build`                   |
+| What                                     | The first server                        | The `acme` server                                                                                  |
+| ---------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Folder                                   | `/opt/recursicachat`                    | `/opt/recursicachat-acme`                                                                          |
+| Keys                                     | `/etc/recursicachat`                    | `/etc/recursicachat-acme`                                                                          |
+| Logs of rc-deploy, rc-clear, rc-snapshot | `/var/log/recursicachat`                | `/var/log/recursicachat-acme`                                                                      |
+| Account                                  | `_recursicachat`                        | `_recursicachat_acme`                                                                              |
+| launchd jobs                             | `io.recursica.recursicachat`, `-colima` | `io.recursica.recursicachat-acme`, `-acme-colima`                                                  |
+| Colima profile                           | `recursicachat`                         | `rc`                                                                                               |
+| Commands                                 | `sudo rc-deploy`, `sudo rc-clear`       | `sudo rc-deploy-acme`, `sudo rc-clear-acme`, and `sudo rc-snapshot-acme` for a demo stack's server |
+| Build account                            | `_recursicachat_build`                  | `_recursicachat_acme_build`                                                                        |
+| Build account's home                     | `/opt/recursicachat-build`              | `/opt/recursicachat-acme-build`                                                                    |
 
 **A named server's Colima profile is `rc`, short on purpose.** Lima keeps a VM's sockets in `<home>/.colima/_lima/colima-<profile>/`, and the longest, ssh's control socket, adds 16 characters after `ssh.sock.`. A Mac refuses a socket path of 104 characters or more, and the VM then never starts: Colima retries every 30 seconds and logs that the instance name is too long. With the profile `recursicachat-<name>`, a 9-letter name reached 104. A profile names a VM only inside its own account's home, and each server has its own account, so every named server can use `rc`. A named Forgejo's profile is `fj`, and a sealed stack's gateway's is `gw`. The first server and the first Forgejo keep the profiles they have, so their VMs stay the same VMs. `kit/colima-paths.mjs` works out the longest socket path, and the render fails, naming the path and its length, when one would pass 99 characters. With a 16-letter name, the longest path is 90 characters.
 
@@ -2514,7 +2736,7 @@ sudo OWNER=$(id -un) SITE="$HOME/tenants/acme/stack/site.json" RC_CHECK_EMAIL=ag
 - **The gateway keys go to the stack's own gateway.** `GW_STATE`, the gateway's state folder, is the caller's `GW_STATE` when set, then `$CC_DIR/gateway-state` when the caller sets `CC_DIR`, and otherwise the `gateway-state` folder beside the stack's site.json. It is never the cluster's own stack's folder by default. A stack whose gateway state is somewhere else, such as one whose files the owner doesn't own, passes `GW_STATE`. The gateway's address comes from the stack's `site.gateway_local_port`, as for the first server.
 - **`install.sh` takes the same `GW_STATE`.** It copies the gateway listener's key, `rc-tasks.key`, from that folder, and from `$CC_DIR/gateway-state` when the caller doesn't set it, as before. For a stack whose gateway state is somewhere else, run `sudo GW_STATE=<the folder> SITE=<the stack's site.json> circlechat/recursicachat/install.sh`.
 - **The skills step uses the named server's own Colima VM**, at `/opt/recursicachat-acme/home/.colima/rc/docker.sock`.
-- **The kit adds no agent to a named server, and signs in to it as no one,** as on every server. For an agent not on the server yet, `rc-sync.sh` prints what an admin enters on the server's Add an agent form, and skips the agent ("Agents on RecursicaChat 2.0"). The knowledge step prints an admin's steps in Settings > MCP servers ("The server on RecursicaChat"). `rc-session.sh` and `rc-check-agent.sh` make sessions for member accounts only. `rc-service.sh` still makes a program's service account and token through the server's CLI, for agents already on the server.
+- **The kit adds no agent to a named server, and signs in to it as no one,** as on every server. For an agent not on the server yet, `rc-sync.sh` makes the agent's own provider, prints what an admin enters on the server's Add an agent form, and skips the agent ("Agents on RecursicaChat 2.0"). The knowledge step prints an admin's steps in Settings > MCP servers ("The server on RecursicaChat"). `rc-session.sh` and `rc-check-agent.sh` make sessions for member accounts only. `rc-service.sh` still makes a program's service account and token through the server's CLI, for agents already on the server.
 - **The vault key is the server's own.** The config check refuses a `recursicachat.vault_key_file` in the first server's folders. Use one such as `/etc/recursicachat-acme/master.key`.
 - **The agent check runs as root too,** from a member account, so no process of the owner's account holds its session. It prints the agent's replies to whoever runs it. On a sealed stack, run it only where the stack's data may be shown.
 
@@ -2553,7 +2775,8 @@ posted it, never to `/dev/null`:
   stack's channel (ts …)", or "slack: the post failed: <Slack's error>".
 - **The cluster's posts** (`cluster/channel.mjs`, for the cluster agent, the updater, `post.mjs` and
   the reminders): "slack: posted info to the cluster's channel (ts …)", or Slack's error, or "no
-  answer from Slack".
+  answer from Slack". `post.mjs alert "<text>"` posts a message marked red, with no buttons, for a
+  problem a person must look at, such as an adapter release whose provenance doesn't match.
 
 **Each backup and restore test also logs a success line and records its result** in
 `/var/lib/agent-cluster/jobs/<job>.json` (`kit/job-status.mjs`): ok or failed, the time, and a short
@@ -2678,9 +2901,10 @@ program in site.json:
 
 - **`setup-host.sh` installs the job `rc-session`, as root.** Every 45 minutes it makes a 60-minute
   session for each entry, so the file always holds a session that works.
-- **The file belongs to the entry's account, mode 400, in a folder that belongs to root.** The job
+- **The file belongs to the entry's account, mode 400, in the account's own run folder.** The job
   refuses a folder the program's account or anyone else could change, so root never writes through a
-  link. The token goes from the CLI straight into a new file that then takes the old file's place in
+  link. The run folder is `<base>/run` beside the account's home `<base>/home`, and the job never
+  replaces a file another account owns (`kit/run-folder.mjs`, as for a service's token). The token goes from the CLI straight into a new file that then takes the old file's place in
   one step. No argument, variable or output line holds it.
 - **A failure keeps the old file**, says why in the job's log, and the job tries again after a
   minute. The server refuses a session for an owner, an admin or a deactivated account.
@@ -2715,9 +2939,10 @@ without the program. List each program in site.json:
 - **A token doesn't expire**, so the script makes one only when the file is missing or empty, or the
   server has no token for the service. `sudo OWNER=$(id -un) circlechat/rc-service.sh --rotate
 <name>` makes a new one, and the old one stops working at once.
-- **The file belongs to the entry's account, mode 400, in a folder that belongs to root**, written
+- **The file belongs to the entry's account, mode 400, in the account's own run folder**, written
   the same way as a session file: the token never passes through an argument, a variable or an
-  output line.
+  output line. The service's gateway key file sits beside it, under the same rule.
+- **Root writes a key, token or session file only in the account's own run folder**, `<base>/run` beside the account's home `<base>/home`, as the computer's account directory gives it, such as `/opt/recursica-example/run` for an account whose home is `/opt/recursica-example/home` (`kit/run-folder.mjs`). The run folder and `<base>` must be root's, with no write for the group or others. Root never writes in another folder of root's, and never replaces or removes a file another account owns, a link or anything but a plain file. site.json names the file, and a person's account may be able to change site.json, so the path alone is never enough. An account whose home is anything else, such as a person's `/Users/<name>`, has no run folder, and its entry keeps its old file and fails with the reason.
 - **The token works only on the server's `/api/service/*` routes, and only from the server's own
   computer**, straight to the server: never from a browser or through Tailscale. The service sees
   only the chats its agents are in.
@@ -2727,11 +2952,13 @@ service-revoke`) also stops the service driving its agents.
 - **An entry may name `kev_labels`, the folder where the program writes Kev labels,** such as
   `"kev_labels": "/opt/program/kev-labels"`. The hourly push sends them to `data.repo` for a
   person's review (see "Kev's review data"). The config check takes a full path only, on the
-  cluster's own stack with `data.repo` set, and refuses a folder in the server's folders, in the
+  cluster's own stack with `data.repo` set, or on a client or demo stack with a gateway of its own
+  that isn't sealed and has no `data.repo`, where the labels stay ("A client or demo stack's
+  gateway"). The check refuses a folder in the server's folders, in the
   entry's `state`, in another entry's label folder, or in a checkout or stack folder, such as
   `recursica-knowledge`, `recursica-stack` or `recursica-workspace`. The folder belongs to the
   entry's account and the group `staff`, mode 0750.
-- **An entry may also name the program's `job` and `state`, for `sudo rc-clear` only.** `job` is the
+- **An entry may also name the program's `job` and `state`, for `sudo rc-clear` and `sudo rc-snapshot` only.** `job` is the
   program's launchd job, such as `"job": "io.example.program"`. `state` is the folder that holds only
   the program's state, such as `"state": "/opt/program/home/state"`, and it belongs to the entry's
   account. `rc-clear` deletes everything in that folder, after copying it aside.
@@ -2776,7 +3003,7 @@ an agent's answer, instead of running an agent turn:
   answers, its line is a 502 that names each engine's failure, as the answer to the program does. A
   program that hangs up first, such as a Kev run that stopped on another request's error, gets a 499
   line instead, so a cancel never reads as an engine down. Kev itself
-  (`tools/kev`) works this way with `KEV_ENGINE_URLS` set to that address and `KEV_ENGINE_KEY` set to
+  (`tools/quick-qa-analyst-kev`) works this way with `KEV_ENGINE_URLS` set to that address and `KEV_ENGINE_KEY` set to
   the program's gateway key.
 
 **A program that only asks models leaves `agents` out.** Such a program, an eval for one, drives no
@@ -2823,7 +3050,7 @@ How the gateway key works:
   midnight in the cluster's time zone. The program decides how to wait, and a held request never sits
   in the gateway where the program cannot see the request. A request in flight counts until the
   answer ends or the program closes the connection, including a request that waits for a busy
-  cluster.
+  cluster. A request the gateway ends with 503 or 429 frees the slot at once.
 - **Each request counts toward the day once the gateway admits the request,** whatever the answer.
   The gateway writes the day's count to `service-counts.json` in the `gateway-state` folder before the
   request goes on, so a restart keeps the count. A refused request does not count.

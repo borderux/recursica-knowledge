@@ -25,10 +25,14 @@
 #     and Node, and every write in the owner's folders. as_owner runs sudo -u <owner> -H from /, so
 #     the owner can read the working folder, with a clean environment: HOME, USER, LOGNAME, the
 #     owner's PATH (the update job's, cluster/owner-path.mjs), and the few settings in AS_OWNER_ENV.
-#   - So that each step keeps its line, docker, node, npm, npx, git, colima, brew and tailscale are
-#     shell functions in this mode, which run the owner's own program through as_owner. A command
-#     run through env, sudo or another program skips the functions, so the setups pass such a
-#     command to as_owner themselves.
+#   - So that each step keeps its line, docker, node, npm, npx, git, colima and brew are shell
+#     functions in this mode, which run the owner's own program through as_owner. A command run
+#     through env, sudo or another program skips the functions, so the setups pass such a command to
+#     as_owner themselves.
+#   - tailscale is a shell function too, which runs root's own Tailscale command (root_tailscale),
+#     never the owner's: tailscaled lets only root or an admin change what it serves, and the owner's
+#     account needn't be an admin. On a Mac the owner's PATH finds Homebrew's tailscale, which root
+#     never runs.
 #
 # Started by the owner, or on Linux: as before. as_root is sudo, as_owner runs the command as it is,
 # and the owner is the account that runs the setup.
@@ -41,9 +45,10 @@
 # KIT_SETUP_ROOT_PATH root's PATH, and KIT_OWNER_PATH the owner's PATH.
 
 # The settings each owner's step gets, when set: the stack's Docker VM, the cluster's site.json for a
-# client stack's render, the stack, the hold for the update job, the live-run markers and the Kev
-# copies' folder (the tests set the last three).
-AS_OWNER_ENV="DOCKER_CONTEXT CLUSTER_SITE TENANT KIT_HOLD_NETWORK RECURSICA_RUNS_DIR RECURSICA_IGNORE_LIVE_RUNS KEV_CODE_ROOT COLIMA_HOME"
+# client stack's render, the cluster's own site.json when root keeps it outside the owner's home
+# (SITE_FILE, kit/stack-paths.sh), the stack, the hold for the update job, the live-run markers and
+# the Kev copies' folder (the tests set the last three).
+AS_OWNER_ENV="DOCKER_CONTEXT CLUSTER_SITE SITE_FILE TENANT KIT_HOLD_NETWORK RECURSICA_RUNS_DIR RECURSICA_IGNORE_LIVE_RUNS KEV_CODE_ROOT COLIMA_HOME"
 
 # Today's steps, until a setup calls setup_as: root's steps through sudo, the owner's as they are. A
 # script that defined its own as_root or as_owner before it sourced lib.sh keeps its own.
@@ -56,6 +61,25 @@ KIT_ROOT_STARTED="" KIT_RUN_COMMIT=""
 kit_user() { if [ -n "$KIT_ROOT_STARTED" ]; then printf '%s\n' "$OWNER"; else id -un; fi; }
 kit_home() { if [ -n "$KIT_ROOT_STARTED" ]; then printf '%s\n' "$OWNER_HOME"; else printf '%s\n' "$HOME"; fi; }
 owner_kit() { if [ -n "$KIT_ROOT_STARTED" ]; then printf '%s\n' "$KIT_CHECKOUT/circlechat"; else (cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd); fi; }
+# Root's own Tailscale command, which kit/tailscale-mac.sh builds from source into root's tools and
+# only root can change. KIT_ROOT_TAILSCALE moves it for the tests, and KIT_ROOT_TAILSCALE_CHECK=off
+# lets them name one that isn't root's.
+KIT_ROOT_TAILSCALE="${KIT_ROOT_TAILSCALE:-/opt/recursica-tools/bin/tailscale}"
+# Runs root's own Tailscale command, as root, by its full path, from /, with root's PATH: only when it
+# and each folder above it are root's alone (root_only_path, kit/lib.sh). Otherwise says why and
+# returns 1, running nothing.
+#   root_tailscale <arguments>...
+root_tailscale() {
+  if [ "${KIT_ROOT_TAILSCALE_CHECK:-on}" != off ] && ! root_only_path "$KIT_ROOT_TAILSCALE"; then
+    echo "root's own Tailscale command, $KIT_ROOT_TAILSCALE, is missing, or another account can change it. circlechat/kit/tailscale-mac.sh builds it: sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh build" >&2
+    return 1
+  fi
+  (cd / && command "$KIT_ROOT_TAILSCALE" "$@")
+}
+# Whether this run has a Tailscale command: started by root, root's own; otherwise one on PATH.
+tailscale_here() {
+  if [ -n "$KIT_ROOT_STARTED" ]; then [ -x "$KIT_ROOT_TAILSCALE" ]; else command -v tailscale >/dev/null; fi
+}
 # The path of one of the owner's programs, such as colima or uv, on the owner's PATH.
 owner_command() {
   if [ -n "$KIT_ROOT_STARTED" ]; then as_owner /bin/sh -c 'command -v "$1"' sh "$1"; else command -v "$1"; fi
@@ -138,7 +162,7 @@ setup_as() {
   git() { as_owner git "$@"; }
   colima() { as_owner colima "$@"; }
   brew() { as_owner brew "$@"; }
-  tailscale() { as_owner tailscale "$@"; }
+  tailscale() { root_tailscale "$@"; }
 }
 
 # The last line of a setup's run: network_applied (kit/lib.sh), which records the kit commit the run

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Guard } from "./guard.mjs";
-import { pfLockdownLoaded, listedAddresses, pfAnchorUsed } from "./platform.mjs";
+import { ageForEvidence, pfLockdownLoaded, listedAddresses, pfAnchorUsed } from "./platform.mjs";
 
 // The firewall as the kernel holds it: the fake's lockdownFirewall and block change it, as the real
 // commands do, unless a test breaks them. firewallState reads it back.
@@ -226,4 +226,37 @@ test("a cut-off on a firewall that doesn't apply the guard's rules is a failed c
   const c = await g.tick();
   assert.equal(c.status, "cut-off-failed");
   assert.equal(c.problems[0], "the main firewall rules don't use the agentguard anchor, so none of its rules apply");
+});
+
+// A file system of folders and files with an owner and a mode, for ageForEvidence: every folder above
+// a file root's, unless the test says otherwise.
+function ownedFs(files) {
+  const entries = new Map();
+  for (const [f, { uid = 0, mode = 0o755 }] of Object.entries(files)) {
+    for (let d = path.dirname(f); ; d = path.dirname(d)) {
+      if (!entries.has(d)) entries.set(d, { dir: true, uid: 0, mode: 0o755 });
+      if (d === "/") break;
+    }
+    entries.set(f, { dir: false, uid, mode });
+  }
+  const st = (p) => {
+    const e = entries.get(p);
+    if (!e) throw Object.assign(new Error(`ENOENT: ${p}`), { code: "ENOENT" });
+    return { uid: e.uid, mode: (e.dir ? 0o040000 : 0o100000) | e.mode, isDirectory: () => e.dir, isFile: () => !e.dir, isSymbolicLink: () => false };
+  };
+  return { statSync: st, lstatSync: st, realpathSync: (p) => (st(p), p) };
+}
+
+test("the guard's age: on a Mac root's pinned copy alone, elsewhere the first on root's PATH that only root can change", () => {
+  const pinned = { "/opt/recursica-tools/bin/age": {} };
+  const handMade = { "/usr/local/bin/age": {} };
+  const homebrew = { "/opt/homebrew/bin/age": { uid: 501 } };
+  // A Mac: the pinned copy, and never another, even one root owns on root's PATH.
+  assert.equal(ageForEvidence({ mac: true, pathEnv: "/usr/local/bin", fsx: ownedFs({ ...pinned, ...handMade }) }), "/opt/recursica-tools/bin/age");
+  assert.equal(ageForEvidence({ mac: true, pathEnv: "/usr/local/bin:/opt/homebrew/bin", fsx: ownedFs({ ...handMade, ...homebrew }) }), null);
+  // The pinned copy counts only while only root can change it.
+  assert.equal(ageForEvidence({ mac: true, fsx: ownedFs({ "/opt/recursica-tools/bin/age": { mode: 0o775 } }) }), null);
+  assert.equal(ageForEvidence({ mac: true, fsx: ownedFs({ "/opt/recursica-tools/bin/age": { uid: 501 } }) }), null);
+  // Linux: root's PATH, passing over a copy another account owns.
+  assert.equal(ageForEvidence({ mac: false, pathEnv: "/opt/homebrew/bin:/usr/bin", fsx: ownedFs({ ...homebrew, "/usr/bin/age": {} }) }), "/usr/bin/age");
 });

@@ -5,7 +5,10 @@
 //
 //   1. Root's PATH and jobs: each folder on root's PATH in /etc/agent-cluster.conf, and each folder
 //      above it, is root's, with no group or other write and no link. No LaunchDaemon that runs as
-//      root names Homebrew's folder in its program, its arguments or its PATH.
+//      root names Homebrew's folder in its program, its arguments or its PATH. Each job in
+//      REQUIRED_JOBS, such as the hourly gateway health check, has its LaunchDaemon, runs as root, and
+//      recorded a run within its interval plus 3 hours (kit/job-status.mjs), so a job that is gone or
+//      stopped running fails the check.
 //   2. Root's tools: each tool in /opt/recursica-tools matches its pins in kit/root-tools.mjs, the
 //      archive's hash and the installed program's hash, and every entry there is root:wheel with no
 //      group or other write.
@@ -13,12 +16,16 @@
 //      the rules of /var/lib/agent-cluster/pf-base.conf, and /etc/pf.conf matches the accepted
 //      baseline and still loads the anchor.
 //   4. Sealed checks: cluster/sealed-check.mjs passes for each /opt/*-environment/sealed-check.conf.
-//   5. Tailscale serve: what tailscale serve serves, read as the owner, matches security.serve in
-//      the cluster's site.json, and Funnel is off.
+//   5. Tailscale serve: what tailscale serve serves, read by root with root's own Tailscale command
+//      (kit/tailscale-mac.sh), matches security.serve in the cluster's site.json, or a Service an
+//      environment declares for itself in its root-owned /opt/<env>-environment/environment.env, on
+//      the port that file names. Funnel is off.
 //   6. Ollama and RustDesk: the control computer's Ollama server has cloud off, no RustDesk settings
 //      file turns direct IP access on, and nothing listens on RustDesk's direct ports, 21118-21120.
-//   7. The owner's home and sudoers: no entry in the owner's home, 4 levels deep, is root's, and
-//      /etc/sudoers and each file in /etc/sudoers.d match the accepted baseline.
+//   7. The owner's home and sudoers: no entry in the owner's home, 4 levels deep, is root's,
+//      /etc/sudoers and each file in /etc/sudoers.d match the accepted baseline, and sudo sets a
+//      secure_path whose folders, and each folder above them, are root's with no group or other
+//      write (install-cluster.sh writes it).
 //   8. Root's copies: the kit's, the harness's, Kev's, Ollama's and Node's folders in /opt are
 //      root's, with no group or other write, and each copy's commit is on its repo's main.
 //
@@ -49,11 +56,12 @@ import { STATUS_DIR, writeStatus } from "../kit/job-status.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { ollamaService, serveListErrors } from "../kit/render.mjs";
 import { ROOT_TOOLS, ROOT_TOOLS_BIN, ROOT_TOOLS_DIR, treeHash } from "../kit/root-tools.mjs";
-import { siteFile } from "../kit/stack-paths.mjs";
+import { isSettingPath, siteFile } from "../kit/stack-paths.mjs";
 import { directAccessPorts } from "../rustdesk/rustdesk.mjs";
 import { realVerify } from "./kit-export.mjs";
 import { kitRepo as readKitRepo } from "./kit-repo.mjs";
 import { HOMEBREW_BIN, ownerPath } from "./owner-path.mjs";
+import { normalizePfRules, ruleDiff } from "./firewall/pf-rules.mjs";
 import { pfAnchorUsed, pfLockdownLoaded } from "./platform.mjs";
 
 export const CONF = "/etc/agent-cluster.conf";
@@ -144,7 +152,8 @@ export function readConf(fsx, file = CONF) {
 }
 
 /** The cluster's site.json, from the owner's stack folder: { value } or { problem }. */
-export function readSite(fsx, conf, file = conf.values ? siteFile(conf.values.OWNER_HOME) : null) {
+// The cluster's own site.json: SITE_FILE in the conf when set (kit/stack-paths.mjs), else the owner's.
+export function readSite(fsx, conf, file = conf.values ? (isSettingPath(conf.values.SITE_FILE) ? conf.values.SITE_FILE : siteFile(conf.values.OWNER_HOME)) : null) {
   if (!file) return { problem: "the cluster's settings can't be trusted, so site.json can't be found" };
   try { return { value: JSON.parse(fsx.readFileSync(file, "utf8")) }; } catch { return { problem: `${file} could not be read as JSON` }; }
 }
@@ -210,6 +219,30 @@ export function treeOwnership(dir, fsx, { gid = false } = {}) {
 
 // --- 1. Root's PATH and root's jobs ------------------------------------------------------------
 
+// The root jobs the control Mac must have. Each job's LaunchDaemon must be there and run as root, and
+// the job's last recorded run (STATUS_DIR/<job>.json) must be at most every + REQUIRED_GRACE old.
+export const REQUIRED_JOBS = [
+  { label: "io.recursica.cluster-gateway-health", job: "gateway-health", name: "the gateway health check", every: 60 * MINUTE },
+];
+export const REQUIRED_GRACE = 3 * 60 * MINUTE;
+
+/** The required jobs' failures: a missing LaunchDaemon, one not run as root, and a run too old or never recorded. */
+export function requiredJobProblems({ sys, jobs, required = REQUIRED_JOBS, statusDir = STATUS_DIR, now = Date.now() }) {
+  const out = [];
+  for (const j of required) {
+    const f = path.join(DAEMONS, `${j.label}.plist`);
+    if (!jobs.has(f)) { out.push(`${j.name}'s job is missing: no ${f}`); continue; }
+    const job = jobs.get(f);
+    if (job === null) continue; // an unreadable job already fails
+    if (job.UserName !== undefined && job.UserName !== "root") { out.push(`${f} does not run as root`); continue; }
+    let st = null;
+    try { st = JSON.parse(String(sys.fs.readFileSync(path.join(statusDir, `${j.job}.json`), "utf8"))); } catch {}
+    if (!st || !Number.isFinite(st.at)) out.push(`${j.name} has recorded no run in ${statusDir}`);
+    else if (now - st.at > j.every + REQUIRED_GRACE) out.push(`${j.name} last recorded a run ${Math.floor((now - st.at) / (60 * MINUTE))} hours ago, at ${new Date(st.at).toISOString()}`);
+  }
+  return out;
+}
+
 /** Which of a LaunchDaemon's settings name Homebrew's folder: the program, an argument, the PATH. */
 export function homebrewIn(job) {
   const hits = [];
@@ -220,7 +253,7 @@ export function homebrewIn(job) {
   return hits;
 }
 
-export function checkRootPath({ sys, conf }) {
+export function checkRootPath({ sys, conf, now }) {
   const r = result("Root's PATH and jobs");
   if (conf.problem) r.failures.push(conf.problem);
   else if (conf.counts.PATH !== 1) r.failures.push(`${CONF} must hold one PATH= line, not ${conf.counts.PATH ?? 0}`);
@@ -233,17 +266,24 @@ export function checkRootPath({ sys, conf }) {
   }
   let names = [];
   try { names = sys.fs.readdirSync(DAEMONS).filter((n) => n.endsWith(".plist")).sort(); } catch { r.failures.push(`${DAEMONS} could not be read`); }
+  // Each job read, by file, for the required jobs below: null for one that couldn't be read.
+  const jobs = new Map();
   for (const n of names) {
     const f = path.join(DAEMONS, n);
     const out = sys.run(PLUTIL, ["-convert", "json", "-o", "-", f], { timeout: 30_000 });
     let job = null;
     if (!failed(out)) { try { job = JSON.parse(out.stdout); } catch {} }
+    jobs.set(f, job && typeof job === "object" ? job : null);
     if (!job || typeof job !== "object") { r.failures.push(`${f} could not be read`); continue; }
     // A job with no UserName runs as root.
     if (job.UserName !== undefined && job.UserName !== "root") continue;
     r.covered++;
     const hits = homebrewIn(job);
     if (hits.length) r.failures.push(`${f} runs as root with Homebrew's folder in ${hits.join(" and ")}`);
+  }
+  if (names.length || !r.failures.includes(`${DAEMONS} could not be read`)) {
+    r.covered += REQUIRED_JOBS.length;
+    r.failures.push(...requiredJobProblems({ sys, jobs, now: now ?? Date.now() }));
   }
   return r;
 }
@@ -289,38 +329,9 @@ export function checkRootTools({ sys, tools = ROOT_TOOLS, dir = ROOT_TOOLS_DIR, 
 
 // --- 3. The firewall ---------------------------------------------------------------------------
 
-/**
- * pf's rules as plain lines, so the anchor's loaded rules (pfctl -a agentguard -sr) compare with
- * the rules pfctl reads from pf-base.conf (pfctl -a agentguard -nvf <file>). The function:
- *   - trims each line and turns each run of spaces or tabs into one space;
- *   - drops blank lines;
- *   - drops pfctl's notes: lines that start "pfctl:", "No ALTQ", "ALTQ related", "See /etc/pf.conf"
- *     or "present in the main ruleset";
- *   - drops counter lines, which start with "[", such as "[ Evaluations: 10 Packets: 0 ... ]";
- *   - drops macro lines (name = value) and table lines (table <name> ...), which -nvf prints and
- *     -sr doesn't;
- *   - drops a rule number at the start of a line, such as "@3 ";
- *   - drops each label "..." from a rule.
- * Every other line stays, in order.
- */
-export function normalizePfRules(text) {
-  return String(text).split("\n")
-    .map((l) => l.trim().replace(/\s+/g, " "))
-    .filter((l) => l && !/^(pfctl:|No ALTQ|ALTQ related|See \/etc\/pf\.conf|present in the main ruleset|\[)/.test(l))
-    .filter((l) => !/^[A-Za-z_][A-Za-z0-9_]* = /.test(l) && !/^table </.test(l))
-    .map((l) => l.replace(/^@\d+ /, "").replace(/ label "[^"]*"/g, "").trim())
-    .filter(Boolean);
-}
-
-/** The rules one list has that the other lacks, counted as many times as each appears. */
-export function ruleDiff(want, got) {
-  const left = [...got], missing = [];
-  for (const w of want) {
-    const i = left.indexOf(w);
-    if (i < 0) missing.push(w); else left.splice(i, 1);
-  }
-  return { missing, extra: left, sameOrder: missing.length === 0 && left.length === 0 && want.every((w, i) => w === got[i]) };
-}
+// normalizePfRules and ruleDiff live in firewall/pf-rules.mjs, shared with the firewall step's anchor
+// load (firewall/anchor-load.mjs); exported here too for the tests.
+export { normalizePfRules, ruleDiff };
 
 export function checkFirewall({ sys, baseline }) {
   const r = result("Firewall");
@@ -387,13 +398,13 @@ export function checkSealed({ sys }) {
   return r;
 }
 
-// --- 5. Tailscale serve ------------------------------------------------------------------------
-
-/** One command as the owner, never as root, with the owner's PATH and home folder, from /. */
+/** One command as the owner, never as root, with the owner's PATH and home folder, from /: check 6 reads the owner's RustDesk settings with it. */
 export function asOwner(sys, conf, argv, opts = {}) {
   const { OWNER: owner, OWNER_HOME: home } = conf.values;
   return sys.run(SUDO, ["-u", owner, "-H", ENV, "-i", `HOME=${home}`, `PATH=${ownerPath(sys.node)}`, ...argv], { cwd: "/", timeout: MINUTE, ...opts });
 }
+
+// --- 5. Tailscale serve ------------------------------------------------------------------------
 
 // What one web handler sends to: the proxy's address, or the kind of handler that serves itself.
 const handlerTarget = (h) => h?.Proxy ?? (h?.Path !== undefined ? `path:${h.Path}` : h?.Text !== undefined ? "text" : h?.Redirect !== undefined ? `redirect:${h.Redirect}` : "unknown");
@@ -436,36 +447,128 @@ export function serveEntries(status) {
   return { entries, funnel };
 }
 
-/** The failure lines for what is served against security.serve: extra, missing or another target. */
+/**
+ * The failure lines for what is served against what may be: extra, missing or another target. Each
+ * expected entry is security.serve's, or, with from, an environment's (environmentServices). An
+ * environment's Service that isn't served is no failure: an environment part way up serves none yet.
+ */
 export function compareServe(expected, entries) {
-  const want = new Map(expected.map((e) => [e.name, e.to]));
+  const want = new Map(expected.map((e) => [e.name, e]));
   const got = new Map(entries.map((e) => [e.name, e.to]));
   const out = [];
   for (const [name, to] of got) {
-    if (!want.has(name)) out.push(`${name} is served, to ${to}, and security.serve doesn't list it`);
-    else if (want.get(name) !== to) out.push(`${name} serves to ${to}, and security.serve says ${want.get(name)}`);
+    const w = want.get(name);
+    if (!w) out.push(`${name} is served, to ${to}, and neither security.serve nor any environment's file lists it`);
+    else if (w.to !== to) out.push(`${name} serves to ${to}, and ${w.from ?? "security.serve"} says ${w.to}`);
   }
-  for (const name of want.keys()) if (!got.has(name)) out.push(`${name} is in security.serve, and tailscale serve doesn't serve it`);
+  for (const [name, w] of want) if (!got.has(name) && !w.from) out.push(`${name} is in security.serve, and tailscale serve doesn't serve it`);
   return out;
 }
 
-export function checkServe({ sys, conf, site }) {
+// An environment's folder, /opt/<env>-environment (the harness's deploy/environment.sh): a copy's name
+// ends in temp. The cluster's own folder, /opt/cluster-environment, holds no environment.
+const ENV_FOLDER = /^([a-z][a-z0-9]{1,11}(?:temp)?)-environment$/;
+const NOT_ENVIRONMENTS = new Set(["cluster"]);
+// The Services an environment's file names, each with its target: environment.sh serves each one, 443
+// to its target alone.
+const ENV_SERVICES = ["CHAT", "GIT", "EXPLORER"];
+const LOCAL_TARGET = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/;
+
+// The Service name an environment may declare: its own (environment.sh own_service). A copy, <env>temp,
+// serves svc:<env>-<kind>-temp.
+const ownService = (env, kind) => (env.endsWith("temp") ? `svc:${env.slice(0, -4)}-${kind}-temp` : `svc:${env}-${kind}`);
+
+/**
+ * The Tailscale Services each environment's rendered file declares: /opt/<env>-environment/
+ * environment.env, root:wheel 600, which deploy/environment.sh writes and serves from. Its lines are
+ * read as text, never run, and only NAME and the TS_<kind>_SERVICE and TS_<kind>_TARGET lines. A file
+ * another account could change (it, its folder or a folder above it not root's, writable by group or
+ * others, or a link) declares nothing, and says why. A file may declare only its own environment's
+ * Services, each to a local port. Returns { services: [{ name, to, from }], problems, log }.
+ */
+export function environmentServices(fsx, root = "/opt") {
+  const services = [], problems = [], log = [];
+  let names;
+  try { names = fsx.readdirSync(root); } catch (e) {
+    if (e.code !== "ENOENT") problems.push(`${root} could not be read, so no environment's Services are accepted`);
+    return { services, problems, log };
+  }
+  for (const n of names.sort()) {
+    const m = ENV_FOLDER.exec(n);
+    if (!m || NOT_ENVIRONMENTS.has(m[1])) continue;
+    const env = m[1], file = `${root}/${n}/environment.env`;
+    try { fsx.lstatSync(file); } catch { log.push(`serve: ${root}/${n} has no environment.env, so it declares no Service`); continue; }
+    const chain = chainProblems(file, fsx);
+    if (chain.length) { problems.push(`${file} declares no Service: another account could change it (${chain[0]})`); continue; }
+    let text;
+    try { text = String(fsx.readFileSync(file, "utf8")); } catch { problems.push(`${file} could not be read, so it declares no Service`); continue; }
+    const v = {};
+    for (const line of text.split("\n")) {
+      const l = /^(NAME|TS_[A-Z]+_(?:SERVICE|TARGET))=(.*)$/.exec(line);
+      if (l) v[l[1]] = l[2];
+    }
+    if (v.NAME !== env) { problems.push(`${file} names another environment, so it declares no Service`); continue; }
+    for (const kind of ENV_SERVICES) {
+      const name = v[`TS_${kind}_SERVICE`], to = v[`TS_${kind}_TARGET`];
+      if (!name && !to) continue;
+      const own = ownService(env, kind.toLowerCase());
+      if (name !== own) problems.push(`${file}: TS_${kind}_SERVICE isn't ${own}, the environment's own, so it isn't accepted`);
+      else if (!LOCAL_TARGET.test(to ?? "")) problems.push(`${file}: ${own} has no target of the form http://127.0.0.1:<port>, so it isn't accepted`);
+      else services.push({ name, to, from: file });
+    }
+  }
+  return { services, problems, log };
+}
+
+/**
+ * What may be served: security.serve, then each environment's own Services. A Service in both, or in
+ * two environments' files, must name one target.
+ */
+export function allowedServe(list, envServices) {
+  const out = [...list], problems = [];
+  for (const e of envServices) {
+    const had = out.find((x) => x.name === e.name);
+    if (!had) out.push(e);
+    else if (had.to !== e.to) problems.push(`${e.name}: ${e.from} says ${e.to}, and ${had.from ?? "security.serve"} says ${had.to}`);
+  }
+  return { allowed: out, problems };
+}
+
+/**
+ * Root's own Tailscale command, which kit/tailscale-mac.sh builds from source and only root can change.
+ * Root reads tailscale serve with it, never with the owner's tailscale: the owner's account needn't be
+ * an admin, and on a Mac the owner's PATH finds Homebrew's, which the owner's account can change.
+ */
+export const ROOT_TAILSCALE = `${ROOT_TOOLS_BIN}/tailscale`;
+
+export function checkServe({ sys, site, tailscale = ROOT_TAILSCALE }) {
   const r = result("Tailscale serve");
-  if (conf.problem) { r.failures.push(`the owner can't be read: ${conf.problem}`); return r; }
   const list = site.value?.security?.serve;
   let listOk = false;
   if (site.problem) r.failures.push(site.problem);
   else if (list === undefined) r.failures.push("site.json has no security.serve, so the check has no list to compare with");
   else if (serveListErrors(list).length) { r.failures.push("security.serve in site.json is not a list of { name, to }"); r.log.push(...serveListErrors(list)); }
   else listOk = true;
-  const out = asOwner(sys, conf, ["tailscale", "serve", "status", "--json"]);
+  // Root runs it only when it, and each folder above it, is root's alone.
+  const chain = chainProblems(tailscale, sys.fs);
+  if (chain.length) { r.failures.push(`root's own Tailscale command can't be run: ${chain[0]}`); r.log.push(...chain); return r; }
+  const out = sys.run(tailscale, ["serve", "status", "--json"], { timeout: MINUTE });
   if (failed(out)) { r.failures.push(`tailscale serve status ${out.error ?? `failed (${failed(out)})`}`); return r; }
   let status;
   try { status = out.stdout.trim() ? JSON.parse(out.stdout) : {}; } catch { r.failures.push("tailscale serve status gave no JSON"); return r; }
   const { entries, funnel } = serveEntries(status);
   r.covered = entries.length;
   r.log.push(...entries.map((e) => `serve: ${e.name} to ${e.to}`));
-  if (listOk) r.failures.push(...compareServe(list, entries));
+  // Each environment's own Services, from its root-owned file. RecursicaChat's own stay in security.serve.
+  const envs = environmentServices(sys.fs);
+  r.failures.push(...envs.problems);
+  r.log.push(...envs.log);
+  const served = new Set(entries.map((e) => e.name));
+  for (const e of envs.services) r.log.push(`serve: ${e.name} to ${e.to} is ${path.dirname(e.from)}'s${served.has(e.name) ? "" : ", not served now"}`);
+  if (listOk) {
+    const { allowed, problems } = allowedServe(list, envs.services);
+    r.failures.push(...problems, ...compareServe(allowed, entries));
+  }
   r.failures.push(...funnel.map((w) => `Funnel is on for ${w}`));
   return r;
 }
@@ -568,6 +671,31 @@ export function sudoersHashes(fsx) {
   return { hashes, problems };
 }
 
+// How sudo -V, run by root, names secure_path. Without secure_path the line is missing, and a program
+// named by its bare name after sudo is found on the PATH of the account that ran sudo.
+const SECURE_PATH_LINE = /^Value to override user's \$PATH with: (.*)$/m;
+
+/** sudo's secure_path from what sudo -V prints to root, or null when sudo sets none. */
+export function securePath(text) {
+  const m = SECURE_PATH_LINE.exec(String(text));
+  return m && m[1].trim() ? m[1].trim() : null;
+}
+
+/** The problems with sudo's secure_path: { covered, problems }. Each folder and each folder above it is root's alone. */
+export function securePathProblems(sys) {
+  const out = sys.run(SUDO, ["-V"], { timeout: 30_000 });
+  if (failed(out)) return { covered: 0, problems: [`sudo -V ${failed(out)}, so sudo's secure_path can't be read`] };
+  const value = securePath(out.stdout);
+  if (!value) return { covered: 0, problems: ["sudo sets no secure_path: a program named by its bare name after sudo is found on the PATH of the account that ran sudo"] };
+  const problems = [];
+  const dirs = value.split(":");
+  for (const d of dirs) {
+    if (!path.isAbsolute(d)) { problems.push("sudo's secure_path holds a folder that is not a full path"); continue; }
+    for (const p of chainProblems(d, sys.fs)) problems.push(`sudo's secure_path: ${p}`);
+  }
+  return { covered: dirs.length, problems };
+}
+
 /** The files whose hash changed, the files added and the files removed, against a baseline. */
 export function hashChanges(before, now) {
   const changed = [], added = [], removed = [];
@@ -618,6 +746,9 @@ export function checkHome({ sys, conf, baseline }) {
       ...c.removed.map((f) => `${f} was removed since the accepted baseline`),
     );
   }
+  const secure = securePathProblems(sys);
+  r.covered += secure.covered;
+  r.failures.push(...secure.problems);
   return r;
 }
 

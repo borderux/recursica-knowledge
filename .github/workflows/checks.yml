@@ -57,8 +57,7 @@ jobs:
       # node_modules would turn this job into thousands of other people's tests.
       #
       # Discovery also means a new test file is picked up by having been written, with no
-      # second list to remember. The glob list currently misses
-      # buzz-agents/agents/stu/app/server/actor.test.mjs — 19 passing tests that run nowhere.
+      # second list to remember.
       - name: Tests
         run: node --test
 
@@ -67,6 +66,11 @@ jobs:
       # rather than a rule broken — the shape of a badly resolved conflict in a build output.
       - name: Agent artifacts match their sources
         run: npm run agents:build:check
+
+      # Each agent's Name and Job on RecursicaChat come from "name" and "job" in its
+      # runtime/recursicachat.json, and people read them in agents/NAMES.md. The two agree.
+      - name: Agent names and jobs match agents/NAMES.md
+        run: npm run agents:names:check
 
       # An agent's method file describes the agent's method only. A technology from
       # scripts/fixtures/agent-method-terms.json, a client, a person, an email address or a phone
@@ -84,6 +88,10 @@ jobs:
             umask 077
             printf '%s' "$LOCAL_REDACTIONS_JSON" > buzz-agents/local-redactions.json
           fi
+          # The list against buzz-agents/local-redactions.schema.json, failing the run when it doesn't
+          # fit, and its counts and fingerprint, never its contents: the fingerprint must match the one
+          # names-list.mjs sync printed (buzz-agents/NAMES-LIST.md). Says so when there is no secret.
+          node buzz-agents/scripts/names-list.mjs fingerprint
           npm run -s agents:terms:check
 
       # The skill checks also run inside `node --test`, which is what fails the job. This step

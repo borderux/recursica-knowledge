@@ -19,7 +19,7 @@
 //      of every file and folder, mode 644 or 755, and .kit-export.json with the commit. A file
 //      with the same bytes as in the last export keeps that export's change time, so restarts.mjs
 //      restarts only the services whose code changed.
-//   6. The switch: a new link, renamed over `current` in one step. A running service keeps the
+//   6. The switch: a new link, mode 755, renamed over `current` in one step. A running service keeps the
 //      export it started from (cluster/kit-run.sh resolves the link at the start), until the
 //      restart step restarts the service.
 //   7. The last KEEP exports stay, so a service that started on an older export still runs. Older
@@ -212,7 +212,15 @@ export function writeExport({ root = EXPORT_ROOT, commit, files, earlier = [], f
   }
   const link = path.join(root, `.${CURRENT}.new-${randomBytes(6).toString("hex")}`);
   fsx.symlinkSync(commit, link);
-  try { fsx.lchownSync(link, owner.uid, owner.gid); fsx.renameSync(link, path.join(root, CURRENT)); }
+  try {
+    fsx.lchownSync(link, owner.uid, owner.gid);
+    // A new link takes its mode from the umask of whoever ran the export: under sudo from a shell with
+    // umask 077 it came out 0700, and macOS lets no other account read a link it can't read, so every
+    // step not run as root failed at /opt/recursica-kit/current (2026-12-08). The link's own mode is
+    // set, like every file's and folder's. Linux has no lchmod and ignores a link's mode.
+    if (typeof fsx.lchmodSync === "function") fsx.lchmodSync(link, 0o755);
+    fsx.renameSync(link, path.join(root, CURRENT));
+  }
   catch (e) { fsx.rmSync(link, { force: true }); throw e; }
   return dest;
 }

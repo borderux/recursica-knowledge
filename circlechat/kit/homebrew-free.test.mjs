@@ -137,23 +137,55 @@ test("each service account's VM job and installer runs root's Colima, Lima and D
   assert.match(read(path.join(kit, "recursicachat", "run.sh")), new RegExp(`^PATH_SAFE=${VM_TOOLS_PATH}$`, "m"));
   const rcSync = read(path.join(kit, "rc-sync.sh"));
   assert.match(rcSync, new RegExp(`^VM_DOCKER=${VM_DOCKER}$`, "m"));
-  assert.match(rcSync, new RegExp(`^dk\\(\\) \\{ .*sudo -u "\\$RC_ACCOUNT" -H env .*PATH=${VM_TOOLS_PATH} .*"\\$VM_DOCKER" "\\$@"`, "m"));
-  for (const f of ["recursicachat/rc-clear.sh", "recursicachat/build-pdftext.sh"]) {
-    assert.match(read(path.join(kit, f)), new RegExp(`^\\s*dk\\(\\) \\{ [^\\n]*sudo -u "\\$ACCOUNT" -H env [^\\n]*${VM_DOCKER} "\\$@"; \\}$`, "m"), f);
+  assert.match(rcSync, new RegExp(`^dk\\(\\) \\{ .*sudo -u "\\$RC_ACCOUNT" -H \\/usr\\/bin\\/env .*PATH=${VM_TOOLS_PATH} .*"\\$VM_DOCKER" "\\$@"`, "m"));
+  for (const f of ["recursicachat/rc-clear.sh", "recursicachat/rc-snapshot.sh", "recursicachat/build-pdftext.sh"]) {
+    assert.match(read(path.join(kit, f)), new RegExp(`^\\s*dk\\(\\) \\{ [^\\n]*sudo -u "\\$ACCOUNT" -H \\/usr\\/bin\\/env [^\\n]*${VM_DOCKER} "\\$@"; \\}$`, "m"), f);
   }
   assert.match(read(path.join(kit, "recursicachat", "build-pdftext.sh")), new RegExp(`PATH=${VM_TOOLS_PATH} `), "build-pdftext.sh: Docker's command finds root's tools");
 
   // Each installer installs root's tools before it uses one.
-  for (const [f, as, firstUse] of [["forgejo/install.sh", "as_fj", 'as_fj "$COLIMA"'], ["gateway/install-sealed.sh", "as_gw", 'as_gw "$COLIMA"']]) {
+  for (const [f, as, firstUse] of [["forgejo/install.sh", "as_fj", 'as_fj "$COLIMA"'], ["gateway/install-tenant.sh", "as_gw", 'as_gw "$COLIMA"']]) {
     const t = read(path.join(kit, f));
     const tools = t.indexOf('bash "$KIT/kit/root-tools.sh" "$NODE" || fail');
     assert.ok(tools > 0, `${f} runs root-tools.sh`);
     assert.match(t, new RegExp(`^COLIMA=${VM_COLIMA} DOCKER=${VM_DOCKER}$`, "m"), f);
     assert.ok(t.includes(`[ -x ${VM_LIMACTL} ]`), `${f}: checks limactl too`);
-    assert.match(t, new RegExp(`^${as}\\(\\) \\{ /usr/bin/sudo -u "\\$\\w+" -H env HOME="\\$\\w+" PATH=${VM_TOOLS_PATH} `, "m"), f);
+    assert.match(t, new RegExp(`^${as}\\(\\) \\{ /usr/bin/sudo -u "\\$\\w+" -H /usr/bin/env HOME="\\$\\w+" PATH=${VM_TOOLS_PATH} `, "m"), f);
     assert.ok(tools < t.indexOf("colima-service.sh\" \"$") && tools < t.indexOf(firstUse) && tools < t.indexOf("-colima.plist\" \"$PLIST\""), `${f}: root-tools.sh first`);
   }
   const install = read(path.join(kit, "recursicachat", "install.sh"));
   assert.match(install, /^bash "\$KIT\/kit\/root-tools\.sh" "\$NODE" \|\| fail/m, "RecursicaChat's installer always installs root's tools, with or without backups");
   assert.ok(install.indexOf('bash "$KIT/kit/root-tools.sh"') < install.indexOf('for f in "$OUT"/*.plist'), "before the VM's job is installed");
+});
+
+// sudo runs a Tailscale command only by the full path of one that root alone can change: on a Mac,
+// root's own build in /opt/recursica-tools/bin (kit/tailscale-mac.sh). The tailscale the owner's PATH
+// finds on a Mac is Homebrew's, which the owner's account can change.
+test("sudo never runs the tailscale the owner's PATH finds, and setup-host's retries run root's own", (t) => {
+  const checked = files(kit).filter((f) => (f.endsWith(".sh") || f.endsWith(".mjs")) && !f.endsWith(".test.mjs"));
+  const hits = [];
+  for (const f of checked) {
+    read(f).split("\n").forEach((l, i) => { if (!comment(l) && /\bsudo\s+(-\w+\s+)*tailscale(d)?\b/.test(l)) hits.push(`${rel(f)}:${i + 1}: ${l.trim()}`); });
+  }
+  t.diagnostic(`checked ${checked.length} scripts and programs`);
+  assert.deepEqual(hits, []);
+  const host = read(path.join(kit, "setup-host.sh"));
+  const at = host.indexOf("ts_serve() {");
+  const serve = host.slice(at, host.indexOf("\n}", at));
+  assert.match(host, /^TS_ROOT_CLI=\/opt\/recursica-tools\/bin\/tailscale$/m);
+  assert.match(host, /^\[ "\$OS" = Darwin \] \|\| TS_ROOT_CLI=\/usr\/bin\/tailscale$/m);
+  assert.match(serve, /root_only_path "\$TS_ROOT_CLI" \|\|/);
+  // Each sudo command in ts_serve, to the end of its command; the full setup's last try runs root's own
+  // command through as_root (kit/setup-as.sh), and a setup root started runs root's own alone, through
+  // the tailscale function (kit/setup-as.sh root_tailscale).
+  assert.deepEqual([...serve.matchAll(/\bsudo\s+(-\w+\s+)*"[^|;\n]*/g)].map((m) => m[0].trim()), [
+    'sudo -n "$TS_ROOT_CLI" serve --bg "$@" >/dev/null 2>&1 \\',
+  ]);
+  assert.match(serve, /\{ \[ "\$SECRETS_ONLY" = false \] && as_root "\$TS_ROOT_CLI" serve --bg "\$@" >\/dev\/null; \}/);
+  assert.match(serve, /^ {2}if \[ -n "\$KIT_ROOT_STARTED" \]; then tailscale serve --bg "\$@" >\/dev\/null; return; fi$/m);
+  const as = read(path.join(kit, "kit", "setup-as.sh"));
+  assert.match(as, /^KIT_ROOT_TAILSCALE="\$\{KIT_ROOT_TAILSCALE:-\/opt\/recursica-tools\/bin\/tailscale\}"$/m);
+  assert.match(as, /^ {2}tailscale\(\) \{ root_tailscale "\$@"; \}$/m, "root-started: root's own, never as_owner tailscale");
+  assert.doesNotMatch(as, /as_owner tailscale/);
+  assert.ok(!files(kit).some((f) => f.endsWith(".sh") && /owner_command tailscale/.test(read(f))), "no setup asks the owner's PATH for tailscale");
 });

@@ -86,7 +86,9 @@ function run({ cliFails = false, account = ME, folderMode = 0o755, folderOwner =
   };
   const siteFile = path.join(dir, "site.json");
   fs.writeFileSync(siteFile, JSON.stringify(site));
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), RC_SESSION_ROOT_OWNER: folderOwner, ...extraEnv };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), RC_SESSION_ROOT_OWNER: folderOwner,
+    // The program's account's home, <dir>/home, so its run folder is <dir>/run (kit/run-folder.mjs).
+    RUN_FOLDER_HOMES: JSON.stringify({ [ME]: path.join(dir, "home"), nobody: path.join(dir, "home") }), ...extraEnv };
   const r = spawnSync("bash", [path.join(here, "../rc-session.sh"), ...args], { env, encoding: "utf8" });
   const st = fs.statSync(file);
   return { r, out: r.stdout + r.stderr, file, text: fs.readFileSync(file, "utf8"), mode: st.mode & 0o777, calls: fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", run };
@@ -117,13 +119,32 @@ test("rc-session.sh refuses a folder the program could change, and an account th
   assert.equal(writable.r.status, 1);
   assert.match(writable.out, /no write for the group or others/);
   assert.equal(writable.text, "old-session\n");
-  const notRoots = run({ folderOwner: "someone-else" });
+  const notRoots = run({ folderOwner: "root" });
   assert.equal(notRoots.r.status, 1);
-  assert.match(notRoots.out, /must belong to someone-else/);
+  assert.match(notRoots.out, /run must belong to root, with no write for the group or others\. The old file stays/);
   const noAccount = run({ account: "_no-such-account" });
   assert.equal(noAccount.r.status, 1);
   assert.match(noAccount.out, /there is no account _no-such-account/);
   assert.equal(noAccount.calls, "", "no session is made for it");
+});
+
+// site.json names the file, and a person's account may be able to change site.json: root writes a
+// session only into the account's own run folder, and never over a file another account owns.
+test("rc-session.sh writes only into the account's own run folder, never over another account's file", () => {
+  const elsewhere = run({ sessions: [{ email: "program@example.com", account: ME, file: path.join(os.tmpdir(), "rc-session-elsewhere", "session") }] });
+  assert.equal(elsewhere.r.status, 1);
+  assert.match(elsewhere.out, /program@example\.com: .*rc-session-elsewhere\/session is not in .*'s own run folder, .*\/run\. The old file stays/);
+  assert.equal(elsewhere.calls, "", "no session is made for it");
+  const person = run({ extraEnv: { RUN_FOLDER_HOMES: JSON.stringify({ [ME]: "/Users/person-a" }) } });
+  assert.equal(person.r.status, 1);
+  assert.match(person.out, /home, \/Users\/person-a, is not <folder>\/home, so .* has no run folder for root to write in/);
+  assert.equal(person.text, "old-session\n");
+  // The file is the test's account's, and the entry names another account.
+  const other = run({ account: "nobody" });
+  assert.equal(other.r.status, 1);
+  assert.match(other.out, /session belongs to another account, not nobody\. The old file stays/);
+  assert.equal(other.text, "old-session\n");
+  assert.equal(other.calls, "");
 });
 
 test("rc-session.sh does nothing without sessions in site.json, and refuses an interval longer than a session", () => {
