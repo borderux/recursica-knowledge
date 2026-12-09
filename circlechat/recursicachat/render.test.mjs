@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, values, fill, programs, demoServer, TEMPLATES, BACKUP_TEMPLATES, DEMO_TEMPLATES } from "./render.mjs";
+import { render, values, fill, programs, demoServer, clearServer, TEMPLATES, BACKUP_TEMPLATES, DEMO_TEMPLATES } from "./render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = {
@@ -630,4 +630,31 @@ test("the backups and restore tests run the kit from root's copy, on the server'
   assert.doesNotMatch(install, /--kit "\$KIT"/);
   for (const f of ["kit/slack.mjs", "kit/job-status.mjs", "kit/env-file.sh", "kit/render.mjs"]) assert.ok(install.includes(f), `install.sh checks ${f} in root's copy`);
   assert.match(install, /root_only_path "\$KIT_COPY\/\$f" \|\| fail/);
+});
+
+// rc-clear deletes a server's work. A client's server, a sealed one and one set to archive only keep
+// all of it, archived, so they never get rc-clear: neither its command nor its database work, unless
+// rc-snapshot (a demo's alone) needs that. The command they would have refuses there too (rc-clear.test.mjs).
+test("rc-clear is rendered only for the cluster's own server and a demo's, never a client's, a sealed one or one set to archive only", () => {
+  const named = { ...SITE.recursicachat, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  const cases = [
+    ["the cluster's own", SITE, true],
+    ["internal, said", { ...SITE, site: { kind: "internal" } }, true],
+    ["a demo's", { site: { kind: "demo" }, recursicachat: named }, true],
+    ["a client's", { site: { kind: "client" }, recursicachat: named }, false],
+    ["a sealed client's", { site: { kind: "client", sealed: true }, recursicachat: named }, false],
+    ["a sealed demo's", { site: { kind: "demo", sealed: true }, recursicachat: named }, false],
+    ["the cluster's own, archive only", { recursicachat: { ...SITE.recursicachat, archive_only: true } }, false],
+    ["a demo's, archive only", { site: { kind: "demo" }, recursicachat: { ...named, archive_only: true } }, false],
+  ];
+  for (const [what, site, gets] of cases) {
+    assert.equal(clearServer(site), gets, what);
+    const files = render(site, DIRS);
+    assert.equal(Boolean(files["rc-clear.sh"]), gets, `${what}: rc-clear.sh`);
+    // rc-snapshot, a demo's alone, uses rc-clear's database work.
+    assert.equal(Boolean(files["rc-clear.mjs"]), gets || demoServer(site), `${what}: rc-clear.mjs`);
+  }
+  const lines = (site) => render(site, DIRS)["rc-clear.sh"].split("\n");
+  assert.ok(lines(SITE).includes('SITE_KIND="internal"') && lines(SITE).includes('SEALED="0"') && lines(SITE).includes('ARCHIVE_ONLY="0"'));
+  assert.ok(lines({ site: { kind: "demo" }, recursicachat: named }).includes('SITE_KIND="demo"'));
 });

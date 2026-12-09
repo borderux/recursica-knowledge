@@ -18,6 +18,9 @@
 # apps and access, service accounts, the tool log and the cost totals stay. rc-clear.mjs lists the
 # tables. No table is ever dropped.
 #
+# 0. It refuses on any server but the cluster's own or a demo's: never on a client's, a sealed one or
+#    one set to archive only, whose work is never deleted (render.mjs clearServer). render.mjs doesn't
+#    render it for such a server either, and install.sh removes an earlier copy.
 # 1. Check, before anything changes. rc-clear refuses when a trigger, a bridge or a chat grant
 #    points at a chat, and when the database has a table rc-clear.mjs does not list.
 # 2. Stop each program that drives an agent, then the server, and check that no agent's engine
@@ -58,6 +61,23 @@ HEALTH_WAIT=180
 # VM's socket, as build-pdftext.sh does. The docker command is root's own copy in
 # /opt/recursica-tools/bin (kit/root-tools.mjs), and root never runs the command (dk below).
 HERMES_IMAGE=circlechat/engine-hermes:latest
+# What this server is (render.mjs clearServer). rc-clear deletes work, so it runs only on the cluster's
+# own server or a demo's, never one that is sealed or set to archive only: on any other, a client's
+# above all, the work is only ever archived. A value that isn't one of these, a token left unfilled
+# included, refuses too.
+SITE_KIND="@SITE_KIND@"
+SEALED="@SEALED@"
+ARCHIVE_ONLY="@ARCHIVE_ONLY@"
+if [ -n "${RC_CLEAR_TEST:-}" ]; then
+  SITE_KIND="${RC_CLEAR_SITE_KIND:-internal}" SEALED="${RC_CLEAR_SEALED:-0}" ARCHIVE_ONLY="${RC_CLEAR_ARCHIVE_ONLY:-0}"
+fi
+case "$SITE_KIND:$SEALED:$ARCHIVE_ONLY" in
+  internal:0:0 | demo:0:0) ;;
+  *)
+    echo "rc-clear: REFUSED. This server's work is never deleted, only archived: rc-clear runs only on the cluster's own server or a demo's, never sealed or archive-only (this one: kind $SITE_KIND, sealed $SEALED, archive only $ARCHIVE_ONLY). Nothing changed."
+    exit 2
+    ;;
+esac
 if [ -n "${RC_CLEAR_TEST:-}" ]; then
   # The kit's tests, as any account, with stand-ins for launchctl and curl: never the real server's
   # job, port or folders, even if a stand-in is missing. sudo hands a command none of the caller's
