@@ -377,7 +377,8 @@ test("formLines: what an admin enters on the Add an agent form, for an agent not
     "skipped: @standin is not on the server named acme. The sync adds no agent and signs in as no one: an admin adds @standin on the server's Add an agent form first, with:",
     "  Name: Standin, with the handle standin (select the handle under the name to change it)",
     "  Engine: Hermes Agent",
-    "  Model: gw-standin:local-large (the provider gw-standin, with the models local-large)",
+    "  Model: gw-standin:local-large (the provider gw-standin, which this sync made, with the models local-large)",
+    "  Pick no other model and add no provider: every other gw- provider is another agent's key, and an agent with no provider named runs on the server's first one. When gw-standin:local-large isn't in the list, the sync couldn't make gw-standin: the lines above say why",
     "  Sandbox: docker, its own container",
     "  How much it does on its own: Asks first",
     "  Instructions: leave them empty. The sync sets them from portable/recursicachat/agents/standin/INSTRUCTIONS.md",
@@ -387,13 +388,30 @@ test("formLines: what an admin enters on the Add an agent form, for an agent not
   assert.throws(() => formLines(s, "standin", "acme", kit({ instructions: null })), /no RecursicaChat instructions/);
 });
 
-test("rc-sync.sh: on a named server, an agent not on the server gets the form's settings and is skipped, with no provider, key or setting", () => {
-  const { r, calls } = wrapper({ named: true, asRoot: true, missing: true });
+test("rc-sync.sh: on a named server, an agent not on the server gets its own provider and key first, then the form's settings, and is skipped with no other setting", () => {
+  const { r, calls } = wrapper({ named: true, asRoot: true, missing: true, stored: "" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+  // its own provider, with its own new key, before the form: the form lists only the server's providers
+  assert.match(calls, new RegExp(`^cli set-provider gw-loki --base-url \\S+ --models local-large stdin=${NEW_KEY}$`, "m"), "gw-loki made, with loki's own key");
+  assert.match(r.stdout, /^loki: issued a new gateway key for rc-loki, and set it in gw-loki$/m);
+  assert.ok(r.stdout.indexOf("loki: issued a new gateway key") < r.stdout.indexOf("loki: skipped:"), "the provider is there before the form's lines");
   assert.match(r.stdout, /^loki: skipped: @loki is not on the server named acme\. The sync adds no agent and signs in as no one: an admin adds @loki on the server's Add an agent form first, with:$/m);
-  assert.match(r.stdout, /^loki: {3}Model: gw-loki:local-large \(the provider gw-loki, with the models local-large\)$/m);
+  assert.match(r.stdout, /^loki: {3}Model: gw-loki:local-large \(the provider gw-loki, which this sync made, with the models local-large\)$/m);
+  assert.match(r.stdout, /^loki: {3}Pick no other model and add no provider: every other gw- provider is another agent's key/m);
   assert.match(r.stdout, /^loki: {3}Then, on the agent's page: Monthly budget \$5\.00$/m);
-  assert.doesNotMatch(calls, /^(cli (provider-key-hash|set-provider|manage|agent-set|session)|gwkey)/m, "no provider, no key, no setting and no sign-in");
+  assert.doesNotMatch(calls, /^cli (manage|agent-set|session)/m, "no other setting and no sign-in");
+  // a later sync, the agent still missing and its key current: the provider is refreshed, never a new key
+  const again = wrapper({ named: true, asRoot: true, missing: true });
+  assert.equal(again.r.status, 0, again.r.stdout + again.r.stderr);
+  assert.doesNotMatch(again.calls, /^gwkey issue/m);
+  assert.match(again.calls, /^cli set-provider gw-loki --base-url \S+ --models local-large stdin=$/m);
+  assert.match(again.r.stdout, /^loki: skipped: @loki is not on the server named acme/m);
+  // --check changes nothing: it says what it would issue, then the form
+  const check = wrapper({ named: true, asRoot: true, missing: true, stored: "", args: ["--check"] });
+  assert.equal(check.r.status, 0, check.r.stdout + check.r.stderr);
+  assert.match(check.r.stdout, /^loki: would issue a new gateway key for rc-loki, and set it in gw-loki$/m);
+  assert.doesNotMatch(check.calls, /^(gwkey issue|cli (set-provider|manage|agent-set))/m);
+  assert.match(check.r.stdout, /^loki: skipped: @loki is not on the server named acme/m);
   // The first server: an agent missing on the server is a failure, as before, and gets no form.
   const first = wrapper({ missing: true });
   assert.equal(first.r.status, 1, first.r.stdout + first.r.stderr);
