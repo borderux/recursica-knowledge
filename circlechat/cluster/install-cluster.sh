@@ -42,7 +42,10 @@ SITE="${SITE:-$(cluster_site_file "$OWNER_HOME")}"
 # change this checkout and Homebrew's files, so root runs neither.
 require_kit "$RUN_KIT" ${KIT_ROOT_STARTED:+"$OWNER" "$OWNER_HOME"}
 ROOT_NODE="$(root_node)" || exit 1
-for t in tcpdump age; do owner_command "$t" >/dev/null || { echo "$t is not installed. Linux: sudo apt install $t. macOS: brew install $t."; exit 1; }; done
+# On a Mac, the guard's age is root's pinned copy, installed below, so the owner needs none of its own.
+OWNER_TOOLS=(tcpdump age)
+[ "$OS" != Darwin ] || OWNER_TOOLS=(tcpdump)
+for t in "${OWNER_TOOLS[@]}"; do owner_command "$t" >/dev/null || { echo "$t is not installed. Linux: sudo apt install $t. macOS: brew install $t."; exit 1; }; done
 # The setup reloads the firewall rules and restarts each cluster service whose unit changes. A live
 # model run stops the setup here, before anything changes (kit/lib.sh live_runs_check).
 live_runs_check install-cluster.sh
@@ -86,13 +89,28 @@ for d in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
   [ -d "$d" ] && root_only_path "$d" && ROOT_PATH="$ROOT_PATH:$d"
 done
 # The guard encrypts its lockdown evidence with age, as root, only from a copy only root can change.
+# On a Mac that is root's pinned copy, /opt/recursica-tools/bin/age (kit/root-tools.mjs), installed
+# here by root's own copy of the kit with its archive's SHA-256 checked, and checked each night by the
+# security check. It restarts nothing. A failure here only keeps the evidence on this computer, so the
+# setup goes on. On Linux, the first age on root's PATH that only root can change, such as the
+# distribution's.
 ROOT_AGE=""
-IFS=: read -r -a ROOT_DIRS <<<"$ROOT_PATH"
-for d in "${ROOT_DIRS[@]}"; do
-  if [ -x "$d/age" ] && root_only_path "$d/age"; then ROOT_AGE="$d/age"; break; fi
-done
+if [ "$OS" = Darwin ]; then
+  as_root /bin/bash "$KIT_RUN/circlechat/kit/root-tools.sh" "$ROOT_NODE" age ||
+    echo "Root's pinned age was not installed (the lines above say why)."
+  if [ -x /opt/recursica-tools/bin/age ] && root_only_path /opt/recursica-tools/bin/age; then ROOT_AGE=/opt/recursica-tools/bin/age; fi
+else
+  IFS=: read -r -a ROOT_DIRS <<<"$ROOT_PATH"
+  for d in "${ROOT_DIRS[@]}"; do
+    if [ -x "$d/age" ] && root_only_path "$d/age"; then ROOT_AGE="$d/age"; break; fi
+  done
+fi
 if [ -n "$EVIDENCE" ] && [ -z "$ROOT_AGE" ]; then
-  echo "The guard keeps its lockdown evidence on this computer: no age that only root can change. To upload the evidence encrypted, install age from its release on GitHub, after checking the release's checksum, as root into /usr/local/bin. A copy of Homebrew's age is no better than Homebrew's: the owner's account could have changed it."
+  if [ "$OS" = Darwin ]; then
+    echo "The guard keeps its lockdown evidence on this computer: root's pinned age isn't in /opt/recursica-tools/bin. Run this again once root's copy of the kit pins age: sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/root-tools.sh <root's Node> age."
+  else
+    echo "The guard keeps its lockdown evidence on this computer: no age that only root can change on root's PATH. Install the distribution's: sudo apt install age."
+  fi
 fi
 
 # sudo's PATH, on a Mac. macOS's sudo sets no secure_path, so a program named by its bare name after

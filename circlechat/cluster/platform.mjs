@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { stopColimaVms, vmName } from "./colima.mjs";
 import { rootTool } from "./kit-export.mjs";
+import { ROOT_AGE } from "../kit/root-tools.mjs";
 import { stackDir, tenantStacks } from "../kit/stack-paths.mjs";
 import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
 import { pfLockdownLoaded } from "./firewall/pf-rules.mjs";
@@ -14,6 +15,15 @@ const exec = promisify(execFile);
 const here = path.dirname(new URL(import.meta.url).pathname);
 export const IS_MAC = process.platform === "darwin";
 export const IS_WSL = !IS_MAC && /microsoft/i.test(fs.readFileSync("/proc/version", "utf8"));
+
+/**
+ * The age the guard encrypts its lockdown evidence with, or null: on a Mac root's pinned copy alone,
+ * ROOT_AGE (kit/root-tools.mjs); elsewhere the first age on root's PATH. Each only if only root can
+ * change it (kit-export.mjs rootTool).
+ */
+export function ageForEvidence({ mac = IS_MAC, pathEnv = process.env.PATH ?? "", fsx = fs } = {}) {
+  return mac ? rootTool("age", path.dirname(ROOT_AGE), fsx) : rootTool("age", pathEnv, fsx);
+}
 
 const sh = async (cmd, args, opts = {}) => {
   try { return (await exec(cmd, args, { maxBuffer: 32 << 20, timeout: 60_000, ...opts })).stdout; }
@@ -233,13 +243,15 @@ export function makePlatform(env = process.env) {
     // Encrypt the evidence folder to the evidence public key (age, open source), and upload the
     // encrypted file. This computer holds no key that can decrypt the file. Root runs age only from
     // a file only root can change (kit-export.mjs rootTool): Homebrew's copy belongs to the account
-    // that installed Homebrew. Without such a copy, the evidence stays in the folder only root opens.
+    // that installed Homebrew. On a Mac only root's pinned copy counts, /opt/recursica-tools/bin/age
+    // (kit/root-tools.mjs), which the nightly security check compares with its pin; on Linux, the first
+    // on root's PATH. Without such a copy, the evidence stays in the folder only root opens.
     // rclone runs as the owner, with the owner's own settings, and reads only the encrypted file, on
     // stdin: an rclone remote can name a command to run, so root never runs rclone.
     async encryptAndUpload(dir) {
       if (!env.EVIDENCE_RECIPIENT) return false;
-      const age = rootTool("age");
-      if (!age) { console.error("evidence: no age that only root can change in root's PATH, so the evidence stays in " + dir); return false; }
+      const age = ageForEvidence();
+      if (!age) { console.error(`evidence: no age that only root can change ${IS_MAC ? `at ${ROOT_AGE}` : "on root's PATH"}, so the evidence stays in ${dir}`); return false; }
       const out = `${dir}.tgz.age`;
       await exec("bash", ["-c", `tar czf - -C "$1" . | "$4" -r "$2" -o "$3"`, "_", dir, env.EVIDENCE_RECIPIENT, out, age]);
       if (!env.BACKUP_REMOTE) return false;
