@@ -155,7 +155,9 @@ function setup({ account = ME, folderMode = 0o755, folderOwner = ME, services, o
   };
   const siteFile = path.join(dir, "site.json");
   fs.writeFileSync(siteFile, JSON.stringify(site));
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), GW_STATE: gwState, RC_SERVICE_ROOT_OWNER: folderOwner, FAKE_STATE: stateFile, FAKE_LOG: log };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SITE: siteFile, KIT_NODE: path.join(bin, "kit-node"), GW_STATE: gwState, RC_SERVICE_ROOT_OWNER: folderOwner, FAKE_STATE: stateFile, FAKE_LOG: log,
+    // The program's account's home, <dir>/home, so its run folder is <dir>/run (kit/run-folder.mjs).
+    RUN_FOLDER_HOMES: JSON.stringify({ [account]: path.join(dir, "home"), nobody: path.join(dir, "home") }) };
   const keyFile = path.join(run, "example-service.gateway-key");
   const result = (r) => ({
     r,
@@ -247,6 +249,52 @@ test("rc-service.sh keeps the old file and says why: no token, an unknown agent,
   assert.match(writable.out, /no write for the group or others/);
   assert.equal(writable.calls, "", "nothing is asked of the server");
 
+});
+
+// site.json names the files, and a person's account may be able to change site.json: root writes,
+// replaces or removes a token or key only in the account's own run folder, never over another
+// account's file, and asks the server for nothing first.
+test("rc-service.sh writes only into the account's own run folder, never over another account's file", () => {
+  const elsewhere = path.join(os.tmpdir(), "rc-service-elsewhere");
+  const outside = setup({ services: [{ ...ENTRY, account: ME, file: path.join(elsewhere, "token") }] }).go();
+  assert.equal(outside.r.status, 1);
+  assert.match(outside.out, /example-service: .*rc-service-elsewhere\/token is not in .*'s own run folder, .*\/run\. The file is left as it was/);
+  assert.equal(outside.calls, "", "nothing is asked of the server");
+
+  const person = setup();
+  const p = person.go([], { RUN_FOLDER_HOMES: JSON.stringify({ [ME]: "/Users/person-a" }) });
+  assert.equal(p.r.status, 1);
+  assert.match(p.out, /home, \/Users\/person-a, is not <folder>\/home, so .* has no run folder for root to write in/);
+  assert.equal(p.text, "old-token\n");
+  assert.equal(p.calls, "");
+
+  // The token file is the test's account's, and the entry names another account.
+  const other = setup({ account: "nobody" }).go();
+  assert.equal(other.r.status, 1);
+  assert.match(other.out, /example-service: .*token belongs to another account, not nobody\. The file is left as it was/);
+  assert.equal(other.text, "old-token\n");
+  assert.equal(other.calls, "");
+});
+
+test("rc-service.sh never removes or replaces a gateway key file that is not the account's own", () => {
+  // No gateway block: an old key file would be removed, but a link there is left alone.
+  const { go, keyFile, dir } = setup();
+  const target = path.join(dir, "keep");
+  fs.writeFileSync(target, "keep\n");
+  fs.symlinkSync(target, keyFile);
+  const r = go();
+  assert.equal(r.r.status, 1, r.out);
+  assert.match(r.out, /example-service\.gateway-key is a link, not a plain file\. The file is left as it was/);
+  assert.ok(fs.lstatSync(keyFile).isSymbolicLink(), "the link stays");
+  assert.equal(fs.readFileSync(target, "utf8"), "keep\n");
+  // A program that only asks models, for a person's account: its key file stays as it is.
+  // A gateway port that no gateway answers on: the run stops at the run folder check first.
+  const only = setup({ only: true, gateway: JUDGE, gwPort: 4999 });
+  fs.writeFileSync(only.keyFile, "old-key\n");
+  const o = only.go([], { RUN_FOLDER_HOMES: JSON.stringify({ [ME]: "/Users/person-a" }) });
+  assert.equal(o.r.status, 1);
+  assert.match(o.out, /has no run folder for root to write in\. The file is left as it was/);
+  assert.equal(fs.readFileSync(only.keyFile, "utf8"), "old-key\n");
 });
 
 // A program's installer makes its account, so site.json can list the program first: the entry waits
