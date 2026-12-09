@@ -231,8 +231,8 @@ refresh_job_filter() { [ "$EGRESS" = on ] || return 0; refresh_egress "$(egress_
 # On a Mac with Colima: tailscale serve passes site.gateway_port on the Tailscale address to the
 # router's port for port jobs, on 127.0.0.1. The other modes run without a sudo password, so they
 # try sudo only where sudo asks for nothing.
-# A setup root started on a Mac asks the owner's tailscale alone: root runs no tailscale from the
-# owner's Homebrew (kit/setup-as.sh).
+# A setup root started on a Mac runs root's own tailscale alone (root_tailscale, kit/setup-as.sh),
+# never the owner's: the owner's account needn't be an admin, and the owner's is Homebrew's.
 # One tailscale serve rule: as the owner, then with sudo where sudo asks for nothing, then, in the
 # full setup only, with sudo. Each caller starts with network_held (kit/lib.sh).
 # sudo runs only a Tailscale command that root alone can change, by its full path, never the one the
@@ -574,7 +574,7 @@ retired_leftovers() {
   names="$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)"
   grep -qx "betty-proto$SUFFIX" <<<"$names" \
     && echo "  The container betty-proto$SUFFIX is still there. Remove it: docker rm -f betty-proto$SUFFIX"
-  owner_command tailscale >/dev/null && tailscale serve status --json 2>/dev/null | node -e '
+  tailscale_here && tailscale serve status --json 2>/dev/null | node -e '
     const s = JSON.parse(require("fs").readFileSync(0, "utf8") || "{}");
     if (Object.keys(s.Web ?? {}).some((k) => k.endsWith(`:${process.argv[1]}`)) || s.TCP?.[process.argv[1]])
       console.log(`  tailscale serve still passes HTTPS port ${process.argv[1]}. Turn it off: tailscale serve --https=${process.argv[1]} off`);
@@ -591,8 +591,12 @@ elif [ "$PROXY" = other ]; then
   ADDRESS="Point an HTTPS reverse proxy on this computer at http://127.0.0.1:$PREVIEW_PORT for the app preview."
 elif network_held "tailscale serve for the app preview"; then
   ADDRESS="tailscale serve for the app preview waits for a person: run setup-host.sh by hand."
-elif ! owner_command tailscale >/dev/null; then
-  ADDRESS="Tailscale is not installed. Install Tailscale, then run: tailscale serve --bg --https=$PREVIEW_PORT http://127.0.0.1:$PREVIEW_PORT"
+elif ! tailscale_here; then
+  if [ -n "$KIT_ROOT_STARTED" ]; then
+    ADDRESS="Root's own Tailscale command, $KIT_ROOT_TAILSCALE, is not there: sudo /bin/bash /opt/recursica-kit/current/circlechat/kit/tailscale-mac.sh build builds it. Then run setup-host.sh again."
+  else
+    ADDRESS="Tailscale is not installed. Install Tailscale, then run: tailscale serve --bg --https=$PREVIEW_PORT http://127.0.0.1:$PREVIEW_PORT"
+  fi
 else
   ts_serve "--https=$PREVIEW_PORT" "http://127.0.0.1:$PREVIEW_PORT" \
     || { echo "tailscale serve failed, so the tailnet cannot reach the app preview. Run setup-host.sh in a terminal."; exit 1; }

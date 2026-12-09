@@ -176,10 +176,16 @@ test("sudo never runs the tailscale the owner's PATH finds, and setup-host's ret
   assert.match(host, /^\[ "\$OS" = Darwin \] \|\| TS_ROOT_CLI=\/usr\/bin\/tailscale$/m);
   assert.match(serve, /root_only_path "\$TS_ROOT_CLI" \|\|/);
   // Each sudo command in ts_serve, to the end of its command; the full setup's last try runs root's own
-  // command through as_root (kit/setup-as.sh), and a setup root started asks the owner's tailscale alone.
+  // command through as_root (kit/setup-as.sh), and a setup root started runs root's own alone, through
+  // the tailscale function (kit/setup-as.sh root_tailscale).
   assert.deepEqual([...serve.matchAll(/\bsudo\s+(-\w+\s+)*"[^|;\n]*/g)].map((m) => m[0].trim()), [
     'sudo -n "$TS_ROOT_CLI" serve --bg "$@" >/dev/null 2>&1 \\',
   ]);
   assert.match(serve, /\{ \[ "\$SECRETS_ONLY" = false \] && as_root "\$TS_ROOT_CLI" serve --bg "\$@" >\/dev\/null; \}/);
   assert.match(serve, /^ {2}if \[ -n "\$KIT_ROOT_STARTED" \]; then tailscale serve --bg "\$@" >\/dev\/null; return; fi$/m);
+  const as = read(path.join(kit, "kit", "setup-as.sh"));
+  assert.match(as, /^KIT_ROOT_TAILSCALE="\$\{KIT_ROOT_TAILSCALE:-\/opt\/recursica-tools\/bin\/tailscale\}"$/m);
+  assert.match(as, /^ {2}tailscale\(\) \{ root_tailscale "\$@"; \}$/m, "root-started: root's own, never as_owner tailscale");
+  assert.doesNotMatch(as, /as_owner tailscale/);
+  assert.ok(!files(kit).some((f) => f.endsWith(".sh") && /owner_command tailscale/.test(read(f))), "no setup asks the owner's PATH for tailscale");
 });
