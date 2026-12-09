@@ -2042,8 +2042,9 @@ commit. The tools are in `tools/knowledge-mcp/README.md`.
 - **`port`:** the server's port on 127.0.0.1. The render refuses a port that another part of the
   stack uses, such as `site.gateway_local_port` or the GitHub token service's port, 4010 by default.
 - **A caller with `account` and `file`:** one program, such as a harness service. Its key file
-  belongs to the account, mode 400, in a folder that belongs to root with no write for the group or
-  others. The program's own installer makes the folder.
+  belongs to the account, mode 400, in the account's own run folder. The program's own installer
+  makes the folder.
+- **Root writes a key, token or session file only in the account's own run folder**, `<base>/run` beside the account's home `<base>/home`, as the computer's account directory gives it, such as `/opt/recursica-example/run` for an account whose home is `/opt/recursica-example/home` (`kit/run-folder.mjs`). The run folder and `<base>` must be root's, with no write for the group or others. Root never writes in another folder of root's, and never replaces or removes a file another account owns, a link or anything but a plain file. site.json names the file, and a person's account may be able to change site.json, so the path alone is never enough. An account whose home is anything else, such as a person's `/Users/<name>`, has no run folder, and its entry keeps its old file and fails with the reason.
 - **A caller with `files`:** a program that runs under several accounts, such as Kev, which each
   design review runs. One key, with a copy in each account's own file.
 - **The `recursicachat` caller:** the RecursicaChat 2.0 server's own key, which the kit keeps in
@@ -2844,9 +2845,10 @@ refuses one for an owner or an admin. List each program in site.json:
 
 - **`setup-host.sh` installs the job `rc-session`, as root.** Every 45 minutes it makes a 60-minute
   session for each entry, so the file always holds a session that works.
-- **The file belongs to the entry's account, mode 400, in a folder that belongs to root.** The job
+- **The file belongs to the entry's account, mode 400, in the account's own run folder.** The job
   refuses a folder the program's account or anyone else could change, so root never writes through a
-  link. The token goes from the CLI straight into a new file that then takes the old file's place in
+  link. The run folder is `<base>/run` beside the account's home `<base>/home`, and the job never
+  replaces a file another account owns (`kit/run-folder.mjs`, as for a service's token). The token goes from the CLI straight into a new file that then takes the old file's place in
   one step. No argument, variable or output line holds it.
 - **A failure keeps the old file**, says why in the job's log, and the job tries again after a
   minute. The server refuses a session for an owner, an admin or a deactivated account.
@@ -2881,9 +2883,10 @@ without the program. List each program in site.json:
 - **A token doesn't expire**, so the script makes one only when the file is missing or empty, or the
   server has no token for the service. `sudo OWNER=$(id -un) circlechat/rc-service.sh --rotate
 <name>` makes a new one, and the old one stops working at once.
-- **The file belongs to the entry's account, mode 400, in a folder that belongs to root**, written
+- **The file belongs to the entry's account, mode 400, in the account's own run folder**, written
   the same way as a session file: the token never passes through an argument, a variable or an
-  output line.
+  output line. The service's gateway key file sits beside it, under the same rule.
+- **Root writes a key, token or session file only in the account's own run folder**, `<base>/run` beside the account's home `<base>/home`, as the computer's account directory gives it, such as `/opt/recursica-example/run` for an account whose home is `/opt/recursica-example/home` (`kit/run-folder.mjs`). The run folder and `<base>` must be root's, with no write for the group or others. Root never writes in another folder of root's, and never replaces or removes a file another account owns, a link or anything but a plain file. site.json names the file, and a person's account may be able to change site.json, so the path alone is never enough. An account whose home is anything else, such as a person's `/Users/<name>`, has no run folder, and its entry keeps its old file and fails with the reason.
 - **The token works only on the server's `/api/service/*` routes, and only from the server's own
   computer**, straight to the server: never from a browser or through Tailscale. The service sees
   only the chats its agents are in.

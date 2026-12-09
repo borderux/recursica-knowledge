@@ -12,9 +12,13 @@
 //     belongs to root and the server account's group, mode 440. The server reads the file again
 //     when it changes, so a new key works with no restart.
 //   - The key goes into each of the caller's files: the file belongs to the file's account, mode
-//     400, in a folder that belongs to root with no write for the group or others. The key is
-//     written to a new file in that folder, which then takes the old file's place in one step, so
-//     root never writes through a link and the caller reads the old key or the new one, never half.
+//     400. Root writes a key only into the account's own run folder, <base>/run beside the
+//     account's home <base>/home as the computer's account directory gives it, never into another
+//     folder of root's and never over a file another account owns (kit/run-folder.mjs). site.json
+//     names the file, and a person's account may be able to change site.json, so its path alone
+//     is never enough. The key is written to a new file in that folder, which then takes the old
+//     file's place in one step, so root never writes through a link and the caller reads the old
+//     key or the new one, never half.
 //   - The recursicachat caller's key goes to /var/lib/recursica-knowledge/recursicachat.key, root's
 //     own, mode 400. The agent sync gives the key to the RecursicaChat server (kit/rc-knowledge.mjs).
 //   - A key stays while every one of the caller's files holds it. A new key is made when a file is
@@ -25,13 +29,14 @@
 // on to the next; the script then exits 1.
 //
 // KNOWLEDGE_STATE_DIR is the keys folder: knowledge-mcp.sh sets it for a second server
-// (knowledge.instance). KNOWLEDGE_ROOT_OWNER is for the tests.
+// (knowledge.instance). KNOWLEDGE_ROOT_OWNER and RUN_FOLDER_HOMES (kit/run-folder.mjs) are for the tests.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { KNOWLEDGE_STATE, RC_CALLER } from "./knowledge.mjs";
 import { isMain } from "./main-module.mjs";
+import { fromEnv, runFileProblem } from "./run-folder.mjs";
 
 export const KEY_PREFIX = "ckm_";
 const KEY = /^ckm_[0-9a-f]{48}$/;
@@ -104,9 +109,10 @@ const idOf = (flag, name) => {
 /**
  * Makes what is missing. Returns { lines, failed }.
  *   callers: parseCallers' answer; group: the server account (its group reads keys.json)
- *   rotate: a caller's name, or ""; dir: the state folder; ids: (account) → uid, gid of the group
+ *   rotate: a caller's name, or ""; dir: the state folder; uidOf, gidOf: (account) → uid, gid of the
+ *   group; homeOf: (account) → home, the account directory's (kit/run-folder.mjs) when left out
  */
-export function makeKeys({ callers, group, rotate = "", dir = KNOWLEDGE_STATE, rootUid = 0, uidOf = (a) => idOf("-u", a), gidOf = (g) => idOf("-g", g), keyOf = newKey, now = () => new Date() }) {
+export function makeKeys({ callers, group, rotate = "", dir = KNOWLEDGE_STATE, rootUid = 0, uidOf = (a) => idOf("-u", a), gidOf = (g) => idOf("-g", g), homeOf, keyOf = newKey, now = () => new Date() }) {
   const lines = [];
   let failed = false;
   const say = (t) => lines.push(t);
@@ -124,9 +130,15 @@ export function makeKeys({ callers, group, rotate = "", dir = KNOWLEDGE_STATE, r
     // Every file's folder and account first, so a caller is never half moved to a new key.
     const bad = [];
     for (const t of targets) {
-      const p = folderProblem(path.dirname(t.file), rootUid);
+      // The server's own key: root's, in the keys folder, a path no site.json names.
+      if (t.account === "root" && name === RC_CALLER && !files.length) {
+        const p = folderProblem(path.dirname(t.file), rootUid);
+        if (p) bad.push(p);
+        continue;
+      }
+      // A caller's file: only in its account's own run folder, never over another account's file.
+      const p = runFileProblem({ account: t.account, file: t.file, rootUid, uidOf, ...(homeOf ? { homeOf } : {}) });
       if (p) bad.push(p);
-      else if (t.account !== "root" && uidOf(t.account) === null) bad.push(`there is no account ${t.account}`);
     }
     if (bad.length) {
       say(`${name}: ${[...new Set(bad)].join("; ")}. The caller keeps ${rec ? "its key" : "no key"} until this is fixed.`);
@@ -166,7 +178,8 @@ export async function main(argv = process.argv.slice(2), { stdin = process.stdin
   if (process.getuid?.() !== 0 && !process.env.KNOWLEDGE_STATE_DIR) { out("Run it as root: the key files belong to root's folders."); return 2; }
   let text = "";
   for await (const c of stdin) text += c;
-  const r = makeKeys({ callers: parseCallers(text), group, rotate, dir: process.env.KNOWLEDGE_STATE_DIR ?? KNOWLEDGE_STATE, rootUid: Number(process.env.KNOWLEDGE_ROOT_OWNER ?? 0) });
+  const { homeOf } = fromEnv();
+  const r = makeKeys({ callers: parseCallers(text), group, rotate, dir: process.env.KNOWLEDGE_STATE_DIR ?? KNOWLEDGE_STATE, rootUid: Number(process.env.KNOWLEDGE_ROOT_OWNER ?? 0), ...(homeOf ? { homeOf } : {}) });
   for (const l of r.lines) out(`${new Date().toISOString().slice(0, 19)}Z ${l}`);
   return r.failed ? 1 : 0;
 }
