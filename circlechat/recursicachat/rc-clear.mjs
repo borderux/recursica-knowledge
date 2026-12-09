@@ -60,8 +60,8 @@ export const WORK = [
 ];
 
 // Kept whole: people and their profiles, agents and their settings, the vault, apps and access, service accounts,
-// triggers, the tool log and the cost totals. Each row of the tool log holds the hash of the row before it, so
-// the log stays whole. Memories of the team and of an agent stay too.
+// triggers, the tool log, the audit log and the cost totals. Each row of the tool log holds the hash of the row
+// before it, so the log stays whole. Memories of the team and of an agent stay too.
 export const KEPT = [
   "settings",
   "users",
@@ -83,6 +83,7 @@ export const KEPT = [
   "service_accounts",
   "service_agents",
   "tool_calls",
+  "audit_log", // who removed a person, archived a chat, deleted an agent or changed a role or an agent's settings, and when: rc-clear never empties it
   "usage",
   "triggers",
   "bridges",

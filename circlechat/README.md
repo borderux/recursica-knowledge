@@ -2568,8 +2568,14 @@ earlier kit installed there. A copy that is left anyway refuses at its start and
   memories, plugins and Hermes's runtime files (`state/`, the gateway's files) stay, in
   `HERMES_KEPT`. An entry on neither list stays too, with a note in the log.
 - **What stays:** people with their profiles and work roles, agents and the rest of their folders
-  (an engine's settings), the vault, apps and access, service accounts, triggers, the tool log and
-  the cost totals. `rc-clear.mjs` lists every table. No table is dropped.
+  (an engine's settings), the vault, apps and access, service accounts, triggers, the tool log, the
+  audit log and the cost totals. `rc-clear.mjs` lists every table. No table is dropped.
+- **The audit log is never emptied.** The server's `audit_log` table holds a row for each person
+  removed, chat archived, agent deleted, role changed and agent setting changed: who, what and when.
+  `rc-clear` keeps every row, and its check before the commit fails when a row is gone. A
+  `rc-snapshot restore` on a demo's server puts back the save's whole database, and with it the
+  audit log as it was at the save. The rows since the save stay only in the copy the restore makes
+  in `/var/root/rc-work-<time>/`, which goes after 7 days.
 
 1. **Check, before anything changes.** `rc-clear` refuses when a trigger, a bridge or a chat grant
    points at a chat, because each would then point at a deleted chat. It also refuses when the
