@@ -189,8 +189,8 @@ function setup({ more = "" } = {}) {
   );
 
   // The server's CLI: the vault key in its file, and a stand-in that writes down each run, with its
-  // arguments, whether it got the key and the data folder, the names in its environment, and whether
-  // the server ran, then prints the counts the real command prints.
+  // arguments, whether it got the key and the data folder, the names in its environment, the jobs
+  // launchd had loaded and the chats in the database then, and prints the counts the real command prints.
   const keyFile = path.join(base, "master.key");
   write(keyFile, "test-vault-key\n", 0o400);
   const cliLog = path.join(dir, "cli.log");
@@ -200,7 +200,9 @@ function setup({ more = "" } = {}) {
       file,
       [
         'import fs from "node:fs";',
-        `fs.appendFileSync(${JSON.stringify(cliLog)}, JSON.stringify({ args: process.argv.slice(2), key: process.env.CIRCLECHAT_MASTER_KEY, data: process.env.CIRCLECHAT_DATA, env: Object.keys(process.env), serverUp: fs.existsSync(${JSON.stringify(path.join(loaded, "test.rc-snapshot"))}) }) + "\\n");`,
+        'import { DatabaseSync } from "node:sqlite";',
+        'const chatsIn = (d) => { const db = new DatabaseSync(d + "/circlechat.db"); try { return db.prepare("SELECT id FROM chats ORDER BY id").all().map((r) => r.id); } finally { db.close(); } };',
+        `fs.appendFileSync(${JSON.stringify(cliLog)}, JSON.stringify({ args: process.argv.slice(2), key: process.env.CIRCLECHAT_MASTER_KEY, data: process.env.CIRCLECHAT_DATA, env: Object.keys(process.env), loaded: fs.readdirSync(${JSON.stringify(loaded)}).sort(), chats: chatsIn(process.env.CIRCLECHAT_DATA) }) + "\\n");`,
         body,
       ].join("\n"),
     );
@@ -314,14 +316,16 @@ test("save, a demo, then restore: the work, the Hermes history and the listed pr
   assert.equal(restored.out.trim().split("\n").length, 1, "one line");
   const m = restored.out.match(new RegExp(`^rc-snapshot: restored ${s.rc}: the database, 2 stored files, the Watch view and working folder of 1 agent, the Hermes history of 1 agent, and the state of example-one, example-two\\. The server answers ok; started example-one, example-two, example-other\\. Posted 2 open questions in the chats that lacked them\\. The copy of the state before the restore is (\\S+)\\.\\n$`));
   assert.ok(m, restored.out);
-  // The server's CLI posted the open questions once, after the server started, as root with the vault
-  // key and the data folder and nothing else from the caller's environment. The log has its counts.
+  // The server's CLI posted the open questions once, on the saved database, before the server and the
+  // programs started, as root with the vault key and the data folder and nothing else from the
+  // caller's environment. The log has its counts.
   const runs = s.cliRuns();
   assert.equal(runs.length, 1);
   assert.deepEqual(runs[0].args, ["post-open-questions"]);
   assert.equal(runs[0].key, "test-vault-key");
   assert.equal(runs[0].data, s.data);
-  assert.equal(runs[0].serverUp, true, "after the server started");
+  assert.deepEqual(runs[0].loaded, [], "before the server and the programs start");
+  assert.deepEqual(runs[0].chats, ["c_1"], "on the saved database, not the demo's");
   assert.deepEqual(runs[0].env.filter((k) => /^(RC_SNAPSHOT_|FAKE_)/.test(k) || k === "HOME"), [], "a clean environment");
   assert.match(restored.log, /post-open-questions: posted 2; skipped 4: 1 already in the chat, /);
   assert.deepEqual(restored.calls, [...STOPPED, ...STARTED]);
@@ -582,6 +586,8 @@ test("a restore whose start fails leaves the restored files, and exits 3", () =>
   assert.equal(r.r.status, 3, r.out + r.log);
   assert.match(r.out, /^rc-snapshot: FAILED at start: \/healthz did not answer ok within 4s\. The save is in place, and the server or a program did not start\. The copy of the state before the restore is \S+\. Log: \S+\n$/);
   assert.deepEqual(r.calls, [...STOPPED, "bootstrap test.rc-snapshot"], "the programs wait for the server");
+  assert.equal(s.cliRuns().length, 1, "the open questions were posted before the start");
+  assert.match(r.log, /post-open-questions: posted 2; /);
 });
 
 test("a demo environment's server takes its own pause, or the Mac's, its programs' marks in its own folder, and its saves in their own folder", () => {

@@ -2657,15 +2657,18 @@ sudo rc-snapshot-<inst> restore /var/root/demo-saves/<inst>/<name> <program>...
   `/var/root/rc-work-<time>/`, the same way a save is made, and deletes the copies older than 7 days.
   Then each account puts its part of the save in place, and the server and the programs start.
   A state file gets mode 0600 and a Kev label file 0640. Each folder keeps its owner and mode.
-- **After a restore, each open question reaches its chat.** The server looks back only 5 minutes
-  when it starts, and a save's questions are older, so an agent's open question would show only on
-  the Board. Once the server and the programs run, the restore runs the server's root-only CLI
-  command `post-open-questions`, as `kit/rc-cli.sh` runs the CLI. The command posts each open
-  question that no message in its chat carries yet, once, as the server itself would. It prints
-  counts only, which go to the log, and the summary line says how many it posted. A server whose CLI
-  has no such command, from before the command, runs nothing: the log and the summary line say so.
-  A failure here never fails the restore: the summary line says to read the log. A page already open
-  shows the new messages once it loads the chat again.
+- **A restore posts each open question its chat lacks, before the server starts.** The server looks
+  back only 5 minutes when it starts, and a save's questions are older, so an agent's open question
+  would show only on the Board. Once the save is in place, and while the server is still stopped,
+  the restore runs the server's root-only CLI command `post-open-questions`, as `kit/rc-cli.sh` runs
+  the CLI. The CLI opens the saved database itself, as the data folder's owner, and posts each open
+  question that no message in its chat carries yet, once, as the server itself would. Nothing else
+  posts at the same time, and pages load the messages with the rest of the chat. A question asked
+  less than 30 seconds before this step is left to the server, which looks back 5 minutes at its
+  start. The command prints counts only, which go to the log, and the summary line says how many it
+  posted. A server whose CLI has no such command, from before the command, runs nothing: the log and
+  the summary line say so. A failure here never fails the restore: the restore goes on, and the
+  summary line says to read the log.
 - **A restore that fails after its stop starts nothing.** It names the step and the copy of the
   state before the restore, and exits with 3. Run the same restore again: it puts every file in
   place again, and a stopped program needs no `.paused` file. To go back to the state before the

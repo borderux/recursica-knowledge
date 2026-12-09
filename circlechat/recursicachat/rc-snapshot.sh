@@ -8,7 +8,7 @@
 #   sudo rc-snapshot@RC_SUFFIX@ restore <dir> <program>...
 #
 # It prints one summary line; every step's output goes to @RC_LOG@/rc-snapshot.log. After a restore,
-# the line also says how many open questions it posted in the chats (step 6 below).
+# the line also says how many open questions it posted in the chats (step 5 below).
 #
 # Save and reset are for a demo environment's own server only: a named server, instance <inst>, of a
 # stack whose site.kind is demo. render.mjs renders this script for no other server. The script also
@@ -62,16 +62,20 @@
 #    - each listed program's state folder and Kev label folder: emptied, then the save's files come
 #      back. The folder stays, with its owner and mode. A state file gets mode 0600, and a Kev label
 #      file 0640, as the harness's installer makes them.
-# 5. Start the server, wait for /healthz, then start each program.
-# 6. Post each open question the chats lack: the server's CLI command post-open-questions, run as root
-#    as kit/rc-cli.sh runs it. The server looks back only 5 minutes at its start, and the save's
-#    questions are older, so without this an agent's open question would show only on the Board. The
-#    command posts each one once, as the server would have, and prints counts only. The log gets its
-#    line, and the summary line says how many it posted. An older server's CLI has no such command: the
-#    script reads the CLI's file first, runs nothing, and says so. This step never fails the restore.
-# A failure in step 1 changes nothing. A failure from step 2 on starts nothing: the summary names the
-# step and the copy made in step 3, and the exit code is 3. Run the same restore again: it puts every
-# file in place again.
+# 5. Post each open question the chats lack, while the server is still stopped: the server's CLI
+#    command post-open-questions, run as root as kit/rc-cli.sh runs it. The server looks back only 5
+#    minutes at its start, and the save's questions are older, so without this an agent's open
+#    question would show only on the Board. The CLI opens the saved database itself, as the data
+#    folder's owner, and posts each question once, as the server would have. With the server stopped,
+#    nothing else posts at the same time, and pages load the messages with everything else. A question
+#    asked less than 30 seconds before this step, as in a save made just before, is left to the
+#    server, which looks back 5 minutes at its start. The command prints counts only: the log gets its line, and the summary line says how
+#    many it posted. An older server's CLI has no such command: the script reads the CLI's file first,
+#    runs nothing, and says so. This step never fails the restore.
+# 6. Start the server, wait for /healthz, then start each program.
+# A failure in step 1 changes nothing. A failure in step 2, 3, 4 or 6 starts nothing: the summary
+# names the step and the copy made in step 3, and the exit code is 3. Run the same restore again: it
+# puts every file in place again.
 #
 # Programs that aren't listed are stopped and started, as rc-clear does, and their state stays.
 # rc-snapshot refuses while rc-deploy or rc-clear runs, and rc-clear refuses while rc-snapshot runs.
@@ -640,12 +644,11 @@ for p in $ENTRIES; do
   fi
 done
 
-# 5. Start the server, then each program.
-up="$(start_all)" || stay "start" "$up"
-
-# 6. Post each open question the chats lack. The restore is done whatever happens here. An older
-# server's CLI doesn't name the command: it isn't run, since such a CLI would open the database as
-# root before it found the command unknown.
+# 5. Post each open question the chats lack, before the server starts. The restore goes on whatever
+# happens here. An older server's CLI doesn't name the command: it isn't run, since such a CLI would
+# open the database as root before it found the command unknown. The CLI starts with a clean
+# environment, as run.sh starts the server, so it reads agent voice (CIRCLECHAT_AGENT_VOICE) as the
+# server does.
 if [ ! -f "$CLI" ] || ! grep -qF post-open-questions "$CLI" 2>/dev/null; then
   log "the server's CLI has no post-open-questions, so no open question was posted"
   questions="The server's CLI has no post-open-questions, so no open question was posted."
@@ -661,6 +664,9 @@ else
     questions="Posting the open questions in the chats failed: the log says why."
   fi
 fi
+
+# 6. Start the server, then each program.
+up="$(start_all)" || stay "start" "$up"
 line="rc-snapshot: restored $RC: the database, $(say "$stored" "stored file"), the Watch view and working folder of $(say "$agents" agent), the Hermes history of $(say "$hermes" agent), and the state of ${NAMES// /, }. The server answers ok${STARTED:+; started $STARTED}. $questions The copy of the state before the restore is $ASIDE."
 [ "$pruned" = 0 ] || line="$line Copies older than $KEEP_DAYS days deleted: $pruned."
 log "$line"
