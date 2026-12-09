@@ -26,7 +26,7 @@ import { disruptive, serverQuiet } from "./quiet.mjs";
 import { REPEAT_MS } from "./notice.mjs";
 import { clusterTz } from "./actions.mjs";
 import { macItems, notifyStep, readPending, windowsItems, writePending } from "./os-update-notices.mjs";
-import { siteFile } from "../kit/stack-paths.mjs";
+import { clusterSiteFile } from "../kit/stack-paths.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
 import { VM_COLIMA, VM_DOCKER, VM_LIMACTL } from "../kit/root-tools.mjs";
@@ -174,7 +174,7 @@ export function holdUntilQuiet(due, { quiet, why }, seen, now) {
 
 const siteQuiet = (env) => {
   let site = {};
-  try { site = JSON.parse(fs.readFileSync(siteFile(env.OWNER_HOME ?? ""), "utf8")); } catch {}
+  try { site = JSON.parse(fs.readFileSync(clusterSiteFile(env.OWNER_HOME ?? "", { env }), "utf8")); } catch {}
   return serverQuiet(site);
 };
 

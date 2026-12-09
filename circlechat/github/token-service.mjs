@@ -26,6 +26,7 @@ import path from "node:path";
 import { KEV_DATA, KEYS_ROOT, botIdentity, dataApp, envLines, keyFile, mintToken, setLines } from "./apps.mjs";
 import { loadKeys, taskSecret, verify } from "../gateway/keys.mjs";
 import { readFile, writeFile } from "../kit/safe-files.mjs";
+import { stackSiteFile } from "../kit/stack-paths.mjs";
 import { isMain } from "../kit/main-module.mjs";
 
 const MINUTE = 60_000;
@@ -126,7 +127,7 @@ if (isMain(import.meta.url)) {
   const { requireKit } = await import("../cluster/kit-check.mjs");
   requireKit(env.KIT, env);
   const ccDir = env.CC_DIR;
-  const site = JSON.parse(fs.readFileSync(path.join(ccDir, "site.json"), "utf8"));
+  const site = JSON.parse(fs.readFileSync(stackSiteFile(ccDir, { env }), "utf8"));
   const svc = new TokenService({ site, stack: env.STACK, ccDir });
   const loop = () => svc.tick().catch((e) => console.error(e.message));
   loop(); setInterval(loop, MINUTE);

@@ -91,7 +91,7 @@ bash "$KIT/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$KIT/kit/stack-paths.sh"
 # The cluster's own site.json: the stack's computers are checked against it, as setup-host.sh does.
-CLUSTER_SITE="$(stack_dir "$OWNER_HOME")/site.json"
+CLUSTER_SITE="$(cluster_site_file "$OWNER_HOME")"
 # The cluster's own .env: KEV_ENGINE_KEY, Kev-engine's key, for a program's gateway.kev.
 CLUSTER_ENV="$(stack_dir "$OWNER_HOME")/.env"
 

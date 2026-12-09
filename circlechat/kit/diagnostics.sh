@@ -31,7 +31,7 @@ run containers docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}'
 run services bash -c "(systemctl list-units --all --no-pager 2>/dev/null | grep -E 'upgrade|kev|jobd|cluster|opencanary|agentguard|backup|restore-test|images|rc-sync|rc-session|github-tokens|recursicachat') || launchctl list | grep io.recursica"
 run tenant-settings cat "$CC_DIR/kit-out/tenant.env"
 run env-names bash -c "sed 's/=.*//' '$CC_DIR/.env'"
-run site bash -c "node -e 'const s=require(process.argv[1]); console.log(JSON.stringify(s,null,2))' '$CC_DIR/site.json'"
+run site bash -c "node -e 'const s=require(process.argv[1]); console.log(JSON.stringify(s,null,2))' '$(stack_site_file "$CC_DIR")'"
 run egress-allow cat "$CC_DIR/kit-out/egress/allow.txt"
 # The port jobs' filter (setup-node.sh). The filter's log keeps Squid's default permissions, because
 # it holds the client's web addresses, so the owner may need sudo to read it.

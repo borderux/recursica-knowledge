@@ -104,7 +104,7 @@ bash "$KIT/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
 KIT_COPY="$KIT_RUN/circlechat"
 CC_DIR="${CC_DIR:-$(stack_dir "$OWNER_HOME")}"
 WS="${WS:-$(workspace_dir "$OWNER_HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 [ -f "$SITE" ] || fail "no site.json at $SITE"
 [ -x "$NODE" ] || fail "no Node at $NODE"

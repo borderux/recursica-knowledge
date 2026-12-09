@@ -57,7 +57,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 setup_as setup-host.sh "$HERE/.." "$@"
 CC_DIR="${CC_DIR:-$(stack_dir "$OWNER_HOME" "${TENANT:-}")}"
 WS="${WS:-$(workspace_dir "$OWNER_HOME" "${TENANT:-}")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 # The owner's jobs run from the owner's checkout.
 OWNER_HERE="$KIT_CHECKOUT/circlechat"
 # Every mode installs jobs that root runs from this checkout. The checkout must sit outside the
@@ -99,7 +99,7 @@ fi
 # stack's computers are checked against the cluster's own site.json, and each model that does not
 # fit the stack's computers is left out, with a line that says so.
 KIT_OUT="$CC_DIR/kit-out"
-CLUSTER_SITE_FILE="$(stack_dir "$OWNER_HOME")/site.json"
+CLUSTER_SITE_FILE="$(cluster_site_file "$OWNER_HOME")"
 if [ -n "${TENANT:-}" ] && [ -f "$CLUSTER_SITE_FILE" ]; then export CLUSTER_SITE="$CLUSTER_SITE_FILE"; fi
 node "$HERE/kit/render.mjs" "$SITE" "$KIT_OUT"
 load_env_file "$KIT_OUT/app.env"

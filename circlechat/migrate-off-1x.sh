@@ -63,7 +63,7 @@ needs_move "$OLD_WS" "$NEW_WS" && MOVE_WS=true
 DIR="$(stack_dir "$HOME" "$T")"
 SITE="$DIR/site.json"
 [ -f "$SITE" ] || { echo "No site.json in $NEW or $OLD. Nothing to move."; exit 1; }
-CLUSTER_SITE="$(stack_dir "$HOME")/site.json"
+CLUSTER_SITE="$(cluster_site_file "$HOME")"
 
 # The control computer: site.json's control node is this computer (/etc/agent-cluster.conf). A
 # computer without the cluster's services counts as the control computer when setup-host.sh has

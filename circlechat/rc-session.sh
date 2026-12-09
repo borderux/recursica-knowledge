@@ -31,7 +31,7 @@ ONCE=""
 # shellcheck source=circlechat/kit/stack-paths.sh
 . "$HERE/kit/stack-paths.sh"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 EVERY="${RC_SESSION_EVERY:-2700}"
 RETRY="${RC_SESSION_RETRY:-60}"
 ROOT_OWNER="${RC_SESSION_ROOT_OWNER:-root}"

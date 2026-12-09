@@ -51,7 +51,7 @@ fi
 # shellcheck disable=SC2034
 GW_STATE_GIVEN="${GW_STATE:-}" CC_DIR_GIVEN="${CC_DIR:-}"
 CC_DIR="${CC_DIR:-$(stack_dir "$HOME")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 GW_STATE="${GW_STATE:-$CC_DIR/gateway-state}"
 ROOT_OWNER="${RC_SERVICE_ROOT_OWNER:-root}"
 KIT_NODE="${KIT_NODE:-$(command -v node || true)}"
