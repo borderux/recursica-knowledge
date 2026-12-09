@@ -7,7 +7,8 @@
 #   sudo rc-snapshot@RC_SUFFIX@ save    <dir> <program>...
 #   sudo rc-snapshot@RC_SUFFIX@ restore <dir> <program>...
 #
-# It prints one summary line; every step's output goes to @RC_LOG@/rc-snapshot.log.
+# It prints one summary line; every step's output goes to @RC_LOG@/rc-snapshot.log. After a restore,
+# the line also says how many open questions it posted in the chats (step 6 below).
 #
 # Save and reset are for a demo environment's own server only: a named server, instance <inst>, of a
 # stack whose site.kind is demo. render.mjs renders this script for no other server. The script also
@@ -62,6 +63,12 @@
 #      back. The folder stays, with its owner and mode. A state file gets mode 0600, and a Kev label
 #      file 0640, as the harness's installer makes them.
 # 5. Start the server, wait for /healthz, then start each program.
+# 6. Post each open question the chats lack: the server's CLI command post-open-questions, run as root
+#    as kit/rc-cli.sh runs it. The server looks back only 5 minutes at its start, and the save's
+#    questions are older, so without this an agent's open question would show only on the Board. The
+#    command posts each one once, as the server would have, and prints counts only. The log gets its
+#    line, and the summary line says how many it posted. An older server's CLI has no such command: the
+#    script reads the CLI's file first, runs nothing, and says so. This step never fails the restore.
 # A failure in step 1 changes nothing. A failure from step 2 on starts nothing: the summary names the
 # step and the copy made in step 3, and the exit code is 3. Run the same restore again: it puts every
 # file in place again.
@@ -98,6 +105,9 @@ PROGRAMS="@PROGRAMS@"
 KEEP_DAYS=7
 STOP_WAIT=30
 HEALTH_WAIT=180
+# The server's CLI and its vault key file, as run.sh reads it.
+CLI=@RC_BASE@/app/server/src/cli.ts
+KEY_FILE=@RC_ETC@/master.key
 # The server's own Docker, where each agent's engine runs, and Hermes's own image, for the short
 # containers that read and write a Hermes home, as in rc-clear.sh.
 HERMES_IMAGE=circlechat/engine-hermes:latest
@@ -115,6 +125,7 @@ if [ -n "${RC_SNAPSHOT_TEST:-}" ]; then
   DAEMONS="$RC_SNAPSHOT_BASE/daemons" COPIES="$RC_SNAPSHOT_BASE/copies" LOG="$RC_SNAPSHOT_BASE/rc-snapshot.log"
   SAVES="$RC_SNAPSHOT_SAVES" RUNS="$RC_SNAPSHOT_RUNS" ROOT_UID="${RC_SNAPSHOT_ROOT_UID:-$(id -u)}" INSTANCE="${RC_SNAPSHOT_INSTANCE:-}" KIND="${RC_SNAPSHOT_KIND:-}"
   PROGRAMS="${RC_SNAPSHOT_PROGRAMS:-}" STOP_WAIT="${RC_SNAPSHOT_STOP_WAIT:-3}" HEALTH_WAIT="${RC_SNAPSHOT_HEALTH_WAIT:-4}"
+  CLI="${RC_SNAPSHOT_CLI:-$RC_SNAPSHOT_BASE/app/server/src/cli.ts}" KEY_FILE="${RC_SNAPSHOT_KEY_FILE:-$RC_SNAPSHOT_BASE/master.key}"
   as() { shift; "$@"; }
   dk() { "${RC_SNAPSHOT_DOCKER:-false}" "$@"; }
 elif [ "$(id -u)" = 0 ]; then
@@ -302,6 +313,18 @@ esac
 log "the database holds $(sed -n 's/^work //p' <<<"$found"); and $(sed -n 's/^kept //p' <<<"$found")"
 listed="$(as "$ACCOUNT" "$NODE" "$TOOL" hermes "$DB" 2>> "$LOG")" || before "check" "could not list the Hermes agents (the log says why)"
 HISTORY="$(as "$ACCOUNT" "$NODE" "$TOOL" history 2>> "$LOG")" || before "check" "could not read rc-clear.mjs's Hermes list"
+
+# The server's CLI, as root, as kit/rc-cli.sh runs it: server_cli <command> [args...]. It starts with
+# a clean environment, as run.sh starts the server. Root reads the vault key from its file and hands it
+# over in CIRCLECHAT_MASTER_KEY: never in an argument. A root-only command switches to the data
+# folder's owner itself.
+CLI_SCRIPT='k="$1"; d="$2"; shift 2
+[ -r "$k" ] || { echo "The vault key file $k is missing, or root cannot read it." >&2; exit 2; }
+CIRCLECHAT_MASTER_KEY="$(cat "$k")" || exit 2
+export CIRCLECHAT_MASTER_KEY
+CIRCLECHAT_DATA="$d"; export CIRCLECHAT_DATA
+exec "$@"'
+server_cli() { /usr/bin/env -i PATH=/usr/bin:/bin /bin/sh -c "$CLI_SCRIPT" rc-cli "$KEY_FILE" "$DATA" "$NODE" "$CLI" "$@"; }
 
 # Each file under a folder, one line each: "<SHA-256> <bytes> <path>", sorted, manifest.txt left out.
 manifest_of() {
@@ -619,7 +642,26 @@ done
 
 # 5. Start the server, then each program.
 up="$(start_all)" || stay "start" "$up"
-line="rc-snapshot: restored $RC: the database, $(say "$stored" "stored file"), the Watch view and working folder of $(say "$agents" agent), the Hermes history of $(say "$hermes" agent), and the state of ${NAMES// /, }. The server answers ok${STARTED:+; started $STARTED}. The copy of the state before the restore is $ASIDE."
+
+# 6. Post each open question the chats lack. The restore is done whatever happens here. An older
+# server's CLI doesn't name the command: it isn't run, since such a CLI would open the database as
+# root before it found the command unknown.
+if [ ! -f "$CLI" ] || ! grep -qF post-open-questions "$CLI" 2>/dev/null; then
+  log "the server's CLI has no post-open-questions, so no open question was posted"
+  questions="The server's CLI has no post-open-questions, so no open question was posted."
+else
+  POSTED_RE='^posted ([0-9]+);'
+  out="$(server_cli post-open-questions < /dev/null 2>> "$LOG")"
+  code=$?
+  if [ "$code" = 0 ] && [[ "$out" =~ $POSTED_RE ]]; then
+    log "post-open-questions: $out"
+    questions="Posted $(say "${BASH_REMATCH[1]}" "open question") in the chats that lacked them."
+  else
+    log "post-open-questions FAILED with exit $code${out:+: $out}"
+    questions="Posting the open questions in the chats failed: the log says why."
+  fi
+fi
+line="rc-snapshot: restored $RC: the database, $(say "$stored" "stored file"), the Watch view and working folder of $(say "$agents" agent), the Hermes history of $(say "$hermes" agent), and the state of ${NAMES// /, }. The server answers ok${STARTED:+; started $STARTED}. $questions The copy of the state before the restore is $ASIDE."
 [ "$pruned" = 0 ] || line="$line Copies older than $KEEP_DAYS days deleted: $pruned."
 log "$line"
 echo "$line"

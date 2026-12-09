@@ -3,7 +3,8 @@
 // /healthz while the server's job is loaded, sleep that returns at once, and docker that maps a
 // Hermes volume to a folder and runs each container's script on it. The test's own account stands in
 // for root and for each program's account. The script runs with /bin/bash, as its first line says:
-// on a Mac, the bash that macOS ships.
+// on a Mac, the bash that macOS ships. The server's CLI is a stand-in too: a script that writes down how
+// it was run, and prints the line post-open-questions prints.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -187,6 +188,25 @@ function setup({ more = "" } = {}) {
     ].join("\n"),
   );
 
+  // The server's CLI: the vault key in its file, and a stand-in that writes down each run, with its
+  // arguments, whether it got the key and the data folder, the names in its environment, and whether
+  // the server ran, then prints the counts the real command prints.
+  const keyFile = path.join(base, "master.key");
+  write(keyFile, "test-vault-key\n", 0o400);
+  const cliLog = path.join(dir, "cli.log");
+  const cli = path.join(dir, "cli.mjs");
+  const standIn = (file, body) =>
+    write(
+      file,
+      [
+        'import fs from "node:fs";',
+        `fs.appendFileSync(${JSON.stringify(cliLog)}, JSON.stringify({ args: process.argv.slice(2), key: process.env.CIRCLECHAT_MASTER_KEY, data: process.env.CIRCLECHAT_DATA, env: Object.keys(process.env), serverUp: fs.existsSync(${JSON.stringify(path.join(loaded, "test.rc-snapshot"))}) }) + "\\n");`,
+        body,
+      ].join("\n"),
+    );
+  standIn(cli, 'if (process.argv[2] !== "post-open-questions") { console.error("usage: cli.ts post-open-questions"); process.exit(2); }\nconsole.log("posted 2; skipped 4: 1 already in the chat, 1 answered, 1 on a task done, canceled or archived, 0 in an archived chat, 0 whose agent left the chat, 1 asked in the last 30 seconds");');
+  const cliRuns = () => (fs.existsSync(cliLog) ? fs.readFileSync(cliLog, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
+
   const programs = [
     `example-one:test.one:${me}:${folder("one/state")}:${folder("one/kev-labels")}`,
     `example-two:test.two:${me}:${folder("two/state")}:`,
@@ -208,6 +228,8 @@ function setup({ more = "" } = {}) {
         RC_SNAPSHOT_INSTANCE: "acme",
         RC_SNAPSHOT_KIND: "demo",
         RC_SNAPSHOT_DOCKER: path.join(bin, "docker"),
+        RC_SNAPSHOT_CLI: cli,
+        RC_SNAPSHOT_KEY_FILE: keyFile,
         ...extra,
       },
       encoding: "utf8",
@@ -256,7 +278,7 @@ function setup({ more = "" } = {}) {
     fs.rmSync(path.join(folder("two/state"), "state.db"));
     write(path.join(folder("other/state"), "other.txt"), "the other program's own work\n");
   };
-  return { run, now, demo, dir, base, data, save, saves, savesRoot, runs, macRuns, copies, loaded, running, folder, rc: path.join(save, "rc") };
+  return { run, now, demo, dir, base, data, save, saves, savesRoot, runs, macRuns, copies, loaded, running, folder, standIn, cliRuns, keyFile, rc: path.join(save, "rc") };
 }
 
 test("save, a demo, then restore: the work, the Hermes history and the listed programs' state and Kev labels come back exactly", () => {
@@ -270,6 +292,7 @@ test("save, a demo, then restore: the work, the Hermes history and the listed pr
   assert.deepEqual(saved.loaded, ["test.one", "test.other", "test.rc-snapshot", "test.two"]);
   assert.deepEqual(s.now(), before, "a save changes nothing, and leaves no working copy in the data folder");
   assert.ok(!fs.existsSync(path.join(s.base, ".rc-snapshot.lock")), "the lock is gone");
+  assert.deepEqual(s.cliRuns(), [], "a save posts no question");
 
   // The save, root's own, with a manifest.
   assert.deepEqual(ls(s.rc), ["agents", "agents.list", "circlechat.db", "files", "hermes-cc-a1-hermes.tar", "kev-labels-example-one", "manifest.txt", "state-example-one", "state-example-two"]);
@@ -289,8 +312,18 @@ test("save, a demo, then restore: the work, the Hermes history and the listed pr
   const restored = s.run(["restore", s.save, ...LISTED]);
   assert.equal(restored.r.status, 0, restored.out + restored.log);
   assert.equal(restored.out.trim().split("\n").length, 1, "one line");
-  const m = restored.out.match(new RegExp(`^rc-snapshot: restored ${s.rc}: the database, 2 stored files, the Watch view and working folder of 1 agent, the Hermes history of 1 agent, and the state of example-one, example-two\\. The server answers ok; started example-one, example-two, example-other\\. The copy of the state before the restore is (\\S+)\\.\\n$`));
+  const m = restored.out.match(new RegExp(`^rc-snapshot: restored ${s.rc}: the database, 2 stored files, the Watch view and working folder of 1 agent, the Hermes history of 1 agent, and the state of example-one, example-two\\. The server answers ok; started example-one, example-two, example-other\\. Posted 2 open questions in the chats that lacked them\\. The copy of the state before the restore is (\\S+)\\.\\n$`));
   assert.ok(m, restored.out);
+  // The server's CLI posted the open questions once, after the server started, as root with the vault
+  // key and the data folder and nothing else from the caller's environment. The log has its counts.
+  const runs = s.cliRuns();
+  assert.equal(runs.length, 1);
+  assert.deepEqual(runs[0].args, ["post-open-questions"]);
+  assert.equal(runs[0].key, "test-vault-key");
+  assert.equal(runs[0].data, s.data);
+  assert.equal(runs[0].serverUp, true, "after the server started");
+  assert.deepEqual(runs[0].env.filter((k) => /^(RC_SNAPSHOT_|FAKE_)/.test(k) || k === "HOME"), [], "a clean environment");
+  assert.match(restored.log, /post-open-questions: posted 2; skipped 4: 1 already in the chat, /);
   assert.deepEqual(restored.calls, [...STOPPED, ...STARTED]);
 
   const after = s.now();
@@ -528,6 +561,7 @@ test("a restore that fails after the stop starts nothing and names the step and 
   assert.ok(m, failed.out);
   assert.deepEqual(failed.calls, STOPPED, "nothing is started");
   assert.deepEqual(failed.loaded, []);
+  assert.deepEqual(s.cliRuns(), [], "a restore that starts nothing posts no question");
   assert.ok(fs.existsSync(path.join(m[1], "manifest.txt")));
 
   // The programs are stopped: launchd runs none of them, so none needs a mark.
@@ -661,4 +695,53 @@ test("rc-snapshot needs sudo", { skip: process.getuid() === 0 && "root" }, () =>
   const plain = spawnSync("/bin/bash", [path.join(here, "rc-snapshot.sh"), "save", "/tmp/x", "example-one"], { env: { ...process.env, RC_SNAPSHOT_TEST: "" }, encoding: "utf8" });
   assert.equal(plain.status, 2);
   assert.match(plain.stdout, /run it with sudo/);
+});
+
+test("a restore is done whatever the open questions' step finds: an older server's CLI, a CLI that fails, or no vault key", () => {
+  const s = setup();
+  const saved = s.run();
+  assert.equal(saved.r.status, 0, saved.out + saved.log);
+  const restore = () => s.run(["restore", s.save, ...LISTED]);
+  const done = (r) => {
+    assert.equal(r.r.status, 0, r.out + r.log);
+    assert.equal(r.out.trim().split("\n").length, 1, "one line");
+    assert.match(r.out, /^rc-snapshot: restored /);
+    assert.deepEqual(r.loaded, ["test.one", "test.other", "test.rc-snapshot", "test.two"], "everything started");
+  };
+
+  // An older server: its CLI names no post-open-questions, so it isn't run at all.
+  s.standIn(path.join(s.dir, "cli.mjs"), 'console.error("usage: cli.ts export | backup | state"); process.exit(2);');
+  const older = restore();
+  done(older);
+  assert.match(older.out, / The server's CLI has no post-open-questions, so no open question was posted\. The copy of the state before the restore is /);
+  assert.match(older.log, /the server's CLI has no post-open-questions, so no open question was posted/);
+  assert.deepEqual(s.cliRuns(), [], "the older CLI never ran");
+
+  // A server with no CLI file at all.
+  fs.rmSync(path.join(s.dir, "cli.mjs"));
+  const none = restore();
+  done(none);
+  assert.match(none.out, / The server's CLI has no post-open-questions, so no open question was posted\. /);
+
+  // A CLI that fails, and one that prints something else.
+  s.standIn(path.join(s.dir, "cli.mjs"), '// post-open-questions\nconsole.error("database is locked"); process.exit(3);');
+  const failed = restore();
+  done(failed);
+  assert.match(failed.out, / Posting the open questions in the chats failed: the log says why\. The copy of the state before the restore is /);
+  assert.match(failed.log, /database is locked\n[^\n]* post-open-questions FAILED with exit 3\n/);
+  s.standIn(path.join(s.dir, "cli.mjs"), '// post-open-questions\nconsole.log("something else");');
+  const odd = restore();
+  done(odd);
+  assert.match(odd.out, / Posting the open questions in the chats failed: the log says why\. /);
+  assert.match(odd.log, /post-open-questions FAILED with exit 0: something else\n/);
+
+  // No vault key: the CLI never starts.
+  s.standIn(path.join(s.dir, "cli.mjs"), 'console.log("posted 0; post-open-questions");');
+  const before = s.cliRuns().length;
+  fs.rmSync(s.keyFile, { force: true });
+  const nokey = restore();
+  done(nokey);
+  assert.match(nokey.out, / Posting the open questions in the chats failed: the log says why\. /);
+  assert.match(nokey.log, /The vault key file \S+ is missing, or root cannot read it\./);
+  assert.equal(s.cliRuns().length, before, "the CLI never started");
 });
