@@ -277,8 +277,17 @@ export async function main(
   }
 }
 
-if (
-  process.argv[1] &&
-  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
-)
-  process.exitCode = await main();
+// Run as a script, compared by real path: root runs the kit through /opt/recursica-kit/current, a link
+// to the commit's folder, and Node gives import.meta.url the real path. Compared as given, the two
+// never matched there, and the script did nothing and exited 0.
+const startedAsScript = (() => {
+  try {
+    return (
+      fs.realpathSync(process.argv[1] ?? "") ===
+      fs.realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+})();
+if (startedAsScript) process.exitCode = await main();

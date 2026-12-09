@@ -386,6 +386,30 @@ describe("names-list.mjs", () => {
     holdsNoSpelling(r.stdout + r.stderr);
   });
 
+  it("runs when started through a link to the kit, as root starts /opt/recursica-kit/current", () => {
+    const links = tmp();
+    fs.symlinkSync(path.resolve(HERE, "..", ".."), path.join(links, "current"));
+    const r = spawnSync(
+      process.execPath,
+      [
+        path.join(links, "current", "buzz-agents", "scripts", "names-list.mjs"),
+        "check",
+        write(tmp(), "list.json", LIST),
+      ],
+      {
+        encoding: "utf8",
+        cwd: "/",
+        env: {
+          ...process.env,
+          LOCAL_REDACTIONS_JSON: "",
+          RECURSICA_NAMES_LIST: "",
+        },
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^the list: \d+ spellings/m);
+  });
+
   it("check fails on a list that doesn't fit, naming no spelling", () => {
     const r = cli([
       "check",
