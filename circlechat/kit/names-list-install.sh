@@ -12,9 +12,11 @@
 #       here when the checkout has no list of its own). No agent account can read it. Alan's install
 #       copies it for Alan's account (PRIVATE_FILES in the harness's deploy/harnesses/alan.conf).
 #   /etc/recursica-harness/environments/<env>-names.txt
-#       an environment's screener list (its NAMES_LIST): every spelling of 1 to 3 words, one a line,
-#       root:wheel 600. Written for each environment named on the command line and for each that
-#       already has one, so every screener reads the same list.
+#       a sealed environment's screener list (its NAMES_LIST), root:wheel 600: the spellings of 1 to 3
+#       words of Border's people, the environment's own client (the client whose code name is the
+#       environment's name) and that client's people, one a line. No other client's names enter it.
+#       Written for each environment named on the command line and for each that already has one. An
+#       environment whose client isn't in the list stops the run before anything changes.
 # It prints counts and the list's fingerprint, never a name, then the installs that read each
 # copy. It never runs as the account that ran sudo.
 #
@@ -52,6 +54,14 @@ for e in "$@"; do
   envs+=("$e")
 done
 
+# And each that already has a screener list, so each is rewritten from the same source.
+for f in "$ENV_DIR"/*-names.txt; do
+  [ -e "$f" ] || continue
+  e="$(basename "$f" -names.txt)"
+  [[ "$e" =~ ^[a-z][a-z0-9]{1,11}$ ]] || fail "$f isn't named for an environment. Nothing changed."
+  case " ${envs[*]-} " in *" $e "*) ;; *) envs+=("$e") ;; esac
+done
+
 # The owner, read from the cluster's settings, never run.
 OWNER="$(sed -n 's/^OWNER=//p' "$CONF" 2>/dev/null | tail -1)"
 [ -n "$OWNER" ] || fail "no OWNER in $CONF: the cluster's settings name the account whose commit hooks read the list."
@@ -65,7 +75,8 @@ cat >"$WORK/in/source.json"
 [ -s "$WORK/in/source.json" ] || fail "nothing on standard input: give the source with < <source>."
 "$NODE" "$HERE/../../buzz-agents/scripts/names-list.mjs" check "$WORK/in/source.json" >/dev/null ||
   fail "the source has problems (above). Nothing changed."
-"$NODE" "$HERE/../../buzz-agents/scripts/names-list.mjs" split "$WORK/in/source.json" "$WORK/out"
+"$NODE" "$HERE/../../buzz-agents/scripts/names-list.mjs" split "$WORK/in/source.json" "$WORK/out" ${envs[@]+"${envs[@]}"} ||
+  fail "the screener lists can't be made (above). Nothing changed."
 
 # A folder of root's, with no write for group or others, never a link. One that is missing is made with
 # the mode given; one that is there keeps its mode, and is refused if others can write in it.
@@ -128,25 +139,22 @@ fi
 root_folder "$PRIVATE_DIR" 755
 place "$WORK/out/list.json" "$PRIVATE_DIR/local-redactions.json" "$GROUP" 440
 
-for f in "$ENV_DIR"/*-names.txt; do
-  [ -e "$f" ] || continue
-  e="$(basename "$f" -names.txt)"
-  case " ${envs[*]-} " in *" $e "*) ;; *) envs+=("$e") ;; esac
-done
-if [ ${#envs[@]} -gt 0 ] && [ ! -s "$WORK/out/screener.txt" ]; then
-  echo "the list has no spelling of 1 to 3 words, so each screener's list is left as it was"
-  envs=()
-fi
+written=()
 for e in ${envs[@]+"${envs[@]}"}; do
+  if [ ! -s "$WORK/out/$e-names.txt" ]; then
+    echo "$e: no spelling of 1 to 3 words for its screener, so its list is left as it was"
+    continue
+  fi
   root_folder "$ENV_DIR" 700
-  place "$WORK/out/screener.txt" "$ENV_DIR/$e-names.txt" wheel 600
+  place "$WORK/out/$e-names.txt" "$ENV_DIR/$e-names.txt" wheel 600
+  written+=("$e")
 done
-echo "screener lists: $(grep -c . "$WORK/out/screener.txt" || true) names each, for ${#envs[@]} environment(s)"
+envs=(${written[@]+"${written[@]}"})
 
 "$NODE" "$HERE/../../buzz-agents/scripts/names-list.mjs" fingerprint "$PRIVATE_DIR/local-redactions.json"
 echo "Next, so each reader takes the new list:"
-echo "  Alan:        sudo <root's harness copy>/deploy/install-harness.sh alan"
+echo "  Alan:        sudo /opt/recursica-harness-deploy/current/deploy/install-harness.sh alan"
 for e in ${envs[@]+"${envs[@]}"}; do
-  echo "  $e screener: sudo <root's harness copy>/deploy/install-harness.sh --environment $e screener"
+  echo "  $e screener: sudo /opt/recursica-harness-deploy/current/deploy/install-harness.sh --environment $e screener"
 done
 echo "  CI:          each repo's next run prints the fingerprint it got; it must match the one above"

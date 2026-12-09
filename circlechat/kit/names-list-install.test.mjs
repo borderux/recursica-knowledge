@@ -12,8 +12,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, "names-list-install.sh");
 const LIST = {
   people: { A: ["Jordan Quillfeather", "Jordan"] },
-  clients: { acme: ["Acme Widgets", "Acme Widgets Holdings Group Limited"] },
-  client_people: {},
+  clients: {
+    acme: ["Acme Widgets", "Acme Widgets Holdings Group Limited"],
+    globex: ["Globex Holdings"],
+  },
+  client_people: { acme_A: ["Morgan Fictitious"], globex_A: ["Riley Madeup"] },
+  vendors: { vendor_A: ["Placeholder Partners"] },
+  participants: { 1: ["Casey Imaginary"] },
 };
 const SPELLINGS = Object.values(LIST).flatMap((g) => Object.values(g).flat());
 
@@ -57,30 +62,59 @@ test("writes the Studio's file, mode 440, in a folder no one else can write", ()
   assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), LIST);
   assert.equal(mode(file), 0o440);
   assert.equal(mode(path.dirname(file)), 0o755);
-  assert.match(r.stdout, /names list: 4 spellings .*fingerprint [0-9a-f]{16}/);
+  assert.match(r.stdout, /names list: 9 spellings .*fingerprint [0-9a-f]{16}/);
   printsNoSpelling(r.stdout + r.stderr);
 });
 
-test("writes a screener list for each named environment and each that has one, with names of 1 to 3 words", () => {
+test("writes each screener list with Border's people, its own client and that client's people alone", () => {
   const { run, envDir } = setup();
   fs.mkdirSync(envDir, { recursive: true });
-  fs.writeFileSync(path.join(envDir, "other-names.txt"), "an old list\n");
+  fs.writeFileSync(path.join(envDir, "globex-names.txt"), "an old list\n");
   const r = run(["acme"]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  for (const e of ["acme", "other"]) {
-    const f = path.join(envDir, `${e}-names.txt`);
-    assert.deepEqual(fs.readFileSync(f, "utf8").trim().split("\n").sort(), [
-      "Acme Widgets",
-      "Jordan",
-      "Jordan Quillfeather",
-    ]);
-    assert.equal(mode(f), 0o600);
-  }
+  const lines = (e) =>
+    fs
+      .readFileSync(path.join(envDir, `${e}-names.txt`), "utf8")
+      .trim()
+      .split("\n")
+      .sort();
+  // Names of 1 to 3 words: the client's 5-word name is left out. No vendor and no participant.
+  assert.deepEqual(lines("acme"), [
+    "Acme Widgets",
+    "Jordan",
+    "Jordan Quillfeather",
+    "Morgan Fictitious",
+  ]);
+  assert.deepEqual(lines("globex"), [
+    "Globex Holdings",
+    "Jordan",
+    "Jordan Quillfeather",
+    "Riley Madeup",
+  ]);
+  for (const e of ["acme", "globex"])
+    assert.equal(mode(path.join(envDir, `${e}-names.txt`)), 0o600);
   assert.match(
     r.stdout,
     /acme screener: .*install-harness\.sh --environment acme screener/,
   );
-  assert.match(r.stdout, /other screener: /);
+  assert.match(r.stdout, /globex screener: /);
+  printsNoSpelling(r.stdout + r.stderr);
+});
+
+test("an environment whose client isn't in the list stops the run, and nothing changes", () => {
+  const { run, envDir, file } = setup();
+  fs.mkdirSync(envDir, { recursive: true });
+  fs.writeFileSync(path.join(envDir, "initech-names.txt"), "an old list\n");
+  const r = run(["acme"]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /clients has no "initech"/);
+  assert.match(r.stderr, /Nothing changed/);
+  assert.equal(
+    fs.readFileSync(path.join(envDir, "initech-names.txt"), "utf8"),
+    "an old list\n",
+  );
+  assert.ok(!fs.existsSync(path.join(envDir, "acme-names.txt")));
+  assert.ok(!fs.existsSync(file));
   printsNoSpelling(r.stdout + r.stderr);
 });
 

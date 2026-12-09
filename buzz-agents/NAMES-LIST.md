@@ -90,9 +90,13 @@ There is one source, which the list's owner keeps, and these copies:
    - root:`_recursicanames`, mode 440, in a folder that is root:wheel 755.
    - The group's only member is the cluster's owner. Every clone on the Studio reads this file, so no clone keeps a copy of its own. No agent account can read it.
    - Alan's install copies it for Alan's account.
-3. **Each environment's screener list,** `/etc/recursica-harness/environments/<env>-names.txt`, root:wheel 600:
-   - every spelling of 1 to 3 words, one a line, from the same list;
+3. **Each sealed environment's screener list,** `/etc/recursica-harness/environments/<env>-names.txt`, root:wheel 600:
+
+   - only what the environment needs: Border's `people`, its own client (the key in `clients` that is the environment's code name) and that client's `client_people`. No other client's names enter it, and neither do `vendors`, `participants` (the list doesn't say whose they are) or old-shape entries;
+   - each such spelling of 1 to 3 words, one a line;
    - its screener's install keeps only keyed digests of them.
+
+   An environment whose code name isn't a key in `clients` stops the script before anything changes. Only a sealed environment has a screener.
 
 A clone on another computer, such as the owner's own, reads the source in place through `RECURSICA_NAMES_LIST`, or keeps `buzz-agents/local-redactions.json` in its main worktree.
 
@@ -103,13 +107,13 @@ A clone on another computer, such as the owner's own, reads the source in place 
 On the Studio, from the owner's account, with the source wherever the owner keeps it:
 
 ```sh
-node buzz-agents/scripts/names-list.mjs sync <source> [--environment <env>]...
+node buzz-agents/scripts/names-list.mjs sync <source> [--environment <env>]... [--no-secret]
 ```
 
 The script works in this order:
 
-1. It checks the source. A problem stops it before anything changes, naming the key and the spelling's number, never the spelling.
-2. It sets the org secret for the two repos. `gh` must hold `admin:org`: `gh auth refresh -s admin:org`.
+1. It checks the source, and that each environment named has its own client. A problem stops it before anything changes, naming the key and the spelling's number, never the spelling.
+2. It sets the org secret for the two repos. `gh` must hold `admin:org`: `gh auth refresh -s admin:org`. With `--no-secret` it leaves the secret alone, for a secret set by hand.
 3. It runs root's copy of `circlechat/kit/names-list-install.sh` with sudo, the source on its standard input. That writes the Studio's file and the screener list of every environment named with `--environment` or already holding one, and makes the group if it is missing.
 4. It prints the list's fingerprint, a SHA-256 prefix of what the checks apply.
 
@@ -121,7 +125,7 @@ Each copy prints the same fingerprint:
 
 A copy with another fingerprint is out of step. Then each reader takes the new list at its next install:
 
-- Alan: `sudo <root's harness copy>/deploy/install-harness.sh alan`.
-- Each screener: `sudo <root's harness copy>/deploy/install-harness.sh --environment <env> screener`.
+- Alan: `sudo /opt/recursica-harness-deploy/current/deploy/install-harness.sh alan`.
+- Each screener: `sudo /opt/recursica-harness-deploy/current/deploy/install-harness.sh --environment <env> screener`.
 
 The script prints both commands.
