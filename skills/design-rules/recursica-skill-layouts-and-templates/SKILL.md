@@ -362,7 +362,7 @@ The list runs in order, from the strongest sign to the weakest.
 - [ ] Content stays within the design system's maximum width. The content is centered, either in the space beside the chrome or in the whole viewport. The whole application uses one way of centering. Leftover space is left empty, not filled. The centering holds at the viewport the screen was built on and at a viewport well beyond the maximum width. `impact: low`
 - [ ] No region is sized to a bare viewport height inside a declared layer. Every full-height region subtracts the layer padding by reading the layer's padding token. A page with little content does not scroll at all when measured. `impact: low`
 - [ ] A loading page shows nothing, with no skeleton screen. A spinner appears only past about three seconds, or for slow regions of an otherwise loaded page. `impact: medium`
-- [ ] Layer 0 is declared once, on the root element, and never declared again. Every region uses space first. A separate background appears only where regions could not be told apart. A region without peers has a layer instead of a card. `impact: low`
+
 - [ ] No background of the page, or of any region of the page, is painted with stylesheet rules written by hand. No page or region background is painted with the tokens of the code library under the adapter. Every layer is declared with the layer attribute. `impact: medium`
 - [ ] Application chrome sits in the header or the rail, never in the content area. `impact: low`
 - [ ] Every KPI tile passed all three tests. The dataset is too large to take in at a glance, the number changes, and the tile guides an action. No KPI tile is always zero by nature. No KPI tile only repeats the row count of a table below the tile. Where no KPI tile passed, the page has no row of KPI tiles. `impact: medium`
@@ -370,3 +370,7 @@ The list runs in order, from the strongest sign to the weakest.
 - [ ] A row of KPI tiles sits in one container with a layer. No KPI tile is a card. `impact: low`
 - [ ] White space is even, every heading has room above the heading, and elements line up to the theme's grid. `impact: low`
 - [ ] Open questions were asked about, not decided: empty states where data exists but is zero, where global notifications or alerts sit, and what may go in a footer. `impact: medium`
+
+### Confirmed with the user, not in the code
+
+- [ ] Layer 0 is declared once, on the root element, and never declared again. Every region uses space first. A separate background appears only where regions could not be told apart. A region without peers has a layer instead of a card. `impact: low`
