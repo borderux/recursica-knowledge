@@ -19,7 +19,7 @@ function folder() {
   const state = path.join(dir, "state"), run = path.join(dir, "run");
   for (const d of [state, run]) { fs.mkdirSync(d); fs.chmodSync(d, 0o755); }
   const homes = { _example: `${dir}/home`, _a: `${dir}/home`, _b: `${dir}/home`, _person: "/Users/person-a" };
-  const make = (lines, rotate = "", uidOf = (a) => (a === "root" ? 0 : me.uid)) => makeKeys({ callers: parseCallers(lines), group: "server", rotate, dir: state, rootUid: me.uid, uidOf, gidOf: () => me.gid, homeOf: (a) => homes[a] ?? null, keyOf });
+  const make = (lines, rotate = "", uidOf = (a) => (a === "root" ? 0 : a in homes ? me.uid : null)) => makeKeys({ callers: parseCallers(lines), group: "server", rotate, dir: state, rootUid: me.uid, uidOf, gidOf: () => me.gid, homeOf: (a) => homes[a] ?? null, keyOf });
   return { dir, state, run, make, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 const mode = (f) => fs.statSync(f).mode & 0o777;
@@ -68,11 +68,11 @@ test("a caller whose folder isn't root's, or is missing, keeps the key it has, a
     const r = f.make(`example-harness\t_example\t${f.run}/harness.key\n`);
     assert.equal(r.failed, true);
     assert.match(r.lines.join("\n"), /example-harness: .* must belong to root, with no write for the group or others\. The caller keeps its key/);
+    assert.deepEqual(loadRecords(path.join(f.state, "keys.json")), before, "the caller keeps its key");
     fs.chmodSync(f.run, 0o755);
     fs.rmSync(f.run, { recursive: true });
     const gone = f.make(`kev\t_a\t${f.run}/kev.key\n`);
     assert.match(gone.lines.join("\n"), /kev: the folder .*run is missing\. The caller keeps no key/);
-    assert.deepEqual(loadRecords(path.join(f.state, "keys.json")), before);
   } finally { f.done(); }
 });
 

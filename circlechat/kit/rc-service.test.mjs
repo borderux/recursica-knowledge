@@ -288,7 +288,8 @@ test("rc-service.sh never removes or replaces a gateway key file that is not the
   assert.ok(fs.lstatSync(keyFile).isSymbolicLink(), "the link stays");
   assert.equal(fs.readFileSync(target, "utf8"), "keep\n");
   // A program that only asks models, for a person's account: its key file stays as it is.
-  const only = setup({ only: true, gateway: JUDGE });
+  // A gateway port that no gateway answers on: the run stops at the run folder check first.
+  const only = setup({ only: true, gateway: JUDGE, gwPort: 4999 });
   fs.writeFileSync(only.keyFile, "old-key\n");
   const o = only.go([], { RUN_FOLDER_HOMES: JSON.stringify({ [ME]: "/Users/person-a" }) });
   assert.equal(o.r.status, 1);
