@@ -46,8 +46,9 @@
 # caller sets CC_DIR, else to the gateway-state folder beside its site.json.
 # On a named server the sync adds no agent and signs in as no one, not even the knowledge block's
 # builder: an admin adds each agent on the server's Add an agent form. For an agent not on the
-# server yet, the sync prints what the admin enters on the form (rc-sync.mjs form) and skips the
-# agent. Step 5 prints the steps an admin takes in Settings > MCP servers (rc-knowledge.mjs form).
+# server yet, the sync makes the agent's own provider first (step 1), so the form offers its model,
+# then prints what the admin enters on the form (rc-sync.mjs form) and skips the agent. Step 5
+# prints the steps an admin takes in Settings > MCP servers (rc-knowledge.mjs form).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CHECK=""
@@ -120,14 +121,16 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
   [ -n "$h" ] || continue
 
   # 0. A named server: agents are added only by an admin, on the server's Add an agent form. An
-  # agent not on the server yet gets no provider, no key and no setting: the sync prints what the
-  # admin enters on the form, and skips the agent. That is no failure: the next sync tries again.
+  # agent not on the server yet gets its own provider and key first (step 1): the form lists only the
+  # server's providers, so without gw-<handle> the admin could pick only another agent's provider,
+  # and the server's CLI never changes a provider an admin adds in the app. A model that names its
+  # provider never falls back to another one, so the agent never runs on another agent's key. Then
+  # the sync prints what the admin enters on the form, and skips the agent, with no other setting.
+  # That is no failure: the next sync tries again.
+  missing=""
   if [ -n "$RC_NAME" ] && ! state="$(rc_cli agent-get "$h" </dev/null 2>&1)"; then
     case "$state" in
-      *"no agent @$h"*)
-        form="$(kit form "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $form"; FAILED=1; continue; }
-        printf '%s\n' "$form"
-        continue ;;
+      *"no agent @$h"*) missing=1 ;;
       *) echo "$h: FAILED: $state"; FAILED=1; continue ;;
     esac
   fi
@@ -149,6 +152,13 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
     echo "$h: issued a new gateway key for $gw, and set it in $provider"
   else
     echo "$h: FAILED: no new key reached $provider (the lines above say why)."; FAILED=1; continue
+  fi
+
+  # The form, for an agent not on a named server yet: its provider is there now, so the form offers its model.
+  if [ -n "$missing" ]; then
+    form="$(kit form "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $form"; FAILED=1; continue; }
+    printf '%s\n' "$form"
+    continue
   fi
 
   # 2. Managed: the app refuses changes to the five settings.
