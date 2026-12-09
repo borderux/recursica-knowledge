@@ -66,6 +66,24 @@ test("writes the Studio's file, mode 440, in a folder no one else can write", ()
   printsNoSpelling(r.stdout + r.stderr);
 });
 
+test("prints the step that links a new clone's list to the Studio's file, as the owner, without sudo", () => {
+  const { run, file } = setup();
+  const r = run();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const lines = r.stdout.split("\n");
+  const at = lines.findIndex((l) =>
+    l.startsWith(
+      "For each new clone or worktree of the kit on this computer, as person-a and without sudo",
+    ),
+  );
+  assert.ok(at > 0, r.stdout);
+  assert.equal(
+    lines[at + 1],
+    `  /bin/ln -sfn ${file} <clone>/buzz-agents/local-redactions.json`,
+  );
+  printsNoSpelling(r.stdout + r.stderr);
+});
+
 test("writes each screener list with Border's people, its own client and that client's people alone", () => {
   const { run, envDir } = setup();
   fs.mkdirSync(envDir, { recursive: true });
