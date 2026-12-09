@@ -949,6 +949,36 @@ test("a person's work roles are kept, like the person", () => {
   db.close();
 });
 
+// The server's audit log: one row for each person removed, chat archived, agent deleted, role changed
+// and agent setting changed, with who and when. The server's triggers refuse an update, and a delete
+// while there are people, so a clear that touched a row would fail. rc-clear keeps every row.
+test("the audit log is kept: clear never empties it, and a database without it is no problem", () => {
+  assert.ok(KEPT.includes("audit_log"), "audit_log is kept");
+  assert.ok(!WORK.some(([t]) => t === "audit_log"), "audit_log is not work");
+  assert.deepEqual(unlistedTables(["chats", "audit_log"]), []);
+  const db = makeDb(path.join(tmp(), "t.db"));
+  db.exec(`CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor_type TEXT NOT NULL, actor_id TEXT NOT NULL DEFAULT '', actor_name TEXT NOT NULL DEFAULT '', actor_handle TEXT NOT NULL DEFAULT '', event TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT NOT NULL, target_name TEXT NOT NULL DEFAULT '', target_handle TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}');
+    CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+    CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log WHEN EXISTS (SELECT 1 FROM users) BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+    INSERT INTO audit_log(at, actor_type, actor_id, actor_name, event, target_type, target_id, target_name, detail)
+      VALUES (1, 'user', 'u_1', 'Person A', 'member_removed_from_chat', 'user', 'u_2', 'Person B', '{"chat":{"id":"c_1","name":"General"}}'),
+             (2, 'user', 'u_1', 'Person A', 'chat_archived', 'chat', 'c_2', 'A direct chat', '{}'),
+             (3, 'cli', 'example-admin', 'server command line', 'agent_settings_changed', 'agent', 'a_1', 'Designer', '{"changed":["model"]}');`);
+  const before = db.prepare("SELECT * FROM audit_log ORDER BY id").all().map((r) => ({ ...r }));
+  assert.deepEqual(refusals(db), []);
+  assert.deepEqual(clear(db), { emptied: WORK_LINE, kept: KEPT_LINE });
+  assert.equal(count(db, "chats"), 0, "the chats the rows name are gone");
+  assert.deepEqual(db.prepare("SELECT * FROM audit_log ORDER BY id").all().map((r) => ({ ...r })), before, "every row stays, as it was");
+  db.close();
+
+  // the fixture has no audit_log, as a server from before it: listed but absent is no refusal
+  const older = makeDb(path.join(tmp(), "older.db"));
+  assert.ok(!tableNames(older).includes("audit_log"));
+  assert.deepEqual(refusals(older), []);
+  assert.deepEqual(clear(older), { emptied: WORK_LINE, kept: KEPT_LINE });
+  older.close();
+});
+
 test("schemaTables: each table the server's code creates, without a migration's passing name", () => {
   const code = [
     "CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY);",
