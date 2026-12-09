@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Root's own copies of restic and rclone, for the RecursicaChat server's backups and restore tests, and
-# of Colima, Lima and Docker's command, for each service account's VM. recursicachat/install.sh,
-# forgejo/install.sh and gateway/install-tenant.sh run this script as root, on a Mac. Safe to rerun.
+# Root's own copies of restic and rclone, for the RecursicaChat server's backups and restore tests, of
+# Colima, Lima and Docker's command, for each service account's VM, and of age, for the cluster guard's
+# lockdown evidence. recursicachat/install.sh, forgejo/install.sh and gateway/install-tenant.sh run this
+# script as root, on a Mac, for every tool; cluster/install-cluster.sh runs it for age alone. Safe to
+# rerun. It restarts nothing: a running program keeps its old file until it starts again.
 #
-#   kit/root-tools.sh <node>      <node>: a Node only root can change, which reads the pins
+#   kit/root-tools.sh <node> [<tool>...]
+#       <node>: a Node only root can change, which reads the pins. With tools named, only those; a name
+#       kit/root-tools.mjs doesn't pin stops the script before anything is downloaded.
 #
 # Homebrew's copies belong to the account that installed Homebrew, so that account could change a
 # program root or a service account runs. So the kit runs pinned releases instead (kit/root-tools.mjs):
@@ -27,7 +31,9 @@
 set -euo pipefail
 umask 022
 HERE="$(cd "$(dirname "$0")" && pwd)"
-NODE="${1:?usage: root-tools.sh <node>}"
+NODE="${1:?usage: root-tools.sh <node> [<tool>...]}"
+shift
+ONLY=("$@")
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 # shellcheck source=circlechat/kit/lib.sh
 . "$HERE/lib.sh"
@@ -54,6 +60,17 @@ sha256() { if [ -x /usr/bin/shasum ]; then /usr/bin/shasum -a 256 "$1"; else sha
 
 LINES="$(pins)" || { echo "root-tools.sh: the pins could not be read (the lines above say why). Nothing was installed."; exit 1; }
 [ -n "$LINES" ] || { echo "root-tools.sh: no pinned tool. Nothing was installed."; exit 1; }
+# With tools named, only their lines, and each named tool must be pinned.
+if [ ${#ONLY[@]} -gt 0 ]; then
+  kept=""
+  for want in "${ONLY[@]}"; do
+    [[ "$want" =~ ^[a-z]+$ ]] || { echo "root-tools.sh: $want is not a tool's name. Nothing was installed."; exit 1; }
+    line="$(awk -v w="$want" '$1 == w' <<<"$LINES")"
+    [ -n "$line" ] || { echo "root-tools.sh: this kit pins no $want (kit/root-tools.mjs). Nothing was installed."; exit 1; }
+    kept+="$line"$'\n'
+  done
+  LINES="$kept"
+fi
 
 mkdir -p "$BIN"
 owned "$ROOT"

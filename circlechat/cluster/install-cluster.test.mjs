@@ -67,6 +67,21 @@ test("with KIT_HOLD_NETWORK=1, install-cluster.sh changes no firewall rule, and 
   }
 });
 
+test("on a Mac, install-cluster.sh installs root's pinned age from root's copy of the kit, and needs no age of the owner's", () => {
+  const s = sandbox("Darwin");
+  fs.rmSync(path.join(s.bin, "age"));
+  const r = s.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(s.calls(), /^sudo \/bin\/bash \/opt\/recursica-kit\/current\/circlechat\/kit\/root-tools\.sh \S+ age$/m);
+  // Linux keeps the distribution's age, which the owner installs.
+  const l = sandbox("Linux");
+  fs.rmSync(path.join(l.bin, "age"));
+  const lr = l.run({ KIT_HOLD_NETWORK: "1" });
+  assert.equal(lr.status, 1);
+  assert.match(lr.stdout, /^age is not installed\. Linux: sudo apt install age\./m);
+  assert.doesNotMatch(l.calls(), /root-tools\.sh/);
+});
+
 test("without KIT_HOLD_NETWORK, install-cluster.sh loads the Linux firewall rules and records the kit commit it applied", () => {
   const s = sandbox("Linux");
   const r = s.run();

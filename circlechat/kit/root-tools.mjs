@@ -2,7 +2,9 @@
 //   - restic and rclone, for the RecursicaChat server's backups and restore tests
 //     (recursicachat/backup.sh, restore-test.sh, stack-backup.sh and stack-restore-test.sh);
 //   - Colima, Lima and Docker's command, for each service account's VM: the RecursicaChat server's,
-//     and each environment's RecursicaChat, Forgejo and sealed gateway.
+//     and each environment's RecursicaChat, Forgejo and sealed gateway;
+//   - age, which the cluster's guard encrypts its lockdown evidence with (cluster/platform.mjs).
+//     cluster/install-cluster.sh installs it alone: kit/root-tools.sh <node> age.
 // Homebrew's copies belong to the account that installed Homebrew, so that account could change a
 // program root or a service account runs. kit/root-tools.sh installs the pinned releases below into
 // ROOT_TOOLS_DIR, owned by root. recursicachat/install.sh, forgejo/install.sh and
@@ -18,6 +20,10 @@
 //   Colima 0.10.3: https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-<arch>.sha256sum
 //   Lima 2.3.0:    https://github.com/lima-vm/lima/releases/download/v2.3.0/SHA256SUMS
 //   Docker 29.10.1: https://download.docker.com/mac/static/stable/<arch>/docker-29.10.1.tgz.sha256
+//   age 1.4.0:     GitHub's own digest of each asset of https://github.com/FiloSottile/age/releases/tag/v1.4.0
+//                  (the release has no checksum file; each archive also has a Sigsum .proof beside it).
+//                  Only the age program goes in: the guard only encrypts, so age-keygen, age-inspect
+//                  and the plugins stay out.
 // A service account's VM runs the same versions Homebrew had when the copies came in, so a VM
 // keeps its disk, its Lima files and its Docker engine across the switch.
 //
@@ -107,7 +113,18 @@ export const ROOT_TOOLS = {
       amd64: { url: "https://download.docker.com/mac/static/stable/x86_64/docker-29.10.1.tgz", sha256: "3dc940c19679e254a9d03930af5fa03aeff14b35200b0d5945e1b018eba60e7f", member: "docker/docker", program: "910797c2a20f29ea9c805b93ec49a6d5d6a63f92d76125c6dedcfe6e8b41a30d" },
     },
   },
+  age: {
+    version: "1.4.0",
+    kind: "tgz",
+    archives: {
+      arm64: { url: gh("FiloSottile/age", "v1.4.0", "age-v1.4.0-darwin-arm64.tar.gz"), sha256: "4df1e454ac5385da12332df159e74c1c834cd59aac80dc084d0dcac3a9ce4876", member: "age/age", program: "07af3c9eb6db71ff3a59ab89a08fa7af08bd80bbf4d8295b1c5fe0a61de2dc81" },
+      amd64: { url: gh("FiloSottile/age", "v1.4.0", "age-v1.4.0-darwin-amd64.tar.gz"), sha256: "1e85787809b37cd1917f67029f47f47ee9c9940545beb1f60e08ee5feac3fade", member: "age/age", program: "25b244c6fca260dd487b6374b735cee50846462a2c8a9c15c476decd275bfca4" },
+    },
+  },
 };
+
+/** Root's pinned age, the only age the guard runs on a Mac (cluster/platform.mjs). */
+export const ROOT_AGE = `${ROOT_TOOLS_BIN}/age`;
 
 /** The lines kit/root-tools.sh reads for one Mac's processor: arm64, or amd64 for an Intel Mac. */
 export function toolLines(arch, tools = ROOT_TOOLS) {
