@@ -613,7 +613,7 @@ The job runner reads `report.md` without following a link, up to 1 MB (`JOBD_REP
 
 ## Clients: one isolated stack each
 
-**Give each client, and each demo, a separate stack.** A stack is one client's workspace, secrets, Slack channel, model gateway and job runner. A client's stack shares no data with the cluster's own stack or another client's stack. Several stacks can run on one computer. A demo stack (`site.kind` `"demo"`) follows the same rules as a client stack, including the recorded permission for cloud models.
+**Give each client, and each demo, a separate stack.** A stack is one client's workspace, secrets, Slack channel, model gateway and job runner. A client's stack shares no data with the cluster's own stack or another client's stack. Several stacks can run on one computer. A demo stack (`site.kind` `"demo"`) follows the same rules as a client stack, including the recorded permission for cloud models. A trial stack (`site.kind` `"trial"`) follows them too, with more refusals, as "A trial stack" describes.
 
 ### The stack's computers
 
@@ -1165,7 +1165,7 @@ The answer holds handle and model names and numbers only, with no key, prompt or
 - Slack: `site.slack_channel_id` and `notify`
 - Kev and the usage export: a service's `gateway.kev`, `health_report` and `kev_labels`
 
-A sealed stack with a RecursicaChat 2.0 server must also set `recursicachat.google_domain`. The kit's `run.sh` turns password sign-in off on every server it installs. So only Google accounts of that domain get in.
+A sealed stack with a RecursicaChat 2.0 server must also set `recursicachat.google_domain`. The kit's `run.sh` turns password sign-in off on every server it installs but a trial's. So only Google accounts of that domain get in.
 
 The gateway's spend log then keeps a fixed list of fields, each with a checked shape (`gateway/router.mjs`, `countsOnly`):
 
@@ -1177,6 +1177,22 @@ The gateway's spend log then keeps a fixed list of fields, each with a checked s
 Error text and the caller's own words, such as the model name a request asked for, are dropped, since either can quote the request. LiteLLM keeps no message in its logs and no spend or error log of its own.
 
 The cluster's updater and the morning summary read only the cluster stack's own spend log. A sealed stack set up under its own account, with its own Docker VM (`site.docker_context`), shares neither the log nor the VM with the cluster stack.
+
+### A trial stack
+
+`"kind": "trial"` in a stack's `site` block marks a short-lived stack for guests, in a VM of its own, which the harness's trial setup makes and tears down. Nothing of a trial may leave it or outlive it. Like a client or demo stack, a trial needs `site.tenant` and `site.docker_context`. The site check refuses each of these settings on a trial (`kit/render.mjs`, `trialErrors`):
+
+- a cloud model: `site.cloud_models.allowed: true`, `model_keys`, a route that names a cloud model, and `privacy.mask_pii`
+- backups: `backup`, and a RecursicaChat 2.0 server without `recursicachat.backups: false`
+- Slack details: `notify.details: true`. Task details in Slack are off for a trial.
+- Kev and a data repo: the `data` block, and a service's `gateway.kev` and `kev_labels`
+- the usage export: a service's `health_report`
+
+A trial uses the cluster's models only, so the secrets helper refuses a cloud key for it. A trial is never sealed: its walls are its VM's.
+
+**A trial's server is the one server with password sign-in.** `run.sh` sets `CIRCLECHAT_PASSWORD_SIGNIN` to `members` on a trial's server, and to `off` on every other (`recursicachat/render.mjs`, `passwordSignin`). Each guest is a member that the trial setup makes through the admin API, with a generated password. No one signs up. A trial's server gets neither `rc-clear` nor save and reset: its teardown deletes it.
+
+**A trial's Forgejo is local-only,** as "Forgejo: a git server on the control Mac" describes.
 
 ### A client or demo stack's gateway
 
@@ -3091,6 +3107,8 @@ Rerun the script after a change to the block or to the kit. A new image or a cha
 **The pf rules.** Forgejo's port is held by Lima's process, which runs as Forgejo's account. So a loopback rules file can say `listen <port> <account>`. Forgejo itself needs Google's sign-in hosts, so its account can't have a `local <account>` rule yet.
 
 `ci/forgejo-settings.sh` runs the rendered `app.ini` in the pinned image on CI and runs the same check. It then turns password sign-in back on and opens the pages in a second Forgejo, which must fail the check.
+
+**A trial's Forgejo is local-only** (`forgejo/render.mjs`, `localOnly`). No one signs in, and it is never served. Its block sets `port`, and `instance` and `vm` if needed. The site check refuses `url`, `google_client_id`, `google_domain` and `admins` on a trial. Its `app.ini` has no sign-in source and no sign-up (`DISABLE_REGISTRATION`), and takes only bot users' addresses, at `<instance>.invalid`. The agents use bot users' tokens. `install.sh` refuses a trial's Forgejo: the trial's own setup runs it inside the trial's VM, from the rendered `app.ini`. `check.sh <port> local-only` checks it, with the sign-in page offering no sign-in source in place of Google. CI runs a trial's Forgejo the same way, and the Google Forgejo must fail the local-only check.
 
 ## CircleChat 1.x is gone
 

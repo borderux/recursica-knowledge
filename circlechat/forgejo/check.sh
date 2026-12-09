@@ -2,19 +2,22 @@
 # Checks a running Forgejo from outside, over HTTP, and prints pass or fail. install.sh runs it at the
 # end, and CI runs it against the pinned image (ci/forgejo-settings.sh). Any account can run it:
 #
-#   circlechat/forgejo/check.sh <port>
+#   circlechat/forgejo/check.sh <port> [local-only]
+#
+# local-only checks a trial's Forgejo (render.mjs localOnly), which no one signs in to: in step 3 the
+# sign-in page must offer no sign-in at all, not Google.
 #
 # It checks that:
 #   1. Forgejo answers its health check on 127.0.0.1:<port>;
 #   2. nothing is visible without signing in: the explore pages send a visitor to sign in, and the API
 #      refuses a request with no token;
-#   3. the sign-in page has no password field and offers Google;
+#   3. the sign-in page has no password field and offers Google (local-only: offers no sign-in source);
 #   4. the sign-up page has no password field: a new account comes only through Google;
 #   5. the API refuses a password (basic authentication is off);
 #   6. Forgejo answers on 127.0.0.1 only, on no other address of this computer.
 set -uo pipefail
-PORT="${1:-}"
-[[ "$PORT" =~ ^[0-9]{4,5}$ ]] || { echo "usage: check.sh <port>"; exit 2; }
+PORT="${1:-}" MODE="${2:-google}"
+[[ "$PORT" =~ ^[0-9]{4,5}$ ]] && [[ "$MODE" =~ ^(google|local-only)$ ]] || { echo "usage: check.sh <port> [local-only]"; exit 2; }
 BASE="http://127.0.0.1:$PORT"
 bad=0
 ok() { echo "ok: $1"; }
@@ -35,7 +38,9 @@ case "$c" in 401 | 403) ok "the API refuses a request with no token ($c)" ;; *) 
 # 3.
 login="$(page "$BASE/user/login")"
 if grep -qiE 'type="password"|name="password"' <<<"$login"; then no "the sign-in page has a password field"; else ok "the sign-in page has no password field"; fi
-if grep -q '/user/oauth2/google' <<<"$login"; then ok "the sign-in page offers Google"; else no "the sign-in page doesn't offer Google: no sign-in source named google"; fi
+if [ "$MODE" = local-only ]; then
+  if grep -q '/user/oauth2/' <<<"$login"; then no "the sign-in page offers a sign-in source, and a local-only Forgejo has none"; else ok "the sign-in page offers no sign-in source"; fi
+elif grep -q '/user/oauth2/google' <<<"$login"; then ok "the sign-in page offers Google"; else no "the sign-in page doesn't offer Google: no sign-in source named google"; fi
 
 # 4.
 signup="$(page "$BASE/user/sign_up")"

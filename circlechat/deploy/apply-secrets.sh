@@ -169,11 +169,11 @@ SERVICE_READS="$("$NODE_BIN" -e '
   console.log((n?.services ?? []).map((v) => `${v.name}:${(v.secret_env ?? []).join(",")}`).join(" "));
 ' "$SITE" "$COMPUTER")"
 
-# A client or demo stack without a recorded permission runs local models only, so no cloud
-# key may reach the stack. The helper refuses the whole run before writing anything.
+# A client or demo stack without a recorded permission runs local models only, and so does every
+# trial, so no cloud key may reach the stack. The helper refuses the whole run before writing anything.
 CLOUD="$("$NODE_BIN" -e '
   const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-  const local = ["client", "demo"].includes(s.site?.kind) && s.site?.cloud_models?.allowed !== true;
+  const local = s.site?.kind === "trial" || (["client", "demo"].includes(s.site?.kind) && s.site?.cloud_models?.allowed !== true);
   console.log(local ? "local-only" : "allowed");
 ' "$SITE")"
 # Each agent that pushes to GitHub has a GitHub App now (circlechat/github/apps.mjs), and so does

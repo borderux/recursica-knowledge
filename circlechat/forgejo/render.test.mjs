@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { IMAGE, forgejoErrors, forgejoNames, render } from "./render.mjs";
+import { IMAGE, forgejoErrors, forgejoNames, localOnly, render } from "./render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = { forgejo: { url: "https://git.example.ts.net", port: 3300, google_client_id: "123456-abc123.apps.googleusercontent.com", google_domain: "example.com", admins: ["person-a@example.com"] } };
@@ -116,4 +116,43 @@ test("the site check: each setting's shape, and Google sign-in is required", () 
   assert.match(errs((f) => { f.vm = { swap: 1 }; }), /forgejo\.vm\.swap is not a setting/);
   assert.match(forgejoErrors({ forgejo: SITE.forgejo, recursicachat: { url: "http://127.0.0.1:3300" } }).join(), /recursicachat\.url's port/);
   assert.throws(() => render({}), /no forgejo block/);
+});
+
+// A trial's Forgejo (site.kind "trial") is local-only: no one signs in, and it is never served.
+test("a trial's Forgejo: no sign-in for people, no sign-up, bot users only, and install.sh refuses it", () => {
+  const TRIAL = { site: { kind: "trial" }, forgejo: { instance: "acme", port: 3302 } };
+  assert.ok(localOnly(TRIAL));
+  assert.equal(localOnly(SITE), false);
+  assert.deepEqual(forgejoErrors(TRIAL), []);
+  for (const k of ["url", "google_client_id", "google_domain", "admins"]) {
+    assert.match(forgejoErrors({ ...TRIAL, forgejo: { ...TRIAL.forgejo, [k]: SITE.forgejo[k] } }).join("\n"), new RegExp(`forgejo\\.${k} must be left out: a trial's Forgejo is local-only`), k);
+  }
+  assert.match(forgejoErrors({ ...TRIAL, forgejo: { instance: "acme" } }).join("\n"), /forgejo\.port must be a port/);
+  const files = render(TRIAL);
+  for (const [name, text] of Object.entries(files)) assert.doesNotMatch(text, /@[A-Z_]+@/, name);
+  const v = ini(files);
+  const want = {
+    "service.ENABLE_INTERNAL_SIGNIN": "false",
+    "service.ENABLE_BASIC_AUTHENTICATION": "false",
+    "service.DISABLE_REGISTRATION": "true",
+    "service.REQUIRE_SIGNIN_VIEW": "true",
+    "service.EMAIL_DOMAIN_ALLOWLIST": "acme.invalid",
+    "openid.ENABLE_OPENID_SIGNIN": "false",
+    "server.ROOT_URL": "http://127.0.0.1:3302/",
+    "server.DOMAIN": "127.0.0.1",
+    "server.OFFLINE_MODE": "true",
+    "repository.FORCE_PRIVATE": "true",
+  };
+  for (const [k, x] of Object.entries(want)) assert.equal(v[k], x, k);
+  assert.doesNotMatch(files["app.ini"], /googleusercontent|example\.com/);
+  const env = Object.fromEntries(files["forgejo.env"].trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+  assert.equal(env.FJ_SIGNIN, "none");
+  assert.deepEqual([env.FJ_DOMAIN, env.FJ_CLIENT_ID, env.FJ_ADMINS], ["", "", ""]);
+  // Every other Forgejo keeps Google sign-in, and its app.ini is as before.
+  assert.match(render(SITE)["forgejo.env"], /^FJ_SIGNIN=google$/m);
+  assert.equal(ini(render(SITE))["service.DISABLE_REGISTRATION"], "false");
+  const install = readFileSync(join(here, "install.sh"), "utf8");
+  assert.match(install, /^\[ "\$FJ_SIGNIN" = google \] \|\| fail /m, "install.sh refuses a local-only Forgejo");
+  const check = readFileSync(join(here, "check.sh"), "utf8");
+  assert.match(check, /if \[ "\$MODE" = local-only \]; then/, "check.sh has a local-only mode");
 });

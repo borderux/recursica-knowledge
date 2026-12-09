@@ -203,7 +203,7 @@ test("refuses a client stack whose site.json is not on this computer", () => {
   assert.match(r.stdout, /No .*tenants\/acme\/stack\/site.json/);
 });
 
-for (const kind of ["client", "demo"]) test(`refuses a cloud key for a local-only ${kind} stack, and writes nothing`, () => {
+for (const kind of ["client", "demo", "trial"]) test(`refuses a cloud key for a local-only ${kind} stack, and writes nothing`, () => {
   const { home, conf } = setup();
   const dir = path.join(home, "tenants", "acme", "circlechat");
   fs.mkdirSync(dir, { recursive: true });

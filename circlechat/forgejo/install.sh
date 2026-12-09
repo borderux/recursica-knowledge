@@ -57,15 +57,19 @@ if grep -l -E '@[A-Z_]+@' "$OUT"/* >/dev/null; then fail "a rendered file still 
 for f in "$OUT"/*.plist; do plutil -lint -s "$f" || fail "$(basename "$f") is not a valid plist"; done
 
 # The names and values (render.mjs forgejo.env). Each line is read as text and checked, never run.
-FJ_BASE="" FJ_ETC="" FJ_ACCOUNT="" FJ_LABEL="" FJ_PROFILE="" FJ_URL="" FJ_DOMAIN="" FJ_BOT_DOMAIN="" FJ_HOST="" FJ_PORT="" FJ_CLIENT_ID="" FJ_ADMINS="" FJ_CPU="" FJ_MEMORY="" FJ_DISK="" FJ_IMAGE=""
+FJ_BASE="" FJ_ETC="" FJ_ACCOUNT="" FJ_LABEL="" FJ_PROFILE="" FJ_URL="" FJ_DOMAIN="" FJ_BOT_DOMAIN="" FJ_HOST="" FJ_PORT="" FJ_CLIENT_ID="" FJ_ADMINS="" FJ_CPU="" FJ_MEMORY="" FJ_DISK="" FJ_IMAGE="" FJ_SIGNIN=""
 while IFS= read -r l; do
   [[ "$l" =~ ^(FJ_[A-Z_]+)=([A-Za-z0-9._/:@+\ -]*)$ ]] || fail "forgejo.env has a line it shouldn't: $l"
   case "${BASH_REMATCH[1]}" in
-    FJ_BASE | FJ_ETC | FJ_ACCOUNT | FJ_LABEL | FJ_PROFILE | FJ_URL | FJ_DOMAIN | FJ_BOT_DOMAIN | FJ_HOST | FJ_PORT | FJ_CLIENT_ID | FJ_ADMINS | FJ_CPU | FJ_MEMORY | FJ_DISK | FJ_IMAGE) ;;
+    FJ_BASE | FJ_ETC | FJ_ACCOUNT | FJ_LABEL | FJ_PROFILE | FJ_URL | FJ_DOMAIN | FJ_BOT_DOMAIN | FJ_HOST | FJ_PORT | FJ_CLIENT_ID | FJ_ADMINS | FJ_CPU | FJ_MEMORY | FJ_DISK | FJ_IMAGE | FJ_SIGNIN) ;;
     *) fail "forgejo.env names ${BASH_REMATCH[1]}, which this script doesn't take" ;;
   esac
   printf -v "${BASH_REMATCH[1]}" '%s' "${BASH_REMATCH[2]}"
 done < "$OUT/forgejo.env"
+# A trial's Forgejo is local-only (render.mjs localOnly): no one signs in, and it is never served. It
+# runs inside the trial's VM, from the harness's trial setup, never from this script, which serves
+# Forgejo on this Mac with Google sign-in.
+[ "$FJ_SIGNIN" = google ] || fail "this site.json's Forgejo is a trial's, local-only: the trial's own setup runs it inside the trial's VM, so this script installs no Forgejo for it."
 for v in FJ_BASE FJ_ETC FJ_ACCOUNT FJ_LABEL FJ_PROFILE FJ_PORT FJ_CLIENT_ID FJ_DOMAIN FJ_BOT_DOMAIN FJ_ADMINS FJ_IMAGE; do [ -n "${!v}" ] || fail "forgejo.env has no $v"; done
 HOME_DIR="$FJ_BASE/home"
 SOCK="$HOME_DIR/.colima/$FJ_PROFILE/docker.sock"

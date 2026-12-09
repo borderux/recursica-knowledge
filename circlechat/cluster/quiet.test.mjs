@@ -187,6 +187,8 @@ test("names reach a post only from the cluster's own server: a sealed, client, d
       "a client stack": { site: { tenant: "acme", kind: "client" }, recursicachat: rc },
       "a demo stack": { site: { tenant: "demo", kind: "demo" }, recursicachat: { ...rc, instance: "demo" } },
       "a trial copy": { site: { tenant: "demotemp", kind: "demo" }, recursicachat: { ...rc, instance: "demotemp" } },
+      "a trial stack": { site: { tenant: "acme", kind: "trial" }, recursicachat: { ...rc, instance: "acme" } },
+      "a trial kind with no tenant": { site: { kind: "trial" }, recursicachat: rc },
       "sealed with no tenant": { site: { sealed: true }, recursicachat: rc },
       "a named server on the cluster's stack": { site: {}, recursicachat: { ...rc, instance: "trial" } },
       "a cluster stack of another kind": { site: { kind: "demo" }, recursicachat: rc },

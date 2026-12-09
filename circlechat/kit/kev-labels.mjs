@@ -172,7 +172,7 @@ export function gatherFolder(dir, account, { uidOf = accountUid } = {}) {
 export function gather(site, opts = {}) {
   const out = { lines: [], refused: [], notes: [] };
   const services = Array.isArray(site?.recursicachat?.services) ? site.recursicachat.services : [];
-  const own = site?.site?.tenant === undefined && !["client", "demo"].includes(site?.site?.kind);
+  const own = site?.site?.tenant === undefined && !["client", "demo", "trial"].includes(site?.site?.kind);
   for (const s of services) {
     if (!isObject(s) || s.kev_labels === undefined) continue;
     if (!own) { out.refused.push(`${s.kev_labels}: kev_labels is for the cluster's own stack only`); continue; }

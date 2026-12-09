@@ -1297,6 +1297,69 @@ test("a sealed stack refuses everything that would carry its material out", () =
   assert.match(errs(svc({ kev_labels: true })), /recursicachat\.services\[0\]\.kev_labels must be left out/);
 });
 
+// site.kind "trial": a short-lived stack for guests, in a VM of its own. Nothing of it may leave it
+// or outlive it, as with a sealed stack, but its walls are its VM's, so it is never sealed.
+const trialSite = () => {
+  const s = clone();
+  Object.assign(s.site, { tenant: "acme", kind: "trial", docker_context: "colima-acme", port: 8180, preview_port: 5273, gateway_port: 4100 });
+  delete s.data;
+  delete s.model_keys;
+  return s;
+};
+
+test("a trial stack: the cluster's models only, no Slack details, no cloud key, no backups", () => {
+  const s = trialSite();
+  assert.deepEqual(validate(s), []);
+  const r = render(s);
+  assert.match(r.tenantEnv, /^TENANT_KIND=trial$/m);
+  assert.match(r.tenantEnv, /^CLOUD_MODELS=local-only$/m);
+  assert.match(r.tenantEnv, /^NOTIFY_DETAILS=off$/m, "a trial's Slack posts carry no task title or name");
+  assert.match(r.tenantEnv, /^MASK_PII=off$/m);
+  assert.match(r.tenantEnv, /^BACKUP_REMOTE=$/m);
+  assert.equal(r.gateway.cloud_allowed, false);
+  assert.deepEqual(r.gateway.keys, {});
+  // Like a client or demo stack, a trial needs its tenant and its own Docker VM.
+  const bare = trialSite();
+  delete bare.site.tenant;
+  delete bare.site.docker_context;
+  assert.match(validate(bare).join("\n"), /a trial stack needs site\.tenant/);
+  assert.match(validate(bare).join("\n"), /a trial stack needs site\.docker_context/);
+  // Any other kind is still refused, and the message names trial.
+  const other = trialSite();
+  other.site.kind = "guest";
+  assert.ok(validate(other).includes("site.kind must be internal, client, demo or trial"));
+});
+
+test("a trial stack refuses backups, Kev, Slack details, cloud models, a data repo and the usage export", () => {
+  const errs = (change) => { const s = trialSite(); change(s); return validate(s).filter((e) => e.startsWith("site.kind trial")).join("\n"); };
+  assert.equal(errs(() => {}), "");
+  assert.match(errs((s) => { s.site.cloud_models = { allowed: true, granted_by: "Person A, acme.com", granted_on: "2026-10-20", payer: "operator" }; }), /site\.cloud_models\.allowed must not be true/);
+  assert.equal(errs((s) => { s.site.cloud_models = { allowed: false }; }), "");
+  assert.match(errs((s) => { s.model_keys = example.model_keys; }), /model_keys must be left out/);
+  assert.match(errs((s) => { s.routes.general = ["anthropic/claude-example"]; }), /routes\.general names the cloud model anthropic\/claude-example/);
+  assert.match(errs((s) => { s.privacy = { mask_pii: true }; }), /privacy\.mask_pii must be left out/);
+  assert.match(errs((s) => { s.backup = { remote: "remote-a:backups" }; }), /backup must be left out/);
+  assert.match(errs((s) => { s.notify = { details: true }; }), /notify\.details must not be true/);
+  assert.equal(errs((s) => { s.notify = { details: false }; }), "");
+  assert.match(errs((s) => { s.data = { repo: "acme/example-data" }; }), /data must be left out/);
+  const named = { google_client_id: "123456-abc123.apps.googleusercontent.com", google_domain: "example.com", instance: "acme", url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  assert.match(errs((s) => { s.recursicachat = { ...named }; }), /recursicachat\.backups must be false/);
+  assert.equal(errs((s) => { s.recursicachat = { ...named, backups: false }; }), "");
+  const svc = (extra) => (s) => { s.recursicachat = { ...named, backups: false, services: [{ name: "example-app", agents: [], ...extra }] }; };
+  assert.match(errs(svc({ gateway: { routes: ["local-small"], kev: ["machine-1"] } })), /recursicachat\.services\[0\]\.gateway\.kev must be left out/);
+  assert.match(errs(svc({ kev_labels: "/opt/example-app/kev-labels" })), /recursicachat\.services\[0\]\.kev_labels must be left out/);
+  assert.match(errs(svc({ health_report: true })), /recursicachat\.services\[0\]\.health_report must be left out/);
+  // A trial is never sealed: the sealed check takes only a client or demo stack.
+  assert.match(validate({ ...trialSite(), site: { ...trialSite().site, sealed: true } }).join("\n"), /site\.sealed: a sealed stack is a client or demo stack/);
+  // No other kind gets the trial's refusals.
+  for (const kind of ["internal", "client", "demo"]) {
+    const s = trialSite();
+    s.site.kind = kind;
+    s.backup = { remote: "remote-a:backups" };
+    assert.equal(validate(s).filter((e) => e.startsWith("site.kind trial")).length, 0, kind);
+  }
+});
+
 test("a sealed stack's gateway: its own account, folder, job and VM, named from the tenant", () => {
   assert.deepEqual(sealedGateway(sealedSite()), {
     tenant: "acme",

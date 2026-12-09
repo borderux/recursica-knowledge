@@ -27,6 +27,8 @@
 //                     or kit/render.mjs RC_GATEWAY_LISTENER_PORT
 //   SITE_KIND         site.json site.kind, or internal            rc-snapshot.sh: only demo saves;
 //                                                                 rc-clear.sh: only internal or demo
+//   PASSWORD_SIGNIN   site.json site.kind:                        run.sh
+//                     members for a trial (passwordSignin), off for every other kind
 //
 // The server's own names, from site.json recursicachat.instance (kit/render.mjs rcInstance). With no
 // instance, each is today's name, so the files render as before:
@@ -98,6 +100,12 @@ export const TEMPLATES = [
 ];
 // The template of save and reset, which only a demo environment's own server gets (demoServer).
 export const DEMO_TEMPLATES = ["rc-snapshot.sh"];
+/**
+ * Password sign-in on the server (CIRCLECHAT_PASSWORD_SIGNIN): "members" on a trial's server only,
+ * where each guest is a member made through the admin API with a generated password, and no one
+ * signs up. "off" on every other server: everyone signs in with Google (kit/render.mjs trial).
+ */
+export const passwordSignin = (site) => (site?.site?.kind === "trial" ? "members" : "off");
 /** A demo environment's own server: a named server (recursicachat.instance) of a demo stack. */
 export const demoServer = (site) => Boolean(rcInstance(site?.recursicachat).name) && site?.site?.kind === "demo";
 // rc-clear's command, which deletes the server's work, and its database work, which rc-snapshot.sh uses too.
@@ -133,7 +141,8 @@ const SHAPES = {
   ENVIRONMENT_LABEL: [new RegExp(`^$|${RC_ENVIRONMENT_LABEL.source}`), "recursicachat.environment_label must be 1 to 40 letters, digits, spaces and . - & ( ) _, with no space first or last"],
   BUILD_NODE: [PATH, "recursicachat.node must be root's Node 24, such as /opt/node/v24.22.3/bin/node: rc-deploy's build account builds the server with it"],
   // rc-snapshot.sh holds the kind in double quotes, and saves and resets only for demo
-  SITE_KIND: [/^[a-z]{1,16}$/, "site.kind must be internal, client or demo"],
+  SITE_KIND: [/^[a-z]{1,16}$/, "site.kind must be internal, client, demo or trial"],
+  PASSWORD_SIGNIN: [/^(members|off)$/, "password sign-in must be members or off"],
   SEALED: [/^[01]$/, "site.sealed must be true or false"],
 };
 
@@ -182,6 +191,7 @@ export function values(site, { ownerHome, kit, ccDir, ws }) {
     WS: ws,
     BUILD_NODE: rc.node,
     SITE_KIND: site?.site?.kind ?? "internal",
+    PASSWORD_SIGNIN: passwordSignin(site),
     // sealed: on only for true; anything but a boolean fails the shape
     SEALED: site?.site?.sealed === true ? "1" : site?.site?.sealed === undefined || site?.site?.sealed === false ? "0" : "",
   };

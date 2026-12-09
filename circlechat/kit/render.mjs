@@ -19,9 +19,9 @@
 // One site.json is one stack. A computer can hold several stacks, one per client (a tenant), each
 // in its own folder with its own files, secrets, model gateway and Slack channel. site.tenant
 // names the stack, and every container, volume, port and background job of the stack carries that
-// name, so two stacks never share one. A client or demo stack (site.kind "client" or "demo") must
-// also run in its own Docker VM (site.docker_context), so no stack shares a Docker socket or
-// network with another.
+// name, so two stacks never share one. A client, demo or trial stack (site.kind "client", "demo" or
+// "trial") must also run in its own Docker VM (site.docker_context), so no stack shares a Docker
+// socket or network with another.
 //
 // A client or demo stack runs on computers picked for it (site.computers): one computer from the
 // cluster's site.json, which is then the stack's control computer, or the whole cluster, whose
@@ -704,11 +704,41 @@ export function sealedErrors(site = {}) {
   return errs;
 }
 
+// site.kind "trial": a short-lived stack for guests, in a VM of its own, made and torn down by the
+// harness's trial setup. Nothing of a trial may leave it or outlive it, so the site check refuses,
+// as a sealed stack's does, each setting that would carry any of it out or keep it: a cloud model
+// or key, backups, Kev (a program's Kev-engine route and Kev labels), Slack details, a data repo
+// and the usage export. A trial is the one kind whose RecursicaChat server lets members sign in with
+// a password (recursicachat/render.mjs PASSWORD_SIGNIN): guests are made through the admin API, and
+// no one signs up. Its Forgejo is local-only: no one signs in, and it is never served
+// (forgejo/render.mjs). A trial is never sealed: its walls are its VM's.
+export const trial = (site) => site?.site?.kind === "trial";
+export function trialErrors(site = {}) {
+  if (!trial(site)) return [];
+  const errs = [];
+  const no = (what, why) => errs.push(`site.kind trial: ${what} ${why}`);
+  if (site.site?.cloud_models?.allowed === true) no("site.cloud_models.allowed", "must not be true: a trial uses the cluster's models only");
+  if (site.model_keys !== undefined) no("model_keys", "must be left out: a trial has no cloud key");
+  for (const [r, bs] of Object.entries(site.routes ?? {})) for (const b of Array.isArray(bs) ? bs : []) if (isCloud(b, site)) no(`routes.${r}`, `names the cloud model ${b}`);
+  if (site.privacy?.mask_pii === true) no("privacy.mask_pii", "must be left out: it masks cloud calls, and a trial makes none");
+  if (site.backup !== undefined) no("backup", "must be left out: a trial has no backups, and its teardown deletes it");
+  if (site.recursicachat !== undefined && site.recursicachat?.backups !== false) no("recursicachat.backups", "must be false: a trial has no backups, and its teardown deletes it");
+  if (site.notify?.details === true) no("notify.details", "must not be true: no task title or name of a trial reaches Slack");
+  if (site.data !== undefined) no("data", "must be left out: a trial has no data repo, and nothing of it trains anything");
+  (site.recursicachat?.services ?? []).forEach((v, i) => {
+    if (v?.gateway?.kev !== undefined) no(`recursicachat.services[${i}].gateway.kev`, "must be left out: nothing of a trial reaches Kev");
+    if (v?.kev_labels !== undefined) no(`recursicachat.services[${i}].kev_labels`, "must be left out: nothing of a trial reaches Kev");
+    if (v?.health_report !== undefined) no(`recursicachat.services[${i}].health_report`, "must be left out: a trial exports no usage");
+  });
+  return errs;
+}
+
 export function cloudAllowed(site) {
+  if (trial(site)) return false;
   if (!NEEDS_PERMISSION.includes(site.site?.kind)) return true;
   return site.site?.cloud_models?.allowed === true;
 }
-const kindWord = (site) => (site.site?.kind === "demo" ? "demo" : "client");
+const kindWord = (site) => (["demo", "trial"].includes(site.site?.kind) ? site.site.kind : "client");
 
 // "thinking": false marks a model that can't think. Ollama refuses a request to think for such a
 // model, so the gateway drops a request's reasoning settings on the model's routes (gateway/router.mjs,
@@ -1093,7 +1123,7 @@ export function svcKevLabelsErrors(s, at, site = {}, serverDirs = []) {
   }
   if (ownGateway(site) && !sealed(site)) {
     if (site.data?.repo !== undefined) errs.push(`${at}.kev_labels: ${TENANT_KEV_LABELS_STAY}, so leave data.repo out`);
-  } else if (site.site?.tenant !== undefined || ["client", "demo"].includes(site.site?.kind)) errs.push(`${at}.kev_labels is for the cluster's own stack only: review data from a client's or a demo's code never leaves its stack`);
+  } else if (site.site?.tenant !== undefined || ["client", "demo", "trial"].includes(site.site?.kind)) errs.push(`${at}.kev_labels is for the cluster's own stack only: review data from a client's or a demo's code never leaves its stack`);
   else if (!site.data?.repo) errs.push(`${at}.kev_labels needs data.repo: the labels go only to that private repo, for a person to review`);
   return errs;
 }
@@ -1241,7 +1271,7 @@ export function validate(site, { cluster } = {}) {
   if (!site.site?.public_host) errs.push("site.public_host is required");
   const t = site.site ?? {};
   if (t.tenant !== undefined && (!SLUG.test(t.tenant) || t.tenant === "default")) errs.push(`site.tenant "${t.tenant}" must be lowercase letters, digits and hyphens, and not "default"`);
-  if (t.kind !== undefined && !["internal", "client", "demo"].includes(t.kind)) errs.push("site.kind must be internal, client or demo");
+  if (t.kind !== undefined && !["internal", "client", "demo", "trial"].includes(t.kind)) errs.push("site.kind must be internal, client, demo or trial");
   errs.push(...computersErrors(site, cluster));
   for (const k of ["port", "preview_port", "gateway_port", "github_token_port"]) {
     if (t[k] !== undefined && !(Number.isInteger(t[k]) && t[k] >= 1024 && t[k] <= 65535)) errs.push(`site.${k} must be a port number from 1024 to 65535`);
@@ -1263,6 +1293,7 @@ export function validate(site, { cluster } = {}) {
   errs.push(...gatewayHealthErrors(site));
   errs.push(...recursicachatErrors(site));
   errs.push(...sealedErrors(site));
+  errs.push(...trialErrors(site));
   errs.push(...tenantGatewayErrors(site));
   // Each agent's share of a model's slots (slotsAgents).
   errs.push(...slotsErrors(site));
@@ -1325,7 +1356,7 @@ export function validate(site, { cluster } = {}) {
       errs.push("site.cloud_models.stall_minutes must be a whole number of minutes from 1 to 1440");
     }
   }
-  if (t.kind === "client" || t.kind === "demo") {
+  if (["client", "demo", "trial"].includes(t.kind)) {
     if (!t.tenant) errs.push(`a ${t.kind} stack needs site.tenant, so its containers, ports and jobs never collide with another stack's`);
     if (!t.docker_context) errs.push(`a ${t.kind} stack needs site.docker_context: its own Docker VM (for example a Colima profile), so no stack shares a Docker socket or network with another`);
   }
@@ -1595,8 +1626,9 @@ export function render(site) {
     `PROXY=${site.site?.proxy ?? "tailscale"}`,
     `UPGRADE_AUTO=${site.upgrade?.auto === true ? "on" : "off"}`,
     // Task details in Slack: on for the cluster's own stack and a demo; off for a client stack unless the client
-    // allows details (notify.details), because Slack is an outside company.
-    `NOTIFY_DETAILS=${(site.notify?.details ?? st.kind !== "client") ? "on" : "off"}`,
+    // allows details (notify.details), because Slack is an outside company. Always off for a trial
+    // (trialErrors refuses notify.details true).
+    `NOTIFY_DETAILS=${(site.notify?.details ?? !["client", "trial"].includes(st.kind)) ? "on" : "off"}`,
     `PUBLIC_KNOWLEDGE=${PUBLIC_KNOWLEDGE.test(site.repos?.knowledge ?? "") ? "yes" : "no"}`,
     // The GitHub token service: on with a github_apps block, and its port.
     `GITHUB_APPS=${hasApps(site) ? "on" : "off"}`,

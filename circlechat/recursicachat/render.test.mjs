@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, values, fill, programs, demoServer, clearServer, TEMPLATES, BACKUP_TEMPLATES, DEMO_TEMPLATES } from "./render.mjs";
+import { render, values, fill, programs, demoServer, clearServer, passwordSignin, TEMPLATES, BACKUP_TEMPLATES, DEMO_TEMPLATES } from "./render.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = {
@@ -59,6 +59,31 @@ test("recursicachat.archive_only: true makes the server refuse every delete in r
   assert.match(files["run.sh"], /^export CIRCLECHAT_ARCHIVE_ONLY="\$ARCHIVE_ONLY"$/m);
   assert.match(render({ recursicachat: { ...SITE.recursicachat, archive_only: true } }, DIRS)["run.sh"], /^ARCHIVE_ONLY=1$/m);
   assert.match(render({ recursicachat: { ...SITE.recursicachat, archive_only: false } }, DIRS)["run.sh"], /^ARCHIVE_ONLY=0$/m);
+});
+
+// Password sign-in is a trial's alone: its guests are members made through the admin API with
+// generated passwords. Every other server, the cluster's own above all, keeps it off.
+test("password sign-in: members on a trial's server only, off on every other", () => {
+  const named = { ...SITE.recursicachat, instance: "acme", backups: false, url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  const cases = [
+    ["the cluster's own", SITE, "off"],
+    ["internal, said", { ...SITE, site: { kind: "internal" } }, "off"],
+    ["a client's", { site: { kind: "client" }, recursicachat: named }, "off"],
+    ["a sealed client's", { site: { kind: "client", sealed: true }, recursicachat: named }, "off"],
+    ["a demo's", { site: { kind: "demo" }, recursicachat: named }, "off"],
+    ["a trial's", { site: { kind: "trial" }, recursicachat: named }, "members"],
+  ];
+  for (const [what, site, want] of cases) {
+    assert.equal(passwordSignin(site), want, what);
+    const run = render(site, DIRS)["run.sh"];
+    assert.match(run, new RegExp(`^PASSWORD_SIGNIN=${want}$`, "m"), what);
+    assert.match(run, /^export CIRCLECHAT_GOOGLE_DOMAIN="\$GOOGLE_DOMAIN" CIRCLECHAT_PASSWORD_SIGNIN="\$PASSWORD_SIGNIN"$/m, what);
+    assert.match(run, /^\[\[ "\$PASSWORD_SIGNIN" =~ \^\(members\|off\)\$ \]\] \|\| fail /m, `${what}: run.sh checks the value`);
+  }
+  // A trial's server gets neither rc-clear nor save and reset: its teardown deletes it.
+  const t = render({ site: { kind: "trial" }, recursicachat: named }, DIRS);
+  assert.equal(t["rc-clear.sh"], undefined);
+  assert.equal(t["rc-snapshot.sh"], undefined);
 });
 
 // The label lands in single quotes in run.sh. bash reads the rendered line back exactly as site.json
