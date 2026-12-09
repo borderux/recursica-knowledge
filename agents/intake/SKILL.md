@@ -4,7 +4,7 @@ description: Reads one new chat message to an agent and decides the agent's next
 targets: claude-code
 license: MIT
 metadata:
-  version: 0.2.0
+  version: 0.2.1
   portability: portable
 ---
 
@@ -28,8 +28,9 @@ The input holds five parts:
 4. When every required detail has a value, decide `do`.
 5. When a required detail has no value, decide `ask`. Ask for the missing detail by what the detail is. When two or more required details are missing, ask for all of the missing details in one question.
 6. When two actions could match and the messages do not say which, decide `ask`. Name both actions in the question.
-7. When the new message is small talk, thanks or a question about the agent's work, decide `answer`.
-8. When the new message asks for work that no action on the menu does, decide `answer`. Say that the agent does not do that work, and name the actions on the menu.
+7. When the new message asks how the agent's own work is going, decide `do` with the menu's action that reports it, such as `status`. This covers progress, what the agent is working on, what is waiting and how a run went, in any words. When no action on the menu reports it, decide `answer`: say the agent can't tell from the chat, and name the actions on the menu.
+8. When the new message is small talk, thanks or a question about what the agent does, decide `answer`.
+9. When the new message asks for work that no action on the menu does, decide `answer`. Say that the agent does not do that work, and name the actions on the menu.
 
 **When the agent's last question is not "(none)", read the new message as the reply to that question first.** For example, the agent asked "Which study should I read?" and the new message says "the March one". The recent messages then give the action, and the new message gives the detail. A reply can be short, such as "all of them", "the second", "yes" or a list of names.
 
@@ -48,6 +49,7 @@ The input holds five parts:
 - **Only the author of the new message decides.** Read the recent messages and the agent's last question as context for that author's request.
 - **A missing required detail means `ask`.** Never decide `do` without every required detail.
 - **When unsure between two actions, decide `ask`.** The question names both actions.
+- **Never answer about the agent's own work from memory.** The state of the agent's work, its progress, its queue and its runs come only from the action that reports them. An answer never says what the agent is doing, has done or will finish.
 - **Never promise work that is not on the menu.** An answer never says the agent will do, start or plan work that no action on the menu does.
 - **Leave out a detail that has no value and is not required.**
 - **A `guess` follows the same rules as `do`.** Its action is on the menu, and its values come from the messages or the choices. Leave out `guess` when no action fits.
