@@ -8,6 +8,9 @@
     "              reported as, \"Person A\".",
     "clients       A client is its code name. Every spelling becomes, and is reported as,",
     "              the code name. Give every name, slug and domain the client goes by.",
+    "client_people A person at a client is the client's code name, an underscore and a",
+    "              capital letter. acme_A becomes, and is reported as, \"Acme person A\".",
+    "              The code name must be a key in clients.",
     "participants  GENERATED from a client dataset by refresh-local-redactions.mjs, which",
     "              keeps people and clients as they are: \"Participant 1\" and so on.",
     "",
@@ -21,6 +24,9 @@
   },
   "clients": {
     "acme": ["Acme Widgets", "acmewidgets.com", "acme-widgets"]
+  },
+  "client_people": {
+    "acme_A": ["Morgan Fictitious", "Fictitious", "Morgan"]
   },
   "participants": {
     "1": ["Casey Imaginary", "CaseyI.docx"]

@@ -28,7 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { canonicalText, fingerprintOf, hasOldShape, parseNamesList, screenerList } from "../lib/names-list.mjs";
+import { canonicalText, clientPersonName, fingerprintOf, hasOldShape, parseNamesList, screenerList } from "../lib/names-list.mjs";
 
 /** The org secret's name, read by each repo's CI. */
 export const SECRET = "LOCAL_REDACTIONS_JSON";
@@ -66,11 +66,12 @@ const describeCounts = (f) =>
     .join(", ")}), fingerprint ${f.id}`;
 
 function describe(raw, entries, say) {
-  for (const [group, title] of [["people", "Person"], ["clients", ""], ["participants", "Participant"]]) {
+  const named = { people: (k) => `Person ${k}`, clients: (k) => k, client_people: clientPersonName, participants: (k) => `Participant ${k}` };
+  for (const [group, nameOf] of Object.entries(named)) {
     const keys = Object.keys(raw?.[group] ?? {});
     if (!keys.length) continue;
     say(`${group}: ${keys.length}`);
-    for (const k of keys) say(`  ${title ? `${title} ${k}` : k}: ${raw[group][k].length} spelling${raw[group][k].length === 1 ? "" : "s"}`);
+    for (const k of keys) say(`  ${nameOf(k)}: ${raw[group][k].length} spelling${raw[group][k].length === 1 ? "" : "s"}`);
   }
   if (hasOldShape(raw)) say(`old shape: ${entries.filter((e) => e.kind === "old").length} entries, still read. Move each into people or clients, then delete manual and redactions`);
   const s = screenerList(entries);

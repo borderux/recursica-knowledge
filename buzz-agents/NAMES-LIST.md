@@ -15,6 +15,9 @@ The names list holds the names no repo may publish: clients, people and research
   "clients": {
     "acme": ["Acme Widgets", "acmewidgets.com", "acme-widgets"]
   },
+  "client_people": {
+    "acme_A": ["Morgan Fictitious", "Fictitious", "Morgan"]
+  },
   "participants": {
     "1": ["Casey Imaginary", "CaseyI.docx"]
   }
@@ -23,7 +26,8 @@ The names list holds the names no repo may publish: clients, people and research
 
 - **`people`:** a person is a capital letter. Each of the person's spellings becomes "Person A" in a rewrite, and a check that finds one reports "Person A".
 - **`clients`:** a client is the client's code name, lowercase, such as the one its environment uses. Each spelling becomes the code name, and a check reports the code name.
-- **`participants`:** research participants, numbered. Each spelling becomes "Participant 1", and a check reports "Participant 1". `refresh-local-redactions.mjs` writes this part from a client dataset and keeps `people` and `clients` as they are.
+- **`client_people`:** a person at a client is the client's code name, an underscore and a capital letter, such as `acme_A`. Each spelling becomes "Acme person A", and a check reports "Acme person A". The code name must be a key in `clients`, or the list is refused.
+- **`participants`:** research participants, numbered. Each spelling becomes "Participant 1", and a check reports "Participant 1". `refresh-local-redactions.mjs` writes this part from a client dataset and keeps every other part as it is.
 
 Rules for every spelling:
 
@@ -31,14 +35,14 @@ Rules for every spelling:
 - **Order doesn't count.** The checks apply the longest spelling first, so a person's full name is replaced whole before the first name alone.
 - **A spelling is 3 characters or more.** A shorter one matches too much ordinary text.
 - **A spelling matches as a whole word,** with `_` and `-` counted as separators. So a client's slug is also caught inside `research_<slug>`.
-- **No check ever prints a spelling.** Each prints the key: "Person A", the code name or "Participant 1".
+- **No check ever prints a spelling.** Each prints the key: "Person A", the code name, "Acme person A" or "Participant 1".
 
 `local-redactions.example.json` is this example. `node buzz-agents/scripts/names-list.mjs check <file>` checks a list and prints its keys and counts.
 
 ### What belongs in it
 
 - **Every client you can reach:** its name, its short names, its slug as people type it, and its web domain. A client's own words for the people it serves and what it does identify it too. List the ones a person would use in a sentence.
-- **Every person whose name must not be published:** an operator's full name, surname and first name, and anyone else's who comes up in the work. A first name that is also an ordinary word, such as "Will", rewrites that word everywhere. Leave such a name out, or list it only with the surname.
+- **Every person whose name must not be published:** an operator's full name, surname and first name, and anyone else's who comes up in the work. A person who works at a client goes under `client_people`, so a report says which client. A first name that is also an ordinary word, such as "Will", rewrites that word everywhere. Leave such a name out, or list it only with the surname.
 - **Participants:** generate them, don't type them: `refresh-local-redactions.mjs --dataset <dataset>`.
 - **Email addresses: none.** Every check already refuses any address whose domain isn't a placeholder, such as `example.com`, with no list needed (`lib/personal-data.mjs`). A client's domain goes under the client, which catches the address too. A person's name in an address is caught by the person's spellings.
 

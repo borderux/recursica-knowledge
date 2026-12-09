@@ -17,7 +17,7 @@
  *
  * and writes them to the gitignored local-redactions.json, under "participants", numbered:
  * each becomes, and is reported as, "Participant 1" and so on (lib/names-list.mjs). The list's
- * "people" and "clients" are kept as they are. export-agents.mjs and the names checks pick them up.
+ * "people", "clients" and "client_people" are kept as they are. export-agents.mjs and the names checks pick them up.
  * Re-run it after ingesting new transcripts.
  *
  * Deliberately self-contained: it mints its own access token rather than shelling out to
@@ -235,7 +235,7 @@ const existing = fs.existsSync(outPath)
   ? JSON.parse(fs.readFileSync(outPath, "utf8"))
   : {};
 const kept = {};
-for (const k of ["people", "clients"]) if (existing[k] !== undefined) kept[k] = existing[k];
+for (const k of ["people", "clients", "client_people"]) if (existing[k] !== undefined) kept[k] = existing[k];
 const manual = Array.isArray(existing.manual) ? existing.manual : [];
 
 /**
@@ -247,7 +247,7 @@ const numbered = {};
 let n = 0;
 // A spelling the list already gives a person or a client stays theirs.
 const used = new Set(
-  ["people", "clients"].flatMap((k) => Object.values(kept[k] ?? {}).flat()).filter((v) => typeof v === "string").map((v) => v.trim().toLowerCase()),
+  ["people", "clients", "client_people"].flatMap((k) => Object.values(kept[k] ?? {}).flat()).filter((v) => typeof v === "string").map((v) => v.trim().toLowerCase()),
 );
 const group = (spellings) => {
   const list = spellings.filter((v) => !used.has(v.toLowerCase()));
@@ -265,7 +265,7 @@ const out = {
   $comment: [
     "Do not commit: this file is gitignored because it names the things that must never",
     "reach the repository. buzz-agents/NAMES-LIST.md says what goes in it.",
-    "people and clients are written by hand and kept as they are. participants is",
+    "people, clients and client_people are written by hand and kept as they are. participants is",
     "GENERATED from the dataset and overwritten on every run:",
     "  node buzz-agents/scripts/refresh-local-redactions.mjs --key <key> --dataset <dataset>",
   ],
@@ -281,7 +281,8 @@ console.log(
 );
 // Counts only — printing a spelling would print the name it exists to hide.
 console.log(
-  `  people: ${Object.keys(kept.people ?? {}).length}, clients: ${Object.keys(kept.clients ?? {}).length}, carried through unchanged` +
+  `  people: ${Object.keys(kept.people ?? {}).length}, clients: ${Object.keys(kept.clients ?? {}).length}, ` +
+    `client people: ${Object.keys(kept.client_people ?? {}).length}, carried through unchanged` +
     (manual.length ? `; ${manual.length} old-shape manual entr${manual.length === 1 ? "y" : "ies"} kept too: convert them to people and clients` : ""),
 );
 if (TOO_SHORT.length) {

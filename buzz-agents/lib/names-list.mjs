@@ -8,11 +8,13 @@
  *   {
  *     "people":       { "A": ["Firstname Lastname", "Lastname", "Firstname"], "B": [...] },
  *     "clients":      { "<code name>": ["Client Name", "clientname.com"] },
+ *     "client_people": { "<code name>_A": ["Firstname Lastname", "Lastname"] },
  *     "participants": { "1": ["Firstname Lastname", "FirstnameL.docx"] }
  *   }
  *
  * Each key is what a spelling becomes and what a check reports: "Person A", the client's code name,
- * "Participant 1". A spelling matches in any casing, so one spelling covers every casing. Spellings
+ * "Acme person A" for a person at the client acme, "Participant 1". A client person's code name must be
+ * a key in clients. A spelling matches in any casing, so one spelling covers every casing. Spellings
  * apply longest first, whatever their order in the file. A spelling under 3 characters is refused. A
  * check prints the key, never the spelling it matched.
  *
@@ -24,8 +26,15 @@
 export const MIN_SPELLING = 3;
 const PERSON_KEY = /^[A-Z]{1,2}$/;
 const CLIENT_KEY = /^[a-z][a-z0-9-]{1,30}$/;
+const CLIENT_PERSON_KEY = /^([a-z][a-z0-9-]{1,30})_([A-Z]{1,2})$/;
 const PARTICIPANT_KEY = /^[1-9][0-9]{0,4}$/;
-const NEW_KEYS = ["people", "clients", "participants"];
+const NEW_KEYS = ["people", "clients", "client_people", "participants"];
+
+/** A client person's name in a rewrite and a report: "acme_A" is "Acme person A". */
+export const clientPersonName = (key) => {
+  const [, code, letter] = CLIENT_PERSON_KEY.exec(key);
+  return `${code[0].toUpperCase()}${code.slice(1)} person ${letter}`;
+};
 const OLD_KEYS = ["manual", "redactions"];
 const OTHER_KEYS = ["$comment", "datasets"];
 
@@ -64,6 +73,7 @@ export function parseNamesList(raw) {
     const groups = [
       ["people", PERSON_KEY, "a capital letter, such as A", (k) => `Person ${k}`],
       ["clients", CLIENT_KEY, "the client's code name, lowercase, such as acme", (k) => k],
+      ["client_people", CLIENT_PERSON_KEY, "the client's code name, an underscore and a capital letter, such as acme_A", clientPersonName],
       ["participants", PARTICIPANT_KEY, "a number, such as 1", (k) => `Participant ${k}`],
     ];
     const seen = new Map();
@@ -71,7 +81,7 @@ export function parseNamesList(raw) {
     for (const [group, keyShape, keyWhat, nameOf] of groups) {
       if (raw[group] === undefined) continue;
       if (!isObj(raw[group])) {
-        problems.push(`${group} must be an object, such as { "${group === "people" ? "A" : group === "clients" ? "acme" : "1"}": [ ... ] }`);
+        problems.push(`${group} must be an object, such as { "${{ people: "A", clients: "acme", client_people: "acme_A" }[group] ?? "1"}": [ ... ] }`);
         continue;
       }
       for (const [k, [key, spellings]] of Object.entries(Object.entries(raw[group]))) {
@@ -81,6 +91,13 @@ export function parseNamesList(raw) {
           continue;
         }
         const name = nameOf(key);
+        if (group === "client_people") {
+          const code = CLIENT_PERSON_KEY.exec(key)[1];
+          if (!isObj(raw.clients) || !Object.hasOwn(raw.clients, code)) {
+            problems.push(`client_people: ${key} is a person at the client "${code}", and clients has no "${code}". Add the client under clients first, or fix the code name`);
+            continue;
+          }
+        }
         if (!Array.isArray(spellings) || spellings.length === 0) {
           problems.push(`${name}: give a list of spellings, such as ["Firstname Lastname"]`);
           continue;

@@ -20,6 +20,7 @@ const CLI = path.join(HERE, "..", "scripts", "names-list.mjs");
 const LIST = {
   people: { A: ["Jordan", "Jordan Quillfeather", "Quillfeather"], B: ["Robin Example-Smythe"] },
   clients: { acme: ["Acme Widgets", "acmewidgets.com"] },
+  client_people: { acme_A: ["Morgan Fictitious", "Fictitious"] },
   participants: { 1: ["Casey Imaginary", "CaseyI.docx"] },
 };
 const ALL_SPELLINGS = Object.values(LIST).flatMap((g) => Object.values(g).flat());
@@ -41,6 +42,25 @@ describe("the names list's format", () => {
     assert.deepEqual(problems, []);
     const out = applyRedactions("Jordan Quillfeather of Acme Widgets met Casey Imaginary; see acmewidgets.com", asRedactions(entries));
     assert.equal(out, "Person A of acme met Participant 1; see acme");
+  });
+
+  it("names a person at a client after the client: acme_A is Acme person A", () => {
+    const r = asRedactions(parseNamesList(LIST).entries);
+    assert.equal(applyRedactions("MORGAN FICTITIOUS of Acme Widgets", r), "Acme person A of acme");
+    assert.deepEqual(findLiteralLeaks("fictitious", r), ["Acme person A"]);
+  });
+
+  it("refuses a client person whose client isn't in clients, saying which", () => {
+    const { problems } = parseNamesList({ clients: { acme: ["Acme Widgets"] }, client_people: { other_A: ["Morgan Fictitious"] } });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /client_people: other_A is a person at the client "other", and clients has no "other"/);
+    assert.ok(!problems[0].includes("Morgan"));
+  });
+
+  it("refuses a client person's key without the code name and a letter", () => {
+    const { problems } = parseNamesList({ clients: { acme: ["Acme Widgets"] }, client_people: { acme: ["Morgan Fictitious"], acme_a: ["Robin Fictitious"] } });
+    assert.equal(problems.length, 2);
+    assert.match(problems[0], /client_people: key 1 must be the client's code name, an underscore and a capital letter/);
   });
 
   it("ignores case, so one spelling covers every casing", () => {
@@ -97,7 +117,7 @@ describe("the names list's format", () => {
 
   it("gives the same fingerprint for the same spellings in any layout", async () => {
     const a = await fingerprintOf(parseNamesList(LIST).entries);
-    const reordered = { participants: LIST.participants, clients: LIST.clients, people: LIST.people };
+    const reordered = { participants: LIST.participants, client_people: LIST.client_people, clients: LIST.clients, people: LIST.people };
     const b = await fingerprintOf(parseNamesList(JSON.parse(canonicalText(reordered))).entries);
     assert.equal(a.id, b.id);
     assert.equal(a.total, ALL_SPELLINGS.length);
@@ -129,6 +149,7 @@ describe("names-list.mjs", () => {
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Person A: 3 spellings/);
     assert.match(r.stdout, /acme: 2 spellings/);
+    assert.match(r.stdout, /Acme person A: 2 spellings/);
     assert.match(r.stdout, /fingerprint [0-9a-f]{16}/);
     holdsNoSpelling(r.stdout + r.stderr);
   });

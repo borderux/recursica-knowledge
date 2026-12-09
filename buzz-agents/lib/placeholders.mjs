@@ -177,6 +177,8 @@ export function escapeLiteral(literal) {
  *
  *   people        { "A": [spellings] }: each spelling becomes, and is reported as, "Person A"
  *   clients       { "<code name>": [spellings] }: each becomes, and is reported as, the code name
+ *   client_people { "<code name>_A": [spellings] }: "Acme person A" for acme_A; the code name
+ *                 must be a key in clients
  *   participants  { "1": [spellings] }: "Participant 1". GENERATED from a client dataset by
  *                 refresh-local-redactions.mjs, which keeps people and clients as they are
  *
