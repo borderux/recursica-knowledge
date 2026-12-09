@@ -33,6 +33,7 @@ function scratchRepo(files, { known = {}, redactions = true } = {}) {
   for (const rel of [
     "buzz-agents/scripts/check-text-for-names.mjs",
     "buzz-agents/lib/placeholders.mjs",
+    "buzz-agents/lib/names-list.mjs",
     "buzz-agents/lib/personal-data.mjs",
     "buzz-agents/placeholders.json",
   ]) {
