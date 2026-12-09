@@ -1,5 +1,7 @@
 # Porting Alan
 
+Display name: **Knowledge maintainer (Alan)**. The handle stays `alan`. [NAMES.md](../NAMES.md) lists every display name.
+
 Alan turns feedback about the design system — designers' Snippy reports and Barb's review
 findings — into pull requests against the knowledge repository. When the problem is in the code of
 an adapter or Theme Forge rather than in the rules, he files an issue on that repository. When

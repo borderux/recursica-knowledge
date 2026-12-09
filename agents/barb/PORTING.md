@@ -1,5 +1,7 @@
 # Porting Barb
 
+Display name: **UI design reviewer (Barb)**. The handle stays `barb`. [NAMES.md](../NAMES.md) lists every display name.
+
 Barb reviews a screen built on Recursica against the design system's own rules. Of the agents in
 this repository she is the easiest to port, because she is the only one that touches no client
 data: no dataset, no Drive folder, no relay, no service account. **She needs two directories and a

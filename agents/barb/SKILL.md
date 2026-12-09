@@ -5,7 +5,7 @@ targets: claude-code, buzz, circlechat, grok, recursicachat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.5.0
+  version: 0.5.1
   portability: portable
 ---
 

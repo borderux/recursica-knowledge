@@ -4,7 +4,7 @@ Two pieces, two names:
 
 - **Kev-engine**: the local model (jaredpalmer/kev, a System One-compatible server). Setup: [ENGINE.md](ENGINE.md). Results: [evals/](evals/README.md). It answers
   yes/no questions with probabilities and knows nothing about design rules.
-- **Kev** (this program): reads a screen and the skills, asks Kev-engine the questions, and
+- **Kev** (this program), shown to people as Quick QA analyst (Kev): reads a screen and the skills, asks Kev-engine the questions, and
   writes the report. Barb runs Kev; Kev talks to Kev-engine.
 
 Kev-engine's own settings (`KEV_FUSED`, `KEV_CUDA_GRAPHS`, …) belong to the engine. This
