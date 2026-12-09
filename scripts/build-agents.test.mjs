@@ -62,7 +62,7 @@ const subagents = agentNames.flatMap((name) => {
     .map((d) => ({ name, folder: d.name, id: subId(path.join(dir, d.name)) }));
 });
 
-test("a subagent's built files are named by its ID, never by a folder named for its display name", () => {
+test("a subagent's built files are named by its ID, never by a folder named for its job and name", () => {
   const moved = subagents.filter((s) => s.id !== s.folder);
   assert.ok(moved.length > 0, "no subagent has an id: line — this test is checking nothing");
   const built = ["claude-code", "grok", "harness"].map((t) => path.join(repoRoot, "portable", t, "agents"));

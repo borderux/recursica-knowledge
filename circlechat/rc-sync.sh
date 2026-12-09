@@ -19,11 +19,14 @@
 #      file, clipboard or output line ever holds the key.
 #   2. The agent is managed (cli.ts manage): the server's API refuses changes to the five settings
 #      from every session, and the web app shows them read-only.
-#   3. The five settings, the name and the starters, as JSON from kit/rc-sync.mjs, go into cli.ts
+#   3. The five settings, the name, the job and the starters, as JSON from kit/rc-sync.mjs, go into cli.ts
 #      agent-set on stdin. The CLI sets only the settings that differ. A server whose agent-get prints
 #      no "starters" is too old to keep them: the step leaves them out, with a note when the kit names
 #      some, and sets the rest. A server whose agent-get prints no "name" is too old to take one: the
-#      step leaves the name out, with one warning when the kit names one, and sets the rest.
+#      step leaves the name and the job out, with one warning when the kit names one, and sets the
+#      rest. A server whose agent-get prints no "roleTitle" is too old to take a job: the step sets the
+#      name with the job in brackets, such as "Claire (Research analyst)", as the chat would show it
+#      over a message, with one warning, and sets the rest.
 #   4. Skills, for each Hermes agent in a Docker sandbox: the agent keeps only the bundled skills its
 #      kit settings name, in "skills" in agents/<folder>/runtime/recursicachat.json; with none named,
 #      none (kit/rc-skills.mjs). Hermes's own hermes-agent and every skill that isn't bundled, such
@@ -172,8 +175,8 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
       echo "$h: marked managed" ;;
   esac
 
-  # 3. The five settings, the name and the starters, as JSON on stdin; no starters and no name for a
-  # server too old for them.
+  # 3. The five settings, the name, the job and the starters, as JSON on stdin; no starters, no name
+  # and no job for a server too old for them.
   want="$(kit want "$SITE" "$h" 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; }
   old=()
   case "$state" in
@@ -187,6 +190,13 @@ while IFS=$'\t' read -r -u 3 h gw provider model routes; do
     *)
       case "$want" in *'"name":"'*) echo "$h: warning: this server can't set an agent's name yet, so @$h keeps the name on its page until a newer RecursicaChat" ;; esac
       old+=(--no-name) ;;
+  esac
+  # with a name and no job, the name carries the job in brackets, as the chat shows it over a message
+  case "$state" in
+    *'"roleTitle":'*) ;;
+    *'"name":'*)
+      case "$want" in *'"roleTitle":"'*) echo "$h: warning: this server can't set an agent's job yet, so @$h's name carries the job in brackets until a newer RecursicaChat" ;; esac
+      old+=(--no-job) ;;
   esac
   if [ "${#old[@]}" -gt 0 ]; then
     want="$(kit want "$SITE" "$h" "${old[@]}" 2>&1)" || { echo "$h: FAILED: $want"; FAILED=1; continue; }

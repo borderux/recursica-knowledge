@@ -1,6 +1,6 @@
 # Porting Janice
 
-Display name: **Agent auditor (Janice)**. The handle stays `janice`. [NAMES.md](../NAMES.md) lists every display name.
+Name: **Janice**, job: **Agent auditor**, shown as Janice (Agent auditor). The handle stays `janice`. [NAMES.md](../NAMES.md) lists every agent's name and job.
 
 Janice reviews the research team's finished turns against the agents' own session transcripts, and
 reports each claim the evidence contradicts. **Janice needs read access to the watched agents'

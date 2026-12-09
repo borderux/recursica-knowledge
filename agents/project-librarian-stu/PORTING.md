@@ -1,6 +1,6 @@
 # Porting Stu
 
-Display name: **Project librarian (Stu)**. The handle stays `stu`. [NAMES.md](../NAMES.md) lists every display name.
+Name: **Stu**, job: **Project librarian**, shown as Stu (Project librarian). The handle stays `stu`. [NAMES.md](../NAMES.md) lists every agent's name and job.
 
 **Read this before running Stu anywhere. A prompt does not carry a data fence.**
 

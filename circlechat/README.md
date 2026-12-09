@@ -2234,9 +2234,10 @@ sync sets five settings, the agent's name, the agent's starters and a model key 
 | Model          | `gw-<handle>:<route>`, with the route from `agents.<handle>.recursicachat.model` in site.json  |
 | Monthly budget | `agents.<handle>.recursicachat.budget_usd` in site.json, in US dollars                         |
 | Starters       | `"starters"` in `agents/<folder>/runtime/recursicachat.json` in the kit                        |
-| Name           | `"displayName"` in `agents/<folder>/runtime/recursicachat.json`, as `agents/NAMES.md` lists it |
+| Name           | `"name"` in `agents/<folder>/runtime/recursicachat.json`, as `agents/NAMES.md` lists it        |
+| Job            | `"job"` in `agents/<folder>/runtime/recursicachat.json`, as `agents/NAMES.md` lists it         |
 
-`<folder>` is the agent's folder in the kit: its display name as a folder name, such as
+`<folder>` is the agent's folder in the kit: its job and name as a folder name, such as
 `agents/research-analyst-claire/` for `@claire`. The sync finds it from the handle
 (`kit/agent-folders.mjs`), and the handle never changes.
 
@@ -2254,10 +2255,14 @@ sync sets five settings, the agent's name, the agent's starters and a model key 
   `[placeholders]` in square brackets opens a fill-in dialog, one field per placeholder, instead of
   sending. A server too old to keep starters prints none in `cli.ts agent-get`: the sync then sets the
   other settings and notes that the starters wait for a newer RecursicaChat.
-- **The name is the one people see in the chat,** such as "Research analyst (Claire)". The handle
-  never changes. On a managed agent the page shows the name as plain text. A server too old to take a
-  name prints none in `cli.ts agent-get`: the sync then sets the other settings, leaves the name on
-  the agent's page as it is, and prints one warning for the agent.
+- **The name and the job are the ones people see in the chat,** such as "Claire" and "Research
+  analyst". The chat shows "Claire (Research analyst)" over each message, and "Claire" everywhere
+  else, with the job as a tooltip. The handle never changes. On a managed agent the page shows the
+  name and the job as plain text.
+- **A server too old to take a job** prints no `roleTitle` in `cli.ts agent-get`: the sync then sets
+  the name with the job in brackets, "Claire (Research analyst)", sets the other settings, and prints
+  one warning for the agent. A server too old to take a name prints none: the sync then sets neither,
+  leaves the name on the agent's page as it is, and prints one warning.
 - **The sync never adds an agent.** Add the agent in RecursicaChat first, with the agent's handle
   from site.json. Until then, the sync fails for that agent, and the other agents still sync.
 - **No account is needed.** Earlier kits signed in as a builder account made for the sync. The sync

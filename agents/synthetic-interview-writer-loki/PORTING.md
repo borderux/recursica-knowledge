@@ -1,6 +1,6 @@
 # Porting Loki
 
-Display name: **Synthetic interview writer (Loki)**. The handle stays `loki`. [NAMES.md](../NAMES.md) lists every display name.
+Name: **Loki**, job: **Synthetic interview writer**, shown as Loki (Synthetic interview writer). The handle stays `loki`. [NAMES.md](../NAMES.md) lists every agent's name and job.
 
 **Read this before copying the prompt. A prompt does not carry a data fence — and this agent's
 fence protects in the opposite direction from every other agent's.**

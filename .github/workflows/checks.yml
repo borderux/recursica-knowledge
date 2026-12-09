@@ -67,9 +67,9 @@ jobs:
       - name: Agent artifacts match their sources
         run: npm run agents:build:check
 
-      # Each agent's chat name on RecursicaChat comes from "displayName" in its
-      # runtime/recursicachat.json, and people read the names in agents/NAMES.md. The two agree.
-      - name: Agent display names match agents/NAMES.md
+      # Each agent's Name and Job on RecursicaChat come from "name" and "job" in its
+      # runtime/recursicachat.json, and people read them in agents/NAMES.md. The two agree.
+      - name: Agent names and jobs match agents/NAMES.md
         run: npm run agents:names:check
 
       # An agent's method file describes the agent's method only. A technology from
