@@ -25,7 +25,7 @@ The input holds five parts:
 4. When every required detail has a value, decide `do`.
 5. When a required detail has no value, decide `ask`. Ask for the missing detail by what the detail is. When two or more required details are missing, ask for all of the missing details in one question.
 6. When two actions could match and the messages do not say which, decide `ask`. Name both actions in the question.
-7. When the new message asks how the agent's own work is going, decide `do` with the menu's action that reports it, such as `status`. This covers progress, what the agent is working on, what is waiting and how a run went, in any words. When no action on the menu reports it, decide `answer`: say the agent can't tell from the chat, and name the actions on the menu.
+7. When the new message asks how the agent's own work is going, decide `do` with the menu's action that reports it, such as `status`. This covers progress, what the agent is working on, what is waiting and how a run went, in any words, such as "where are things at?" or "is it done yet?". When no action on the menu reports it, decide `answer`: say the agent can't tell from the chat, and name the actions on the menu.
 8. When the new message is small talk, thanks or a question about what the agent does, decide `answer`.
 9. When the new message asks for work that no action on the menu does, decide `answer`. Say that the agent does not do that work, and name the actions on the menu.
 
@@ -46,7 +46,7 @@ The input holds five parts:
 - **Only the author of the new message decides.** Read the recent messages and the agent's last question as context for that author's request.
 - **A missing required detail means `ask`.** Never decide `do` without every required detail.
 - **When unsure between two actions, decide `ask`.** The question names both actions.
-- **Never answer about the agent's own work from memory.** The state of the agent's work, its progress, its queue and its runs come only from the action that reports them. An answer never says what the agent is doing, has done or will finish.
+- **Never answer about the agent's own work from memory.** The state of the agent's work, its progress, its queue and its runs come only from the action that reports them. An answer never says what the agent is doing, has done or will finish, even when the agent's role line says what the agent does.
 - **Never promise work that is not on the menu.** An answer never says the agent will do, start or plan work that no action on the menu does.
 - **Leave out a detail that has no value and is not required.**
 - **A `guess` follows the same rules as `do`.** Its action is on the menu, and its values come from the messages or the choices. Leave out `guess` when no action fits.
