@@ -1552,14 +1552,14 @@ The check runs eight checks. Each check counts the items the check looked at. A 
 2. **Root's tools.** Each tool in `/opt/recursica-tools` matches the tool's two pins in `kit/root-tools.mjs`: the hash of the release's archive, and the hash of the installed program. Lima's pin is a hash of the whole release folder. Every file and folder there belongs to root and group wheel, with no group or other write.
 3. **The firewall.** pf is on, the main rules use the `agentguard` anchor, and the anchor holds exactly the rules of `/var/lib/agent-cluster/pf-base.conf`. The lockdown rules in the anchor fail the check. `/etc/pf.conf` matches the accepted baseline, and still loads the anchor.
 4. **Sealed checks.** `cluster/sealed-check.mjs` passes for each `/opt/*-environment/sealed-check.conf` ("The sealed stack check").
-5. **Tailscale serve.** `tailscale serve status --json`, run by root with root's own Tailscale command, `/opt/recursica-tools/bin/tailscale`, lists only what `security.serve` in the cluster's `site.json` lists, with the same targets. Every entry in `security.serve` must be served. Funnel must be off everywhere. The check runs that command only while it and each folder above it are root's alone, and never the owner's `tailscale`, which on a Mac is Homebrew's.
+5. **Tailscale serve.** `tailscale serve status --json`, run by root with root's own Tailscale command, `/opt/recursica-tools/bin/tailscale`, lists only what `security.serve` in the cluster's `site.json` lists, and each environment's own Services, with the same targets. Every entry in `security.serve` must be served. Funnel must be off everywhere. The check runs that command only while it and each folder above it are root's alone, and never the owner's `tailscale`, which on a Mac is Homebrew's.
 6. **Ollama and RustDesk.** The control computer's Ollama server answers that cloud is off. Neither the owner's RustDesk settings nor the copy the RustDesk service keeps in root's home turns on direct IP access (`direct-server = 'Y'`). A missing settings file is only logged. Nothing listens on ports 21118 to 21120, the ports `remote_access.direct_ip: false` keeps closed.
 7. **The owner's home and sudoers.** No file or folder in the owner's home, up to 4 levels deep, belongs to root. `/etc/sudoers` and each file in `/etc/sudoers.d` match the accepted baseline: a changed, added or removed file fails. sudo sets a `secure_path`, as `sudo -V` reports it to root, and each folder in it, and each folder above, belongs to root with no group or other write.
 8. **Root's copies.** `/opt/recursica-kit`, `/opt/recursica-harness-deploy`, `/opt/recursica-kev`, `/opt/recursica-ollama` and `/opt/node` belong to root, with no group or other write, and none is a link. GitHub shows the kit copy's commit as verified and on main. The harness copy's commit is on main in the harness build account's mirror. Each Kev copy's commit is on `origin/main` in the copy's own clone. The check reads only the owners and modes of Ollama's and Node's releases.
 
 **One post in the cluster's channel each night.** The post says how many checks pass and how many items the checks covered, such as `:white_check_mark: Security check on node-a: 8 of 8 checks pass (5120 items).` A failed check adds one line for each problem. A line names a system path, a count, a port or a commit, never a file's contents or a secret. A path in the owner's home never reaches Slack, because a folder name there could name a client: the post gives the count of root's files, and root's log, `/var/lib/agent-cluster/cluster-security-check.log`, lists the paths. Only root can open that folder. The job also records the run for the morning summary, where the line "Security check" shows the last result ("Posts, results and the morning summary").
 
-`security.serve` in `site.json` lists each entry tailscale serve may serve:
+`security.serve` in `site.json` lists each entry of the cluster's own, such as RecursicaChat's, that tailscale serve may serve:
 
 ```json
 "security": {
@@ -1570,6 +1570,15 @@ The check runs eight checks. Each check counts the items the check looked at. A 
   ]
 }
 ```
+
+An environment the harness's `deploy/environment.sh up` stands up lists its own Services in its rendered file, `/opt/<env>-environment/environment.env`: `TS_CHAT_SERVICE` and `TS_CHAT_TARGET`, and the same for `GIT` and `EXPLORER`. The check accepts those Services too, and only those:
+
+- **The file must be root's alone to change.** The file, its folder and each folder above it must be root's, not writable by a group or other accounts, and no link. Otherwise the file declares nothing, and the check says which file and why.
+- **Each Service is the environment's own,** such as `svc:<env>-chat`, or `svc:<env>-chat-temp` for its copy, to `http://127.0.0.1:<port>`. A file that names another Service declares nothing for it.
+- **The target is the one the file names.** A Service served to another port fails.
+- **A Service the file names and tailscale serve doesn't serve is logged, not failed.** An environment part way up serves none yet.
+
+`/opt/cluster-environment` holds the cluster's own `site.json`, not an environment, and is skipped. A Service that neither `security.serve` nor any environment's file names still fails.
 
 `name` is `svc:<service>` for a Tailscale Service, or `tcp:<port>` for one of the computer's own ports. `to` is the proxy's address, or the TCP forward's address. A Service on more than one port, or a port with more than one web path, lists each part as `<port> <target>` or `<path> <target>`, joined with `, `. The check's log in root's log shows each entry as the check reads the entry.
 
