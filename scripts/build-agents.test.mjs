@@ -845,12 +845,12 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these twenty-two (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these twenty-three (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, Betty's twelve specialists', barb-theme's, Barb's explainer's and Stu's, with name and description only and no tool", () => {
+test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, porter-release's, Betty's twelve specialists', barb-theme's, Barb's explainer's and Stu's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "explainer.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-starter.md", "stu.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "explainer.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-release.md", "porter-starter.md", "stu.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -954,6 +954,39 @@ test("porter-starter is built for the harness only, and its prompt says the docu
   }
   assert.deepEqual(
     fs.readdirSync(path.join(agentDir("porter"), "subagents", "porter-starter", "platform")),
+    ["harness.md"],
+    "its one platform file is the harness note",
+  );
+});
+
+/**
+ * porter-release has a harness build only: code gives one adapter release's notes and the
+ * components a prototype repo imports in the message, and parses the reply's one JSON object. The
+ * prompt states the reply's fields and the four kinds word for word, because code reads them.
+ */
+test("porter-release is built for the harness only, and its prompt states the reply's fields and kinds", () => {
+  const file = path.join(repoRoot, "portable", "harness", "agents", "porter-release.md");
+  assert.ok(fs.existsSync(file), "the build writes portable/harness/agents/porter-release.md");
+  const text = fs.readFileSync(file, "utf8");
+  assert.equal(frontmatter(file).name, "porter-release");
+  assert.match(text, /^The input is \*\*one release-notes package\*\*/m, "the method body is SKILL.md's");
+  assert.match(text, /calls no tool, writes no file, runs no command and opens no pull request/);
+  assert.match(text, /Score the entry's text, never the entry's heading\./);
+  assert.match(text, /Never judge whether the release is safe from attack\./);
+  assert.ok(
+    text.includes('{ "entries": [ { "id": "e3", "plain": "...", "kind": "breaks", "breaks": 0.8, "quote": "..." } ] }'),
+    "the reply's shape, as code parses it",
+  );
+  for (const field of ["entries", "id", "plain", "kind", "breaks", "quote"]) assert.match(text, new RegExp(`^- \`${field}\`: `, "m"), field);
+  for (const kind of ["breaks", "looks", "adds", "inside"]) assert.match(text, new RegExp(`^\\| \`${kind}\` \\| `, "m"), kind);
+  for (const target of ["claude-code", "grok", "opencode"]) {
+    assert.ok(
+      !fs.existsSync(path.join(repoRoot, "portable", target, "agents", "porter-release.md")),
+      `porter-release has no ${target} build`,
+    );
+  }
+  assert.deepEqual(
+    fs.readdirSync(path.join(agentDir("porter"), "subagents", "porter-release", "platform")),
     ["harness.md"],
     "its one platform file is the harness note",
   );

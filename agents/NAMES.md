@@ -56,4 +56,4 @@ Kev lives in `tools/quick-qa-analyst-kev/`, not under Barb's folder.
 
 ## No name or job
 
-Betty's specialists, such as `betty-forms`, keep their IDs. So do Edie's Comparer, Porter's `porter-adapter` and `porter-starter`, Intake, the screener and the adapter updater. None of them speaks to people in a chat.
+Betty's specialists, such as `betty-forms`, keep their IDs. So do Edie's Comparer, Porter's `porter-adapter`, `porter-starter` and `porter-release`, Intake, the screener and the adapter updater. None of them speaks to people in a chat.
