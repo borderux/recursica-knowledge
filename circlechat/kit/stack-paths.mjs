@@ -31,8 +31,44 @@ export function stackDir(home, tenant = "") {
   return pick(path.join(home, STACK_FOLDER), path.join(home, OLD_STACK_FOLDER));
 }
 
-// The stack's site.json.
+// The stack's site.json, in the stack's folder. For the cluster's own stack, read clusterSiteFile:
+// root may keep that file outside the owner's home.
 export const siteFile = (home, tenant = "") => path.join(stackDir(home, tenant), "site.json");
+
+// /etc/agent-cluster.conf, root's own settings file, which install-cluster.sh writes.
+export const CLUSTER_CONF = "/etc/agent-cluster.conf";
+// A setting's path: absolute, of plain names only.
+export const isSettingPath = (v) => /^(\/[A-Za-z0-9_][A-Za-z0-9._-]*)+$/.test(String(v ?? ""));
+
+// SITE_FILE: the cluster's own site.json, when root keeps it outside the owner's stack folder, such
+// as /opt/cluster-environment/site.json (the harness's environment.sh site cluster). From env when
+// set there: root's jobs read /etc/agent-cluster.conf into theirs. Else from the file itself, only
+// when it is root's own: a plain file, never a link, with no write for group or others. "" when
+// neither sets it, so every reader then reads the stack folder's site.json, as before the setting.
+//   env.CLUSTER_CONF and env.CLUSTER_CONF_ROOT_UID move the file and its owner, for the tests.
+//   fsx: { lstat, read }, for the tests
+export function siteFileSetting({ env = process.env, fsx = { lstat: fs.lstatSync, read: (f) => fs.readFileSync(f, "utf8") } } = {}) {
+  if (env.SITE_FILE) return isSettingPath(env.SITE_FILE) ? env.SITE_FILE : "";
+  const conf = env.CLUSTER_CONF || CLUSTER_CONF;
+  let st;
+  try { st = fsx.lstat(conf); } catch { return ""; }
+  if (!st.isFile() || st.uid !== Number(env.CLUSTER_CONF_ROOT_UID ?? 0) || (st.mode & 0o022) !== 0) return "";
+  let text = "";
+  try { text = fsx.read(conf); } catch { return ""; }
+  const all = [...text.matchAll(/^SITE_FILE=(.*)$/gm)];
+  const v = all.length ? all[all.length - 1][1].trim() : "";
+  return isSettingPath(v) ? v : "";
+}
+
+// The cluster's own site.json: SITE_FILE when set, else the one in the owner's stack folder.
+export const clusterSiteFile = (home, opts) => siteFileSetting(opts) || siteFile(home);
+
+// Whether a stack folder is a client or demo stack's, ~/tenants/<name>/stack (or its 1.x name).
+export const isTenantDir = (dir) => /(^|\/)tenants\/[^/]+\/[^/]+/.test(dir);
+
+// The site.json of the stack whose folder is dir: a client or demo stack's own, or the cluster's own
+// (clusterSiteFile) for the cluster's stack folder.
+export const stackSiteFile = (dir, opts) => (isTenantDir(dir) ? path.join(dir, "site.json") : siteFileSetting(opts) || path.join(dir, "site.json"));
 
 // The agents' workspace of the stack.
 export function workspaceDir(home, tenant = "") {

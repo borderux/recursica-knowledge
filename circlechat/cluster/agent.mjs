@@ -29,7 +29,7 @@ import { agentPeers } from "../kit/peers.mjs";
 import { RestartWatch, restartCounts, serviceChecks, serviceStates } from "./services.mjs";
 import { agentState } from "./quiet.mjs";
 import { rootTool } from "./kit-export.mjs";
-import { siteFile, stackDir, tenantStacks } from "../kit/stack-paths.mjs";
+import { clusterSiteFile, stackDir, stackSiteFile, tenantStacks } from "../kit/stack-paths.mjs";
 import { UsageSampler, readModels, readVms, takeSample } from "./usage.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { asOwnerArgs, ownerPath } from "./owner-path.mjs";
@@ -127,7 +127,7 @@ export function makeAgent({ env, platform, guard, post, now = () => Date.now(), 
 // for each filter log that exists. A helper computer without a stack folder has none, and the step
 // reads nothing else, so the step logs no error each minute.
 export function filterStacks({ home, clusterChannel, clusterName }) {
-  const channelOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, "site.json"), "utf8")).site?.slack_channel_id || clusterChannel; } catch { return clusterChannel; } };
+  const channelOf = (dir) => { try { return JSON.parse(fs.readFileSync(stackSiteFile(dir, { env }), "utf8")).site?.slack_channel_id || clusterChannel; } catch { return clusterChannel; } };
   const logs = [{ name: clusterName, logFile: path.join(home, ".recursica-jobs-egress/logs/access.log"), channel: channelOf(stackDir(home)) }];
   for (const { tenant, dir } of tenantStacks(home)) logs.push({ name: tenant, logFile: path.join(home, "tenants", tenant, "jobs-egress/logs/access.log"), channel: channelOf(dir) });
   return logs.filter((l) => fs.existsSync(l.logFile)).map((l) => ({ ...l, name: `${l.name}-jobs` }));
@@ -164,14 +164,14 @@ if (isMain(import.meta.url)) {
   const platform = makePlatform(env);
   const guard = new Guard({ platform, notify: post, stateDir, computer: env.COMPUTER });
   // The cluster's own site.json, read at each use, so a changed site.json counts.
-  const site = () => { try { return JSON.parse(fs.readFileSync(siteFile(env.OWNER_HOME), "utf8")); } catch { return null; } };
+  const site = () => { try { return JSON.parse(fs.readFileSync(clusterSiteFile(env.OWNER_HOME, { env }), "utf8")); } catch { return null; } };
   // Each other computer's agent, at the computer's Tailscale address. Without a readable site.json,
   // the list install-cluster.sh wrote (AGENTS).
   const peers = () => { const s = site(); return s ? agentPeers(s, env.COMPUTER) : parsePairs(env.AGENTS); };
   const monitor = new Monitor({ self: env.COMPUTER, peers, token: env.CLUSTER_TOKEN, clusterChannel: env.SLACK_CHANNEL_ID,
     stateFile: path.join(stateDir, "monitor.json"), post: (channel, text) => chat.post(channel, "info", text) });
   // The cluster's own stack's name (site.stack_name), read at each use, so a changed site.json counts.
-  const clusterName = () => { try { return clusterStackName(JSON.parse(fs.readFileSync(siteFile(env.OWNER_HOME), "utf8"))); } catch { return DEFAULT_STACK_NAME; } };
+  const clusterName = () => { try { return clusterStackName(JSON.parse(fs.readFileSync(clusterSiteFile(env.OWNER_HOME, { env }), "utf8"))); } catch { return DEFAULT_STACK_NAME; } };
   // The port jobs' filters on this computer: the cluster's own stack's, and each open client
   // stack's. Each refused site gets an alert, because a job cannot wait for a consent.
   const egress = new Egress({ stacks: async () => filterStacks({ home: env.OWNER_HOME, clusterChannel: env.SLACK_CHANNEL_ID, clusterName: clusterName() }), stateFile: path.join(stateDir, "egress.json"), post: (channel, kind, text, ref) => chat.post(channel, kind, text, ref) });

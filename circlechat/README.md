@@ -396,6 +396,16 @@ computer. So the kit keeps three rules:
 - Set `stack_name` once, before the stack's first backup. A new name starts a new backup history and needs a GitHub environment with that name.
 - The name is lowercase letters, digits and hyphens, and never starts with `client-`.
 
+### The cluster's own site.json, outside the owner's home
+
+**The cluster's own `site.json` can sit in a folder of root's, such as `/opt/cluster-environment/site.json`, instead of the owner's `~/recursica-stack`.** The setting is `SITE_FILE` in `/etc/agent-cluster.conf`. The harness's `environment.sh site cluster` writes the file from the stacks repo's main, root's, group `_recursicasite`, mode 640. That group's only member is the cluster's owner, so the owner's own steps can read the file and no agent's account can.
+
+- **Turn it on:** `sudo SITE_FILE=/opt/cluster-environment/site.json /opt/recursica-kit/current/circlechat/cluster/install-cluster.sh <computer>`. The run stops when the file isn't there. It writes `SITE_FILE` to `/etc/agent-cluster.conf`, and later runs keep it.
+- **Turn it off:** the same command with `SITE_FILE=` and no path. Every reader then reads `~/recursica-stack/site.json` again.
+- **Who reads it:** every reader of the cluster's `site.json` finds the file through `clusterSiteFile` or `stackSiteFile` in `kit/stack-paths.mjs`, or `cluster_site_file` or `stack_site_file` in `kit/stack-paths.sh`. Root's jobs, the firewall step (`install-cluster.sh`, `firewall/pf-apply-tailnet.sh`), the installers, `rc-sync.sh`, `rc-service.sh`, `rc-session.sh` and the owner's tools all do. A client or demo stack's `site.json` is always its own. `kit/stack-paths.test.mjs` fails on a new reader that builds the path from the owner's stack folder.
+- **What still reads the owner's copy:** the backup of the stack's files, `recursicachat/stack-backup.sh`, and its restore test. Keep `~/recursica-stack/site.json` as it is until those move too.
+- **A conf the reader can't trust is ignored.** `SITE_FILE` counts only in a plain file root owns, with no write for group or others, and only as a full path of plain names.
+
 ### The kit checkout
 
 **Clone this repo to `~/recursica-knowledge`, and run each kit command from that checkout.** The app's checkout sits in the agents' workspace, `~/recursica-workspace`. An agent could change a checkout inside the workspace, so the kit's checkout sits outside it.
@@ -1368,7 +1378,7 @@ On Windows, Windows accepts a packet for a Tailscale address only on the Tailsca
 sudo ~/recursica-knowledge/circlechat/cluster/firewall/pf-apply-tailnet.sh
 ```
 
-The script reads the owner's `site.json` where `install-cluster.sh` reads it: `~/recursica-stack/site.json`, or `~/circlechat/site.json` on a computer a person has not moved yet (`kit/stack-paths.sh`). The owner's home comes from `/etc/agent-cluster.conf`. `--site <site.json>` names another file. The script prints one line for each step:
+The script reads the cluster's `site.json` where `install-cluster.sh` reads it: `SITE_FILE` in `/etc/agent-cluster.conf` when set, else `~/recursica-stack/site.json`, or `~/circlechat/site.json` on a computer a person has not moved yet (`kit/stack-paths.sh`). The owner's home comes from `/etc/agent-cluster.conf`. `--site <site.json>` names another file. The script prints one line for each step:
 
 ```text
 Rendered the new rules from <kit>/circlechat/cluster/firewall with <owner home>/recursica-stack/site.json.

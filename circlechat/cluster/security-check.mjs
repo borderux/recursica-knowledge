@@ -54,7 +54,7 @@ import { STATUS_DIR, writeStatus } from "../kit/job-status.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { ollamaService, serveListErrors } from "../kit/render.mjs";
 import { ROOT_TOOLS, ROOT_TOOLS_BIN, ROOT_TOOLS_DIR, treeHash } from "../kit/root-tools.mjs";
-import { siteFile } from "../kit/stack-paths.mjs";
+import { isSettingPath, siteFile } from "../kit/stack-paths.mjs";
 import { directAccessPorts } from "../rustdesk/rustdesk.mjs";
 import { realVerify } from "./kit-export.mjs";
 import { kitRepo as readKitRepo } from "./kit-repo.mjs";
@@ -150,7 +150,8 @@ export function readConf(fsx, file = CONF) {
 }
 
 /** The cluster's site.json, from the owner's stack folder: { value } or { problem }. */
-export function readSite(fsx, conf, file = conf.values ? siteFile(conf.values.OWNER_HOME) : null) {
+// The cluster's own site.json: SITE_FILE in the conf when set (kit/stack-paths.mjs), else the owner's.
+export function readSite(fsx, conf, file = conf.values ? (isSettingPath(conf.values.SITE_FILE) ? conf.values.SITE_FILE : siteFile(conf.values.OWNER_HOME)) : null) {
   if (!file) return { problem: "the cluster's settings can't be trusted, so site.json can't be found" };
   try { return { value: JSON.parse(fsx.readFileSync(file, "utf8")) }; } catch { return { problem: `${file} could not be read as JSON` }; }
 }

@@ -51,7 +51,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { clusterStackName, followsMain } from "../kit/render.mjs";
-import { siteFile, stackDir, tenantOf, tenantStacks, workspaceDir } from "../kit/stack-paths.mjs";
+import { clusterSiteFile, stackDir, stackSiteFile, tenantOf, tenantStacks, workspaceDir } from "../kit/stack-paths.mjs";
 import { noticeDue, notice } from "./notice.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { ownerPath } from "./owner-path.mjs";
@@ -114,7 +114,7 @@ export function localStacks(home, computer) {
     if (!fs.existsSync(f)) return;
     let site;
     try {
-      site = JSON.parse(fs.readFileSync(path.join(ccDir, "site.json"), "utf8"));
+      site = JSON.parse(fs.readFileSync(stackSiteFile(ccDir), "utf8"));
       if ((site.nodes ?? []).find((n) => n.control)?.name !== computer) return;
     } catch { return; }
     const t = Object.fromEntries(fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
@@ -232,7 +232,7 @@ async function main() {
   if (kitRepo.old) console.log(`kit repo: /etc/agent-cluster.conf has no KIT_REPO yet, so the job uses ${kitRepo.repo}. Run install-cluster.sh to write the setting.`);
   await check({ post: (kind, text, ref) => chat.post(env.SLACK_CHANNEL_ID, kind, text, ref) }).catch((e) => console.error(`os updates: ${e.message}`));
   // The cluster's own site.json, for the quiet check and the kit's updates.follow setting.
-  let site = {}; try { site = JSON.parse(fs.readFileSync(siteFile(env.OWNER_HOME), "utf8")); } catch {}
+  let site = {}; try { site = JSON.parse(fs.readFileSync(clusterSiteFile(env.OWNER_HOME, { env }), "utf8")); } catch {}
   // A new kit release: the cluster's control computer posts the release once, with an "Install" button.
   // A kit that follows main posts no release.
   const { isClusterControl, releaseCheck } = await import("./release-gate.mjs");
@@ -249,7 +249,7 @@ async function main() {
   const { serverQuiet } = await import("./quiet.mjs");
   const q = await serverQuiet(site);
   const asOwner = (ccDir, script) => spawnSync("sudo", ["-u", env.OWNER, "-H", "/usr/bin/env", `CC_DIR=${ccDir}`, `WS=${workspaceDir(env.OWNER_HOME, tenantOf(env.OWNER_HOME, ccDir))}`,
-    `SITE=${path.join(ccDir, "site.json")}`, `COMPUTER=${env.COMPUTER}`, `PATH=${ownerPath()}`, `SERVER_QUIET=${q.quiet ? "yes" : "no"}`, `SERVER_BUSY=${q.why}`, process.execPath, script], { stdio: "inherit" });
+    `SITE=${stackSiteFile(ccDir, { env })}`, `COMPUTER=${env.COMPUTER}`, `PATH=${ownerPath()}`, `SERVER_QUIET=${q.quiet ? "yes" : "no"}`, `SERVER_BUSY=${q.why}`, process.execPath, script], { stdio: "inherit" });
   const { WAITING } = await import("./images.mjs");
   for (const p of plan(stacks, state)) {
     const st = stacks.find((s) => s.name === p.name);

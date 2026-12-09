@@ -29,8 +29,9 @@ serve_off() {
 }
 # The stack's folder: ~/tenants/<client>/stack, or CircleChat 1.x's old name before a person moved it.
 CC_DIR="$(stack_dir "$HOME" "$CLIENT")"
-# The cluster's own stack's folder.
+# The cluster's own stack's folder, and its site.json (SITE_FILE when set, kit/stack-paths.sh).
 CLUSTER_DIR="$(stack_dir "$HOME")"
+CLUSTER_SITE_FILE="$(cluster_site_file "$HOME")"
 export RCLONE_CONFIG="${RCLONE_CONFIG:-$HOME/.config/rclone/rclone.conf}"
 
 case "$CMD" in
@@ -139,10 +140,10 @@ check)
   # The cluster's own stack runs as before: its model servers, Kev's model, job runner and services
   # on this computer, and its gateway on the control computer.
   COMPUTER="${CLUSTER_COMPUTER:-$(sed -n 's/^COMPUTER=//p' /etc/agent-cluster.conf 2>/dev/null || true)}"
-  if [ -f "$CLUSTER_DIR/site.json" ] && [ -n "$COMPUTER" ]; then
-    while IFS=$'\t' read -r what result; do row "$what" "$result"; done < <(node "$HERE/cluster-intact.mjs" "$CLUSTER_DIR/site.json" "$COMPUTER")
+  if [ -f "$CLUSTER_SITE_FILE" ] && [ -n "$COMPUTER" ]; then
+    while IFS=$'\t' read -r what result; do row "$what" "$result"; done < <(node "$HERE/cluster-intact.mjs" "$CLUSTER_SITE_FILE" "$COMPUTER")
   else
-    echo "Skipped the cluster's own stack: no $CLUSTER_DIR/site.json, or no computer name in /etc/agent-cluster.conf."
+    echo "Skipped the cluster's own stack: no $CLUSTER_SITE_FILE, or no computer name in /etc/agent-cluster.conf."
   fi
   [ "$fail" = 0 ] && echo "Nothing of client $CLIENT remains on $(hostname -s), and the cluster's own stack runs as before." || { echo "A check failed on $(hostname -s): see each FAIL above."; exit 1; }
   ;;

@@ -26,6 +26,7 @@ import { promisify } from "node:util";
 import { SOAK_MS } from "./updates.mjs";
 import { stackSlack } from "../kit/slack.mjs";
 import { stackName } from "../kit/render.mjs";
+import { stackSiteFile } from "../kit/stack-paths.mjs";
 import { isMain } from "../kit/main-module.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -59,7 +60,7 @@ async function main() {
   const ccDir = process.env.CC_DIR;
   const tenantEnv = Object.fromEntries(fs.readFileSync(path.join(ccDir, "kit-out/tenant.env"), "utf8").split("\n").filter(Boolean).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
   const env = { ...process.env, ...(tenantEnv.DOCKER_CONTEXT ? { DOCKER_CONTEXT: tenantEnv.DOCKER_CONTEXT } : {}) };
-  const name = () => tenantEnv.STACK_NAME || stackName(JSON.parse(fs.readFileSync(path.join(ccDir, "site.json"), "utf8")));
+  const name = () => tenantEnv.STACK_NAME || stackName(JSON.parse(fs.readFileSync(stackSiteFile(ccDir), "utf8")));
   const upgrade = () => run("bash", [path.join(here, "../setup-host.sh"), "--upgrade"], { env: { ...env, CC_DIR: ccDir, KIT_HOLD_NETWORK: "1" } });
   const stateFile = path.join(ccDir, "kit-out/images-seen.json");
   let seen = {}; try { seen = JSON.parse(fs.readFileSync(stateFile, "utf8")); } catch {}

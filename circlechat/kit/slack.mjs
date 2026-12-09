@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stackName } from "./render.mjs";
+import { stackSiteFile } from "./stack-paths.mjs";
 import { isMain } from "./main-module.mjs";
 
 // The name and the icon a Slack message shows as its sender: the sending computer's name for the
@@ -28,7 +29,7 @@ export function stackPost(ccDir) {
   const get = (k) => (env.match(new RegExp(`^${k}=(.+)$`, "m")) ?? [])[1]?.trim() ?? "";
   const token = get("SLACK_BOT_TOKEN"), channel = get("SLACK_CHANNEL");
   let name = "";
-  try { name = stackName(JSON.parse(fs.readFileSync(path.join(ccDir, "site.json"), "utf8"))); } catch {}
+  try { name = stackName(JSON.parse(fs.readFileSync(stackSiteFile(ccDir), "utf8"))); } catch {}
   return async (text) => {
     if (!token || !channel) return { ok: false, error: `SLACK_BOT_TOKEN or SLACK_CHANNEL is not set in ${path.join(ccDir, ".env")}` };
     try {

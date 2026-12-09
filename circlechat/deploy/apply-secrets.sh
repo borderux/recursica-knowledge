@@ -64,6 +64,15 @@ MODE=apply
 # of the script, so the rule sits here and root runs no kit file for it.
 #   pick_dir <new folder> <old folder>
 pick_dir() { if [ -d "$1" ] || [ ! -d "$2" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+# The cluster's own site.json: SITE_FILE in root's /etc/agent-cluster.conf when set, such as
+# /opt/cluster-environment/site.json, else the one in the owner's stack folder. kit/stack-paths.sh
+# cluster_site_file holds the same rule.
+cluster_site() {
+  local v
+  v="$(sed -n 's/^SITE_FILE=//p' "${CLUSTER_CONF:-/etc/agent-cluster.conf}" 2>/dev/null | tail -1)"
+  if [[ "$v" =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*)+$ ]]; then printf '%s' "$v"
+  else printf '%s' "$(pick_dir "$OWNER_HOME/recursica-stack" "$OWNER_HOME/circlechat")/site.json"; fi
+}
 case "${1:-}" in --unlock) MODE=unlock; shift ;; --lock) MODE=lock; shift ;; esac
 STACK="${1:?usage: agent-stacks-apply <stack> <computer> <restart>}"
 COMPUTER="${2:?usage: agent-stacks-apply <stack> <computer> <restart>}"
@@ -78,7 +87,7 @@ case "$STACK" in
     CLUSTER_STACK="$("$NODE_BIN" -e '
       let s = {}; try { s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch {}
       process.stdout.write(s.site?.stack_name || "cluster");
-    ' "$(pick_dir "$OWNER_HOME/recursica-stack" "$OWNER_HOME/circlechat")/site.json")"
+    ' "$(cluster_site)")"
     [ "$STACK" = "$CLUSTER_STACK" ] || { echo "Stack \"$STACK\" must be $CLUSTER_STACK (site.stack_name in the cluster's site.json) or client-<name>."; exit 1; }
     TENANT="" ;;
 esac
@@ -123,7 +132,7 @@ if [ "$MODE" != apply ]; then
   fi
   exit 0
 fi
-SITE="$CC_DIR/site.json"
+if [ -n "$TENANT" ]; then SITE="$CC_DIR/site.json"; else SITE="$(cluster_site)"; fi
 [ -f "$SITE" ] || { echo "No $SITE on this computer. Copy the stack's site.json here first."; exit 1; }
 
 # The secrets, from stdin. A name outside this list, or an empty value, is skipped.

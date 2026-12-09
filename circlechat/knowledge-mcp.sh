@@ -48,7 +48,7 @@ if [ "$(id -u)" != 0 ] || { [ "$OS" = Darwin ] && [ -z "${KIT_NODE:-}" ]; }; the
   setup_as knowledge-mcp.sh "$HERE/.." "$@"
 fi
 CC_DIR="${CC_DIR:-$(stack_dir "$(kit_home)")}"
-SITE="${SITE:-$CC_DIR/site.json}"
+SITE="${SITE:-$(stack_site_file "$CC_DIR")}"
 EXPORTS=/opt/recursica-knowledge
 # The export account's work folder, the same for every server.
 SHARED_STATE=/var/lib/recursica-knowledge

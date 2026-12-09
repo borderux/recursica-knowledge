@@ -45,9 +45,10 @@
 # KIT_SETUP_ROOT_PATH root's PATH, and KIT_OWNER_PATH the owner's PATH.
 
 # The settings each owner's step gets, when set: the stack's Docker VM, the cluster's site.json for a
-# client stack's render, the stack, the hold for the update job, the live-run markers and the Kev
-# copies' folder (the tests set the last three).
-AS_OWNER_ENV="DOCKER_CONTEXT CLUSTER_SITE TENANT KIT_HOLD_NETWORK RECURSICA_RUNS_DIR RECURSICA_IGNORE_LIVE_RUNS KEV_CODE_ROOT COLIMA_HOME"
+# client stack's render, the cluster's own site.json when root keeps it outside the owner's home
+# (SITE_FILE, kit/stack-paths.sh), the stack, the hold for the update job, the live-run markers and
+# the Kev copies' folder (the tests set the last three).
+AS_OWNER_ENV="DOCKER_CONTEXT CLUSTER_SITE SITE_FILE TENANT KIT_HOLD_NETWORK RECURSICA_RUNS_DIR RECURSICA_IGNORE_LIVE_RUNS KEV_CODE_ROOT COLIMA_HOME"
 
 # Today's steps, until a setup calls setup_as: root's steps through sudo, the owner's as they are. A
 # script that defined its own as_root or as_owner before it sourced lib.sh keeps its own.

@@ -25,7 +25,7 @@ import path from "node:path";
 import { kitProblem } from "../cluster/kit-check.mjs";
 import { followsMain } from "./render.mjs";
 import { stackSlack } from "./slack.mjs";
-import { siteFile } from "./stack-paths.mjs";
+import { clusterSiteFile } from "./stack-paths.mjs";
 import { isMain } from "./main-module.mjs";
 
 const TAG = /^@recursica\/knowledge@(\d+)\.(\d+)\.(\d+)$/;
@@ -101,9 +101,9 @@ async function main() {
   delete state.kitProblem;
   const saveState = () => fs.writeFileSync(stateFile, JSON.stringify(state));
   // A kit that follows main never checks out a release tag.
-  let clusterSite = {}; try { clusterSite = JSON.parse(fs.readFileSync(siteFile(os.homedir()), "utf8")); } catch {}
+  let clusterSite = {}; try { clusterSite = JSON.parse(fs.readFileSync(clusterSiteFile(os.homedir()), "utf8")); } catch {}
   if (followsMain(clusterSite)) {
-    console.log(`The kit follows main (updates.follow in ${siteFile(os.homedir())}), so no release installs${process.argv[2] ? `, not even ${process.argv[2]}` : ""}.`);
+    console.log(`The kit follows main (updates.follow in ${clusterSiteFile(os.homedir())}), so no release installs${process.argv[2] ? `, not even ${process.argv[2]}` : ""}.`);
     return;
   }
   git("fetch", "--tags", "--quiet");

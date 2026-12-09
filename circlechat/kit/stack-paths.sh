@@ -25,3 +25,36 @@ workspace_dir() {
   if [ -n "${2:-}" ]; then printf '%s' "$1/tenants/$2/workspace"
   else pick_dir "$1/recursica-workspace" "$1/circlechat-workspace"; fi
 }
+
+# The cluster's own site.json may sit outside the owner's stack folder: SITE_FILE, such as
+# /opt/cluster-environment/site.json (the harness's environment.sh site cluster). kit/stack-paths.mjs
+# siteFileSetting holds the same rules.
+#
+# site_file_setting: SITE_FILE from the environment when set there (root's jobs read
+# /etc/agent-cluster.conf into theirs), else from /etc/agent-cluster.conf itself, only when that file
+# is root's own: a plain file, never a link, with no write for group or others. Prints nothing when
+# neither sets it, and every reader then reads the stack folder's site.json, as before the setting.
+# CLUSTER_CONF and CLUSTER_CONF_ROOT_UID move the file and its owner, for the tests.
+site_file_setting() {
+  local conf="${CLUSTER_CONF:-/etc/agent-cluster.conf}" v=""
+  if [ -n "${SITE_FILE:-}" ]; then v="$SITE_FILE"
+  elif [ -f "$conf" ] && [ ! -L "$conf" ] && [ -n "$(find "$conf" -maxdepth 0 -user "${CLUSTER_CONF_ROOT_UID:-0}" ! -perm -g+w ! -perm -o+w 2>/dev/null)" ]; then
+    v="$(sed -n 's/^SITE_FILE=//p' "$conf" 2>/dev/null | tail -1)"
+  fi
+  if [[ "$v" =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*)+$ ]]; then printf '%s' "$v"; fi
+}
+# cluster_site_file <home folder>: the cluster's own site.json, SITE_FILE when set, else the one in
+# the owner's stack folder.
+cluster_site_file() {
+  local f
+  f="$(site_file_setting)"
+  if [ -n "$f" ]; then printf '%s' "$f"; else printf '%s' "$(stack_dir "$1")/site.json"; fi
+}
+# stack_site_file <stack folder>: that stack's site.json: a client or demo stack's own
+# (~/tenants/<name>/stack), or the cluster's own (SITE_FILE when set) for the cluster's stack folder.
+stack_site_file() {
+  local f=""
+  case "$1" in */tenants/*/*) ;; *) f="$(site_file_setting)" ;; esac
+  if [ -n "$f" ]; then printf '%s' "$f"; else printf '%s' "${1%/}/site.json"; fi
+}
+

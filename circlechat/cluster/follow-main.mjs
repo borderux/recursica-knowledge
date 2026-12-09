@@ -50,7 +50,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { siteFile } from "../kit/stack-paths.mjs";
+import { clusterSiteFile, stackSiteFile } from "../kit/stack-paths.mjs";
 import { notice, waitedText } from "./notice.mjs";
 import { originOk } from "./kit-repo.mjs";
 import { ownerPath } from "./owner-path.mjs";
@@ -512,7 +512,7 @@ export async function followMain({ computer, control, git, get, quiet, post, sud
 export function realDeps({ env, stacks, afterUpgrade, prepare, platform = process.platform, spawn = spawnSync, read = (f) => fs.readFileSync(f) }) {
   const asOwner = (args, opts = {}) => spawn("sudo", ["-u", env.OWNER, "-H", ...args], { encoding: "utf8", maxBuffer: 64 << 20, ...opts });
   const kit = env.KIT;
-  const site = siteFile(env.OWNER_HOME);
+  const site = clusterSiteFile(env.OWNER_HOME, { env });
   const ownerEnv = (extra = {}) => ["/usr/bin/env", ...Object.entries({ PATH: ownerPath(), SITE: site, KIT_HOLD_NETWORK: "1", ...extra }).map(([k, v]) => `${k}=${v}`)];
   const tryRead = (f) => { try { return read(f); } catch { return ""; } };
   const output = (r) => `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
@@ -541,7 +541,7 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
       const script = { "setup-host.sh": "circlechat/setup-host.sh", "setup-node.sh": "circlechat/setup-node.sh", "install-cluster.sh": "circlechat/cluster/install-cluster.sh" }[name];
       const args = name === "setup-host.sh" ? [] : [env.COMPUTER];
       // setup-host.sh sets up each stack this computer controls. The other setups serve the cluster's own stack.
-      const runs = name === "setup-host.sh" ? stacks.map((st) => ({ CC_DIR: st.ccDir, WS: st.ws, SITE: path.join(st.ccDir, "site.json"), ...(st.tenant ? { TENANT: st.tenant } : {}) })) : [{}];
+      const runs = name === "setup-host.sh" ? stacks.map((st) => ({ CC_DIR: st.ccDir, WS: st.ws, SITE: stackSiteFile(st.ccDir, { env }), ...(st.tenant ? { TENANT: st.tenant } : {}) })) : [{}];
       let all = "";
       for (const extra of runs) {
         const r = show(asOwner([...ownerEnv(extra), "bash", path.join(kit, script), ...args], { input: "", timeout: HOUR }));
@@ -556,7 +556,7 @@ export function realDeps({ env, stacks, afterUpgrade, prepare, platform = proces
       for (const st of stacks) {
         let password;
         try { password = prepare(st.ccDir); } catch (e) { return { ok: false, output: e.message }; }
-        const r = show(asOwner([...ownerEnv({ KIT_ROOT_STEPS: "1", CC_DIR: st.ccDir, WS: st.ws, SITE: path.join(st.ccDir, "site.json"), ...(st.tenant ? { TENANT: st.tenant } : {}) }),
+        const r = show(asOwner([...ownerEnv({ KIT_ROOT_STEPS: "1", CC_DIR: st.ccDir, WS: st.ws, SITE: stackSiteFile(st.ccDir, { env }), ...(st.tenant ? { TENANT: st.tenant } : {}) }),
           "bash", path.join(kit, "circlechat/setup-host.sh"), "--upgrade"], { input: `${password}\n`, timeout: HOUR }));
         all += output(r);
         if (r.status !== 0) return { ok: false, output: all };

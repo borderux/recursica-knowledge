@@ -26,8 +26,16 @@ KIT="$(cd "$HERE/../.." && pwd)"
 # root's copy (kit/setup-as.sh).
 setup_as cluster/install-cluster.sh "$KIT" "$@"
 RUN_KIT="$KIT" KIT="$KIT_CHECKOUT"
-# ~/recursica-stack/site.json, or ~/circlechat/site.json before the move (kit/stack-paths.sh).
-SITE="${SITE:-$(stack_dir "$OWNER_HOME")/site.json}"
+# The cluster's own site.json: SITE_FILE when set, else ~/recursica-stack/site.json, or
+# ~/circlechat/site.json before the move (kit/stack-paths.sh cluster_site_file). SITE_FILE comes from
+# the command line, such as sudo SITE_FILE=/opt/cluster-environment/site.json install-cluster.sh, or
+# else from /etc/agent-cluster.conf as an earlier run wrote it; SITE_FILE= on the command line takes
+# it out. This run writes it to /etc/agent-cluster.conf below, so every reader finds the same file.
+if [ -z "${SITE_FILE+set}" ]; then SITE_FILE="$(site_file_setting)"; fi
+[ -z "$SITE_FILE" ] || [[ "$SITE_FILE" =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*)+$ ]] || { echo "SITE_FILE must be a full path of plain names, such as /opt/cluster-environment/site.json, not $SITE_FILE."; exit 1; }
+[ -z "$SITE_FILE" ] || [ -f "$SITE_FILE" ] || { echo "SITE_FILE names $SITE_FILE, which isn't there. Write it first (the harness's environment.sh site cluster), or run again with SITE_FILE= to read the owner's site.json."; exit 1; }
+export SITE_FILE
+SITE="${SITE:-$(cluster_site_file "$OWNER_HOME")}"
 # The update job reads git in this checkout. The checkout must sit outside the agents' workspace.
 # Root's services run from root's own copy of the checkout's commit, /opt/recursica-kit/current
 # (kit-export.mjs), with a Node only root can change (root_node, kit/lib.sh): the owner's account can
@@ -138,6 +146,7 @@ SLACK_ICON=$SLACK_ICON
 EXPECTED_ROUTER=$EXPECTED_ROUTER
 DOCKER_CONFIG=$OWNER_HOME/.docker
 KIT_REPO=$KIT_REPO
+SITE_FILE=$SITE_FILE
 PATH=$ROOT_PATH
 CONF
 [ -f /etc/agent-cluster.env ] || as_root install -m 600 -o root /dev/null /etc/agent-cluster.env

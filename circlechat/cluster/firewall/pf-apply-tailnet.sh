@@ -113,7 +113,7 @@ undo_now() {
 usage() { sed -n '6,9p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2; }
 
 apply() {
-  local site="" tmp old_ssh owner_home
+  local site="" tmp old_ssh owner_home site_file
   while [ $# -gt 0 ]; do
     case "$1" in --site) site="${2:?--site needs the path of site.json}"; shift 2 ;; *) usage ;; esac
   done
@@ -126,13 +126,19 @@ apply() {
   if grep -Eq '^block( drop| return)? out( .*)? all$' <<<"$(anchor_rules)"; then
     die "The $ANCHOR anchor holds the lockdown rules. Release the lockdown first."
   fi
-  # node and site.json, as install-cluster.sh found them: sudo's PATH has no node. site.json is in
-  # the owner's ~/recursica-stack, or in ~/circlechat before the move (kit/stack-paths.sh). Sourced
-  # here, not at the top: the undo job runs a copy of this script outside the kit checkout.
+  # node and site.json, as install-cluster.sh found them: sudo's PATH has no node. site.json is
+  # SITE_FILE in the file when set, such as /opt/cluster-environment/site.json, and then never the
+  # owner's home; else in the owner's ~/recursica-stack, or in ~/circlechat before the move
+  # (kit/stack-paths.sh). Sourced here, not at the top: the undo job runs a copy of this script
+  # outside the kit checkout.
   if [ -f "$CONF" ]; then
     PATH="$(sed -n 's/^PATH=//p' "$CONF" | tail -1):$PATH"
     owner_home="$(sed -n 's/^OWNER_HOME=//p' "$CONF" | tail -1)"
-    if [ -z "$site" ] && [ -n "$owner_home" ]; then
+    site_file="$(sed -n 's/^SITE_FILE=//p' "$CONF" | tail -1)"
+    if [ -z "$site" ] && [ -n "$site_file" ]; then
+      [[ "$site_file" =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*)+$ ]] || die "SITE_FILE in $CONF is no full path of plain names. Run install-cluster.sh again."
+      site="$site_file"
+    elif [ -z "$site" ] && [ -n "$owner_home" ]; then
       # shellcheck source=circlechat/kit/stack-paths.sh
       . "$HERE/../../kit/stack-paths.sh"
       site="$(stack_dir "$owner_home")/site.json"

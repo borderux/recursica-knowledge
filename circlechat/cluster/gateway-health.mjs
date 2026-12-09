@@ -32,7 +32,7 @@ import { STATUS_DIR, writeStatus } from "../kit/job-status.mjs";
 import { isMain } from "../kit/main-module.mjs";
 import { issueChecked, keyFileCurrent } from "../kit/rc-gateway-key.mjs";
 import { HEALTH_HANDLE, HEALTH_KEY_FILE, gatewayHealth } from "../kit/render.mjs";
-import { siteFile, stackDir } from "../kit/stack-paths.mjs";
+import { clusterSiteFile, stackDir } from "../kit/stack-paths.mjs";
 import { notice } from "./notice.mjs";
 import { ownerPath } from "./owner-path.mjs";
 
@@ -206,7 +206,7 @@ export async function main({ env = process.env, getuid = () => process.getuid?.(
   const chat = makeChannel(env);
   const computer = env.COMPUTER || "this computer";
   const ccDir = stackDir(env.OWNER_HOME);
-  let site = {}; try { site = JSON.parse(fs.readFileSync(siteFile(env.OWNER_HOME), "utf8")); } catch {}
+  let site = {}; try { site = JSON.parse(fs.readFileSync(clusterSiteFile(env.OWNER_HOME, { env }), "utf8")); } catch {}
   let state = {}; try { state = JSON.parse(fs.readFileSync(STATE_FILE, "utf8")); } catch {}
   const result = await check({ site, dir: path.join(ccDir, "gateway-state"), deps: realDeps({ env, ccDir }) });
   out(`${new Date().toISOString()} gateway health on ${computer}: ${result.ok ? "pass" : `FAIL: ${result.problems.join("; ")}`}${result.waiting ? ` (${result.waiting})` : ""}`);
