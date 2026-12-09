@@ -77,7 +77,7 @@ describe("the names list's format", () => {
 
   it("matches a whole word, with _ and - as separators", () => {
     const r = asRedactions(parseNamesList({ clients: { acme: ["acmeco"] } }).entries);
-    assert.deepEqual(findLiteralLeaks("research_acmeco", r), ["acme"]);
+    assert.deepEqual(findLiteralLeaks("notes_acmeco-team", r), ["acme"]);
     assert.deepEqual(findLiteralLeaks("theacmecompany", r), []);
   });
 
