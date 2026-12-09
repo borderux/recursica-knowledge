@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://borderux.com/schemas/redaction-map.schema.json",
+  "title": "Border UX Redaction Map",
+  "description": "Schema for anonymizing internal personnel, clients, client stakeholders, vendors and study participants.",
+  "type": "object",
+  "required": ["people", "clients", "client_people"],
+  "additionalProperties": false,
+  "properties": {
+    "people": {
+      "type": "object",
+      "description": "Internal team members, keyed by uppercase letter tokens (A, B, ..., Z, AA). Replaced with \"Person A\".",
+      "patternProperties": { "^[A-Z]+$": { "$ref": "#/$defs/aliasList" } },
+      "additionalProperties": false
+    },
+    "clients": {
+      "type": "object",
+      "description": "Client organizations, keyed by lowercase code names (e.g., acme). Replaced with the code name.",
+      "patternProperties": {
+        "^[a-z][a-z0-9_]*$": { "$ref": "#/$defs/aliasList" }
+      },
+      "additionalProperties": false
+    },
+    "client_people": {
+      "type": "object",
+      "description": "Client stakeholders, keyed by <client_codename>_<UPPERCASE_LETTER> (e.g., acme_A). Replaced with \"Acme person A\". The code name must be a key in clients.",
+      "patternProperties": {
+        "^[a-z][a-z0-9_]*_[A-Z]+$": { "$ref": "#/$defs/aliasList" }
+      },
+      "additionalProperties": false
+    },
+    "vendors": {
+      "type": "object",
+      "description": "Subcontractors, delivery partners and vendors, keyed by vendor_<UPPERCASE_LETTER>. Replaced with \"Vendor A\".",
+      "patternProperties": {
+        "^vendor_[A-Z]+$": { "$ref": "#/$defs/aliasList" }
+      },
+      "additionalProperties": false
+    },
+    "participants": {
+      "type": "object",
+      "description": "Study participants, generated from interview data by refresh-local-redactions.mjs, keyed by number. Replaced with \"Participant 1\".",
+      "patternProperties": { "^[1-9][0-9]*$": { "$ref": "#/$defs/aliasList" } },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "aliasList": {
+      "type": "array",
+      "description": "Every spelling to replace: full names, emails, handles, last names, first names. Any order and any case: the checker ignores case and sorts longest first.",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 3 }
+    }
+  }
+}

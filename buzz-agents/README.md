@@ -170,14 +170,17 @@ nothing. **That argument is retired.** The working tree is what a person reads, 
 clone ships, and what a search engine indexes; "already leaked" is not a licence to leak
 again. They were removed, and nothing identifying goes back in.
 
-Everything literal lives in **`local-redactions.json`**, the names list, gitignored.
-[NAMES-LIST.md](NAMES-LIST.md) says what goes in it and where its copies live:
+Everything literal lives in **`local-redactions.json`**, the names list, gitignored. Its shape is
+the JSON Schema [`local-redactions.schema.json`](local-redactions.schema.json), and every reader
+refuses a list that doesn't fit. [NAMES-LIST.md](NAMES-LIST.md) says what goes in it and where its
+copies live:
 
 | Part            | Each spelling becomes, and is reported as | Where it comes from             | Survives regeneration |
 | --------------- | ----------------------------------------- | ------------------------------- | --------------------- |
 | `people`        | `Person A`                                | Written by hand                 | **Yes**               |
 | `clients`       | the client's code name                    | Written by hand                 | **Yes**               |
 | `client_people` | `Acme person A`, for `acme_A`             | Written by hand                 | **Yes**               |
+| `vendors`       | `Vendor A`, for `vendor_A`                | Written by hand                 | **Yes**               |
 | `participants`  | `Participant 1`                           | Generated from the live dataset | No — rebuilt each run |
 
 ```bash
@@ -188,9 +191,9 @@ node buzz-agents/scripts/refresh-local-redactions.mjs \
 
 It reads `participants.participant_name` and `conversations.document_name`, so that half
 derives from the data rather than from whoever last noticed a leak. **Re-run it after
-ingesting new transcripts** — the guard only covers names it has seen. It carries `people`,
-`clients` and `client_people` through untouched, because nothing can re-derive a client's names: delete them and
-they are gone for good.
+ingesting new transcripts** — the guard only covers names it has seen. It carries every other
+group through untouched, because nothing can re-derive a client's names: delete them and they are
+gone for good.
 
 `export-agents.mjs` **refuses to run** when the file is absent. It writes prompts into the
 repository, and with no literals loaded that is by definition an unguarded write. `--check`

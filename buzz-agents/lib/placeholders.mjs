@@ -37,7 +37,11 @@ function mainWorktreeBuzzAgentsDir() {
     const commonDir = execFileSync(
       "git",
       ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-      { cwd: buzzAgentsDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      {
+        cwd: buzzAgentsDir,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
     ).trim();
     return commonDir ? path.join(path.dirname(commonDir), "buzz-agents") : null;
   } catch {
@@ -96,7 +100,9 @@ export function loadValues(file) {
 
 /** Where the nest is, by the same precedence bootstrap-nest.mjs uses. */
 export function nestPath() {
-  return path.resolve(process.env.BUZZ_HOME || path.join(os.homedir(), ".buzz"));
+  return path.resolve(
+    process.env.BUZZ_HOME || path.join(os.homedir(), ".buzz"),
+  );
 }
 
 /**
@@ -115,7 +121,12 @@ export function deriveValues(values, nest = nestPath()) {
   const out = { ...values };
   // Claude Code encodes the cwd by replacing every '/' and '.' with '-'.
   if (!out.TRANSCRIPT_DIR) {
-    out.TRANSCRIPT_DIR = path.join(os.homedir(), ".claude", "projects", nest.replace(/[/.]/g, "-"));
+    out.TRANSCRIPT_DIR = path.join(
+      os.homedir(),
+      ".claude",
+      "projects",
+      nest.replace(/[/.]/g, "-"),
+    );
   }
   // Known, not asked for — the nest is not always ~/.buzz.
   out.BUZZ_HOME = nest;
@@ -179,9 +190,11 @@ export function escapeLiteral(literal) {
  *   clients       { "<code name>": [spellings] }: each becomes, and is reported as, the code name
  *   client_people { "<code name>_A": [spellings] }: "Acme person A" for acme_A; the code name
  *                 must be a key in clients
+ *   vendors       { "vendor_A": [spellings] }: "Vendor A"
  *   participants  { "1": [spellings] }: "Participant 1". GENERATED from a client dataset by
  *                 refresh-local-redactions.mjs, which keeps people and clients as they are
  *
+ * buzz-agents/local-redactions.schema.json is its shape, and a list that doesn't fit is refused.
  * A spelling matches in any casing, and spellings apply longest first. The old shape,
  * { manual, redactions } of { find, replace, label }, is still read until every copy is
  * converted. Callers print the label, never the spelling, or a leak warning in CI output
@@ -189,10 +202,26 @@ export function escapeLiteral(literal) {
  */
 export function loadLocalRedactions(file = localRedactionsPath) {
   if (!fs.existsSync(file)) return [];
-  // An entry with a problem is left out and the rest still apply, so a half-written list still
-  // checks what it can. names-list.mjs check reports the problems, by key and number.
-  return asRedactions(parseNamesList(JSON.parse(fs.readFileSync(file, "utf8"))).entries);
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    // The parser's message can quote the text, so it is never passed on.
+    throw new NamesListError(`the names list at ${file} isn't JSON`);
+  }
+  // A list that doesn't fit local-redactions.schema.json is refused, never half-applied: a check that
+  // passes on half a list looks the same as one that passed on all of it.
+  const { problems, entries } = parseNamesList(raw);
+  if (problems.length)
+    throw new NamesListError(
+      `the names list at ${file} doesn't fit buzz-agents/local-redactions.schema.json:\n${problems.map((p) => `  - ${p}`).join("\n")}\n` +
+        "  node buzz-agents/scripts/names-list.mjs check <file> says the same. Nothing was checked against it.",
+    );
+  return asRedactions(entries);
 }
+
+/** A names list that can't be read or doesn't fit the schema. Its message names keys, never a spelling. */
+export class NamesListError extends Error {}
 
 /**
  * Which local redactions still match — reported by label, never by subject.
@@ -203,9 +232,13 @@ export function loadLocalRedactions(file = localRedactionsPath) {
  */
 export function findLiteralLeaks(text, localRedactions) {
   // Several spellings share one label, so each label is said once.
-  return [...new Set(localRedactions
-    .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(text))
-    .map((r) => r.label))];
+  return [
+    ...new Set(
+      localRedactions
+        .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(text))
+        .map((r) => r.label),
+    ),
+  ];
 }
 
 /**

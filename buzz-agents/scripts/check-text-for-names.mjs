@@ -38,6 +38,7 @@ import {
   loadPlaceholders,
   loadLocalRedactions,
   localRedactionsPath,
+  NamesListError,
   loadValues,
   localValuesPath,
   findLeaks,
@@ -99,15 +100,22 @@ const COMMENT = /^#/;
  * in the body is still a finding — the exemption is for the metadata git itself asks for,
  * not for naming people in prose.
  */
-const TRAILER = /^(?:Signed-off-by|Co-authored-by|Reported-by|Reviewed-by|Tested-by|Acked-by|Helped-by|Suggested-by|Co-developed-by):/i;
+const TRAILER =
+  /^(?:Signed-off-by|Co-authored-by|Reported-by|Reviewed-by|Tested-by|Acked-by|Helped-by|Suggested-by|Co-developed-by):/i;
 
 const allLines = read().split("\n");
 const kept = [];
 let skippedComments = 0;
 let skippedTrailers = 0;
 for (const line of allLines) {
-  if (commitMsgMode && COMMENT.test(line)) { skippedComments += 1; continue; }
-  if (TRAILER.test(line)) { skippedTrailers += 1; continue; }
+  if (commitMsgMode && COMMENT.test(line)) {
+    skippedComments += 1;
+    continue;
+  }
+  if (TRAILER.test(line)) {
+    skippedTrailers += 1;
+    continue;
+  }
   kept.push(line);
 }
 const body = kept.join("\n");
@@ -123,13 +131,23 @@ const body = kept.join("\n");
  */
 if (skippedComments || skippedTrailers) {
   const parts = [];
-  if (skippedComments) parts.push(`${skippedComments} comment line(s) — commit-msg mode`);
+  if (skippedComments)
+    parts.push(`${skippedComments} comment line(s) — commit-msg mode`);
   if (skippedTrailers) parts.push(`${skippedTrailers} trailer line(s)`);
   console.error(`  · not checked: ${parts.join(", ")}`);
 }
 
 const { redactions } = loadPlaceholders();
-const local = loadLocalRedactions();
+// A list that doesn't fit its schema stops the check, with what is wrong by key: exit 1, as for a
+// wrong call, so a hook refuses the commit until the list is fixed.
+let local;
+try {
+  local = loadLocalRedactions();
+} catch (e) {
+  if (!(e instanceof NamesListError)) throw e;
+  console.error(`check-text-for-names: ${e.message}`);
+  process.exit(1);
+}
 const values = loadValues(localValuesPath);
 
 /**
@@ -177,7 +195,10 @@ if (values === null) {
  * a client identifier that happened to contain one would still be caught by the rules
  * above.
  */
-const PUBLIC_REPO_TOKENS = new Set(["KNOWLEDGE_REPO_NAME", "BUILDER_REPO_NAME"]);
+const PUBLIC_REPO_TOKENS = new Set([
+  "KNOWLEDGE_REPO_NAME",
+  "BUILDER_REPO_NAME",
+]);
 
 const tokenLeaks = values
   ? findLeaks(body, deriveValues(values))
@@ -186,19 +207,21 @@ const tokenLeaks = values
   : [];
 
 // Several spellings share one label ("Person A", a client's code name), so each label is said once.
-const matched = [...new Set([
-  ...redactions
-    .filter((r) => !r.$disabled)
-    .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(body))
-    .map((r) => r.reason ?? "a declared redaction"),
-  ...local
-    .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(body))
-    .map((r) => r.label),
-  ...tokenLeaks,
-  // Needs no local file, so it is the one rule that runs on a fresh clone, a CI runner and a
-  // CircleChat host exactly as it does here. See ../lib/personal-data.mjs.
-  ...findPersonalData(body),
-])];
+const matched = [
+  ...new Set([
+    ...redactions
+      .filter((r) => !r.$disabled)
+      .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(body))
+      .map((r) => r.reason ?? "a declared redaction"),
+    ...local
+      .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(body))
+      .map((r) => r.label),
+    ...tokenLeaks,
+    // Needs no local file, so it is the one rule that runs on a fresh clone, a CI runner and a
+    // CircleChat host exactly as it does here. See ../lib/personal-data.mjs.
+    ...findPersonalData(body),
+  ]),
+];
 
 if (jsonMode) {
   process.stdout.write(JSON.stringify({ matched }) + "\n");

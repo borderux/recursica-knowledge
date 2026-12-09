@@ -13,20 +13,41 @@ const SCRIPT = path.join(HERE, "names-list-install.sh");
 const LIST = {
   people: { A: ["Jordan Quillfeather", "Jordan"] },
   clients: { acme: ["Acme Widgets", "Acme Widgets Holdings Group Limited"] },
+  client_people: {},
 };
 const SPELLINGS = Object.values(LIST).flatMap((g) => Object.values(g).flat());
 
 function setup() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "names-install-"));
   fs.mkdirSync(path.join(root, "etc"), { recursive: true });
-  fs.writeFileSync(path.join(root, "etc/agent-cluster.conf"), "COMPUTER=example\nOWNER=person-a\n");
+  fs.writeFileSync(
+    path.join(root, "etc/agent-cluster.conf"),
+    "COMPUTER=example\nOWNER=person-a\n",
+  );
   const run = (args = [], input = JSON.stringify(LIST)) =>
-    spawnSync("bash", [SCRIPT, ...args], { input, encoding: "utf8", env: { ...process.env, NAMES_LIST_ROOT: root, KIT_ROOT_NODE: process.execPath } });
-  return { root, run, file: path.join(root, "opt/recursica-private/local-redactions.json"), envDir: path.join(root, "etc/recursica-harness/environments") };
+    spawnSync("bash", [SCRIPT, ...args], {
+      input,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NAMES_LIST_ROOT: root,
+        KIT_ROOT_NODE: process.execPath,
+      },
+    });
+  return {
+    root,
+    run,
+    file: path.join(root, "opt/recursica-private/local-redactions.json"),
+    envDir: path.join(root, "etc/recursica-harness/environments"),
+  };
 }
 const mode = (f) => fs.statSync(f).mode & 0o777;
 const printsNoSpelling = (out) => {
-  for (const s of SPELLINGS) assert.ok(!out.toLowerCase().includes(s.toLowerCase()), "a spelling was printed");
+  for (const s of SPELLINGS)
+    assert.ok(
+      !out.toLowerCase().includes(s.toLowerCase()),
+      "a spelling was printed",
+    );
 };
 
 test("writes the Studio's file, mode 440, in a folder no one else can write", () => {
@@ -48,10 +69,17 @@ test("writes a screener list for each named environment and each that has one, w
   assert.equal(r.status, 0, r.stdout + r.stderr);
   for (const e of ["acme", "other"]) {
     const f = path.join(envDir, `${e}-names.txt`);
-    assert.deepEqual(fs.readFileSync(f, "utf8").trim().split("\n").sort(), ["Acme Widgets", "Jordan", "Jordan Quillfeather"]);
+    assert.deepEqual(fs.readFileSync(f, "utf8").trim().split("\n").sort(), [
+      "Acme Widgets",
+      "Jordan",
+      "Jordan Quillfeather",
+    ]);
     assert.equal(mode(f), 0o600);
   }
-  assert.match(r.stdout, /acme screener: .*install-harness\.sh --environment acme screener/);
+  assert.match(
+    r.stdout,
+    /acme screener: .*install-harness\.sh --environment acme screener/,
+  );
   assert.match(r.stdout, /other screener: /);
   printsNoSpelling(r.stdout + r.stderr);
 });
@@ -66,9 +94,12 @@ test("a second run with the same list changes nothing", () => {
 
 test("a list with a problem changes nothing", () => {
   const { run, file } = setup();
-  const r = run([], JSON.stringify({ people: { A: ["Jo"] } }));
+  const r = run(
+    [],
+    JSON.stringify({ people: { A: ["Jo"] }, clients: {}, client_people: {} }),
+  );
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /Person A, spelling 1/);
+  assert.match(r.stderr, /people\.A, spelling 1 is shorter than 3 characters/);
   assert.ok(!fs.existsSync(file));
 });
 
@@ -101,7 +132,10 @@ test("an environment name that isn't one stops the run", () => {
 
 test("a cluster with no owner stops the run before anything changes", () => {
   const { root, run, file } = setup();
-  fs.writeFileSync(path.join(root, "etc/agent-cluster.conf"), "COMPUTER=example\n");
+  fs.writeFileSync(
+    path.join(root, "etc/agent-cluster.conf"),
+    "COMPUTER=example\n",
+  );
   const r = run();
   assert.equal(r.status, 1);
   assert.match(r.stderr, /no OWNER/);

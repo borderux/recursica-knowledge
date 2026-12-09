@@ -1,25 +1,11 @@
 {
-  "$comment": [
-    "An example of the names list, with made-up names only. The real list,",
-    "local-redactions.json, is never committed: buzz-agents/NAMES-LIST.md says what goes in it",
-    "and where its copies live.",
-    "",
-    "people        A person is a capital letter. Every spelling of theirs becomes, and is",
-    "              reported as, \"Person A\".",
-    "clients       A client is its code name. Every spelling becomes, and is reported as,",
-    "              the code name. Give every name, slug and domain the client goes by.",
-    "client_people A person at a client is the client's code name, an underscore and a",
-    "              capital letter. acme_A becomes, and is reported as, \"Acme person A\".",
-    "              The code name must be a key in clients.",
-    "participants  GENERATED from a client dataset by refresh-local-redactions.mjs, which",
-    "              keeps people and clients as they are: \"Participant 1\" and so on.",
-    "",
-    "A spelling matches in any casing, so one spelling covers every casing. Spellings apply",
-    "longest first, whatever their order here. Each is 3 characters or more. A check prints",
-    "the key, never the spelling."
-  ],
   "people": {
-    "A": ["Jordan Quillfeather", "Quillfeather", "Jordan"],
+    "A": [
+      "Jordan Quillfeather",
+      "jordan@quillfeather.example",
+      "Quillfeather",
+      "Jordan"
+    ],
     "B": ["Robin Example-Smythe", "Example-Smythe"]
   },
   "clients": {
@@ -27,6 +13,9 @@
   },
   "client_people": {
     "acme_A": ["Morgan Fictitious", "Fictitious", "Morgan"]
+  },
+  "vendors": {
+    "vendor_A": ["Placeholder Partners", "placeholderpartners.com"]
   },
   "participants": {
     "1": ["Casey Imaginary", "CaseyI.docx"]

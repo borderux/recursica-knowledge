@@ -4,12 +4,17 @@ The names list holds the names no repo may publish: clients, people and research
 
 ## The format
 
-`local-redactions.json` is one JSON object. The names below are made up:
+`local-redactions.json` is one JSON object, and [`local-redactions.schema.json`](local-redactions.schema.json) is its JSON Schema. Every reader checks the list against it: the loader every check uses, `names-list.mjs`, and CI. A list that doesn't fit is refused whole, never half-applied, and the problem is named by its key and number, never by its text. The names below are made up, as in [`local-redactions.example.json`](local-redactions.example.json):
 
 ```json
 {
   "people": {
-    "A": ["Jordan Quillfeather", "Quillfeather", "Jordan"],
+    "A": [
+      "Jordan Quillfeather",
+      "jordan@quillfeather.example",
+      "Quillfeather",
+      "Jordan"
+    ],
     "B": ["Robin Example-Smythe", "Example-Smythe"]
   },
   "clients": {
@@ -18,37 +23,49 @@ The names list holds the names no repo may publish: clients, people and research
   "client_people": {
     "acme_A": ["Morgan Fictitious", "Fictitious", "Morgan"]
   },
+  "vendors": {
+    "vendor_A": ["Placeholder Partners", "placeholderpartners.com"]
+  },
   "participants": {
     "1": ["Casey Imaginary", "CaseyI.docx"]
   }
 }
 ```
 
-- **`people`:** a person is a capital letter. Each of the person's spellings becomes "Person A" in a rewrite, and a check that finds one reports "Person A".
-- **`clients`:** a client is the client's code name, lowercase, such as the one its environment uses. Each spelling becomes the code name, and a check reports the code name.
-- **`client_people`:** a person at a client is the client's code name, an underscore and a capital letter, such as `acme_A`. Each spelling becomes "Acme person A", and a check reports "Acme person A". The code name must be a key in `clients`, or the list is refused.
-- **`participants`:** research participants, numbered. Each spelling becomes "Participant 1", and a check reports "Participant 1". `refresh-local-redactions.mjs` writes this part from a client dataset and keeps every other part as it is.
+| Group           | Who                                           | Key                                                                  | Each spelling becomes, and a check reports |
+| --------------- | --------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------ |
+| `people`        | the team                                      | a capital letter: `A`, `B`, … `Z`, `AA`                              | "Person A"                                 |
+| `clients`       | client organizations                          | the client's code name, lowercase: `acme`                            | the code name                              |
+| `client_people` | people at a client                            | the client's code name, an underscore and a capital letter: `acme_A` | "Acme person A"                            |
+| `vendors`       | subcontractors, delivery partners and vendors | `vendor_` and a capital letter: `vendor_A`                           | "Vendor A"                                 |
+| `participants`  | study participants                            | a number: `1`                                                        | "Participant 1"                            |
+
+- `people`, `clients` and `client_people` are required, even when empty: `{}`. `vendors` and `participants` are optional.
+- A `client_people` key's code name must be a key in `clients`, or the list is refused.
+- `refresh-local-redactions.mjs` writes `participants` from a client dataset and keeps every other group as it is.
+- The list holds nothing else: no comments.
 
 Rules for every spelling:
 
 - **Casing doesn't count.** One spelling covers every casing, so "Acme Widgets" also catches "ACME WIDGETS" and "acme widgets".
 - **Order doesn't count.** The checks apply the longest spelling first, so a person's full name is replaced whole before the first name alone.
-- **A spelling is 3 characters or more.** A shorter one matches too much ordinary text.
-- **A spelling matches as a whole word,** with `_` and `-` counted as separators. So a client's slug is also caught inside `research_<slug>`.
-- **No check ever prints a spelling.** Each prints the key: "Person A", the code name, "Acme person A" or "Participant 1".
+- **A spelling is 3 characters or more,** and appears once in the whole list. A shorter one matches too much ordinary text.
+- **A spelling matches as a whole word,** with `_` and `-` counted as separators. So a client's slug is also caught inside `<slug>_notes`.
+- **No check ever prints a spelling.** Each prints the replacement: "Person A", the code name, "Acme person A", "Vendor A" or "Participant 1".
 
-`local-redactions.example.json` is this example. `node buzz-agents/scripts/names-list.mjs check <file>` checks a list and prints its keys and counts.
+`node buzz-agents/scripts/names-list.mjs check <file>` checks a list against the schema and prints its keys and counts.
 
 ### What belongs in it
 
 - **Every client you can reach:** its name, its short names, its slug as people type it, and its web domain. A client's own words for the people it serves and what it does identify it too. List the ones a person would use in a sentence.
-- **Every person whose name must not be published:** an operator's full name, surname and first name, and anyone else's who comes up in the work. A person who works at a client goes under `client_people`, so a report says which client. A first name that is also an ordinary word, such as "Will", rewrites that word everywhere. Leave such a name out, or list it only with the surname.
+- **Every person whose name must not be published:** full name, surname, first name, email addresses and handles. A team member goes under `people`, a person at a client under `client_people`, so a report says which client. A first name that is also an ordinary word, such as "Will", rewrites that word everywhere. Leave such a name out, or list it only with the surname.
+- **Vendors:** each subcontractor, delivery partner and vendor, by name and domain.
 - **Participants:** generate them, don't type them: `refresh-local-redactions.mjs --dataset <dataset>`.
-- **Email addresses: none.** Every check already refuses any address whose domain isn't a placeholder, such as `example.com`, with no list needed (`lib/personal-data.mjs`). A client's domain goes under the client, which catches the address too. A person's name in an address is caught by the person's spellings.
+- **Email addresses** go with their person. Every check already refuses any address whose domain isn't a placeholder, such as `example.com`, with no list needed (`lib/personal-data.mjs`). Listing an address makes a rewrite say "Person A", not "[email removed]".
 
 ### The old shape
 
-`{ "manual": [{ "find", "replace", "label" }], "redactions": [...] }` is still read, exactly as before: in its own order and its own casing. A file may hold both shapes while it is converted. `names-list.mjs check` says how many old entries are left. Move each one to `people` or `clients`, then delete `manual` and `redactions`. The old shape stops being read once every copy is converted.
+`{ "manual": [{ "find", "replace", "label" }], "redactions": [...] }` is still read, exactly as before: in its own order and its own casing. A file may hold both shapes while it is converted. `names-list.mjs check` says how many old entries are left. Move each one to its group, then delete `manual` and `redactions`. While a file holds the old shape, each group of the new shape in it is checked against its own part of the schema. The old shape stops being read once every copy is converted.
 
 ## Who reads it
 

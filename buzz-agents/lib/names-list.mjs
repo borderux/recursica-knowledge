@@ -1,45 +1,162 @@
 /**
- * The names list, local-redactions.json: what it holds and how a check reads it. buzz-agents/NAMES-LIST.md
- * says what belongs in it and where each copy lives. This file imports nothing and runs nothing at import,
- * so root can run it from its own copy of the kit.
- *
- * The list is one JSON object:
+ * The names list, local-redactions.json: what it holds and how a check reads it. Its shape is the JSON
+ * Schema buzz-agents/local-redactions.schema.json, and buzz-agents/NAMES-LIST.md says what belongs in it
+ * and where each copy lives. This file runs nothing at import and imports only Node's own modules, so
+ * root can run it from its own copy of the kit, which has no node_modules.
  *
  *   {
- *     "people":       { "A": ["Firstname Lastname", "Lastname", "Firstname"], "B": [...] },
- *     "clients":      { "<code name>": ["Client Name", "clientname.com"] },
- *     "client_people": { "<code name>_A": ["Firstname Lastname", "Lastname"] },
- *     "participants": { "1": ["Firstname Lastname", "FirstnameL.docx"] }
+ *     "people":        { "A": ["Firstname Lastname", "Lastname", "Firstname"] },
+ *     "clients":       { "acme": ["Client Name", "clientname.com"] },
+ *     "client_people": { "acme_A": ["Firstname Lastname", "Lastname"] },
+ *     "vendors":       { "vendor_A": ["Vendor Name"] },
+ *     "participants":  { "1": ["Firstname Lastname", "FirstnameL.docx"] }
  *   }
  *
- * Each key is what a spelling becomes and what a check reports: "Person A", the client's code name,
- * "Acme person A" for a person at the client acme, "Participant 1". A client person's code name must be
- * a key in clients. A spelling matches in any casing, so one spelling covers every casing. Spellings
- * apply longest first, whatever their order in the file. A spelling under 3 characters is refused. A
- * check prints the key, never the spelling it matched.
+ * Each spelling becomes, and a check reports, its key's replacement: "Person A", the client's code name,
+ * "Acme person A", "Vendor A", "Participant 1". A spelling matches in any casing, and spellings apply
+ * longest first, whatever their order in the file. A check never prints a spelling.
  *
  * The old shape, { "manual": [{ find, replace, label }], "redactions": [...] }, is still read, exactly as
- * before (its own order, matched in its own casing), until every copy is converted. A file may hold both
- * shapes while it is being converted.
+ * before (its own order, matched in its own casing), until every copy is converted. A file that holds it
+ * may hold groups of the new shape too, each checked against its part of the schema.
  */
 
-export const MIN_SPELLING = 3;
-const PERSON_KEY = /^[A-Z]{1,2}$/;
-const CLIENT_KEY = /^[a-z][a-z0-9-]{1,30}$/;
-const CLIENT_PERSON_KEY = /^([a-z][a-z0-9-]{1,30})_([A-Z]{1,2})$/;
-const PARTICIPANT_KEY = /^[1-9][0-9]{0,4}$/;
-const NEW_KEYS = ["people", "clients", "client_people", "participants"];
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-/** A client person's name in a rewrite and a report: "acme_A" is "Acme person A". */
-export const clientPersonName = (key) => {
-  const [, code, letter] = CLIENT_PERSON_KEY.exec(key);
-  return `${code[0].toUpperCase()}${code.slice(1)} person ${letter}`;
-};
+export const SCHEMA_PATH = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "local-redactions.schema.json",
+);
 const OLD_KEYS = ["manual", "redactions"];
-const OTHER_KEYS = ["$comment", "datasets"];
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const letters = (s) => [...s].length;
+
+/** The schema, read once. */
+let schemaCache;
+export const loadSchema = () =>
+  (schemaCache ??= JSON.parse(fs.readFileSync(SCHEMA_PATH, "utf8")));
+
+// The keywords the validator below knows. A schema that uses any other is refused, never half-checked.
+const KNOWN = new Set([
+  "$schema",
+  "$id",
+  "title",
+  "description",
+  "$defs",
+  "$ref",
+  "type",
+  "required",
+  "additionalProperties",
+  "properties",
+  "patternProperties",
+  "minItems",
+  "uniqueItems",
+  "items",
+  "minLength",
+]);
+
+/**
+ * Checks a value against the schema, for the keywords this schema uses. Returns problems, each saying
+ * where by key and number. A key is named only when it fits its group's pattern, and a spelling only by
+ * its number, so a real name typed in the wrong place is never printed.
+ */
+export function validate(value, schema = loadSchema()) {
+  const problems = [];
+  const resolve = (s) => {
+    if (s.$ref === undefined) return s;
+    const m = /^#\/\$defs\/([A-Za-z0-9_]+)$/.exec(s.$ref);
+    if (!m || !schema.$defs?.[m[1]])
+      throw new Error(`the schema's ${s.$ref} can't be read`);
+    return schema.$defs[m[1]];
+  };
+  const walk = (v, raw, where) => {
+    const s = resolve(raw);
+    for (const k of Object.keys(s))
+      if (!KNOWN.has(k))
+        throw new Error(
+          `the schema uses ${k}, which this validator doesn't know: teach lib/names-list.mjs first`,
+        );
+    const at = where || "the list";
+    if (s.type === "object" && !isObj(v))
+      return problems.push(`${at} must be an object`);
+    if (s.type === "array" && !Array.isArray(v))
+      return problems.push(`${at} must be a list of spellings`);
+    if (s.type === "string" && typeof v !== "string")
+      return problems.push(`${at} must be text`);
+    if (s.type === "object") {
+      for (const r of s.required ?? [])
+        if (!Object.hasOwn(v, r))
+          problems.push(`${at} needs ${JSON.stringify(r)}, even if empty: { }`);
+      Object.keys(v).forEach((key, i) => {
+        const named =
+          s.properties && Object.hasOwn(s.properties, key)
+            ? s.properties[key]
+            : undefined;
+        const pattern = Object.entries(s.patternProperties ?? {}).find(([p]) =>
+          new RegExp(p, "u").test(key),
+        );
+        if (named) walk(v[key], named, where ? `${where}.${key}` : key);
+        else if (pattern) walk(v[key], pattern[1], `${where}.${key}`);
+        else if (s.additionalProperties === false)
+          problems.push(
+            where
+              ? `${where}: key ${i + 1} doesn't fit ${Object.keys(s.patternProperties ?? {}).join(" or ")}`
+              : `the list has a part, number ${i + 1}, that the schema doesn't know`,
+          );
+      });
+    }
+    if (s.type === "array") {
+      if (s.minItems !== undefined && v.length < s.minItems)
+        problems.push(
+          `${at} needs at least ${s.minItems} spelling${s.minItems === 1 ? "" : "s"}`,
+        );
+      if (s.uniqueItems)
+        v.forEach(
+          (x, i) =>
+            v.indexOf(x) !== i &&
+            problems.push(
+              `${at}: spelling ${i + 1} repeats spelling ${v.indexOf(x) + 1}`,
+            ),
+        );
+      if (s.items)
+        v.forEach((x, i) => walk(x, s.items, `${at}, spelling ${i + 1}`));
+    }
+    if (
+      s.type === "string" &&
+      s.minLength !== undefined &&
+      letters(v) < s.minLength
+    )
+      problems.push(`${at} is shorter than ${s.minLength} characters`);
+  };
+  walk(value, schema, "");
+  return problems;
+}
+
+/** The replacement for a key of each group: what a spelling becomes and what a check reports. */
+const capital = (s) => `${s[0].toUpperCase()}${s.slice(1)}`;
+export const REPLACEMENT = {
+  people: (k) => `Person ${k}`,
+  clients: (k) => k,
+  client_people: (k) => {
+    const cut = k.lastIndexOf("_");
+    return `${capital(k.slice(0, cut))} person ${k.slice(cut + 1)}`;
+  },
+  vendors: (k) => `Vendor ${k.slice("vendor_".length)}`,
+  participants: (k) => `Participant ${k}`,
+};
+export const GROUPS = Object.keys(REPLACEMENT);
+
+/** True when the list still holds the old shape, so a person knows to convert it. */
+export const hasOldShape = (raw) =>
+  Array.isArray(raw) ||
+  (isObj(raw) && OLD_KEYS.some((k) => raw[k] !== undefined));
 
 /** Escape a literal string so it can be used inside a regular expression. */
-const escapeLiteral = (literal) => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeLiteral = (literal) =>
+  literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Alphanumeric boundaries, NOT \b: `_` and `-` are exactly where a client's name hides, in
@@ -47,99 +164,130 @@ const escapeLiteral = (literal) => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"
  * alphanumeric, so a spelling ending in "." still matches.
  */
 export const spellingPattern = (find) =>
-  (/^[A-Za-z0-9]/.test(find) ? "(?<![A-Za-z0-9])" : "") + escapeLiteral(find) + (/[A-Za-z0-9]$/.test(find) ? "(?![A-Za-z0-9])" : "");
-
-const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  (/^[A-Za-z0-9]/.test(find) ? "(?<![A-Za-z0-9])" : "") +
+  escapeLiteral(find) +
+  (/[A-Za-z0-9]$/.test(find) ? "(?![A-Za-z0-9])" : "");
 
 /**
- * Reads a parsed list in either shape. Returns { problems, entries }:
+ * Reads a parsed list. Returns { problems, entries }:
+ *   problems  the schema's, then two it can't say: a client person whose client isn't in clients, and
+ *             one spelling under two keys (casing doesn't count). Each says where, never the spelling.
  *   entries   [{ find, replace, label, flags, kind }] in the order they apply: the new shape's spellings
- *             longest first, then the old shape's entries in their own order
- *   problems  each names a key and a spelling's number, never a spelling
- * An entry with a problem is left out; the rest are still returned, so a checker reading a half-written
- * file still checks what it can.
+ *             longest first, then the old shape's entries in their own order. A list with problems still
+ *             gives every entry it can read; a caller that must refuse it checks problems.
  */
-export function parseNamesList(raw) {
-  const problems = [];
-  const entries = [];
-  if (!isObj(raw) && !Array.isArray(raw)) return { problems: ["the list must be a JSON object, such as { \"people\": { \"A\": [ ... ] } }"], entries };
-  // The oldest shape of all: a bare array of { find, replace, label }.
-  const old = Array.isArray(raw) ? raw : [...(Array.isArray(raw.manual) ? raw.manual : []), ...(Array.isArray(raw.redactions) ? raw.redactions : [])];
+export function parseNamesList(raw, schema = loadSchema()) {
+  const old = Array.isArray(raw)
+    ? raw
+    : isObj(raw)
+      ? [
+          ...(Array.isArray(raw.manual) ? raw.manual : []),
+          ...(Array.isArray(raw.redactions) ? raw.redactions : []),
+        ]
+      : [];
+  let problems;
+  if (hasOldShape(raw)) {
+    // Until every copy is converted: the old entries as before, and each new group checked on its own.
+    problems = [];
+    if (isObj(raw)) {
+      for (const k of OLD_KEYS)
+        if (raw[k] !== undefined && !Array.isArray(raw[k]))
+          problems.push(`${k} must be a list`);
+      Object.keys(raw).forEach((k, i) => {
+        if (OLD_KEYS.includes(k) || k === "$comment" || k === "datasets")
+          return;
+        if (schema.properties?.[k])
+          problems.push(
+            ...validate({ [k]: raw[k] }, { ...schema, required: [] }),
+          );
+        else
+          problems.push(
+            `the list has a part, number ${i + 1}, that the schema doesn't know`,
+          );
+      });
+    }
+  } else problems = validate(raw, schema);
+
+  const fresh = [];
+  const seen = new Map();
   if (isObj(raw)) {
-    // By count, not text: a real name typed as a part's name would be printed.
-    const unknown = Object.keys(raw).filter((k) => ![...NEW_KEYS, ...OLD_KEYS, ...OTHER_KEYS].includes(k)).length;
-    if (unknown) problems.push(`the list has ${unknown} part${unknown === 1 ? "" : "s"} it doesn't know (known: people, clients, participants)`);
-    for (const k of OLD_KEYS) if (raw[k] !== undefined && !Array.isArray(raw[k])) problems.push(`${k} must be a list`);
-    const groups = [
-      ["people", PERSON_KEY, "a capital letter, such as A", (k) => `Person ${k}`],
-      ["clients", CLIENT_KEY, "the client's code name, lowercase, such as acme", (k) => k],
-      ["client_people", CLIENT_PERSON_KEY, "the client's code name, an underscore and a capital letter, such as acme_A", clientPersonName],
-      ["participants", PARTICIPANT_KEY, "a number, such as 1", (k) => `Participant ${k}`],
-    ];
-    const seen = new Map();
-    const fresh = [];
-    for (const [group, keyShape, keyWhat, nameOf] of groups) {
-      if (raw[group] === undefined) continue;
-      if (!isObj(raw[group])) {
-        problems.push(`${group} must be an object, such as { "${{ people: "A", clients: "acme", client_people: "acme_A" }[group] ?? "1"}": [ ... ] }`);
-        continue;
-      }
-      for (const [k, [key, spellings]] of Object.entries(Object.entries(raw[group]))) {
-        if (!keyShape.test(key)) {
-          // By its place, not its text: a real name typed as a key would be printed.
-          problems.push(`${group}: key ${Number(k) + 1} must be ${keyWhat}`);
-          continue;
-        }
-        const name = nameOf(key);
+    for (const group of GROUPS) {
+      if (!isObj(raw[group])) continue;
+      const pattern = new RegExp(
+        Object.keys(schema.properties[group].patternProperties)[0],
+        "u",
+      );
+      for (const [key, spellings] of Object.entries(raw[group])) {
+        if (!pattern.test(key) || !Array.isArray(spellings)) continue;
+        const name = REPLACEMENT[group](key);
         if (group === "client_people") {
-          const code = CLIENT_PERSON_KEY.exec(key)[1];
+          const code = key.slice(0, key.lastIndexOf("_"));
           if (!isObj(raw.clients) || !Object.hasOwn(raw.clients, code)) {
-            problems.push(`client_people: ${key} is a person at the client "${code}", and clients has no "${code}". Add the client under clients first, or fix the code name`);
+            problems.push(
+              `client_people.${key} is a person at the client "${code}", and clients has no "${code}". Add the client under clients first, or fix the code name`,
+            );
             continue;
           }
         }
-        if (!Array.isArray(spellings) || spellings.length === 0) {
-          problems.push(`${name}: give a list of spellings, such as ["Firstname Lastname"]`);
-          continue;
-        }
         spellings.forEach((s, i) => {
-          const where = `${name}, spelling ${i + 1}`;
-          if (typeof s !== "string" || s.trim().length < MIN_SPELLING) return problems.push(`${where}: a spelling is text of ${MIN_SPELLING} characters or more`);
-          const find = s.trim();
-          const lower = find.toLowerCase();
-          if (seen.has(lower)) return problems.push(`${where}: the same spelling as ${seen.get(lower)} (casing doesn't count)`);
-          seen.set(lower, where);
-          fresh.push({ find, replace: name, label: name, flags: "gi", kind: group });
+          if (typeof s !== "string" || letters(s) < 3) return;
+          const lower = s.toLowerCase();
+          if (seen.has(lower)) {
+            if (seen.get(lower) !== `${group}.${key}`)
+              problems.push(
+                `${group}.${key}, spelling ${i + 1}: the same spelling as ${seen.get(lower)} (casing doesn't count)`,
+              );
+            return;
+          }
+          seen.set(lower, `${group}.${key}`);
+          fresh.push({
+            find: s,
+            replace: name,
+            label: name,
+            flags: "gi",
+            kind: group,
+          });
         });
       }
     }
-    // Longest first, so a shorter spelling never rewrites part of a longer one. The sort is stable, so
-    // spellings of one length keep the file's order.
-    fresh.sort((a, b) => b.find.length - a.find.length);
-    entries.push(...fresh);
   }
+  // Longest first, so a shorter spelling never rewrites part of a longer one. The sort is stable.
+  fresh.sort((a, b) => letters(b.find) - letters(a.find));
+  const entries = [...fresh];
   old.forEach((r, i) => {
-    if (!r || typeof r.find !== "string" || r.find.length < MIN_SPELLING) return problems.push(`old entry ${i + 1}: find must be text of ${MIN_SPELLING} characters or more`);
-    entries.push({ find: r.find, replace: r.replace ?? "[redacted]", label: r.label ?? `local redaction ${i + 1}`, flags: "g", kind: "old" });
+    if (!r || typeof r.find !== "string" || r.find.length < 3)
+      return problems.push(
+        `old entry ${i + 1}: find must be text of 3 characters or more`,
+      );
+    entries.push({
+      find: r.find,
+      replace: r.replace ?? "[redacted]",
+      label: r.label ?? `local redaction ${i + 1}`,
+      flags: "g",
+      kind: "old",
+    });
   });
-  if (entries.length === 0 && problems.length === 0) problems.push("the list has no spellings");
   return { problems, entries };
 }
 
 /** The entries as the checks apply them: { pattern, flags, replace, label }. */
-export const asRedactions = (entries) => entries.map((e) => ({ pattern: spellingPattern(e.find), flags: e.flags, replace: e.replace, label: e.label }));
-
-/** True when the list still holds the old shape, so a person knows to convert it. */
-export const hasOldShape = (raw) => Array.isArray(raw) || (isObj(raw) && OLD_KEYS.some((k) => raw[k] !== undefined));
+export const asRedactions = (entries) =>
+  entries.map((e) => ({
+    pattern: spellingPattern(e.find),
+    flags: e.flags,
+    replace: e.replace,
+    label: e.label,
+  }));
 
 /**
- * The list as every copy holds it: the source without its comments, keys in a fixed order, one line of
- * JSON and a newline. Two copies of the same list are the same bytes.
+ * The list as every copy holds it: the groups in the schema's order (and an old shape's halves, while one
+ * is left), one line of JSON and a newline. Two copies of the same list are the same bytes.
  */
 export function canonicalText(raw) {
   if (Array.isArray(raw)) return `${JSON.stringify({ manual: raw })}\n`;
   const out = {};
-  for (const k of [...NEW_KEYS, ...OLD_KEYS, "datasets"]) if (raw[k] !== undefined) out[k] = raw[k];
+  for (const k of [...GROUPS, ...OLD_KEYS])
+    if (raw[k] !== undefined) out[k] = raw[k];
   return `${JSON.stringify(out)}\n`;
 }
 
@@ -152,7 +300,11 @@ export async function fingerprintOf(entries) {
   const counts = {};
   for (const e of entries) counts[e.kind] = (counts[e.kind] ?? 0) + 1;
   const id = createHash("sha256")
-    .update(JSON.stringify(entries.map(({ find, replace, flags }) => [find, replace, flags])))
+    .update(
+      JSON.stringify(
+        entries.map(({ find, replace, flags }) => [find, replace, flags]),
+      ),
+    )
     .digest("hex")
     .slice(0, 16);
   return { counts, total: entries.length, id };
@@ -183,5 +335,9 @@ export function screenerList(entries, maxWords = 3) {
     if (n >= 1 && n <= maxWords) lines.push(e.find);
     else skipped++;
   }
-  return { text: lines.length ? `${lines.join("\n")}\n` : "", count: lines.length, skipped };
+  return {
+    text: lines.length ? `${lines.join("\n")}\n` : "",
+    count: lines.length,
+    skipped,
+  };
 }
