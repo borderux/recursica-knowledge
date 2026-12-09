@@ -56,7 +56,7 @@ test("you is checked in skills and agents, not in the repository's own docs", ()
     ),
   );
   assert.ok(
-    problemsIn("agents/betty/SKILL.md", text).some((p) => p.rule === "you"),
+    problemsIn("agents/ui-designer-betty/SKILL.md", text).some((p) => p.rule === "you"),
   );
   assert.ok(!problemsIn("AGENT.md", text).some((p) => p.rule === "you"));
 });
@@ -112,7 +112,7 @@ test("a sentence over 20 words is caught, in prose, lists and table cells", () =
   );
   assert.ok(!problemsIn("AGENT.md", long).some((p) => p.rule === "length"));
   assert.ok(
-    !problemsIn("agents/betty/SKILL.md", long).some((p) => p.rule === "length"),
+    !problemsIn("agents/ui-designer-betty/SKILL.md", long).some((p) => p.rule === "length"),
   );
 });
 

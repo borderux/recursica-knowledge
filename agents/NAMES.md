@@ -8,8 +8,9 @@ A display name is only a label for people. The handle stays `@claire`. Folders, 
 
 - In a document people read, the first mention of an agent or helper uses its display name. Later mentions use the short name.
 - Every list or table of agents uses display names.
+- Each agent's folder here is its display name as a folder name: lower case, each run of other characters a hyphen. "Research analyst (Claire)" keeps its files in `agents/research-analyst-claire/`. The handle in the front matter of its `SKILL.md` stays `claire`, and every built file, served prompt and install keeps the handle. `npm run agents:names:check` fails when a folder differs.
 - An agent's instructions keep the short name. A model reads them, and a change there is a method change.
-- On RecursicaChat, each agent's name in the chat is its display name. `circlechat/rc-sync.sh` sets it from `"displayName"` in `agents/<handle>/runtime/recursicachat.json`. `npm run agents:names:check` fails when a runtime file's name differs from this list, and CI runs it. A server too old to take a name keeps the name on the agent's page, and the sync prints one warning.
+- On RecursicaChat, each agent's name in the chat is its display name. `circlechat/rc-sync.sh` sets it from `"displayName"` in `agents/<folder>/runtime/recursicachat.json`. `npm run agents:names:check` fails when a runtime file's name differs from this list, and CI runs it. A server too old to take a name keeps the name on the agent's page, and the sync prints one warning.
 
 ## Agents people talk to
 

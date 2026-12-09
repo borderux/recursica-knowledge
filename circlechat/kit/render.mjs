@@ -1208,7 +1208,7 @@ export function recursicachatErrors(site = {}) {
     const routes = Array.isArray(a.routes) ? a.routes : Object.keys(site.routes ?? {});
     if (typeof s.model !== "string" || !routes.includes(s.model)) errs.push(`${at}.model must be one of ${h}'s routes (${routes.join(", ") || "none"}), such as ${routes[0] ?? "local-large"}. The sync sets ${rcProvider(h)}:<route> on the server`);
     if (typeof s.budget_usd !== "number" || !(s.budget_usd > 0) || s.budget_usd > 100000) errs.push(`${at}.budget_usd must be the monthly budget in US dollars, more than 0`);
-    for (const k of Object.keys(s)) if (!["model", "budget_usd"].includes(k)) errs.push(`${at}.${k} is not a setting. autonomy and sandbox come from agents/${h}/runtime/recursicachat.json in the kit`);
+    for (const k of Object.keys(s)) if (!["model", "budget_usd"].includes(k)) errs.push(`${at}.${k} is not a setting. autonomy and sandbox come from ${h}'s runtime/recursicachat.json in the kit's agents/ folder`);
   }
   return errs;
 }

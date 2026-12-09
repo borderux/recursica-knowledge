@@ -3,23 +3,26 @@
 // circlechat/rc-sync.sh runs it, at setup and from the hourly job, and hands what it prints to the
 // server's root-only CLI. Nothing of it runs inside the server, and it signs in to nothing.
 //
+// <folder> is the agent's folder in agents/: its display name as a folder name, such as
+// research-analyst-claire for @claire (kit/agent-folders.mjs finds it from the handle).
+//
 // For each agent with agents.<handle>.recursicachat in site.json, the agent is managed on the server
 // (cli.ts manage): the API refuses changes to these five settings, and the sync sets them through the
 // CLI (cli.ts agent-set, JSON on stdin):
 //   instructions  portable/recursicachat/agents/<handle>/INSTRUCTIONS.md, which scripts/build-agents.mjs
-//                 builds from agents/<handle>/SKILL.md and platform/recursicachat.md
-//   autonomy      agents/<handle>/runtime/recursicachat.json
-//   sandbox       agents/<handle>/runtime/recursicachat.json
+//                 builds from agents/<folder>/SKILL.md and platform/recursicachat.md
+//   autonomy      agents/<folder>/runtime/recursicachat.json
+//   sandbox       agents/<folder>/runtime/recursicachat.json
 //   model         gw-<handle>:<route>, with the route from agents.<handle>.recursicachat.model in
 //                 site.json. gw-<handle> is the agent's own provider on the server, which rc-sync.sh
 //                 sets first, with the key of the gateway handle rc-<handle>
 //   budget        agents.<handle>.recursicachat.budget_usd in site.json, a monthly budget in US dollars
-//   name          "displayName" in agents/<handle>/runtime/recursicachat.json, the name people see in the
+//   name          "displayName" in agents/<folder>/runtime/recursicachat.json, the name people see in the
 //                 chat, such as "Research analyst (Claire)", as agents/NAMES.md lists it. The handle
 //                 never changes. A server too old to take a name doesn't print one in agent-get, and
 //                 rc-sync.sh then leaves it out (want --no-name), with one warning.
 // and the agent's starters, the suggestions an empty chat with the agent shows: "starters" in
-// agents/<handle>/runtime/recursicachat.json, a list of one-line texts. With none, the server shows
+// agents/<folder>/runtime/recursicachat.json, a list of one-line texts. With none, the server shows
 // its generic ones. A starter with [placeholders] opens a fill-in dialog, one field per placeholder,
 // instead of sending. A server too old to keep starters doesn't print them in agent-get, and rc-sync.sh then
 // leaves them out (want --no-starters).
@@ -46,6 +49,7 @@ import { fileURLToPath } from "node:url";
 import { rcInstance, rcAgents, rcHandle, rcProvider, recursicachatErrors, svcHandle, svcKeyFile } from "./render.mjs";
 import { KNOWLEDGE_STATE, RC_KEY_FILE } from "./knowledge.mjs";
 import { isMain } from "./main-module.mjs";
+import { agentFolder } from "./agent-folders.mjs";
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // The server's CLI refuses longer instructions (MAX_INSTRUCTIONS in the server's managed.ts).
@@ -113,18 +117,20 @@ export function wanted(site, handle, kitRoot = KIT_ROOT) {
   const s = site.agents?.[handle]?.recursicachat;
   if (!s) throw new Error(`site.json has no agents.${handle}.recursicachat`);
   const file = path.join(kitRoot, "portable", "recursicachat", "agents", handle, "INSTRUCTIONS.md");
-  if (!fs.existsSync(file)) throw new Error(`the kit has no RecursicaChat instructions for ${handle}. Add agents/${handle}/platform/recursicachat.md and recursicachat to the agent's targets, then run npm run agents:build`);
+  const folder = agentFolder(kitRoot, handle) ?? `agents/${handle}`;
+  if (!fs.existsSync(file)) throw new Error(`the kit has no RecursicaChat instructions for ${handle}. Add ${folder}/platform/recursicachat.md and recursicachat to the agent's targets, then run npm run agents:build`);
   const instructions = fs.readFileSync(file, "utf8");
   if (instructions.length > MAX_INSTRUCTIONS) throw new Error(`${handle}'s instructions are ${instructions.length} characters, and the server keeps only ${MAX_INSTRUCTIONS}. Shorten the instructions`);
   const token = /\{\{[A-Z0-9_]+\}\}|@[A-Z0-9_]+@/.exec(instructions);
   if (token) throw new Error(`${handle}'s instructions still hold the token ${token[0]}, and RecursicaChat fills in no token`);
-  const runFile = path.join(kitRoot, "agents", handle, "runtime", "recursicachat.json");
-  if (!fs.existsSync(runFile)) throw new Error(`the kit has no agents/${handle}/runtime/recursicachat.json, for the agent's autonomy and sandbox`);
+  const runAt = `${folder}/runtime/recursicachat.json`;
+  const runFile = path.join(kitRoot, ...runAt.split("/"));
+  if (!fs.existsSync(runFile)) throw new Error(`the kit has no ${runAt}, for the agent's autonomy and sandbox`);
   const run = JSON.parse(fs.readFileSync(runFile, "utf8"));
-  if (!["ask", "act", "auto"].includes(run.autonomy)) throw new Error(`agents/${handle}/runtime/recursicachat.json: autonomy must be ask, act or auto`);
-  if (!["docker", "local"].includes(run.sandbox)) throw new Error(`agents/${handle}/runtime/recursicachat.json: sandbox must be docker or local`);
-  const starters = startersIn(run.starters, `agents/${handle}/runtime/recursicachat.json`);
-  const name = displayNameIn(run.displayName, `agents/${handle}/runtime/recursicachat.json`);
+  if (!["ask", "act", "auto"].includes(run.autonomy)) throw new Error(`${runAt}: autonomy must be ask, act or auto`);
+  if (!["docker", "local"].includes(run.sandbox)) throw new Error(`${runAt}: sandbox must be docker or local`);
+  const starters = startersIn(run.starters, runAt);
+  const name = displayNameIn(run.displayName, runAt);
   return { ...(name ? { name } : {}), instructions, model: `${rcProvider(handle)}:${s.model}`, autonomy: run.autonomy, sandbox: run.sandbox, budgetCents: Math.round(s.budget_usd * 100), starters };
 }
 

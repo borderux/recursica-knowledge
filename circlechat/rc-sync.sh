@@ -25,7 +25,7 @@
 #      some, and sets the rest. A server whose agent-get prints no "name" is too old to take one: the
 #      step leaves the name out, with one warning when the kit names one, and sets the rest.
 #   4. Skills, for each Hermes agent in a Docker sandbox: the agent keeps only the bundled skills its
-#      kit settings name, in "skills" in agents/<handle>/runtime/recursicachat.json; with none named,
+#      kit settings name, in "skills" in agents/<folder>/runtime/recursicachat.json; with none named,
 #      none (kit/rc-skills.mjs). Hermes's own hermes-agent and every skill that isn't bundled, such
 #      as one the agent learned, stay. Only while the server is quiet (cluster/quiet.mjs): no turn
 #      running and no one online. The engine sees the change at its next start; nothing restarts.
