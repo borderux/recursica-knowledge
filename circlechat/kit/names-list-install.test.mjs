@@ -126,6 +126,52 @@ test("a second run with the same list changes nothing", () => {
   assert.equal((r.stdout.match(/^unchanged: /gm) ?? []).length, 2);
 });
 
+test("works run through a link to the kit, as root runs /opt/recursica-kit/current, from /", () => {
+  const { root, file, envDir } = setup();
+  const links = fs.mkdtempSync(path.join(os.tmpdir(), "names-install-link-"));
+  fs.symlinkSync(path.resolve(HERE, "..", ".."), path.join(links, "current"));
+  const r = spawnSync(
+    "bash",
+    [
+      path.join(links, "current", "circlechat", "kit", "names-list-install.sh"),
+      "acme",
+    ],
+    {
+      input: JSON.stringify(LIST),
+      encoding: "utf8",
+      cwd: "/",
+      env: {
+        ...process.env,
+        NAMES_LIST_ROOT: root,
+        KIT_ROOT_NODE: process.execPath,
+      },
+    },
+  );
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^the list: 9 spellings/m);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), LIST);
+  assert.ok(fs.existsSync(path.join(envDir, "acme-names.txt")));
+  printsNoSpelling(r.stdout + r.stderr);
+});
+
+test("a check that gives no result stops the run, says so, and changes nothing", () => {
+  const { root, file } = setup();
+  const silent = path.join(root, "silent-node");
+  fs.writeFileSync(silent, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const r = spawnSync("bash", [SCRIPT, "acme"], {
+    input: JSON.stringify(LIST),
+    encoding: "utf8",
+    env: { ...process.env, NAMES_LIST_ROOT: root, KIT_ROOT_NODE: silent },
+  });
+  assert.equal(r.status, 1);
+  assert.match(
+    r.stderr,
+    /names-list\.mjs check gave no result, so the source wasn't checked\. Nothing changed\./,
+  );
+  assert.ok(!fs.existsSync(path.dirname(file)));
+  printsNoSpelling(r.stdout + r.stderr);
+});
+
 test("a list with a problem changes nothing", () => {
   const { run, file } = setup();
   const r = run(
