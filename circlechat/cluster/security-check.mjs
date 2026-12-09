@@ -16,8 +16,8 @@
 //      the rules of /var/lib/agent-cluster/pf-base.conf, and /etc/pf.conf matches the accepted
 //      baseline and still loads the anchor.
 //   4. Sealed checks: cluster/sealed-check.mjs passes for each /opt/*-environment/sealed-check.conf.
-//   5. Tailscale serve: what tailscale serve serves, read as the owner, matches security.serve in
-//      the cluster's site.json, and Funnel is off.
+//   5. Tailscale serve: what tailscale serve serves, read by root with root's own Tailscale command
+//      (kit/tailscale-mac.sh), matches security.serve in the cluster's site.json, and Funnel is off.
 //   6. Ollama and RustDesk: the control computer's Ollama server has cloud off, no RustDesk settings
 //      file turns direct IP access on, and nothing listens on RustDesk's direct ports, 21118-21120.
 //   7. The owner's home and sudoers: no entry in the owner's home, 4 levels deep, is root's,
@@ -395,13 +395,13 @@ export function checkSealed({ sys }) {
   return r;
 }
 
-// --- 5. Tailscale serve ------------------------------------------------------------------------
-
-/** One command as the owner, never as root, with the owner's PATH and home folder, from /. */
+/** One command as the owner, never as root, with the owner's PATH and home folder, from /: check 6 reads the owner's RustDesk settings with it. */
 export function asOwner(sys, conf, argv, opts = {}) {
   const { OWNER: owner, OWNER_HOME: home } = conf.values;
   return sys.run(SUDO, ["-u", owner, "-H", ENV, "-i", `HOME=${home}`, `PATH=${ownerPath(sys.node)}`, ...argv], { cwd: "/", timeout: MINUTE, ...opts });
 }
+
+// --- 5. Tailscale serve ------------------------------------------------------------------------
 
 // What one web handler sends to: the proxy's address, or the kind of handler that serves itself.
 const handlerTarget = (h) => h?.Proxy ?? (h?.Path !== undefined ? `path:${h.Path}` : h?.Text !== undefined ? "text" : h?.Redirect !== undefined ? `redirect:${h.Redirect}` : "unknown");
@@ -457,16 +457,25 @@ export function compareServe(expected, entries) {
   return out;
 }
 
-export function checkServe({ sys, conf, site }) {
+/**
+ * Root's own Tailscale command, which kit/tailscale-mac.sh builds from source and only root can change.
+ * Root reads tailscale serve with it, never with the owner's tailscale: the owner's account needn't be
+ * an admin, and on a Mac the owner's PATH finds Homebrew's, which the owner's account can change.
+ */
+export const ROOT_TAILSCALE = `${ROOT_TOOLS_BIN}/tailscale`;
+
+export function checkServe({ sys, site, tailscale = ROOT_TAILSCALE }) {
   const r = result("Tailscale serve");
-  if (conf.problem) { r.failures.push(`the owner can't be read: ${conf.problem}`); return r; }
   const list = site.value?.security?.serve;
   let listOk = false;
   if (site.problem) r.failures.push(site.problem);
   else if (list === undefined) r.failures.push("site.json has no security.serve, so the check has no list to compare with");
   else if (serveListErrors(list).length) { r.failures.push("security.serve in site.json is not a list of { name, to }"); r.log.push(...serveListErrors(list)); }
   else listOk = true;
-  const out = asOwner(sys, conf, ["tailscale", "serve", "status", "--json"]);
+  // Root runs it only when it, and each folder above it, is root's alone.
+  const chain = chainProblems(tailscale, sys.fs);
+  if (chain.length) { r.failures.push(`root's own Tailscale command can't be run: ${chain[0]}`); r.log.push(...chain); return r; }
+  const out = sys.run(tailscale, ["serve", "status", "--json"], { timeout: MINUTE });
   if (failed(out)) { r.failures.push(`tailscale serve status ${out.error ?? `failed (${failed(out)})`}`); return r; }
   let status;
   try { status = out.stdout.trim() ? JSON.parse(out.stdout) : {}; } catch { r.failures.push("tailscale serve status gave no JSON"); return r; }

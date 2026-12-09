@@ -283,6 +283,9 @@ test("started by root on a Mac, install-cluster.sh writes the cluster's owner, n
     CLUSTER_CONF: conf, CLUSTER_CONF_ROOT_UID: String(process.getuid()), SUDO_USER: "admin-b", KIT_VISUDO: path.join(s.bin, "visudo"),
     KIT_SETUP_COPIES: path.join(s.dir, "no-copies"), KIT_SETUP_ROOT_PATH: `${s.bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
     KIT_OWNER_PATH: `${s.bin}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
+    // Root's own Tailscale command (kit/setup-as.sh root_tailscale): the test's stand-in, which the
+    // runner's account owns.
+    KIT_ROOT_TAILSCALE: path.join(s.bin, "tailscale"), KIT_ROOT_TAILSCALE_CHECK: "off",
   });
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, new RegExp(`for the cluster's owner, ${me}, run by admin-b`));
@@ -297,6 +300,9 @@ test("started by root on a Mac, install-cluster.sh writes the cluster's owner, n
   const calls = s.calls();
   assert.match(calls, /^tee \/etc\/agent-cluster\.conf$/m, "root writes the settings itself");
   assert.doesNotMatch(calls, /^sudo (?!-u )/m, "no sudo but the owner's steps");
+  assert.match(calls, /^tailscale ip -4$/m, "root asks root's own tailscale for this computer's address");
+  assert.doesNotMatch(calls, /^sudo -u \S+ -H \S+ (.* )?tailscale\b/m, "never the owner's tailscale");
+  assert.doesNotMatch(r.stdout, /No Tailscale address found/);
   assert.match(calls, new RegExp(`^sudo -u ${me} -H /usr/bin/env -i HOME=\\S+ USER=${me} LOGNAME=${me} PATH=\\S+ (\\w+=\\S+ )*node --input-type=module `, "m"), "the owner's Node reads site.json as the owner");
 });
 

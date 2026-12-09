@@ -400,23 +400,55 @@ test("compareServe: an extra entry, a missing entry and another target each fail
 
 const siteWith = (security, servers = [{ id: "ollama", kind: "ollama", port: 11434 }]) => ({ value: { nodes: [{ name: "node-a", control: true, servers }], ...(security ? { security } : {}) } });
 
-test("check 5 runs tailscale serve status as the owner, never as root, and compares with security.serve", () => {
+// Root's own Tailscale command, root:wheel 755, in root's tools folder.
+const rootTailscale = (extra = {}) => ({ "/opt/recursica-tools/bin/tailscale": { file: "tailscale", mode: 0o755, ...extra } });
+
+test("check 5 runs root's own tailscale serve status, never the owner's, and compares with security.serve", () => {
+  const fsx = fakeFs({ ...confFile(), ...rootTailscale() });
   const run = fakeRun([[/tailscale serve status --json$/, { stdout: JSON.stringify(SERVE) }]]);
-  const r = checkServe(ctxOf(fakeFs(confFile()), run, { site: siteWith({ serve: EXPECTED }) }));
+  const r = checkServe(ctxOf(fsx, run, { site: siteWith({ serve: EXPECTED }) }));
   assert.deepEqual(r.failures, []);
   assert.equal(r.covered, 3);
+  assert.equal(run.calls.length, 1);
   const call = run.calls[0];
-  assert.match(call.line, new RegExp(`^/usr/bin/sudo -u person-a -H /usr/bin/env -i HOME=${HOME} PATH=/opt/node/v24\\.0\\.0/bin:\\S+ tailscale serve status --json$`));
-  assert.equal(call.opts.cwd, "/");
+  assert.equal(call.line, "/opt/recursica-tools/bin/tailscale serve status --json", "root's own build, by its full path: no sudo, no owner, no PATH lookup");
+  assert.equal(call.opts.cwd, undefined, "realSystem runs from / with the system's PATH");
+  assert.equal(call.opts.env, undefined);
   assert.ok(call.opts.timeout > 0);
   const funnel = fakeRun([[/tailscale serve status/, { stdout: JSON.stringify({ ...SERVE, AllowFunnel: { "node-a.example.ts.net:443": true } }) }]]);
-  const f = checkServe(ctxOf(fakeFs(confFile()), funnel, { site: siteWith({ serve: EXPECTED }) }));
+  const f = checkServe(ctxOf(fsx, funnel, { site: siteWith({ serve: EXPECTED }) }));
   assert.deepEqual(f.failures, ["Funnel is on for the computer's own serve"]);
   assert.ok(f.failures.every((l) => !/ts\.net/.test(l)), "no host name reaches Slack");
-  const nolist = checkServe(ctxOf(fakeFs(confFile()), funnel, { site: siteWith(null) }));
+  const nolist = checkServe(ctxOf(fsx, funnel, { site: siteWith(null) }));
   assert.ok(nolist.failures.includes("site.json has no security.serve, so the check has no list to compare with"));
-  const broken = checkServe(ctxOf(fakeFs(confFile()), fakeRun([[/tailscale/, { status: 1, stderr: "not running" }]]), { site: siteWith({ serve: EXPECTED }) }));
+  const broken = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { status: 1, stderr: "not running" }]]), { site: siteWith({ serve: EXPECTED }) }));
   assert.deepEqual(broken.failures, ["tailscale serve status failed (exit 1)"]);
+  const garbled = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { stdout: "not json" }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(garbled.failures, ["tailscale serve status gave no JSON"]);
+});
+
+test("check 5 runs no tailscale another account could change: missing, not root's, writable or a link", () => {
+  const cases = [
+    [{}, /^root's own Tailscale command can't be run: \/opt\/recursica-tools\/bin\/tailscale is missing$/],
+    [rootTailscale({ uid: 501 }), /tailscale is not root's$/],
+    [rootTailscale({ mode: 0o775 }), /tailscale can be changed by its group$/],
+    [{ "/opt/recursica-tools/bin/tailscale": { link: "/opt/homebrew/bin/tailscale" } }, /tailscale is a link$/],
+    [{ ...rootTailscale(), "/opt/recursica-tools/bin": { dir: true, uid: 501 } }, /\/opt\/recursica-tools\/bin is not root's$/],
+  ];
+  for (const [entries, want] of cases) {
+    const run = fakeRun([[/tailscale/, { stdout: JSON.stringify(SERVE) }]]);
+    const r = checkServe(ctxOf(fakeFs({ ...confFile(), ...entries }), run, { site: siteWith({ serve: EXPECTED }) }));
+    assert.equal(r.failures.length, 1, JSON.stringify(r.failures));
+    assert.match(r.failures[0], want);
+    assert.deepEqual(run.calls, [], "nothing runs");
+  }
+});
+
+test("check 5 needs no owner: it reads tailscale serve even when the cluster's settings can't be read", () => {
+  const run = fakeRun([[/tailscale serve status --json$/, { stdout: JSON.stringify(SERVE) }]]);
+  const r = checkServe(ctxOf(fakeFs(rootTailscale()), run, { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(r.failures, []);
+  assert.ok(!run.calls.some((c) => /sudo|-u person-a/.test(c.line)));
 });
 
 test("the site check takes security.serve as svc:<name> or tcp:<port> entries with a target", () => {

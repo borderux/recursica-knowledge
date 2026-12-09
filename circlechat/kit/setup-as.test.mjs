@@ -225,6 +225,50 @@ test("setup_command: on a Mac, the setup started by root from root's copy; on Li
   }
 });
 
+// tailscaled lets only root or an admin change what it serves, and the owner's account needn't be an
+// admin: started by root, tailscale is root's own build (root_tailscale), run as root, by its full path,
+// from /, never the owner's tailscale through as_owner.
+test("started by root on a Mac, tailscale is root's own build, run as root from /, never the owner's", () => {
+  const s = sandbox();
+  try {
+    s.writeConf(`COMPUTER=node-a\nOWNER=person-a\nKIT=${s.checkout}\n`);
+    const tools = path.join(s.dir, "root-tools"), owner = path.join(s.dir, "owner-bin");
+    for (const d of [tools, owner]) fs.mkdirSync(d);
+    const log = path.join(s.dir, "calls.log");
+    fs.writeFileSync(path.join(tools, "tailscale"), `#!/usr/bin/env bash\necho "root-tailscale $* cwd=$(pwd)" >> "${log}"\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(owner, "tailscale"), `#!/usr/bin/env bash\necho "owner-tailscale $*" >> "${log}"\n`, { mode: 0o755 });
+    const env = { KIT_ROOT_TAILSCALE: path.join(tools, "tailscale"), KIT_OWNER_PATH: `${owner}:${s.bin}:/usr/bin:/bin`, KIT_SETUP_ROOT_PATH: `${owner}:${s.bin}:/usr/bin:/bin:/usr/sbin:/sbin` };
+    // The test's own file stands in for root's: the check that it is root's alone is off.
+    const r = s.run(["setup-host.sh", s.checkout], { ...env, KIT_ROOT_TAILSCALE_CHECK: "off", STEPS: "tailscale serve status --json; tailscale_here && echo here" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^here$/m);
+    assert.equal(s.calls(), "root-tailscale serve status --json cwd=/\n", "no sudo, no owner's tailscale, even first on PATH");
+    // With the check on, a tailscale the runner's account owns is one another account can change: it never runs.
+    fs.rmSync(log);
+    const refused = s.run(["setup-host.sh", s.checkout], { ...env, STEPS: "tailscale serve status --json || echo refused=$?" });
+    assert.equal(refused.status, 0, refused.stderr);
+    assert.match(refused.stdout, /^refused=1$/m);
+    assert.match(refused.stderr, /root's own Tailscale command, \S+, is missing, or another account can change it\. circlechat\/kit\/tailscale-mac\.sh builds it: sudo \/bin\/bash \/opt\/recursica-kit\/current\/circlechat\/kit\/tailscale-mac\.sh build$/m);
+    assert.equal(s.calls(), "", "nothing ran");
+    // With no root build, this run has no Tailscale command, whatever the owner's PATH holds.
+    const none = s.run(["setup-host.sh", s.checkout], { ...env, KIT_ROOT_TAILSCALE: path.join(tools, "missing"), STEPS: "tailscale_here || echo none" });
+    assert.match(none.stdout, /^none$/m);
+  } finally {
+    s.done();
+  }
+});
+
+test("started by the owner, tailscale is the owner's, as before", () => {
+  const s = sandbox({ root: false });
+  try {
+    const r = s.run(["setup-host.sh", s.checkout], { STEPS: "declare -F tailscale >/dev/null || echo no-function" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^no-function$/m);
+  } finally {
+    s.done();
+  }
+});
+
 // Every root step in a setup's Mac path runs through as_root, and every owner's step through
 // as_owner: a bare sudo would ask the admin's password again when the owner runs a setup, and run as
 // root what root-started mode runs as the owner. A message that names sudo for a person is text.
