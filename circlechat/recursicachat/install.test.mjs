@@ -126,6 +126,18 @@ test("install.sh makes the build account, hidden and with no shell or password, 
 // cluster's own server, never gets it, because the team works there. It is installed beside rc-clear,
 // whose rc-clear.mjs it uses, and linked in /usr/local/bin the same way, so the name sudo runs leads to
 // the root-owned script. On any other server, a copy and a link from an earlier kit go.
+// rc-clear deletes work, so a client's server, a sealed one and one set to archive only never have it.
+// render.mjs doesn't write it for them; install.sh removes a copy and a link an earlier kit installed,
+// the link only when it leads to this server's copy, before any link is made.
+test("an earlier rc-clear goes from a server render.mjs gives none, with its link, before the links are made", () => {
+  const removal = install.slice(install.indexOf('if [ ! -f "$OUT/rc-clear.sh" ]; then'));
+  assert.ok(removal.length < install.length, "install.sh removes an earlier copy");
+  assert.match(removal, /^  if \[ "\$\(readlink "\/usr\/local\/bin\/rc-clear\$RC_SUFFIX" 2>\/dev\/null\)" = "\$BIN\/rc-clear\.sh" \]; then\n    rm -f "\/usr\/local\/bin\/rc-clear\$RC_SUFFIX"/m);
+  assert.match(removal, /^    rm -f "\$BIN\/rc-clear\.sh"/m);
+  assert.match(install, /^if \[ ! -f "\$OUT\/rc-clear\.mjs" \] && \{ \[ -e "\$BIN\/rc-clear\.mjs" \] \|\| \[ -L "\$BIN\/rc-clear\.mjs" \]; \}; then\n  rm -f "\$BIN\/rc-clear\.mjs"/m);
+  assert.ok(install.indexOf('if [ ! -f "$OUT/rc-clear.sh" ]; then') < install.indexOf("for c in rc-deploy rc-clear rc-snapshot"), "removed before the links are made");
+});
+
 test("rc-snapshot is installed only for a demo environment's server, root:wheel 755, linked like rc-clear, and removed elsewhere", () => {
   assert.match(install, /^for f in [^\n]* rc-clear\.sh rc-clear\.mjs rc-snapshot\.sh [^\n]*; do$/m);
   assert.match(install, /^  \[ -f "\$OUT\/\$f" \] \|\| continue$/m, "only what render.mjs wrote");

@@ -2547,6 +2547,12 @@ there are no earlier start lines to compare. A first app that fails is stopped a
 summary line, with the counts of what stays and the path of the copy. Each step's output goes to
 `/var/log/recursicachat/rc-clear.log`.
 
+**Only the cluster's own server and a demo's have `rc-clear`.** A client's server (`site.kind` client),
+a sealed one (`site.sealed`) and one set to archive only (`recursicachat.archive_only`) keep all their
+work, archived, never deleted. `recursicachat/render.mjs` (`clearServer`) renders no `rc-clear.sh` for
+them, and no `rc-clear.mjs` unless `rc-snapshot` uses it. `install.sh` removes a copy and link an
+earlier kit installed there. A copy that is left anyway refuses at its start and changes nothing.
+
 - **The work:** every chat with its members and read marks, messages, tasks and plans with each
   task's progress line, the person who last set its status, its comments, the answer that moved it on, its description and the step that stopped on it, agents' status messages with the Stop and Background requests people made on them, files and the text read from them, deliveries, service requests, approvals, engine sessions, chat memories and
   trigger runs.

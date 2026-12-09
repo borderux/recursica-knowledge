@@ -623,10 +623,47 @@ test("rc-clear checks its setup first, refuses a second run at once, waits for r
   assert.deepEqual(snapshotting.now, { work: WORK_LINE, kept: KEPT_LINE });
 
   if (process.getuid() !== 0) {
-    const plain = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });
+    // The cluster's own server's values filled in, as render.mjs fills them: then only sudo is missing.
+    const filled = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "rc-clear-filled-")), "rc-clear.sh");
+    fs.writeFileSync(filled, fs.readFileSync(path.join(here, "rc-clear.sh"), "utf8").replace('"@SITE_KIND@"', '"internal"').replace('"@SEALED@"', '"0"').replace('"@ARCHIVE_ONLY@"', '"0"'));
+    const plain = spawnSync("/bin/bash", [filled], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });
     assert.equal(plain.status, 2);
     assert.match(plain.stdout, /run it with sudo/);
   }
+});
+
+// ---- Never on a client's, sealed or archive-only server ----
+// rc-clear deletes work. A client's server, a sealed one and one set to archive only keep every piece of
+// work, archived, never deleted, so rc-clear refuses there at its very start, before it reads, stops or
+// copies anything. render.mjs doesn't render it for such a server (clearServer), and install.sh removes
+// an earlier copy; this refusal holds even for a copy left behind.
+
+test("rc-clear refuses on a client's server, a sealed one, one set to archive only, and with its values unfilled, before anything", () => {
+  const cases = [
+    [{ RC_CLEAR_SITE_KIND: "client" }, "kind client, sealed 0, archive only 0"],
+    [{ RC_CLEAR_SEALED: "1" }, "kind internal, sealed 1, archive only 0"],
+    [{ RC_CLEAR_SITE_KIND: "demo", RC_CLEAR_SEALED: "1" }, "kind demo, sealed 1, archive only 0"],
+    [{ RC_CLEAR_ARCHIVE_ONLY: "1" }, "kind internal, sealed 0, archive only 1"],
+    [{ RC_CLEAR_SITE_KIND: "other" }, "kind other, sealed 0, archive only 0"],
+  ];
+  for (const [extra, said] of cases) {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "rc-clear-refuse-"));
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "rc-clear-refuse-bin-"));
+    const calls = path.join(base, "calls");
+    // Any command it ran would leave a line here.
+    for (const c of ["launchctl", "curl", "sudo", "docker", "node", "cp", "rm", "mkdir"]) script(bin, c, `echo "${c}" >> "${calls}"`);
+    const r = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], {
+      env: { ...process.env, PATH: `${bin}:/usr/bin:/bin`, RC_CLEAR_TEST: "1", RC_CLEAR_BASE: base, RC_CLEAR_NODE: process.execPath, RC_CLEAR_TOOL: path.join(here, "rc-clear.mjs"), ...extra },
+      encoding: "utf8",
+    });
+    assert.equal(r.status, 2, JSON.stringify(extra));
+    assert.equal(r.stdout, `rc-clear: REFUSED. This server's work is never deleted, only archived: rc-clear runs only on the cluster's own server or a demo's, never sealed or archive-only (this one: ${said}). Nothing changed.\n`);
+    assert.deepEqual(fs.readdirSync(base), [], "nothing ran and nothing was written");
+  }
+  // The template itself, with its values unfilled, as root would find a copy that render.mjs never filled.
+  const raw = spawnSync("/bin/bash", [path.join(here, "rc-clear.sh")], { env: { ...process.env, RC_CLEAR_TEST: "" }, encoding: "utf8" });
+  assert.equal(raw.status, 2);
+  assert.match(raw.stdout, /^rc-clear: REFUSED\. .*kind @SITE_KIND@, sealed @SEALED@, archive only @ARCHIVE_ONLY@\)\. Nothing changed\.$/m);
 });
 
 // ---- Hermes history ----

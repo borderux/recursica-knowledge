@@ -17,7 +17,9 @@
 #                             own files (site.json and the workspace),
 #                             rc-deploy.sh, linked as /usr/local/bin/rc-deploy,
 #                             rc-clear.sh, linked as /usr/local/bin/rc-clear, with
-#                             rc-clear.mjs (644), its database work, and
+#                             rc-clear.mjs (644), its database work, on the cluster's
+#                             own server and a demo's only: never a client's, a
+#                             sealed one or one set to archive only, and
 #                             build-pdftext.sh, which builds the PDF text reader's image
 #   /opt/recursica-tools/     restic and rclone, for the backups, and Colima, Lima      root:wheel 755
 #                             and Docker's command, for the server's VM: the pinned
@@ -319,6 +321,21 @@ if [ ! -f "$OUT/rc-snapshot.sh" ]; then
   fi
 fi
 
+# rc-clear deletes work, so it is only for the cluster's own server and a demo's (render.mjs
+# clearServer): never a client's, a sealed one or one set to archive only. On such a server, a copy of
+# rc-clear.sh and its link from an earlier kit go, and rc-clear.mjs too unless rc-snapshot.sh uses it.
+if [ ! -f "$OUT/rc-clear.sh" ]; then
+  if [ "$(readlink "/usr/local/bin/rc-clear$RC_SUFFIX" 2>/dev/null)" = "$BIN/rc-clear.sh" ]; then
+    rm -f "/usr/local/bin/rc-clear$RC_SUFFIX" && echo "removed /usr/local/bin/rc-clear$RC_SUFFIX: this server's work is never deleted, only archived"
+  fi
+  if [ -e "$BIN/rc-clear.sh" ] || [ -L "$BIN/rc-clear.sh" ]; then
+    rm -f "$BIN/rc-clear.sh" && echo "removed $BIN/rc-clear.sh: this server's work is never deleted, only archived"
+  fi
+fi
+if [ ! -f "$OUT/rc-clear.mjs" ] && { [ -e "$BIN/rc-clear.mjs" ] || [ -L "$BIN/rc-clear.mjs" ]; }; then
+  rm -f "$BIN/rc-clear.mjs" && echo "removed $BIN/rc-clear.mjs: neither rc-clear nor rc-snapshot runs on this server"
+fi
+
 # sudo rc-deploy and sudo rc-clear (rc-deploy-<instance> and rc-clear-<instance> for a named server),
 # and sudo rc-snapshot-<instance> for a demo environment's own server: links in /usr/local/bin, only
 # when only root can change that folder, so the name sudo runs always leads to the root-owned script.
@@ -329,7 +346,8 @@ if [ "$(stat -f '%Su' /usr/local/bin 2>/dev/null)" = root ] && [ $((8#$(stat -f 
     if [ "$(readlink "/usr/local/bin/$c$RC_SUFFIX" 2>/dev/null)" != "$BIN/$c.sh" ]; then ln -sfn "$BIN/$c.sh" "/usr/local/bin/$c$RC_SUFFIX" && echo "linked /usr/local/bin/$c$RC_SUFFIX"; fi
   done
 else
-  echo "/usr/local/bin is missing or others can change it: run rc-deploy as sudo $BIN/rc-deploy.sh, and rc-clear as sudo $BIN/rc-clear.sh"
+  echo "/usr/local/bin is missing or others can change it: run rc-deploy as sudo $BIN/rc-deploy.sh"
+  [ ! -f "$OUT/rc-clear.sh" ] || echo "Run rc-clear as sudo $BIN/rc-clear.sh"
   [ ! -f "$OUT/rc-snapshot.sh" ] || echo "Run rc-snapshot as sudo $BIN/rc-snapshot.sh"
 fi
 
