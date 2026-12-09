@@ -5,7 +5,7 @@ targets: circlechat, recursicachat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.4.3
+  version: 0.4.4
   portability: needs-a-data-fence
 ---
 

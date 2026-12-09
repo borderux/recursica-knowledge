@@ -1,5 +1,7 @@
 {
   "$comment": "Claire's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. circlechat/rc-sync.sh sets them through the server's API, with the instructions in portable/recursicachat/agents/claire/INSTRUCTIONS.md, built from SKILL.recursicachat.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.claire.recursicachat in the stack's site.json. Her repo tools come from the Claire repos MCP server, which an admin adds on the server and grants to Claire alone.",
+  "displayName": "Research analyst (Claire)",
+  "$displayNameComment": "The name people see in the chat, as agents/NAMES.md lists it. circlechat/rc-sync.sh sets it on a server that takes a name. The handle stays claire.",
   "autonomy": "ask",
   "$autonomyComment": "ask: Claire asks before each action that is not a read. She writes only through the Claire repos server's propose_changes, which the server's rule for that tool asks a person to approve as well.",
   "sandbox": "docker",

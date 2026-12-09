@@ -5,7 +5,7 @@ targets: buzz claude-code recursicachat harness
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.4.1
+  version: 0.4.2
   portability: needs-a-data-fence
 ---
 

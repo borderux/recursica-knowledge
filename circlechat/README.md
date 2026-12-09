@@ -65,7 +65,10 @@ On a Mac, an admin runs `sudo KIT_RESTART_KEV=1 /opt/recursica-kit/current/circl
     "code": { "repo": "https://github.com/example/kev", "commit": "<40 hex>" },
     "model": "example/kev-small@<40 hex>",
     "weights": {
-      "example/kev-small@<40 hex>": { "adapter_model.safetensors": "<64 hex>", "head.pt": "<64 hex>" },
+      "example/kev-small@<40 hex>": {
+        "adapter_model.safetensors": "<64 hex>",
+        "head.pt": "<64 hex>"
+      },
       "example/base@<40 hex>": { "model.safetensors": "<64 hex>" }
     }
   },
@@ -2217,17 +2220,18 @@ The check works in a throwaway chat with the agent. A member cannot archive a ch
 
 **`circlechat/rc-sync.sh` sets each agent's settings on the stack's RecursicaChat 2.0 server from the
 kit and site.json, through the server's API.** Nobody pastes an agent's instructions by hand. The
-sync sets five settings, the agent's starters and a model key for each agent with
+sync sets five settings, the agent's name, the agent's starters and a model key for each agent with
 `agents.<handle>.recursicachat` in site.json:
 
-| Setting        | Source                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| Instructions   | `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`, built from `agents/<handle>/`       |
-| Autonomy       | `agents/<handle>/runtime/recursicachat.json` in the kit                                       |
-| Sandbox        | `agents/<handle>/runtime/recursicachat.json` in the kit                                       |
-| Model          | `gw-<handle>:<route>`, with the route from `agents.<handle>.recursicachat.model` in site.json |
-| Monthly budget | `agents.<handle>.recursicachat.budget_usd` in site.json, in US dollars                        |
-| Starters       | `"starters"` in `agents/<handle>/runtime/recursicachat.json` in the kit                       |
+| Setting        | Source                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Instructions   | `portable/recursicachat/agents/<handle>/INSTRUCTIONS.md`, built from `agents/<handle>/`        |
+| Autonomy       | `agents/<handle>/runtime/recursicachat.json` in the kit                                        |
+| Sandbox        | `agents/<handle>/runtime/recursicachat.json` in the kit                                        |
+| Model          | `gw-<handle>:<route>`, with the route from `agents.<handle>.recursicachat.model` in site.json  |
+| Monthly budget | `agents.<handle>.recursicachat.budget_usd` in site.json, in US dollars                         |
+| Starters       | `"starters"` in `agents/<handle>/runtime/recursicachat.json` in the kit                        |
+| Name           | `"displayName"` in `agents/<handle>/runtime/recursicachat.json`, as `agents/NAMES.md` lists it |
 
 - **`setup-host.sh` runs the sync once, then installs the hourly job `rc-sync`.** The job runs as
   root, because only root may run the server's CLI. The sync itself runs as the owner.
@@ -2243,6 +2247,10 @@ sync sets five settings, the agent's starters and a model key for each agent wit
   `[placeholders]` in square brackets opens a fill-in dialog, one field per placeholder, instead of
   sending. A server too old to keep starters prints none in `cli.ts agent-get`: the sync then sets the
   other settings and notes that the starters wait for a newer RecursicaChat.
+- **The name is the one people see in the chat,** such as "Research analyst (Claire)". The handle
+  never changes. On a managed agent the page shows the name as plain text. A server too old to take a
+  name prints none in `cli.ts agent-get`: the sync then sets the other settings, leaves the name on
+  the agent's page as it is, and prints one warning for the agent.
 - **The sync never adds an agent.** Add the agent in RecursicaChat first, with the agent's handle
   from site.json. Until then, the sync fails for that agent, and the other agents still sync.
 - **No account is needed.** Earlier kits signed in as a builder account made for the sync. The sync

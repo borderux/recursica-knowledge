@@ -1,5 +1,7 @@
 {
   "$comment": "Loki's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. circlechat/rc-sync.sh sets them through the server's API, with the instructions in portable/recursicachat/agents/loki/INSTRUCTIONS.md. The model and the monthly budget belong to the stack: agents.loki.recursicachat in the stack's site.json.",
+  "displayName": "Synthetic interview writer (Loki)",
+  "$displayNameComment": "The name people see in the chat, as agents/NAMES.md lists it. circlechat/rc-sync.sh sets it on a server that takes a name. The handle stays loki.",
   "autonomy": "ask",
   "$autonomyComment": "ask: Loki asks before each action that is not a read. Loki delivers each transcript with attach_files, a server tool that needs no approval, so a question before an action means a request went outside Loki's work.",
   "sandbox": "docker",
