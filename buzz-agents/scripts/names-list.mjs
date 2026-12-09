@@ -46,7 +46,11 @@ import {
 export const SECRET = "LOCAL_REDACTIONS_JSON";
 export const SECRET_ORG = "borderux";
 /** The repos whose CI reads the secret. */
-export const SECRET_REPOS = ["recursica-knowledge", "recursica-agent-stacks"];
+export const SECRET_REPOS = [
+  "recursica-knowledge",
+  "recursica-agent-stacks",
+  "recursica-sample-data",
+];
 /** Root's copy of the kit on the Studio: sudo runs only that. */
 export const ROOT_KIT = "/opt/recursica-kit/current";
 const ENV_NAME = /^[a-z][a-z0-9]{1,11}$/;
@@ -220,7 +224,7 @@ export async function main(
       const f = await fingerprintOf(entries);
       if (secret) {
         say(
-          `1. the org secret ${SECRET} on ${org}, for ${repos.join(" and ")} only`,
+          `1. the org secret ${SECRET} on ${org}, for ${repos.length > 1 ? `${repos.slice(0, -1).join(", ")} and ${repos.at(-1)}` : repos[0]} only`,
         );
         const gh = run(
           "gh",
