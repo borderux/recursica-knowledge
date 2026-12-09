@@ -192,3 +192,8 @@ for e in ${envs[@]+"${envs[@]}"}; do
   echo "  $e screener: sudo /opt/recursica-harness-deploy/current/deploy/install-harness.sh --environment $e screener"
 done
 echo "  CI:          each repo's next run prints the fingerprint it got; it must match the one above"
+# A clone of the kit on this computer reads the list through a link in its own buzz-agents folder, never
+# a copy. Git ignores the link. The step runs as the owner, without sudo, once for each new clone or
+# worktree; a link made before stays right, since the list keeps its path.
+echo "For each new clone or worktree of the kit on this computer, as $OWNER and without sudo, so its commit hooks check names:"
+echo "  /bin/ln -sfn $PRIVATE_DIR/local-redactions.json <clone>/buzz-agents/local-redactions.json"

@@ -89,6 +89,7 @@ There is one source, which the list's owner keeps, and these copies:
 2. **The Studio's file, `/opt/recursica-private/local-redactions.json`:**
    - root:`_recursicanames`, mode 440, in a folder that is root:wheel 755.
    - The group's only member is the cluster's owner. Every clone on the Studio reads this file, so no clone keeps a copy of its own. No agent account can read it.
+   - Each clone and worktree of this repo on the Studio has `buzz-agents/local-redactions.json` as a link to it, never a copy, so its commit hooks read it there. Git ignores the link. `names-list-install.sh` prints the step for a new clone: `ln -sfn /opt/recursica-private/local-redactions.json <clone>/buzz-agents/local-redactions.json`, as the owner, without sudo. A branch from before this format reads the list as empty until it merges main.
    - Alan's install copies it for Alan's account.
 3. **Each sealed environment's screener list,** `/etc/recursica-harness/environments/<env>-names.txt`, root:wheel 600:
 
