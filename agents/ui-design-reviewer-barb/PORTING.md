@@ -18,7 +18,7 @@ read-only tool set.**
 | Subagent dispatch | `checker` and `feisty` must be registered, and the platform must support one agent spawning another. |
 | Room to fan out | Around 30–60 sub-agents in one turn, and a turn long enough to finish them (a full review of a small screen took about 17 minutes). Check the platform's per-turn caps and timeouts before anything else: every one Hermes had was below that, and each failed silently. See `runtime/hermes.md`. |
 | Somewhere to put the report | A file she can write and attach, if the chat surface limits message length. |
-| Kev (optional) | `tools/kev` plus a reachable Kev-engine. Without it she skips step 0 and every review is a full one. |
+| Kev (optional) | `tools/quick-qa-analyst-kev` plus a reachable Kev-engine. Without it she skips step 0 and every review is a full one. |
 | A harness, for the theme check (optional) | `portable/harness/agents/barb-theme.md`, which the knowledge MCP server serves with `agent_prompt` and the target `harness`. The theme check is a scaffold for now. Code checks hard-coded values, unknown tokens and restyled components first, then gives barb-theme the settled version's screen code, the theme's token names with each token's stated purpose, and code's findings so far. |
 
 She needs nothing else. There is no credential to provision and nothing to fence.
@@ -204,9 +204,9 @@ screen is right.** Port that sentence with her.
 
 ## Kev, optional
 
-Step 0 in her prompt runs `tools/kev`, a cheap first pass on a local model, and stops early when
+Step 0 in her prompt runs `tools/quick-qa-analyst-kev`, a cheap first pass on a local model, and stops early when
 it finds leads. A surface without Kev says so in its `kev` fragment and she skips the step. To
-add Kev to a surface: stand up Kev-engine (`tools/kev/ENGINE.md`), make `tools/kev` reachable
+add Kev to a surface: stand up Kev-engine (`tools/quick-qa-analyst-kev/ENGINE.md`), make `tools/quick-qa-analyst-kev` reachable
 from wherever she runs, give her the engine URL and key through the environment, and write the
 surface's `## kev` fragment with the command. Two properties must survive: Kev's output never
 reaches a checker or feisty, and a failed Kev run means a full review, never a clean one.

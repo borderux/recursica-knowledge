@@ -114,7 +114,7 @@ longer fits beside the state with a 422 (`branch too long`), which fails the who
 Kev reads the skills only through the knowledge MCP server, `tools/knowledge-mcp/server.mjs` in
 its HTTP mode, with a key of its own. On the cluster, the kit runs the server and makes Kev's key
 (circlechat/README.md, "The knowledge MCP server"), and Kev runs from the served export,
-`/opt/recursica-knowledge/current/tools/kev`. Kev sends the screen's files as contents: the server
+`/opt/recursica-knowledge/current/tools/quick-qa-analyst-kev`. Kev sends the screen's files as contents: the server
 runs as its own account and reads no file of Kev's.
 
 ```sh

@@ -1,4 +1,5 @@
 ---
+id: persona
 <!-- platform:front-matter -->
 targets: nest claude-code harness
 ---

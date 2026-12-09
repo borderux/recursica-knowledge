@@ -1,4 +1,5 @@
 ---
+id: scribe
 <!-- platform:front-matter -->
 ---
 
