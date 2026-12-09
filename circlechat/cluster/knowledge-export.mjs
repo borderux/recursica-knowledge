@@ -10,8 +10,11 @@
 //      commit stops the step, and the cluster's channel hears once.
 //   4. The export, as the export account, which has no other power: git archive of the commit, run
 //      as the owner, unpacked by the export account into a new folder of its own, with no .git. Then
-//      Kev's packages, from tools/kev's lock file, with npm ci --omit=dev --ignore-scripts, as the
-//      export account: no package's install script runs.
+//      Kev's packages, from the lock file in Kev's folder, with npm ci --omit=dev --ignore-scripts,
+//      as the export account: no package's install script runs. Kev's folder is
+//      tools/quick-qa-analyst-kev, or tools/kev in a commit from before the move (KEV_FOLDERS).
+//      This code installs either, because the hourly job runs the export code it loaded at its
+//      start, from the kit's commit before, on main's new commit.
 //   5. Root takes the folder: root owns every file, no account can change one, every account can
 //      read one. A link that leads out of the export stops the step. The folder gets the commit's
 //      name, /opt/recursica-knowledge/<commit>, and .knowledge-export.json, with the commit and
@@ -41,6 +44,8 @@ import { KNOWLEDGE_EXPORTS, KNOWLEDGE_STATE, KNOWLEDGE_UNIT, knowledgeAccounts }
 import { isMain } from "../kit/main-module.mjs";
 
 export const KEEP = 3;
+// Kev's folder in a commit: its name now, then its name before the knowledge repo moved it.
+export const KEV_FOLDERS = ["tools/quick-qa-analyst-kev", "tools/kev"];
 export const EXPORT_FILE = ".knowledge-export.json";
 // The server's own code: a change here restarts the server.
 export const SERVER_CODE = "tools/knowledge-mcp/server.mjs";
@@ -176,9 +181,9 @@ export async function exportStep({ computer, kitRepo, git, verify, quiet, post, 
     try { claim(fresh); } catch (e) { return fail(e.message); }
     const u = await unpack(target, fresh);
     if (u.status !== 0) return fail(`git archive failed: ${String(u.output ?? "").trim().split("\n").slice(-3).join(" ")}`);
-    if (fsx.existsSync(path.join(fresh, "tools/kev/package-lock.json"))) {
-      const n = await npm(path.join(fresh, "tools/kev"));
-      if (n.status !== 0) return fail(`npm ci in tools/kev failed: ${String(n.output ?? "").trim().split("\n").slice(-3).join(" ")}`);
+    for (const kev of KEV_FOLDERS.filter((d) => fsx.existsSync(path.join(fresh, d, "package-lock.json")))) {
+      const n = await npm(path.join(fresh, kev));
+      if (n.status !== 0) return fail(`npm ci in ${kev} failed: ${String(n.output ?? "").trim().split("\n").slice(-3).join(" ")}`);
     }
     const p = problem(fresh, fsx);
     if (p) return fail(p);

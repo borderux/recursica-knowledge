@@ -2127,7 +2127,10 @@ root:
    cluster's channel hears once.
 3. The owner's git writes `git archive` of the commit, and the export account unpacks it into a new
    folder of the export account's own. Then, as the export account, `npm ci --omit=dev
---ignore-scripts` installs Kev's packages in `tools/kev`, so no package's install script runs.
+--ignore-scripts` installs Kev's packages in Kev's folder, so no package's install script runs.
+   Kev's folder is `tools/quick-qa-analyst-kev`, or `tools/kev` in a commit from before the move.
+   The step installs either, because the hourly job runs the export code it loaded at its start,
+   from the kit's commit before, on main's new commit.
 4. Root takes the folder: root owns every file, every account can read a file, and no account can
    change one. A link that leads out of the export stops the step. The folder becomes
    `/opt/recursica-knowledge/<commit>`, with `.knowledge-export.json`, which names the commit.
