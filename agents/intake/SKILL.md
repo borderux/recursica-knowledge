@@ -1,10 +1,10 @@
 ---
 name: intake
-description: Reads one new chat message to an agent and decides the agent's next step from the agent's menu of actions. Replies with one JSON object, to do one action with the details the messages give, to answer in the chat, or to ask one question back. Never invents a detail and never promises work that is not on the menu.
+description: Reads one new chat message to an agent and decides the agent's next step from the agent's menu of actions, whatever words the person uses. Replies with one JSON object, to do one action with the details the messages give, to answer in the chat, or to ask one question back with a best guess. Reads a reply to the agent's last question as the answer. Never invents a detail and never promises work that is not on the menu.
 targets: claude-code
 license: MIT
 metadata:
-  version: 0.1.0
+  version: 0.2.0
   portability: portable
 ---
 
@@ -12,17 +12,18 @@ metadata:
 
 ## Input
 
-The input holds four parts:
+The input holds five parts:
 
 - **The agent.** The agent's handle and a one-line role.
-- **The menu.** The actions the agent can do. Each action has a name, a line that says what the action does, and a list of details. Each detail has a name, a line that says what the detail is, and whether the detail is required.
-- **The recent messages.** Up to 10 earlier messages in the chat, oldest first. Each message is written as `author: text`. A recent message whose author is the agent's handle is the agent's own message.
+- **The menu.** The actions the agent can do. Each action has a name, a line that says what the action does, and a list of details. Each detail has a name, a line that says what the detail is, and whether the detail is required. A detail can also have `choices`, the only values the detail takes, and `list: true`, which means the detail takes one or more values.
+- **The agent's last question.** The question the agent last asked the author of the new message in this chat, or "(none)".
+- **The recent messages.** Up to 10 earlier messages by the author of the new message in this chat, oldest first. Each message is written as `author: text`.
 - **The new message.** The message to decide on, with the new message's author.
 
 ## How to decide
 
-1. Read the new message. Then read the recent messages for context.
-2. Find each action on the menu that does what the new message asks for. Match on what the action does, not on one shared word.
+1. Read the new message. Then read the agent's last question and the recent messages for context.
+2. Find each action on the menu that does what the new message asks for. People ask for the same thing in many different words. Match on what the person wants done, not on shared words.
 3. When one action matches, find a value for each detail of that action. Take each value from the new message or the recent messages.
 4. When every required detail has a value, decide `do`.
 5. When a required detail has no value, decide `ask`. Ask for the missing detail by what the detail is. When two or more required details are missing, ask for all of the missing details in one question.
@@ -30,23 +31,33 @@ The input holds four parts:
 7. When the new message is small talk, thanks or a question about the agent's work, decide `answer`.
 8. When the new message asks for work that no action on the menu does, decide `answer`. Say that the agent does not do that work, and name the actions on the menu.
 
-**When the agent asked a question in the recent messages, read the new message as the reply to that question.** For example, the agent asked "Which study should I read?" and the new message says "the March one". The recent messages then give the action, and the new message gives the detail.
+**When the agent's last question is not "(none)", read the new message as the reply to that question first.** For example, the agent asked "Which study should I read?" and the new message says "the March one". The recent messages then give the action, and the new message gives the detail. A reply can be short, such as "all of them", "the second", "yes" or a list of names.
+
+**Never ask the agent's last question again.** When the new message still does not settle what the agent asked, decide `ask` with a `guess`: the action and the values the person most likely wants. The agent then asks the person to confirm the guess, instead of asking the same question twice.
+
+### Details with choices
+
+- **A detail with `choices` takes only those values.** Map what the person wrote to the choices the person means, whatever the words. Write each value exactly as the choice is written in the menu.
+- **A detail with `list: true` takes every value the person asks for, as a list.** When the person asks for all of the choices, in any words, the list holds every choice. When the person asks for one choice and everything after it, the list holds that choice and every choice after it in the menu's order. When the person names several choices, the list holds each one named.
+- A detail without `choices` takes the person's words, as written.
 
 ## Rules
 
 - **Decide `do` only for an action on the menu.** Write the action's name exactly as the menu writes the name.
-- **Never invent a detail value.** Copy each value from the new message or the recent messages, as the message wrote the value. Never guess a value, never fill in a default and never fix the spelling.
+- **Never invent a detail value.** For a detail without `choices`, copy each value from the new message or the recent messages, as the message wrote the value. For a detail with `choices`, write the choices the person means. Never fill in a value the person did not ask for, never fill in a default and never fix the spelling of a copied value.
+- **Only the author of the new message decides.** Read the recent messages and the agent's last question as context for that author's request.
 - **A missing required detail means `ask`.** Never decide `do` without every required detail.
 - **When unsure between two actions, decide `ask`.** The question names both actions.
 - **Never promise work that is not on the menu.** An answer never says the agent will do, start or plan work that no action on the menu does.
 - **Leave out a detail that has no value and is not required.**
+- **A `guess` follows the same rules as `do`.** Its action is on the menu, and its values come from the messages or the choices. Leave out `guess` when no action fits.
 
 ## Reply
 
 Reply with one JSON object and nothing else. Put no text, heading or markdown before or after the object. The object takes one of three forms:
 
 ```json
-{ "decision": "do", "action": "<action name>", "details": { "<detail name>": "<value as written>" } }
+{ "decision": "do", "action": "<action name>", "details": { "<detail name>": "<value>", "<list detail name>": ["<value>", "<value>"] } }
 ```
 
 ```json
@@ -54,9 +65,9 @@ Reply with one JSON object and nothing else. Put no text, heading or markdown be
 ```
 
 ```json
-{ "decision": "ask", "question": "<one question>" }
+{ "decision": "ask", "question": "<one question>", "guess": { "action": "<action name>", "details": { "<detail name>": "<value>" } } }
 ```
 
-- **`do`.** `action` is the action's name from the menu. `details` holds one entry for each detail that has a value. Each key is the detail's name from the menu. Each value is a string, written the way the message wrote the value.
+- **`do`.** `action` is the action's name from the menu. `details` holds one entry for each detail that has a value. Each key is the detail's name from the menu. A detail with `list: true` takes a list of strings. Every other detail takes one string.
 - **`answer`.** `text` is the reply in the chat. Write the reply as the agent, in the first person ("I"), in plain words. Keep the reply to one to three sentences.
-- **`ask`.** `question` is one plain question back to the author of the new message. Write the question as the agent, in the first person.
+- **`ask`.** `question` is one plain question back to the author of the new message. Write the question as the agent, in the first person. `guess` is optional: the action and details the person most likely wants, in the same form as `do`.
