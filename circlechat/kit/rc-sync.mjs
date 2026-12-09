@@ -144,7 +144,10 @@ const SANDBOX_LABELS = { docker: "docker, its own container", local: "local, a p
 // agents are added only by an admin, on the server's Add an agent form. For an agent not on the
 // server yet, rc-sync.sh prints these lines, skips the agent, and keeps the rest. Once the agent is
 // on the server, the next sync gives it its gateway provider and key, marks it managed, and sets
-// the five settings and the starters, as for every agent. Throws as wanted does.
+// the five settings and the starters, as for every agent. The form can't name the gateway provider:
+// the provider doesn't exist until that sync, and the server's CLI changes only a provider it made
+// (cli.ts set-provider), never one an admin adds in the app. So the admin takes any model and adds
+// no provider. Throws as wanted does.
 export function formLines(site, handle, instance, kitRoot = KIT_ROOT) {
   const w = wanted(site, handle, kitRoot);
   const [, , provider, , routes] = rootAgents(site).find((r) => r[0] === handle);
@@ -154,7 +157,8 @@ export function formLines(site, handle, instance, kitRoot = KIT_ROOT) {
     `skipped: @${handle} is not on the server named ${instance}. The sync adds no agent and signs in as no one: an admin adds @${handle} on the server's Add an agent form first, with:`,
     `  Name: ${name}, with the handle ${handle} (select the handle under the name to change it)`,
     "  Engine: Hermes Agent",
-    `  Model: ${w.model} (the provider ${provider}, with the models ${routes})`,
+    '  Model: the first one the list offers ("Engine default" while the server has no provider). The next sync sets it',
+    `  Add no provider for @${handle}: the next sync makes ${provider} itself, with the models ${routes}, and sets the model to ${w.model}. The sync can't change a ${provider} that an admin added in the app: remove one in Settings, Models and keys, first`,
     `  Sandbox: ${SANDBOX_LABELS[w.sandbox]}`,
     `  How much it does on its own: ${AUTONOMY_LABELS[w.autonomy]}`,
     `  Instructions: leave them empty. The sync sets them from portable/recursicachat/agents/${handle}/INSTRUCTIONS.md`,

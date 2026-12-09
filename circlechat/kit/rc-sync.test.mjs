@@ -377,7 +377,8 @@ test("formLines: what an admin enters on the Add an agent form, for an agent not
     "skipped: @standin is not on the server named acme. The sync adds no agent and signs in as no one: an admin adds @standin on the server's Add an agent form first, with:",
     "  Name: Standin, with the handle standin (select the handle under the name to change it)",
     "  Engine: Hermes Agent",
-    "  Model: gw-standin:local-large (the provider gw-standin, with the models local-large)",
+    '  Model: the first one the list offers ("Engine default" while the server has no provider). The next sync sets it',
+    "  Add no provider for @standin: the next sync makes gw-standin itself, with the models local-large, and sets the model to gw-standin:local-large. The sync can't change a gw-standin that an admin added in the app: remove one in Settings, Models and keys, first",
     "  Sandbox: docker, its own container",
     "  How much it does on its own: Asks first",
     "  Instructions: leave them empty. The sync sets them from portable/recursicachat/agents/standin/INSTRUCTIONS.md",
@@ -391,7 +392,8 @@ test("rc-sync.sh: on a named server, an agent not on the server gets the form's 
   const { r, calls } = wrapper({ named: true, asRoot: true, missing: true });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^loki: skipped: @loki is not on the server named acme\. The sync adds no agent and signs in as no one: an admin adds @loki on the server's Add an agent form first, with:$/m);
-  assert.match(r.stdout, /^loki: {3}Model: gw-loki:local-large \(the provider gw-loki, with the models local-large\)$/m);
+  assert.match(r.stdout, /^loki: {3}Model: the first one the list offers \("Engine default" while the server has no provider\)\. The next sync sets it$/m);
+  assert.match(r.stdout, /^loki: {3}Add no provider for @loki: the next sync makes gw-loki itself, with the models local-large, and sets the model to gw-loki:local-large\./m);
   assert.match(r.stdout, /^loki: {3}Then, on the agent's page: Monthly budget \$5\.00$/m);
   assert.doesNotMatch(calls, /^(cli (provider-key-hash|set-provider|manage|agent-set|session)|gwkey)/m, "no provider, no key, no setting and no sign-in");
   // The first server: an agent missing on the server is a failure, as before, and gets no form.
