@@ -620,9 +620,10 @@ Then a smoke test they run themselves, using the real name:
   `node buzz-agents/scripts/check-text-for-names.mjs` yourself. This has gone wrong for
   real, in the prose explaining a bug rather than in any diff — that paragraph is the one
   carrying the name.
-- **Add the client's bare slug to `local-redactions.json` when you join a client.** The
-  composed forms are caught by shape; the bare word can only be caught by naming it. A
-  `manual` entry for each casing is what stops it reaching a branch name.
+- **Add the client to `local-redactions.json` when you join a client.** The composed forms
+  are caught by shape; the bare word can only be caught by naming it. An entry under
+  `clients`, keyed by the client's code name, with every name, slug and domain the client
+  goes by, is what stops it reaching a branch name. Casing doesn't matter.
 - **A silent Janice is not a broken Janice.** A clean review produces no message. Do not go
   looking for a fault, and do not tell them it failed.
 - Prefer re-running bootstrap over hand-editing anything inside `~/.buzz`. Hand edits are

@@ -974,7 +974,7 @@ if (unverifiable.length) {
       "  offered for a state that cannot be read. Build the file and re-run:\n\n" +
       "    node buzz-agents/scripts/refresh-local-redactions.mjs --key <key> --dataset <dataset>\n\n" +
       "  With no dataset to hand, copy buzz-agents/local-redactions.example.json and fill in\n" +
-      "  `manual`. Either is enough.\n",
+      "  people and clients (buzz-agents/NAMES-LIST.md). Either is enough.\n",
   );
 }
 

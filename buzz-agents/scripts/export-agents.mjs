@@ -199,12 +199,10 @@ if (localRedactions.length === 0) {
   const how = [
     `  no local-redactions.json at ${localRedactionsPath}`,
     "",
-    "      Generate the dataset half:",
+    "      Write people and clients by copying buzz-agents/local-redactions.example.json",
+    "      (buzz-agents/NAMES-LIST.md says what goes in it), and generate participants:",
     "        node buzz-agents/scripts/refresh-local-redactions.mjs --key <key> --dataset <dataset>",
-    "",
-    "      Or, with no dataset to hand, write the manual half by copying",
-    "      buzz-agents/local-redactions.example.json and filling in `manual`. Either is",
-    "      enough; the file is gitignored.",
+    "      On the Studio, the list's owner keeps a copy for every clone; the file is gitignored.",
   ].join("\n");
 
   if (checkOnly) {

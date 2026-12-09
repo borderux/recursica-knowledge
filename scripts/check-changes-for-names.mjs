@@ -67,11 +67,21 @@ function check(text, extra = []) {
     const out = execFileSync("node", [CHECKER, "--json", ...extra], {
       input: text,
       encoding: "utf8",
-      stdio: ["pipe", "pipe", "ignore"],
+      stdio: ["pipe", "pipe", "pipe"],
     });
     return JSON.parse(out).matched;
   } catch (err) {
     if (err.status === 2) return JSON.parse(err.stdout).matched;
+    // Exit 1 is a names list that doesn't fit its schema: say why, by key, and stop.
+    if (err.status === 1 && /names list/.test(err.stderr ?? "")) {
+      console.error(
+        err.stderr
+          .split("\n")
+          .filter((l) => /names list|^\s+- |names-list\.mjs/.test(l))
+          .join("\n"),
+      );
+      process.exit(1);
+    }
     throw err;
   }
 }

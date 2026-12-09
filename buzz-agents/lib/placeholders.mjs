@@ -6,6 +6,7 @@
  * The real values live in `local-values.json`, which is gitignored.
  */
 
+import { asRedactions, parseNamesList } from "./names-list.mjs";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -36,7 +37,11 @@ function mainWorktreeBuzzAgentsDir() {
     const commonDir = execFileSync(
       "git",
       ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-      { cwd: buzzAgentsDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      {
+        cwd: buzzAgentsDir,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
     ).trim();
     return commonDir ? path.join(path.dirname(commonDir), "buzz-agents") : null;
   } catch {
@@ -53,7 +58,29 @@ function resolveLocal(name) {
 }
 
 export const localValuesPath = resolveLocal("local-values.json");
-export const localRedactionsPath = resolveLocal("local-redactions.json");
+
+/** The Studio's copy of the names list, which the cluster's owner can read (NAMES-LIST.md). */
+export const STUDIO_NAMES_LIST = "/opt/recursica-private/local-redactions.json";
+
+/** The checkout's own names list, or its main worktree's: the file refresh-local-redactions.mjs writes. */
+export const checkoutRedactionsPath = resolveLocal("local-redactions.json");
+
+/**
+ * The names list a check reads: the file RECURSICA_NAMES_LIST names, else the checkout's own (or its
+ * main worktree's), else the Studio's copy when this account can read it. So a clone on the Studio
+ * needs no copy of its own. With none of them, the checkout's path, so a warning names somewhere real.
+ */
+function namesListPath() {
+  if (process.env.RECURSICA_NAMES_LIST) return process.env.RECURSICA_NAMES_LIST;
+  if (fs.existsSync(checkoutRedactionsPath)) return checkoutRedactionsPath;
+  try {
+    fs.accessSync(STUDIO_NAMES_LIST, fs.constants.R_OK);
+    return STUDIO_NAMES_LIST;
+  } catch {
+    return checkoutRedactionsPath;
+  }
+}
+export const localRedactionsPath = namesListPath();
 
 export const TOKEN_PATTERN = /\{\{([A-Z0-9_]+)\}\}/g;
 
@@ -73,7 +100,9 @@ export function loadValues(file) {
 
 /** Where the nest is, by the same precedence bootstrap-nest.mjs uses. */
 export function nestPath() {
-  return path.resolve(process.env.BUZZ_HOME || path.join(os.homedir(), ".buzz"));
+  return path.resolve(
+    process.env.BUZZ_HOME || path.join(os.homedir(), ".buzz"),
+  );
 }
 
 /**
@@ -92,7 +121,12 @@ export function deriveValues(values, nest = nestPath()) {
   const out = { ...values };
   // Claude Code encodes the cwd by replacing every '/' and '.' with '-'.
   if (!out.TRANSCRIPT_DIR) {
-    out.TRANSCRIPT_DIR = path.join(os.homedir(), ".claude", "projects", nest.replace(/[/.]/g, "-"));
+    out.TRANSCRIPT_DIR = path.join(
+      os.homedir(),
+      ".claude",
+      "projects",
+      nest.replace(/[/.]/g, "-"),
+    );
   }
   // Known, not asked for — the nest is not always ~/.buzz.
   out.BUZZ_HOME = nest;
@@ -149,54 +183,45 @@ export function escapeLiteral(literal) {
  * literals were removed. NOTHING identifying goes back into a versioned file. If a rule
  * needs to name its subject, its home is here.
  *
- * This file is gitignored and has two halves:
+ * That home is the names list, local-redactions.json, which is gitignored. lib/names-list.mjs reads
+ * it, and buzz-agents/NAMES-LIST.md says what goes in it:
  *
- *   redactions  GENERATED from the live dataset by refresh-local-redactions.mjs, and
- *               overwritten on every run. Participant names and transcript filenames,
- *               which are not knowable until the transcripts are ingested.
- *   manual      HAND-WRITTEN and preserved across regeneration. For a subject the
- *               dataset does not contain: the client slug, an operator's own name, a
- *               retired credential fragment. Nothing derives these, so nothing can
- *               rebuild them.
+ *   people        { "A": [spellings] }: each spelling becomes, and is reported as, "Person A"
+ *   clients       { "<code name>": [spellings] }: each becomes, and is reported as, the code name
+ *   client_people { "<code name>_A": [spellings] }: "Acme person A" for acme_A; the code name
+ *                 must be a key in clients
+ *   vendors       { "vendor_A": [spellings] }: "Vendor A"
+ *   participants  { "1": [spellings] }: "Participant 1". GENERATED from a client dataset by
+ *                 refresh-local-redactions.mjs, which keeps people and clients as they are
  *
- * Both halves have the same `{ find, replace, label }` shape and are treated
- * identically. `label` is what gets reported when one matches — callers must print the
- * label and never `find`, or a leak warning in CI output becomes the leak.
+ * buzz-agents/local-redactions.schema.json is its shape, and a list that doesn't fit is refused.
+ * A spelling matches in any casing, and spellings apply longest first. The old shape,
+ * { manual, redactions } of { find, replace, label }, is still read until every copy is
+ * converted. Callers print the label, never the spelling, or a leak warning in CI output
+ * becomes the leak.
  */
 export function loadLocalRedactions(file = localRedactionsPath) {
   if (!fs.existsSync(file)) return [];
-  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
-  const entries = Array.isArray(raw)
-    ? raw
-    : [...(raw.manual ?? []), ...(raw.redactions ?? [])];
-  return entries
-    .filter((r) => r && typeof r.find === "string" && r.find.length >= 3)
-    .map((r, i) => ({
-      /**
-       * Boundaries are alphanumeric, NOT \b — because `_` and `-` are exactly where a
-       * client slug hides.
-       *
-       * \b counts `_` as a word character, so a rule matching the bare slug `\bacme\b`
-       * does not fire inside `research_acme`. That is not a corner case: the slug reaches
-       * text almost entirely in composed form — `research_<slug>` the dataset,
-       * `claire-<slug>-service-user` the account, `bq-<slug>.yaml` the MCP config — and a
-       * bare mention is the rare one. The rule read as if it covered the slug, and covered
-       * only the spelling nobody writes.
-       *
-       * `(?<![A-Za-z0-9])` … `(?![A-Za-z0-9])` treats `_` and `-` as separators, which
-       * catches every composed form while still refusing to rewrite the middle of a
-       * longer word. Applied only at an end that is itself alphanumeric: a literal
-       * ending in "." — an initial, a file extension — has no boundary to assert after
-       * it, and requiring one there would match nothing.
-       */
-      pattern:
-        (/^[A-Za-z0-9]/.test(r.find) ? "(?<![A-Za-z0-9])" : "") +
-        escapeLiteral(r.find) +
-        (/[A-Za-z0-9]$/.test(r.find) ? "(?![A-Za-z0-9])" : ""),
-      replace: r.replace ?? "[redacted]",
-      label: r.label ?? `local redaction ${i + 1}`,
-    }));
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    // The parser's message can quote the text, so it is never passed on.
+    throw new NamesListError(`the names list at ${file} isn't JSON`);
+  }
+  // A list that doesn't fit local-redactions.schema.json is refused, never half-applied: a check that
+  // passes on half a list looks the same as one that passed on all of it.
+  const { problems, entries } = parseNamesList(raw);
+  if (problems.length)
+    throw new NamesListError(
+      `the names list at ${file} doesn't fit buzz-agents/local-redactions.schema.json:\n${problems.map((p) => `  - ${p}`).join("\n")}\n` +
+        "  node buzz-agents/scripts/names-list.mjs check <file> says the same. Nothing was checked against it.",
+    );
+  return asRedactions(entries);
 }
+
+/** A names list that can't be read or doesn't fit the schema. Its message names keys, never a spelling. */
+export class NamesListError extends Error {}
 
 /**
  * Which local redactions still match — reported by label, never by subject.
@@ -206,9 +231,14 @@ export function loadLocalRedactions(file = localRedactionsPath) {
  * any name.
  */
 export function findLiteralLeaks(text, localRedactions) {
-  return localRedactions
-    .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(text))
-    .map((r) => r.label);
+  // Several spellings share one label, so each label is said once.
+  return [
+    ...new Set(
+      localRedactions
+        .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(text))
+        .map((r) => r.label),
+    ),
+  ];
 }
 
 /**
