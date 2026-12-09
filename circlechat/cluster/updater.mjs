@@ -248,7 +248,7 @@ async function main() {
   // Whether RecursicaChat on this computer is quiet, read as root once, for the image refresh.
   const { serverQuiet } = await import("./quiet.mjs");
   const q = await serverQuiet(site);
-  const asOwner = (ccDir, script) => spawnSync("sudo", ["-u", env.OWNER, "-H", "env", `CC_DIR=${ccDir}`, `WS=${workspaceDir(env.OWNER_HOME, tenantOf(env.OWNER_HOME, ccDir))}`,
+  const asOwner = (ccDir, script) => spawnSync("sudo", ["-u", env.OWNER, "-H", "/usr/bin/env", `CC_DIR=${ccDir}`, `WS=${workspaceDir(env.OWNER_HOME, tenantOf(env.OWNER_HOME, ccDir))}`,
     `SITE=${path.join(ccDir, "site.json")}`, `COMPUTER=${env.COMPUTER}`, `PATH=${ownerPath()}`, `SERVER_QUIET=${q.quiet ? "yes" : "no"}`, `SERVER_BUSY=${q.why}`, process.execPath, script], { stdio: "inherit" });
   const { WAITING } = await import("./images.mjs");
   for (const p of plan(stacks, state)) {

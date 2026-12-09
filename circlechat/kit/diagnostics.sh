@@ -38,7 +38,7 @@ run egress-allow cat "$CC_DIR/kit-out/egress/allow.txt"
 EGRESS_LOG="$HOME/.recursica-jobs-egress/logs/access.log"
 [ -z "${TENANT:-}" ] || EGRESS_LOG="$HOME/tenants/$TENANT/jobs-egress/logs/access.log"
 if [ ! -e "$EGRESS_LOG" ] || [ -r "$EGRESS_LOG" ]; then READ_LOG="cat"
-elif sudo -n true 2>/dev/null; then READ_LOG="sudo -n cat"
+elif sudo -n /usr/bin/true 2>/dev/null; then READ_LOG="sudo -n /bin/cat"
 else READ_LOG=""; echo "Run diagnostics.sh with sudo to include the filter's refusals."
 fi
 if [ -n "$READ_LOG" ]; then
@@ -48,7 +48,7 @@ else
 fi
 run recent-errors bash -c "(journalctl --since -24h -p err --no-pager 2>/dev/null | tail -200) || (log show --last 24h --predicate 'eventMessage CONTAINS \"error\"' --style compact 2>/dev/null | tail -200)"
 run container-errors bash -c "for c in \$(docker ps -a --format '{{.Names}}'); do echo \"== \$c\"; docker logs --tail 40 \"\$c\" 2>&1 | grep -iE 'error|fail|fatal' | tail -10; done"
-run guard bash -c "sudo -n cat /var/lib/agent-cluster/lockdown.json 2>/dev/null || echo 'no access to the guard state without sudo'"
+run guard bash -c "sudo -n /bin/cat /var/lib/agent-cluster/lockdown.json 2>/dev/null || echo 'no access to the guard state without sudo'"
 DEST="$HOME/agent-diagnostics-$(date -u +%Y%m%d-%H%M).tar.gz"
 tar czf "$DEST" -C "$(dirname "$OUT")" agent-diagnostics
 rm -rf "$(dirname "$OUT")"

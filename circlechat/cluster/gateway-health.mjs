@@ -177,7 +177,7 @@ export function realDeps({ env, ccDir, spawn = spawnSync, fsx = fs }) {
   try { context = (/^DOCKER_CONTEXT=(.*)$/m.exec(fsx.readFileSync(path.join(ccDir, "kit-out/tenant.env"), "utf8")) ?? [])[1] ?? ""; } catch {}
   return {
     inspect: (name) => {
-      const r = spawn("sudo", ["-u", env.OWNER, "-H", "env", `PATH=${ownerPath()}`, ...(context ? [`DOCKER_CONTEXT=${context}`] : []),
+      const r = spawn("/usr/bin/sudo", ["-u", env.OWNER, "-H", "/usr/bin/env", `PATH=${ownerPath()}`, ...(context ? [`DOCKER_CONTEXT=${context}`] : []),
         "docker", "inspect", "-f", "{{.State.Status}} {{.State.Restarting}}", name], { encoding: "utf8", timeout: MINUTE, cwd: "/" });
       return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
     },

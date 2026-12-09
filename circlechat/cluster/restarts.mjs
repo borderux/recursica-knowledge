@@ -146,7 +146,7 @@ export function realRestartDeps({ env, stacks = [], platform = process.platform,
   const kit = exported ? env.KIT_RUN : env.KIT, mac = platform === "darwin";
   const run = (cmd, args, opts = {}) => { const r = spawn(cmd, args, { encoding: "utf8", timeout: 120_000, ...opts }); return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.stderr ?? ""}` }; };
   const asOwner = (args) => run("sudo", ["-u", env.OWNER, "-H", ...args]);
-  const docker = (svc, args) => asOwner(["env", `PATH=${ownerPath()}`, ...(svc.stack?.context ? [`DOCKER_CONTEXT=${svc.stack.context}`] : []), "docker", ...args]);
+  const docker = (svc, args) => asOwner(["/usr/bin/env", `PATH=${ownerPath()}`, ...(svc.stack?.context ? [`DOCKER_CONTEXT=${svc.stack.context}`] : []), "docker", ...args]);
   const unitFile = (svc) => (mac ? `/Library/LaunchDaemons/io.recursica.${svc.unit}.plist` : `/etc/systemd/system/${svc.unit}.service`);
   const gatewayDir = path.join(kit, "circlechat/gateway");
   return {

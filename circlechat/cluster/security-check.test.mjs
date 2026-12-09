@@ -10,7 +10,7 @@ import {
   ACCEPT, BASELINE, PF_BASE, PF_CONF, PF_MAIN_SH, REQUIRED_JOBS, ROOT_RUSTDESK, RUSTDESK_TOML, SCRIPT,
   accept, capped, chainProblems, checkFirewall, checkHome, checkOllamaRustdesk, checkRootCopies, checkRootPath,
   checkRootTools, checkSealed, checkServe, compareServe, hashChanges, homebrewIn, listeners, main, nightly,
-  normalizePfRules, ollamaCloud, readBaseline, readConf, readSite, ruleDiff, runChecks, serveEntries, slackText,
+  normalizePfRules, ollamaCloud, readBaseline, readConf, readSite, ruleDiff, runChecks, securePath, serveEntries, slackText,
   statusDetail, treeOwnership, writeBaseline,
 } from "./security-check.mjs";
 import { ROOT_TOOLS, treeHash, treeLines } from "../kit/root-tools.mjs";
@@ -477,16 +477,21 @@ test("check 6: a missing settings file is a log line, not a failure", async () =
 
 const SUDOERS_FILES = { "/etc/sudoers": { file: "root ALL=(ALL) ALL\n", mode: 0o440 }, "/etc/sudoers.d/admin-b": { file: "admin-b ALL=(ALL) ALL\n", mode: 0o440 } };
 const sudoersBaseline = (files = SUDOERS_FILES) => ({ sudoers: Object.fromEntries(Object.entries(files).map(([f, e]) => [f, sha(e.file)])) });
-const homeRun = (rootOwned) => fakeRun([
+// What sudo -V prints to root, in part: the secure_path line install-cluster.sh's file sets.
+const SUDO_V = (secure = "/usr/bin:/bin:/usr/sbin:/sbin") => `Sudo version 1.9.13p2\nSudoers policy plugin version 1.9.13p2\n${secure === null ? "" : `Value to override user's $PATH with: ${secure}\n`}Path to authentication methods: none\n`;
+const homeRun = (rootOwned, secure) => fakeRun([
+  [/^\/usr\/bin\/sudo -V$/, { stdout: SUDO_V(secure) }],
   [/find -x \/Users\/person-a -maxdepth 4 -user 0 -print0$/, { stdout: rootOwned.map((p) => `${p}\0`).join(""), status: 1, stderr: `find: ${HOME}/Library/Mail: Operation not permitted\n` }],
   [/find -x \/Users\/person-a -maxdepth 4 -print0$/, { stdout: [HOME, `${HOME}/a`, `${HOME}/acme-client`, `${HOME}/acme-client/notes`].map((p) => `${p}\0`).join(""), status: 1, stderr: `find: ${HOME}/Library/Mail: Operation not permitted\n` }],
 ]);
-const homeFs = (baseline = sudoersBaseline(), files = SUDOERS_FILES) => fakeFs({ ...confFile(), ...files, ...(baseline ? { [BASELINE]: { file: JSON.stringify(baseline), mode: 0o600 } } : {}) });
+// The system's folders in sudo's secure_path, root's with no group or other write.
+const SYSTEM_DIRS = Object.fromEntries(["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map((d) => [d, { dir: true }]));
+const homeFs = (baseline = sudoersBaseline(), files = SUDOERS_FILES) => fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...files, ...(baseline ? { [BASELINE]: { file: JSON.stringify(baseline), mode: 0o600 } } : {}) });
 
 test("check 7 passes: nothing in the owner's home is root's, a folder macOS keeps from root is only logged, sudoers matches", () => {
   const r = checkHome(ctxOf(homeFs(), homeRun([])));
   assert.deepEqual(r.failures, []);
-  assert.equal(r.covered, 4 + 2);
+  assert.equal(r.covered, 4 + 2 + 4, "home entries, sudoers files and secure_path's folders");
   assert.ok(r.log.includes("home: macOS kept 1 folder from root"));
   assert.ok(r.log.includes(`home: kept from root: ${HOME}/Library/Mail`));
 });
@@ -512,9 +517,25 @@ test("check 7: sudoers files changed, added or removed against the baseline each
   const removed = { "/etc/sudoers": SUDOERS_FILES["/etc/sudoers"], "/etc/sudoers.d/.keep": { dir: true } };
   assert.ok(checkHome(ctxOf(homeFs(sudoersBaseline(), removed), homeRun([]))).failures.includes("/etc/sudoers.d/admin-b was removed since the accepted baseline"));
   assert.deepEqual(checkHome(ctxOf(homeFs(null), homeRun([]))).failures, [`no accepted baseline: run sudo ${NODE} ${SCRIPT} --accept sudoers`]);
-  const loose = fakeFs({ ...confFile(), ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o644 } });
+  const loose = fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o644 } });
   assert.deepEqual(checkHome(ctxOf(loose, homeRun([]))).failures, [`${BASELINE} is not a plain file only root can read and change`]);
   assert.deepEqual(hashChanges({ a: "1", b: "2" }, { a: "1", c: "3" }), { changed: [], added: ["c"], removed: ["b"] });
+});
+
+test("check 7: sudo must set a secure_path, and each folder in it, and above it, is root's with no group or other write", () => {
+  assert.equal(securePath(SUDO_V()), "/usr/bin:/bin:/usr/sbin:/sbin");
+  assert.equal(securePath(SUDO_V(null)), null);
+  assert.equal(securePath("Value to override user's $PATH with: \n"), null);
+  // No secure_path: sudo finds a bare program on the caller's PATH.
+  assert.deepEqual(checkHome(ctxOf(homeFs(), homeRun([], null))).failures, ["sudo sets no secure_path: a program named by its bare name after sudo is found on the PATH of the account that ran sudo"]);
+  // /usr/local/bin is the owner's: it fails by name. A relative folder fails too.
+  const owned = fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o600 }, "/usr/local/bin": { dir: true, uid: 501 } });
+  assert.deepEqual(checkHome(ctxOf(owned, homeRun([], "/usr/bin:/bin:/usr/local/bin"))).failures, ["sudo's secure_path: /usr/local/bin is not root's"]);
+  const loose = fakeFs({ ...confFile(), ...SYSTEM_DIRS, ...SUDOERS_FILES, [BASELINE]: { file: JSON.stringify(sudoersBaseline()), mode: 0o600 }, "/opt/tools/bin": { dir: true, mode: 0o775 } });
+  assert.deepEqual(checkHome(ctxOf(loose, homeRun([], "/usr/bin:/opt/tools/bin:bin"))).failures, ["sudo's secure_path: /opt/tools/bin can be changed by its group", "sudo's secure_path holds a folder that is not a full path"]);
+  // sudo -V that fails says so, and the rest of the check still runs.
+  const broken = fakeRun([[/find/, { stdout: "" }], [/sudo -V/, { status: 1 }]]);
+  assert.ok(checkHome(ctxOf(homeFs(), broken)).failures.includes("sudo -V exit 1, so sudo's secure_path can't be read"));
 });
 
 // --- 8. Root's copies -----------------------------------------------------------------------------

@@ -54,7 +54,7 @@ test("the VMs: the cluster's own Colima folder only, as the owner, and memory in
     { profile: "default", status: "Running", memory_gb: 64, used_gb: 23.4 },
     { profile: "spare", status: "Stopped", memory_gb: 8, used_gb: null },
   ]);
-  const owner = "sudo -u owner -H env PATH=/usr/bin COLIMA_HOME=/Users/owner/.colima colima";
+  const owner = "sudo -u owner -H /usr/bin/env PATH=/usr/bin COLIMA_HOME=/Users/owner/.colima colima";
   assert.deepEqual(calls, [`${owner} list --json`, `${owner} ssh --profile default -- cat /proc/meminfo`], "no ssh into a stopped VM, and no client stack's folder");
   // a failed ssh gives used_gb null; a failed list gives no VMs at all
   const noSsh = fakeRun({ "list --json": LIST });
@@ -101,7 +101,7 @@ test("the VMs: each environment's VM too, as the environment's own account, name
     { profile: "gw", status: "Running", memory_gb: 8, used_gb: null, job: "io.recursica.gateway-colima" },
     { profile: "recursicachat", status: "Running", memory_gb: 8, used_gb: 23.4, job: "io.recursica.recursicachat-colima" },
   ]);
-  assert.ok(calls.includes("sudo -u _recursicachat -H env HOME=/opt/recursicachat/home PATH=/opt/homebrew/bin:/usr/bin COLIMA_HOME=/opt/recursicachat/home/.colima colima list --json"), "as the environment's account, with the plist's home and PATH");
+  assert.ok(calls.includes("sudo -u _recursicachat -H /usr/bin/env HOME=/opt/recursicachat/home PATH=/opt/homebrew/bin:/usr/bin COLIMA_HOME=/opt/recursicachat/home/.colima colima list --json"), "as the environment's account, with the plist's home and PATH");
   assert.ok(!calls.some((c) => c.includes("_gateway_acme") && c.includes(" ssh ")), "no command inside a sealed stack's gateway, even while it runs");
   assert.ok(calls.some((c) => c.includes("_gateway_acme") && c.endsWith("colima list --json")), "the sealed gateway's colima list, from outside");
   assert.ok(!JSON.stringify(vms).includes("acme"), "a sealed stack's tenant stays out of the sample");

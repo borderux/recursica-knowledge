@@ -123,7 +123,7 @@ elif [ "$(id -u)" = 0 ]; then
   # Runs a command as an account: as <account> <command> [args...]
   as() { local who="$1"; shift; sudo -u "$who" -H "$@"; }
   # Runs Docker's command as the server's account: dk <docker arguments...>
-  dk() { sudo -u "$ACCOUNT" -H env HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock /opt/recursica-tools/bin/docker "$@"; }
+  dk() { sudo -u "$ACCOUNT" -H /usr/bin/env HOME=@RC_BASE@/home DOCKER_HOST=unix://@RC_BASE@/home/.colima/@RC_PROFILE@/docker.sock /opt/recursica-tools/bin/docker "$@"; }
   mkdir -p "$(dirname "$LOG")"
 else
   echo "rc-snapshot: run it with sudo"

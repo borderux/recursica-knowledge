@@ -88,7 +88,7 @@ test("root runs no build step: git and go run only as the build account, through
   assert.deepEqual(rest.filter((l) => /(^|[;&|(]\s*)(git|go|"\$GO")\s/.test(l.trim())), []);
   assert.match(text, /^\s*as_build 'exec "\$1" version' "\$BIN\/\.tailscale\.new" > /m);
   assert.match(text, /^\s*as_build 'exec "\$1" --version' "\$BIN\/\.tailscaled\.new" > /m);
-  assert.match(text, /\/usr\/bin\/sudo -u "\$BUILD_ACCOUNT" -H env -i "\$\{env\[@\]\}" \/bin\/sh -c "\$BUILD_GUARD\$step" sh "\$BUILD_ACCOUNT" "\$@"/);
+  assert.match(text, /\/usr\/bin\/sudo -u "\$BUILD_ACCOUNT" -H \/usr\/bin\/env -i "\$\{env\[@\]\}" \/bin\/sh -c "\$BUILD_GUARD\$step" sh "\$BUILD_ACCOUNT" "\$@"/);
   assert.match(text, /BUILD_GUARD='\[ "\$\(id -un\)" = "\$1" \] \|\| \{/);
   for (const v of ["GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOPROXY=https://proxy.golang.org", "GOSUMDB=sum.golang.org", "GOENV=off"]) assert.ok(text.includes(v), v);
   // Root reads the build account's programs only as text, and runs Tailscale's install step only from root's copy.

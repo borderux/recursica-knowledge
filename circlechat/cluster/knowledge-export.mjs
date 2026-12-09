@@ -224,7 +224,7 @@ export function realExportDeps({ env, platform = process.platform, spawn = spawn
     const r = spawn(cmd, args, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 30 * 60_000, ...opts });
     return { status: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`, stdout: r.stdout, stderr: r.stderr };
   };
-  const asExporter = (args, opts) => run("sudo", ["-u", exporter, "-H", "env", `HOME=${home}`, `PATH=${nodeBin}:/usr/bin:/bin`, `npm_config_cache=${path.join(home, "npm-cache")}`, ...args], opts);
+  const asExporter = (args, opts) => run("sudo", ["-u", exporter, "-H", "/usr/bin/env", `HOME=${home}`, `PATH=${nodeBin}:/usr/bin:/bin`, `npm_config_cache=${path.join(home, "npm-cache")}`, ...args], opts);
   return {
     git: (...a) => run("sudo", ["-u", env.OWNER, "-H", ...gitAsOwner(env.KIT, a)]),
     get: async (url) => {

@@ -87,7 +87,7 @@ esac
 # The helper runs the kit as the owner, never as root, and the kit must sit outside the agents'
 # workspace. The check runs as the owner too, so root never runs a file from an unchecked kit.
 if [ "$(id -un)" = "$OWNER" ]; then bash "$KIT/circlechat/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1
-else sudo -u "$OWNER" -H bash "$KIT/circlechat/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1; fi
+else sudo -u "$OWNER" -H /bin/bash "$KIT/circlechat/kit/check-kit.sh" "$KIT" "$OWNER" "$OWNER_HOME" || exit 1; fi
 
 if [ -z "$TENANT" ]; then
   CC_DIR="$(pick_dir "$OWNER_HOME/recursica-stack" "$OWNER_HOME/circlechat")"; NODE_ENV="$OWNER_HOME/.recursica-node.env"; SUFFIX=""
@@ -609,8 +609,8 @@ if [ "$WROTE_CONTROL" = true ]; then
   if [ ! -f "$KEYS_FILE" ]; then install -m 600 /dev/null "$KEYS_FILE"; [ "$MAC" = false ] || "$CHOWN" -h "$OWNER" "$KEYS_FILE"; fi
   #   2. The owner: the gateway, in Docker. setup-host.sh reads one line on stdin with
   #      KIT_ROOT_STEPS, for an older caller, and ignores the line.
-  sudo -u "$OWNER" -H env KIT_ROOT_STEPS=1 TENANT="$TENANT" CC_DIR="$CC_DIR" SITE="$SITE" \
-    PATH="$(dirname "$NODE_BIN"):$PATH" bash "$KIT/circlechat/setup-host.sh" --secrets-only </dev/null
+  sudo -u "$OWNER" -H /usr/bin/env KIT_ROOT_STEPS=1 TENANT="$TENANT" CC_DIR="$CC_DIR" SITE="$SITE" \
+    PATH="$(dirname "$NODE_BIN"):$PATH" /bin/bash "$KIT/circlechat/setup-host.sh" --secrets-only </dev/null
 fi
 if [ -n "$FAILED" ]; then echo "Secrets written for stack $STACK on $COMPUTER. Failed to restart:$FAILED."; exit 1; fi
 if [ "$RESTARTED" = 0 ] && [ "$WROTE_CONTROL" = false ]; then echo "Secrets written for stack $STACK on $COMPUTER. No value a service reads changed, so nothing restarted."; exit 0; fi

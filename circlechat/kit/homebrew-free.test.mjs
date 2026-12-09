@@ -137,9 +137,9 @@ test("each service account's VM job and installer runs root's Colima, Lima and D
   assert.match(read(path.join(kit, "recursicachat", "run.sh")), new RegExp(`^PATH_SAFE=${VM_TOOLS_PATH}$`, "m"));
   const rcSync = read(path.join(kit, "rc-sync.sh"));
   assert.match(rcSync, new RegExp(`^VM_DOCKER=${VM_DOCKER}$`, "m"));
-  assert.match(rcSync, new RegExp(`^dk\\(\\) \\{ .*sudo -u "\\$RC_ACCOUNT" -H env .*PATH=${VM_TOOLS_PATH} .*"\\$VM_DOCKER" "\\$@"`, "m"));
+  assert.match(rcSync, new RegExp(`^dk\\(\\) \\{ .*sudo -u "\\$RC_ACCOUNT" -H \\/usr\\/bin\\/env .*PATH=${VM_TOOLS_PATH} .*"\\$VM_DOCKER" "\\$@"`, "m"));
   for (const f of ["recursicachat/rc-clear.sh", "recursicachat/rc-snapshot.sh", "recursicachat/build-pdftext.sh"]) {
-    assert.match(read(path.join(kit, f)), new RegExp(`^\\s*dk\\(\\) \\{ [^\\n]*sudo -u "\\$ACCOUNT" -H env [^\\n]*${VM_DOCKER} "\\$@"; \\}$`, "m"), f);
+    assert.match(read(path.join(kit, f)), new RegExp(`^\\s*dk\\(\\) \\{ [^\\n]*sudo -u "\\$ACCOUNT" -H \\/usr\\/bin\\/env [^\\n]*${VM_DOCKER} "\\$@"; \\}$`, "m"), f);
   }
   assert.match(read(path.join(kit, "recursicachat", "build-pdftext.sh")), new RegExp(`PATH=${VM_TOOLS_PATH} `), "build-pdftext.sh: Docker's command finds root's tools");
 
@@ -150,7 +150,7 @@ test("each service account's VM job and installer runs root's Colima, Lima and D
     assert.ok(tools > 0, `${f} runs root-tools.sh`);
     assert.match(t, new RegExp(`^COLIMA=${VM_COLIMA} DOCKER=${VM_DOCKER}$`, "m"), f);
     assert.ok(t.includes(`[ -x ${VM_LIMACTL} ]`), `${f}: checks limactl too`);
-    assert.match(t, new RegExp(`^${as}\\(\\) \\{ /usr/bin/sudo -u "\\$\\w+" -H env HOME="\\$\\w+" PATH=${VM_TOOLS_PATH} `, "m"), f);
+    assert.match(t, new RegExp(`^${as}\\(\\) \\{ /usr/bin/sudo -u "\\$\\w+" -H /usr/bin/env HOME="\\$\\w+" PATH=${VM_TOOLS_PATH} `, "m"), f);
     assert.ok(tools < t.indexOf("colima-service.sh\" \"$") && tools < t.indexOf(firstUse) && tools < t.indexOf("-colima.plist\" \"$PLIST\""), `${f}: root-tools.sh first`);
   }
   const install = read(path.join(kit, "recursicachat", "install.sh"));

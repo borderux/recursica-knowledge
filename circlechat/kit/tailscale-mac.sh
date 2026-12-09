@@ -141,7 +141,7 @@ as_build() {
   if [ "$TEST" = true ]; then
     (cd "$BUILD_HOME" && env -i "${env[@]}" /bin/sh -c "$step" sh "$@")
   else
-    (cd / && /usr/bin/sudo -u "$BUILD_ACCOUNT" -H env -i "${env[@]}" /bin/sh -c "$BUILD_GUARD$step" sh "$BUILD_ACCOUNT" "$@")
+    (cd / && /usr/bin/sudo -u "$BUILD_ACCOUNT" -H /usr/bin/env -i "${env[@]}" /bin/sh -c "$BUILD_GUARD$step" sh "$BUILD_ACCOUNT" "$@")
   fi
 }
 # shellcheck disable=SC2016 # expanded by the build account's shell

@@ -144,7 +144,7 @@ test("the gateway's copy is compared with the kit's files, copied again before t
   const [mk, cp, restart] = w.calls.slice(-3);
   assert.equal(mk, `sudo -u owner -H mkdir -p ${w.cc}/gateway-app`);
   assert.match(cp, /^sudo -u owner -H cp \S+\/circlechat\/gateway\/keys\.mjs \S+\/circlechat\/gateway\/package\.json \S+\/circlechat\/gateway\/router\.mjs \S+\/gateway-app\/$/);
-  assert.equal(restart, `sudo -u owner -H env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-gateway`);
+  assert.equal(restart, `sudo -u owner -H /usr/bin/env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-gateway`);
 });
 
 test("LiteLLM's start script is copied into the stack's litellm-app folder before LiteLLM restarts, and the router's files stay out of it", () => {
@@ -160,5 +160,5 @@ test("LiteLLM's start script is copied into the stack's litellm-app folder befor
   const [mk, cp, restart] = w.calls.slice(-3);
   assert.equal(mk, `sudo -u owner -H mkdir -p ${w.cc}/litellm-app`);
   assert.equal(cp, `sudo -u owner -H cp ${w.kit}/circlechat/gateway/start-litellm.py ${w.cc}/litellm-app/`);
-  assert.equal(restart, `sudo -u owner -H env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-litellm`);
+  assert.equal(restart, `sudo -u owner -H /usr/bin/env PATH=${ownerPath()} DOCKER_CONTEXT=colima docker restart cc-litellm`);
 });
