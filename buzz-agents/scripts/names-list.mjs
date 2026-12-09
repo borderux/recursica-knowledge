@@ -11,16 +11,18 @@
  *       Prints the list's counts and fingerprint, so two copies can be compared without showing
  *       either, and fails when the list doesn't fit local-redactions.schema.json. With no file: the
  *       LOCAL_REDACTIONS_JSON variable when set (CI), else the list the names checker reads here.
- *   node buzz-agents/scripts/names-list.mjs sync <source> [--org <org>] [--repos <a,b>] [--environment <env>]... [--no-studio]
- *       Checks the source, then:
- *         1. sets the org secret LOCAL_REDACTIONS_JSON to the list, for the named repos only
- *            (gh secret set --org; the token needs admin:org);
+ *   node buzz-agents/scripts/names-list.mjs sync <source> [--org <org>] [--repos <a,b>] [--environment <env>]... [--no-secret] [--no-studio]
+ *       Checks the source and that each environment named has its own client, then:
+ *         1. unless --no-secret, sets the org secret LOCAL_REDACTIONS_JSON to the list, for the named
+ *            repos only (gh secret set --org; the token needs admin:org);
  *         2. unless --no-studio, runs root's copy of circlechat/kit/names-list-install.sh with sudo,
  *            the source on its standard input: the Studio's file and each environment's screener list.
  *       Prints the fingerprint each copy must show. The source is read, never copied anywhere else.
- *   node buzz-agents/scripts/names-list.mjs split <source> <out folder>
- *       For names-list-install.sh, run by root: writes list.json (the list as every copy holds it) and
- *       screener.txt (the spellings an environment's screener reads), each mode 600, into an empty folder.
+ *   node buzz-agents/scripts/names-list.mjs split <source> <out folder> [<env>...]
+ *       For names-list-install.sh, run by root: writes list.json (the list as every copy holds it) and,
+ *       for each environment named, <env>-names.txt (what its screener reads: Border's people, its own
+ *       client and that client's people, lib/names-list.mjs screenerEntries), each mode 600, into an
+ *       empty folder. Writes nothing when an environment has no client of its own.
  *
  * Exit: 0 done, 1 a problem with the list or a step, 2 a wrong command.
  */
@@ -36,6 +38,7 @@ import {
   hasOldShape,
   parseNamesList,
   REPLACEMENT,
+  screenerEntries,
   screenerList,
 } from "../lib/names-list.mjs";
 
@@ -91,15 +94,18 @@ function describe(raw, entries, say) {
     say(
       `old shape: ${entries.filter((e) => e.kind === "old").length} entries, still read. Move each into people or clients, then delete manual and redactions`,
     );
-  const s = screenerList(entries);
-  say(
-    `an environment's screener reads ${s.count} of them${s.skipped ? ` (${s.skipped} longer than 3 words left out)` : ""}`,
-  );
+  // A screener per client, as an environment with that code name would get it.
+  for (const code of Object.keys(raw?.clients ?? {})) {
+    const s = screenerList(screenerEntries(entries, code).entries);
+    say(
+      `a sealed environment named ${code}: its screener reads ${s.count}${s.skipped ? ` (${s.skipped} longer than 3 words left out)` : ""}`,
+    );
+  }
 }
 
 const usage = () => {
   console.error(
-    "usage: names-list.mjs check <source> | fingerprint [<file>] | sync <source> [--org <org>] [--repos <a,b>] [--environment <env>]... [--no-studio] | split <source> <out folder>",
+    "usage: names-list.mjs check <source> | fingerprint [<file>] | sync <source> [--org <org>] [--repos <a,b>] [--environment <env>]... [--no-secret] [--no-studio] | split <source> <out folder> [<env>...]",
   );
   return 2;
 };
@@ -156,21 +162,33 @@ export async function main(
       return 0;
     }
     if (cmd === "split") {
-      if (rest.length !== 2) return usage();
-      const raw = readJson(rest[0]);
+      if (rest.length < 2) return usage();
+      const [source, out, ...environments] = rest;
+      const raw = readJson(source);
       const entries = parsed(raw);
-      const out = rest[1];
       if (!fs.statSync(out).isDirectory() || fs.readdirSync(out).length)
         throw new Error(`${out} must be an empty folder`);
+      for (const e of environments)
+        if (!ENV_NAME.test(e)) throw new Error(`${e} is no environment's name`);
+      // Every screener's list is worked out before any file is written, so a refusal writes nothing.
+      const screeners = environments.map((e) => {
+        const { entries: own, leftOut } = screenerEntries(entries, e);
+        return { e, list: screenerList(own), leftOut };
+      });
       fs.writeFileSync(path.join(out, "list.json"), canonicalText(raw), {
         mode: 0o600,
         flag: "wx",
       });
-      fs.writeFileSync(
-        path.join(out, "screener.txt"),
-        screenerList(entries).text,
-        { mode: 0o600, flag: "wx" },
-      );
+      for (const { e, list, leftOut } of screeners) {
+        fs.writeFileSync(path.join(out, `${e}-names.txt`), list.text, {
+          mode: 0o600,
+          flag: "wx",
+        });
+        const out_ = Object.entries(leftOut).map(([k, n]) => `${k} ${n}`);
+        say(
+          `${e}: ${list.count} name(s) for its screener${out_.length ? `; left out: ${out_.join(", ")}` : ""}`,
+        );
+      }
       return 0;
     }
     if (cmd === "sync") {
@@ -179,6 +197,7 @@ export async function main(
       let org = SECRET_ORG;
       let repos = SECRET_REPOS;
       let studio = true;
+      let secret = true;
       const envs = [];
       for (let i = 1; i < rest.length; i++) {
         if (rest[i] === "--org" && rest[i + 1]) org = rest[++i];
@@ -190,37 +209,45 @@ export async function main(
         )
           envs.push(rest[++i]);
         else if (rest[i] === "--no-studio") studio = false;
+        else if (rest[i] === "--no-secret") secret = false;
         else return usage();
       }
       const raw = readJson(file);
       const entries = parsed(raw);
       describe(raw, entries, say);
+      // Each named environment's screener needs its own client: refused here, before any copy changes.
+      for (const e of envs) screenerEntries(entries, e);
       const f = await fingerprintOf(entries);
-      say(
-        `1. the org secret ${SECRET} on ${org}, for ${repos.join(" and ")} only`,
-      );
-      const gh = run(
-        "gh",
-        [
-          "secret",
-          "set",
-          SECRET,
-          "--org",
-          org,
-          "--visibility",
-          "selected",
-          "--repos",
-          repos.join(","),
-        ],
-        { input: canonicalText(raw), stdio: ["pipe", "inherit", "inherit"] },
-      );
-      if (gh.status !== 0)
-        throw new Error(
-          "gh secret set failed (above). Its token needs admin:org: gh auth refresh -s admin:org. Nothing was changed on the Studio",
+      if (secret) {
+        say(
+          `1. the org secret ${SECRET} on ${org}, for ${repos.join(" and ")} only`,
         );
-      say(
-        `   set: ${describeCounts(f)}. Each repo's next CI run prints the fingerprint it got`,
-      );
+        const gh = run(
+          "gh",
+          [
+            "secret",
+            "set",
+            SECRET,
+            "--org",
+            org,
+            "--visibility",
+            "selected",
+            "--repos",
+            repos.join(","),
+          ],
+          { input: canonicalText(raw), stdio: ["pipe", "inherit", "inherit"] },
+        );
+        if (gh.status !== 0)
+          throw new Error(
+            "gh secret set failed (above). Its token needs admin:org: gh auth refresh -s admin:org. Nothing was changed on the Studio",
+          );
+        say(
+          `   set: ${describeCounts(f)}. Each repo's next CI run prints the fingerprint it got`,
+        );
+      } else
+        say(
+          `1. the org secret: skipped (--no-secret). It must show ${f.id} in each repo's next CI run`,
+        );
       if (!studio) {
         say("2. the Studio: skipped (--no-studio)");
         return 0;
@@ -235,7 +262,7 @@ export async function main(
         );
         if (sudo.status !== 0)
           throw new Error(
-            "the Studio's step failed (above). The org secret is already set: run sync again once the cause is fixed",
+            `the Studio's step failed (above).${secret ? " The org secret is already set:" : ""} run sync again once the cause is fixed`,
           );
       } finally {
         fs.closeSync(fd);

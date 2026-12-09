@@ -19,6 +19,7 @@ import {
   hasOldShape,
   loadSchema,
   parseNamesList,
+  screenerEntries,
   screenerList,
   validate,
 } from "./names-list.mjs";
@@ -279,6 +280,43 @@ describe("copies", () => {
     assert.notEqual(a.id, c.id);
   });
 
+  it("give a sealed environment's screener Border's people, its own client and that client's people alone", () => {
+    const list = {
+      ...LIST,
+      clients: { ...LIST.clients, globex: ["Globex Holdings"] },
+      client_people: { ...LIST.client_people, globex_A: ["Riley Madeup"] },
+      manual: [{ find: "Example-Smythe", label: "old entry" }],
+    };
+    const { entries, leftOut } = screenerEntries(
+      parseNamesList(list).entries,
+      "acme",
+    );
+    assert.deepEqual(entries.map((e) => e.find).sort(), [
+      "Acme Widgets",
+      "Fictitious",
+      "Jordan",
+      "Jordan Quillfeather",
+      "Morgan Fictitious",
+      "Quillfeather",
+      "Robin Example-Smythe",
+      "acmewidgets.com",
+    ]);
+    assert.deepEqual(leftOut, {
+      clients: 1,
+      client_people: 1,
+      vendors: 1,
+      participants: 2,
+      old: 1,
+    });
+  });
+
+  it("refuse a screener for an environment whose client isn't in the list", () => {
+    assert.throws(
+      () => screenerEntries(parseNamesList(LIST).entries, "initech"),
+      /clients has no "initech"/,
+    );
+  });
+
   it("give a screener the spellings of 1 to 3 words, and count the rest", () => {
     const s = screenerList(
       parseNamesList({
@@ -400,22 +438,50 @@ describe("names-list.mjs", () => {
     holdsNoSpelling(fromSecret.stdout + bad.stdout + bad.stderr);
   });
 
-  it("split writes the list as every copy holds it, and the screener's names", () => {
+  it("split writes the list as every copy holds it, and each environment's screener names", () => {
     const dir = tmp();
     const out = path.join(dir, "out");
     fs.mkdirSync(out);
-    const r = cli(["split", write(dir, "list.json", LIST), out]);
+    const r = cli(["split", write(dir, "list.json", LIST), out, "acme"]);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(
       fs.readFileSync(path.join(out, "list.json"), "utf8"),
       canonicalText(LIST),
     );
     assert.equal(fs.statSync(path.join(out, "list.json")).mode & 0o777, 0o600);
+    // People 4, acme 2, acme's people 2: no vendor and no participant.
     assert.equal(
-      fs.readFileSync(path.join(out, "screener.txt"), "utf8").trim().split("\n")
-        .length,
-      ALL_SPELLINGS.length,
+      fs
+        .readFileSync(path.join(out, "acme-names.txt"), "utf8")
+        .trim()
+        .split("\n").length,
+      8,
     );
+    assert.equal(
+      fs.statSync(path.join(out, "acme-names.txt")).mode & 0o777,
+      0o600,
+    );
+    assert.match(
+      r.stdout,
+      /acme: 8 name\(s\) for its screener; left out: .*vendors 1/,
+    );
+    holdsNoSpelling(r.stdout + r.stderr);
+  });
+
+  it("split writes nothing when an environment has no client of its own", () => {
+    const dir = tmp();
+    const out = path.join(dir, "out");
+    fs.mkdirSync(out);
+    const r = cli([
+      "split",
+      write(dir, "list.json", LIST),
+      out,
+      "acme",
+      "initech",
+    ]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /clients has no "initech"/);
+    assert.deepEqual(fs.readdirSync(out), []);
   });
 
   it("split refuses a folder that isn't empty", () => {
@@ -449,6 +515,43 @@ describe("names-list.mjs", () => {
       "selected",
     ]);
     assert.equal(calls[0][1][8], "recursica-knowledge,recursica-agent-stacks");
+  });
+
+  it("sync refuses an environment with no client of its own before any copy changes", async () => {
+    const { main } = await import("../scripts/names-list.mjs");
+    const calls = [];
+    const code = await main(
+      ["sync", write(tmp(), "list.json", LIST), "--environment", "initech"],
+      {
+        say: () => {},
+        run: (cmd, args) => (calls.push([cmd, args]), { status: 0 }),
+      },
+    );
+    assert.equal(code, 1);
+    assert.deepEqual(calls, []);
+  });
+
+  it("sync --no-secret leaves the org secret alone and makes the Studio's copies", async () => {
+    const { main } = await import("../scripts/names-list.mjs");
+    const calls = [];
+    const code = await main(
+      [
+        "sync",
+        write(tmp(), "list.json", LIST),
+        "--no-secret",
+        "--environment",
+        "acme",
+      ],
+      {
+        say: () => {},
+        run: (cmd, args) => (calls.push([cmd, args]), { status: 0 }),
+      },
+    );
+    assert.equal(code, 0);
+    assert.deepEqual(
+      calls.map((c) => c[0]),
+      ["sudo"],
+    );
   });
 
   it("sync sets the secret, then runs root's copy of the install with sudo", async () => {

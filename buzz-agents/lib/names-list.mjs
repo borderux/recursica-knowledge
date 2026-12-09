@@ -246,6 +246,7 @@ export function parseNamesList(raw, schema = loadSchema()) {
             label: name,
             flags: "gi",
             kind: group,
+            key,
           });
         });
       }
@@ -324,8 +325,35 @@ export const nameWords = (text) =>
     .filter((w) => /\p{L}/u.test(w));
 
 /**
- * An environment's screener list (its NAMES_LIST): every spelling of 1 to 3 words, one a line. A
- * screener reads at most 3 words a name, so a longer spelling is left out and counted.
+ * What a sealed environment's screener may hold: Border's people, the environment's own client (the
+ * client whose code name is the environment's name) and that client's people. Nothing else enters it:
+ * no other client or its people, no vendor, no participant (the list doesn't say whose they are) and
+ * no old-shape entry (nor what it is). Returns { entries, leftOut: { <group>: count } }, or throws
+ * when clients has no entry for the environment, since a screener without its own client's names
+ * would pass them.
+ */
+export function screenerEntries(entries, environment) {
+  const own = (e) =>
+    e.kind === "people" ||
+    (e.kind === "clients" && e.key === environment) ||
+    (e.kind === "client_people" &&
+      e.key.slice(0, e.key.lastIndexOf("_")) === environment);
+  if (!entries.some((e) => e.kind === "clients" && e.key === environment))
+    throw new Error(
+      `clients has no "${environment}". A sealed environment's screener needs its own client's names: add the client under clients, keyed by the environment's code name`,
+    );
+  const leftOut = {};
+  const kept = [];
+  for (const e of entries) {
+    if (own(e)) kept.push(e);
+    else leftOut[e.kind] = (leftOut[e.kind] ?? 0) + 1;
+  }
+  return { entries: kept, leftOut };
+}
+
+/**
+ * A screener list (its NAMES_LIST) from screenerEntries: every spelling of 1 to 3 words, one a line.
+ * A screener reads at most 3 words a name, so a longer spelling is left out and counted.
  */
 export function screenerList(entries, maxWords = 3) {
   const lines = [];
