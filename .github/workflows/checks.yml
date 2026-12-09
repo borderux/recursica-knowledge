@@ -88,6 +88,9 @@ jobs:
             umask 077
             printf '%s' "$LOCAL_REDACTIONS_JSON" > buzz-agents/local-redactions.json
           fi
+          # Its counts and fingerprint, never its contents: the fingerprint must match the one
+          # names-list.mjs sync printed (buzz-agents/NAMES-LIST.md).
+          node buzz-agents/scripts/names-list.mjs fingerprint
           npm run -s agents:terms:check
 
       # The skill checks also run inside `node --test`, which is what fails the job. This step

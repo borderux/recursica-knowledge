@@ -24,9 +24,9 @@ dist/
 buzz-agents/local-values.json
 buzz-agents/.resolved/
 
-# Real participant names and transcript filenames, derived from the live dataset by
-# refresh-local-redactions.mjs. Literal redactions, so committing them would publish
-# the very names they exist to remove — the reason they are not in placeholders.json.
+# The names list: people, clients and participants (buzz-agents/NAMES-LIST.md). Committing
+# it would publish the very names it exists to remove — the reason they are not in
+# placeholders.json.
 buzz-agents/local-redactions.json
 
 # Credentials, belt and braces. Nothing here is supposed to produce these files —

@@ -124,8 +124,10 @@ Two things about it are deliberate and worth not "fixing":
 **A bare client slug is only caught if your local rules name it.** It is an ordinary word —
 no shape distinguishes one from any other short lowercase word, which is why the composed
 forms (`research_<slug>`, `claire-<slug>-service-user`) are the ones matched structurally. Every
-client you can reach needs a `manual` entry in `local-redactions.json` for the bare slug in
-each casing. One was missing here, and a branch named after that client passed clean.
+client you can reach needs an entry under `clients` in `local-redactions.json`, keyed by its code
+name, with the bare slug among its spellings. A spelling matches in any casing. One was missing
+here, and a branch named after that client passed clean. [buzz-agents/NAMES-LIST.md](buzz-agents/NAMES-LIST.md)
+says what goes in the list and where its copies live.
 
 **The prose is where this leaks, not the diff.** Diffs get read closely; the paragraph
 explaining which client hit the bug does not, and it is the one carrying the name. Both real
@@ -155,8 +157,10 @@ and the failure names the commit and the line, never the address. Set `git confi
 GitHub no-reply address before the first commit: a rewrite after a push leaves the old commit
 fetchable by its id.
 
-**CI checks client names only if the `LOCAL_REDACTIONS_JSON` repository secret holds a copy of
-`local-redactions.json`.** Without it the log says so and the other rules still run.
+**CI checks client names only if the `LOCAL_REDACTIONS_JSON` secret holds a copy of
+`local-redactions.json`.** It is an org secret, shared with this repo and the stacks repo, set by
+`buzz-agents/scripts/names-list.mjs sync` from the one source. Without it the log says so and the
+other rules still run. Each run prints the list's fingerprint, never its contents.
 
 **None of this stops a push.** A pushed branch is public before CI starts, so CI decides whether
 a change can merge, not whether it was published. What stops publication is the pre-commit hook

@@ -1,0 +1,176 @@
+#!/usr/bin/env node
+/**
+ * The names list: one source file its owner holds, and the copies made from it.
+ * buzz-agents/NAMES-LIST.md says what goes in the list and where each copy lives; lib/names-list.mjs
+ * reads it.
+ *
+ *   node buzz-agents/scripts/names-list.mjs check <source>
+ *       Checks the source and prints what it holds, by key and count. Never prints a spelling.
+ *   node buzz-agents/scripts/names-list.mjs fingerprint [<file>]
+ *       Prints the list's counts and fingerprint, so two copies can be compared without showing
+ *       either. With no file: the LOCAL_REDACTIONS_JSON variable when set (CI), else the list the
+ *       names checker reads here.
+ *   node buzz-agents/scripts/names-list.mjs sync <source> [--org <org>] [--repos <a,b>] [--environment <env>]... [--no-studio]
+ *       Checks the source, then:
+ *         1. sets the org secret LOCAL_REDACTIONS_JSON to the list, for the named repos only
+ *            (gh secret set --org; the token needs admin:org);
+ *         2. unless --no-studio, runs root's copy of circlechat/kit/names-list-install.sh with sudo,
+ *            the source on its standard input: the Studio's file and each environment's screener list.
+ *       Prints the fingerprint each copy must show. The source is read, never copied anywhere else.
+ *   node buzz-agents/scripts/names-list.mjs split <source> <out folder>
+ *       For names-list-install.sh, run by root: writes list.json (the list as every copy holds it) and
+ *       screener.txt (the spellings an environment's screener reads), each mode 600, into an empty folder.
+ *
+ * Exit: 0 done, 1 a problem with the list or a step, 2 a wrong command.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { canonicalText, fingerprintOf, hasOldShape, parseNamesList, screenerList } from "../lib/names-list.mjs";
+
+/** The org secret's name, read by each repo's CI. */
+export const SECRET = "LOCAL_REDACTIONS_JSON";
+export const SECRET_ORG = "borderux";
+/** The repos whose CI reads the secret. */
+export const SECRET_REPOS = ["recursica-knowledge", "recursica-agent-stacks"];
+/** Root's copy of the kit on the Studio: sudo runs only that. */
+export const ROOT_KIT = "/opt/recursica-kit/current";
+const ENV_NAME = /^[a-z][a-z0-9]{1,11}$/;
+
+function readJson(file) {
+  let text;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    throw new Error(`can't read ${file} (${e.code ?? "unreadable"})`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    // The parser's message can quote the text, so it is never printed.
+    throw new Error(`${file} isn't JSON`);
+  }
+}
+
+function parsed(raw) {
+  const { problems, entries } = parseNamesList(raw);
+  if (problems.length) throw new Error(`the list has ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+  return entries;
+}
+
+const describeCounts = (f) =>
+  `${f.total} spelling${f.total === 1 ? "" : "s"} (${Object.entries(f.counts)
+    .map(([k, v]) => `${k === "old" ? "old shape" : k} ${v}`)
+    .join(", ")}), fingerprint ${f.id}`;
+
+function describe(raw, entries, say) {
+  for (const [group, title] of [["people", "Person"], ["clients", ""], ["participants", "Participant"]]) {
+    const keys = Object.keys(raw?.[group] ?? {});
+    if (!keys.length) continue;
+    say(`${group}: ${keys.length}`);
+    for (const k of keys) say(`  ${title ? `${title} ${k}` : k}: ${raw[group][k].length} spelling${raw[group][k].length === 1 ? "" : "s"}`);
+  }
+  if (hasOldShape(raw)) say(`old shape: ${entries.filter((e) => e.kind === "old").length} entries, still read. Move each into people or clients, then delete manual and redactions`);
+  const s = screenerList(entries);
+  say(`an environment's screener reads ${s.count} of them${s.skipped ? ` (${s.skipped} longer than 3 words left out)` : ""}`);
+}
+
+const usage = () => {
+  console.error("usage: names-list.mjs check <source> | fingerprint [<file>] | sync <source> [--org <org>] [--repos <a,b>] [--environment <env>]... [--no-studio] | split <source> <out folder>");
+  return 2;
+};
+
+export async function main(argv = process.argv.slice(2), { env = process.env, say = (l) => console.log(l), run = spawnSync } = {}) {
+  const [cmd, ...rest] = argv;
+  try {
+    if (cmd === "check") {
+      if (rest.length !== 1) return usage();
+      const raw = readJson(rest[0]);
+      const entries = parsed(raw);
+      describe(raw, entries, say);
+      say(`the list: ${describeCounts(await fingerprintOf(entries))}`);
+      return 0;
+    }
+    if (cmd === "fingerprint") {
+      if (rest.length > 1) return usage();
+      let raw;
+      let from;
+      if (rest[0]) [raw, from] = [readJson(rest[0]), rest[0]];
+      else if (env[SECRET]) {
+        try {
+          raw = JSON.parse(env[SECRET]);
+        } catch {
+          throw new Error(`the ${SECRET} secret isn't JSON`);
+        }
+        from = `the ${SECRET} secret`;
+      } else {
+        // placeholders.mjs runs git at import to find the main worktree, so it loads only here.
+        const { localRedactionsPath } = await import("../lib/placeholders.mjs");
+        if (!fs.existsSync(localRedactionsPath)) {
+          say("names list: none here, so client and person names are not checked");
+          return 0;
+        }
+        [raw, from] = [readJson(localRedactionsPath), localRedactionsPath];
+      }
+      // A copy with a problem still gets a fingerprint of what the checks apply, with the problems counted.
+      const { problems, entries } = parseNamesList(raw);
+      say(`names list: ${describeCounts(await fingerprintOf(entries))}${problems.length ? `, ${problems.length} problem(s): names-list.mjs check says which` : ""} (${from})`);
+      return 0;
+    }
+    if (cmd === "split") {
+      if (rest.length !== 2) return usage();
+      const raw = readJson(rest[0]);
+      const entries = parsed(raw);
+      const out = rest[1];
+      if (!fs.statSync(out).isDirectory() || fs.readdirSync(out).length) throw new Error(`${out} must be an empty folder`);
+      fs.writeFileSync(path.join(out, "list.json"), canonicalText(raw), { mode: 0o600, flag: "wx" });
+      fs.writeFileSync(path.join(out, "screener.txt"), screenerList(entries).text, { mode: 0o600, flag: "wx" });
+      return 0;
+    }
+    if (cmd === "sync") {
+      const file = rest[0];
+      if (!file || file.startsWith("--")) return usage();
+      let org = SECRET_ORG;
+      let repos = SECRET_REPOS;
+      let studio = true;
+      const envs = [];
+      for (let i = 1; i < rest.length; i++) {
+        if (rest[i] === "--org" && rest[i + 1]) org = rest[++i];
+        else if (rest[i] === "--repos" && rest[i + 1]) repos = rest[++i].split(",").filter(Boolean);
+        else if (rest[i] === "--environment" && ENV_NAME.test(rest[i + 1] ?? "")) envs.push(rest[++i]);
+        else if (rest[i] === "--no-studio") studio = false;
+        else return usage();
+      }
+      const raw = readJson(file);
+      const entries = parsed(raw);
+      describe(raw, entries, say);
+      const f = await fingerprintOf(entries);
+      say(`1. the org secret ${SECRET} on ${org}, for ${repos.join(" and ")} only`);
+      const gh = run("gh", ["secret", "set", SECRET, "--org", org, "--visibility", "selected", "--repos", repos.join(",")], { input: canonicalText(raw), stdio: ["pipe", "inherit", "inherit"] });
+      if (gh.status !== 0) throw new Error("gh secret set failed (above). Its token needs admin:org: gh auth refresh -s admin:org. Nothing was changed on the Studio");
+      say(`   set: ${describeCounts(f)}. Each repo's next CI run prints the fingerprint it got`);
+      if (!studio) {
+        say("2. the Studio: skipped (--no-studio)");
+        return 0;
+      }
+      say(`2. the Studio's copies, as root, from root's kit (${ROOT_KIT})`);
+      const fd = fs.openSync(file, "r");
+      try {
+        const sudo = run("sudo", [`${ROOT_KIT}/circlechat/kit/names-list-install.sh`, ...envs], { stdio: [fd, "inherit", "inherit"] });
+        if (sudo.status !== 0) throw new Error("the Studio's step failed (above). The org secret is already set: run sync again once the cause is fixed");
+      } finally {
+        fs.closeSync(fd);
+      }
+      say(`every copy must show: ${f.id}`);
+      return 0;
+    }
+    return usage();
+  } catch (e) {
+    console.error(`names-list: ${e.message}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) process.exitCode = await main();

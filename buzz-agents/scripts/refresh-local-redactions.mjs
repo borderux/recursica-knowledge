@@ -15,8 +15,10 @@
  *   participants.participant_name   the interviewee
  *   conversations.document_name     the transcript filename, which is usually their name
  *
- * and writes them to the gitignored local-redactions.json, where export-agents.mjs picks
- * them up as redactions and as leak checks. Re-run it after ingesting new transcripts.
+ * and writes them to the gitignored local-redactions.json, under "participants", numbered:
+ * each becomes, and is reported as, "Participant 1" and so on (lib/names-list.mjs). The list's
+ * "people" and "clients" are kept as they are. export-agents.mjs and the names checks pick them up.
+ * Re-run it after ingesting new transcripts.
  *
  * Deliberately self-contained: it mints its own access token rather than shelling out to
  * mcp/bin/bq-exec.mjs, which is not versioned in this repository — a dependency on it
@@ -38,7 +40,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createSign } from "node:crypto";
-import { localRedactionsPath } from "../lib/placeholders.mjs";
+import { checkoutRedactionsPath } from "../lib/placeholders.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name) => {
@@ -57,7 +59,7 @@ const expand = (p) =>
 
 const keyPath = expand(flag("key"));
 const datasets = flagAll("dataset").filter(Boolean);
-const outPath = expand(flag("out")) ?? localRedactionsPath;
+const outPath = expand(flag("out")) ?? checkoutRedactionsPath;
 const dryRun = has("dry-run");
 
 function die(msg, code = 1) {
@@ -212,89 +214,75 @@ const nameBearing = (filename) => {
   return [tail, stem];
 };
 
-const seen = new Set([...participants, ...documents]);
-const derived = [];
-const addDerived = (value, min, kind) => {
-  const v = value.trim();
-  if (seen.has(v) || !/[A-Za-z]/.test(v) || !longEnough(v, min, kind)) return;
-  seen.add(v);
-  derived.push(v);
-};
-
-for (const doc of documents)
-  for (const part of nameBearing(doc)) addDerived(part, 3, "filename part");
-
 if (has("split-names")) {
   console.warn(
     "  ! --split-names: single words from participant names become redactions. A name that is\n" +
       "    also an ordinary word will rewrite that word in unrelated text. Check the export output.",
   );
-  for (const person of participants)
-    for (const word of person.split(/\s+/)) addDerived(word, 4, "name part");
 }
 
-const redactions = [
-  ...participants.map((find, i) => ({
-    find,
-    replace: `Participant ${i + 1}`,
-    label: `participant name ${i + 1}`,
-  })),
-  ...documents.map((find, i) => ({
-    find,
-    replace: `[transcript ${i + 1}]`,
-    label: `transcript filename ${i + 1}`,
-  })),
-  ...derived.map((find, i) => ({
-    find,
-    replace: "[redacted name]",
-    label: `derived name part ${i + 1}`,
-  })),
-];
-
 /**
- * `manual` is carried through untouched.
+ * people and clients are carried through untouched, and so is an old-shape manual half.
  *
  * Everything this script derives comes from the dataset, so everything it derives can be
- * rebuilt. Some subjects are not in the dataset and never will be — the client slug, an
- * operator's own name, a retired credential fragment — and those are exactly the ones
- * that used to sit in placeholders.json as literals because there was nowhere else to
- * put them. There is now, and the one thing that would push them back into a versioned
- * file is this script silently deleting them on the next run.
+ * rebuilt. Some subjects are not in the dataset and never will be — a client's names, an
+ * operator's own name — and those are exactly the ones that used to sit in placeholders.json
+ * as literals because there was nowhere else to put them. There is now, and the one thing that
+ * would push them back into a versioned file is this script silently deleting them on the next
+ * run. The old shape's generated half, redactions, is replaced by participants.
  */
 const existing = fs.existsSync(outPath)
   ? JSON.parse(fs.readFileSync(outPath, "utf8"))
   : {};
+const kept = {};
+for (const k of ["people", "clients"]) if (existing[k] !== undefined) kept[k] = existing[k];
 const manual = Array.isArray(existing.manual) ? existing.manual : [];
+
+/**
+ * Each participant gets a number, and each spelling of theirs becomes "Participant <n>". A transcript
+ * filename, its name-bearing tail and its stem are one person, so they share a number; with
+ * --split-names, a participant's single words go under that participant's number.
+ */
+const numbered = {};
+let n = 0;
+// A spelling the list already gives a person or a client stays theirs.
+const used = new Set(
+  ["people", "clients"].flatMap((k) => Object.values(kept[k] ?? {}).flat()).filter((v) => typeof v === "string").map((v) => v.trim().toLowerCase()),
+);
+const group = (spellings) => {
+  const list = spellings.filter((v) => !used.has(v.toLowerCase()));
+  if (!list.length) return;
+  for (const v of list) used.add(v.toLowerCase());
+  numbered[String(++n)] = list;
+};
+for (const person of participants) {
+  const words = has("split-names") ? person.split(/\s+/).filter((w) => w.length >= 4) : [];
+  group([person, ...words]);
+}
+for (const doc of documents) group([doc, ...nameBearing(doc).filter((v) => /[A-Za-z]/.test(v) && v.length >= 3)]);
 
 const out = {
   $comment: [
-    "GENERATED, except for `manual`. Do not commit — this file is gitignored because it",
-    "names the things that must never reach the repository. Rebuild with:",
+    "Do not commit: this file is gitignored because it names the things that must never",
+    "reach the repository. buzz-agents/NAMES-LIST.md says what goes in it.",
+    "people and clients are written by hand and kept as they are. participants is",
+    "GENERATED from the dataset and overwritten on every run:",
     "  node buzz-agents/scripts/refresh-local-redactions.mjs --key <key> --dataset <dataset>",
-    "",
-    "redactions  Participant names and transcript filenames from the live dataset.",
-    "            Overwritten on every run. Re-run after ingesting new transcripts; the",
-    "            guard only covers what it has seen.",
-    "manual      Hand-written, and preserved across runs. For a subject the dataset does",
-    "            not carry: the client slug, an operator's own name, a dead credential",
-    "            fragment. Nothing derives these, so nothing can rebuild them — if you",
-    "            lose this file, the manual half has to be written again from memory.",
-    "",
-    "Both halves are literal redactions, which is why neither belongs in placeholders.json",
-    "— see loadLocalRedactions() in lib/placeholders.mjs.",
   ],
   datasets,
-  manual,
-  redactions,
+  ...kept,
+  participants: numbered,
+  ...(manual.length ? { manual } : {}),
 };
 
 console.log(
-  `\n  ${participants.length} participant name(s), ${documents.length} transcript filename(s), ` +
-    `${derived.length} derived name part(s)`,
+  `\n  ${participants.length} participant name(s), ${documents.length} transcript filename(s): ` +
+    `${n} participant(s) in the list`,
 );
-// Count only — printing a manual entry would print the client name it exists to hide.
+// Counts only — printing a spelling would print the name it exists to hide.
 console.log(
-  `  ${manual.length} manual redaction(s) carried through unchanged`,
+  `  people: ${Object.keys(kept.people ?? {}).length}, clients: ${Object.keys(kept.clients ?? {}).length}, carried through unchanged` +
+    (manual.length ? `; ${manual.length} old-shape manual entr${manual.length === 1 ? "y" : "ies"} kept too: convert them to people and clients` : ""),
 );
 if (TOO_SHORT.length) {
   console.warn(

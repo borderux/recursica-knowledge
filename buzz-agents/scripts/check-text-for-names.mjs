@@ -185,7 +185,8 @@ const tokenLeaks = values
       .map((token) => `the value of {{${token}}}`)
   : [];
 
-const matched = [
+// Several spellings share one label ("Person A", a client's code name), so each label is said once.
+const matched = [...new Set([
   ...redactions
     .filter((r) => !r.$disabled)
     .filter((r) => new RegExp(r.pattern, r.flags ?? "g").test(body))
@@ -197,7 +198,7 @@ const matched = [
   // Needs no local file, so it is the one rule that runs on a fresh clone, a CI runner and a
   // CircleChat host exactly as it does here. See ../lib/personal-data.mjs.
   ...findPersonalData(body),
-];
+])];
 
 if (jsonMode) {
   process.stdout.write(JSON.stringify({ matched }) + "\n");

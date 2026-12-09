@@ -1,93 +1,28 @@
 {
   "$comment": [
-    "Literal redactions for text that must never be written into this repository, and",
-    "that has no pattern to match it — a client's name and a participant's above all.",
+    "An example of the names list, with made-up names only. The real list,",
+    "local-redactions.json, is never committed: buzz-agents/NAMES-LIST.md says what goes in it",
+    "and where its copies live.",
     "",
-    "placeholders.json holds regexes on purpose, so a rule never has to spell out the",
-    "text it removes. That works for anything with a shape. It does not work for a name:",
-    "there is no expression that matches this client, or the people in their interviews,",
-    "and nothing else. So every literal lives here, in a gitignored file, and nowhere in",
-    "the repository. placeholders.json carried a handful of them once; they were removed,",
-    "and NOTHING identifying goes back in — not even a value already in the history.",
+    "people        A person is a capital letter. Every spelling of theirs becomes, and is",
+    "              reported as, \"Person A\".",
+    "clients       A client is its code name. Every spelling becomes, and is reported as,",
+    "              the code name. Give every name, slug and domain the client goes by.",
+    "participants  GENERATED from a client dataset by refresh-local-redactions.mjs, which",
+    "              keeps people and clients as they are: \"Participant 1\" and so on.",
     "",
-    "This example file is committed. local-redactions.json is not, and it has two halves:",
-    "",
-    "redactions  GENERATED, and overwritten on every run:",
-    "              node buzz-agents/scripts/refresh-local-redactions.mjs \\",
-    "                --key ~/.buzz/.secrets/claire-<slug>-service-user.json \\",
-    "                --dataset research_<slug>",
-    "            It reads participants.participant_name and conversations.document_name,",
-    "            so the list derives from the data rather than from whoever last noticed a",
-    "            leak. Re-run after ingesting new transcripts: the guard only covers names",
-    "            it has seen.",
-    "",
-    "manual      HAND-WRITTEN, and carried through untouched by that script. For a subject",
-    "            no dataset contains and nothing can re-derive:",
-    "              - the client slug, and every spelling of it people actually type",
-    "              - an operator's own name, given and full",
-    "              - a retired credential or key-id fragment",
-    "              - a participant identifier token that is not itself a name",
-    "            Order matters: entries apply in sequence, so put the longest variant",
-    "            first. \"Ada Lovelace\" before \"Ada\", or the surname survives as a suffix",
-    "            on the replacement.",
-    "",
-    "Losing this file loses the manual half for good. Nothing regenerates it.",
-    "",
-    "find    the exact string. Matched on word boundaries where they apply, so a short",
-    "        name does not rewrite the middle of an unrelated word. Under 3 characters",
-    "        is refused as too collision-prone to be safe.",
-    "replace what appears instead.",
-    "label   what gets REPORTED when this matches. Never `find` — a leak warning that",
-    "        prints the name it caught is the same exposure with extra steps.",
-    "",
-    "EVERY client you can reach needs a bare-slug rule here, in every casing you might",
-    "type. The composed forms — research_<slug>, claire-<slug>-service-user — are caught",
-    "by shape in placeholders.json and need nothing from you. A BARE slug cannot be:",
-    "it is an ordinary short word, indistinguishable from any other, so the only thing",
-    "that catches it is naming it here. This is not hypothetical — one client had a rule",
-    "and a second did not, and a branch named after the second passed the checker clean.",
-    "Add the rule when you join a client, not when you notice it missing."
+    "A spelling matches in any casing, so one spelling covers every casing. Spellings apply",
+    "longest first, whatever their order here. Each is 3 characters or more. A check prints",
+    "the key, never the spelling."
   ],
-  "datasets": [
-    "research_<slug>"
-  ],
-  "manual": [
-    {
-      "find": "<client-slug>",
-      "replace": "acme",
-      "label": "client slug (bare, lower) — one per client, per casing"
-    },
-    {
-      "find": "<Client-Slug>",
-      "replace": "acme",
-      "label": "client slug (bare, title) — a branch name often capitalises"
-    },
-    {
-      "find": "<second-client-slug>",
-      "replace": "acme",
-      "label": "client slug, second client — every client you can reach needs its own"
-    },
-    {
-      "find": "Firstname Lastname",
-      "replace": "the operator",
-      "label": "operator personal name (full)"
-    },
-    {
-      "find": "Firstname",
-      "replace": "the operator",
-      "label": "operator personal name (given)"
-    }
-  ],
-  "redactions": [
-    {
-      "find": "Firstname Lastname",
-      "replace": "Participant 1",
-      "label": "participant name 1"
-    },
-    {
-      "find": "FirstnameL.docx",
-      "replace": "[transcript 1]",
-      "label": "transcript filename 1"
-    }
-  ]
+  "people": {
+    "A": ["Jordan Quillfeather", "Quillfeather", "Jordan"],
+    "B": ["Robin Example-Smythe", "Example-Smythe"]
+  },
+  "clients": {
+    "acme": ["Acme Widgets", "acmewidgets.com", "acme-widgets"]
+  },
+  "participants": {
+    "1": ["Casey Imaginary", "CaseyI.docx"]
+  }
 }
