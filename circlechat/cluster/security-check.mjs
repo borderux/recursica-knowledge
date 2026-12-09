@@ -17,7 +17,9 @@
 //      baseline and still loads the anchor.
 //   4. Sealed checks: cluster/sealed-check.mjs passes for each /opt/*-environment/sealed-check.conf.
 //   5. Tailscale serve: what tailscale serve serves, read by root with root's own Tailscale command
-//      (kit/tailscale-mac.sh), matches security.serve in the cluster's site.json, and Funnel is off.
+//      (kit/tailscale-mac.sh), matches security.serve in the cluster's site.json, or a Service an
+//      environment declares for itself in its root-owned /opt/<env>-environment/environment.env, on
+//      the port that file names. Funnel is off.
 //   6. Ollama and RustDesk: the control computer's Ollama server has cloud off, no RustDesk settings
 //      file turns direct IP access on, and nothing listens on RustDesk's direct ports, 21118-21120.
 //   7. The owner's home and sudoers: no entry in the owner's home, 4 levels deep, is root's,
@@ -444,17 +446,91 @@ export function serveEntries(status) {
   return { entries, funnel };
 }
 
-/** The failure lines for what is served against security.serve: extra, missing or another target. */
+/**
+ * The failure lines for what is served against what may be: extra, missing or another target. Each
+ * expected entry is security.serve's, or, with from, an environment's (environmentServices). An
+ * environment's Service that isn't served is no failure: an environment part way up serves none yet.
+ */
 export function compareServe(expected, entries) {
-  const want = new Map(expected.map((e) => [e.name, e.to]));
+  const want = new Map(expected.map((e) => [e.name, e]));
   const got = new Map(entries.map((e) => [e.name, e.to]));
   const out = [];
   for (const [name, to] of got) {
-    if (!want.has(name)) out.push(`${name} is served, to ${to}, and security.serve doesn't list it`);
-    else if (want.get(name) !== to) out.push(`${name} serves to ${to}, and security.serve says ${want.get(name)}`);
+    const w = want.get(name);
+    if (!w) out.push(`${name} is served, to ${to}, and neither security.serve nor any environment's file lists it`);
+    else if (w.to !== to) out.push(`${name} serves to ${to}, and ${w.from ?? "security.serve"} says ${w.to}`);
   }
-  for (const name of want.keys()) if (!got.has(name)) out.push(`${name} is in security.serve, and tailscale serve doesn't serve it`);
+  for (const [name, w] of want) if (!got.has(name) && !w.from) out.push(`${name} is in security.serve, and tailscale serve doesn't serve it`);
   return out;
+}
+
+// An environment's folder, /opt/<env>-environment (the harness's deploy/environment.sh): a copy's name
+// ends in temp. The cluster's own folder, /opt/cluster-environment, holds no environment.
+const ENV_FOLDER = /^([a-z][a-z0-9]{1,11}(?:temp)?)-environment$/;
+const NOT_ENVIRONMENTS = new Set(["cluster"]);
+// The Services an environment's file names, each with its target: environment.sh serves each one, 443
+// to its target alone.
+const ENV_SERVICES = ["CHAT", "GIT", "EXPLORER"];
+const LOCAL_TARGET = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/;
+
+// The Service name an environment may declare: its own (environment.sh own_service). A copy, <env>temp,
+// serves svc:<env>-<kind>-temp.
+const ownService = (env, kind) => (env.endsWith("temp") ? `svc:${env.slice(0, -4)}-${kind}-temp` : `svc:${env}-${kind}`);
+
+/**
+ * The Tailscale Services each environment's rendered file declares: /opt/<env>-environment/
+ * environment.env, root:wheel 600, which deploy/environment.sh writes and serves from. Its lines are
+ * read as text, never run, and only NAME and the TS_<kind>_SERVICE and TS_<kind>_TARGET lines. A file
+ * another account could change (it, its folder or a folder above it not root's, writable by group or
+ * others, or a link) declares nothing, and says why. A file may declare only its own environment's
+ * Services, each to a local port. Returns { services: [{ name, to, from }], problems, log }.
+ */
+export function environmentServices(fsx, root = "/opt") {
+  const services = [], problems = [], log = [];
+  let names;
+  try { names = fsx.readdirSync(root); } catch (e) {
+    if (e.code !== "ENOENT") problems.push(`${root} could not be read, so no environment's Services are accepted`);
+    return { services, problems, log };
+  }
+  for (const n of names.sort()) {
+    const m = ENV_FOLDER.exec(n);
+    if (!m || NOT_ENVIRONMENTS.has(m[1])) continue;
+    const env = m[1], file = `${root}/${n}/environment.env`;
+    try { fsx.lstatSync(file); } catch { log.push(`serve: ${root}/${n} has no environment.env, so it declares no Service`); continue; }
+    const chain = chainProblems(file, fsx);
+    if (chain.length) { problems.push(`${file} declares no Service: another account could change it (${chain[0]})`); continue; }
+    let text;
+    try { text = String(fsx.readFileSync(file, "utf8")); } catch { problems.push(`${file} could not be read, so it declares no Service`); continue; }
+    const v = {};
+    for (const line of text.split("\n")) {
+      const l = /^(NAME|TS_[A-Z]+_(?:SERVICE|TARGET))=(.*)$/.exec(line);
+      if (l) v[l[1]] = l[2];
+    }
+    if (v.NAME !== env) { problems.push(`${file} names another environment, so it declares no Service`); continue; }
+    for (const kind of ENV_SERVICES) {
+      const name = v[`TS_${kind}_SERVICE`], to = v[`TS_${kind}_TARGET`];
+      if (!name && !to) continue;
+      const own = ownService(env, kind.toLowerCase());
+      if (name !== own) problems.push(`${file}: TS_${kind}_SERVICE isn't ${own}, the environment's own, so it isn't accepted`);
+      else if (!LOCAL_TARGET.test(to ?? "")) problems.push(`${file}: ${own} has no target of the form http://127.0.0.1:<port>, so it isn't accepted`);
+      else services.push({ name, to, from: file });
+    }
+  }
+  return { services, problems, log };
+}
+
+/**
+ * What may be served: security.serve, then each environment's own Services. A Service in both, or in
+ * two environments' files, must name one target.
+ */
+export function allowedServe(list, envServices) {
+  const out = [...list], problems = [];
+  for (const e of envServices) {
+    const had = out.find((x) => x.name === e.name);
+    if (!had) out.push(e);
+    else if (had.to !== e.to) problems.push(`${e.name}: ${e.from} says ${e.to}, and ${had.from ?? "security.serve"} says ${had.to}`);
+  }
+  return { allowed: out, problems };
 }
 
 /**
@@ -482,7 +558,16 @@ export function checkServe({ sys, site, tailscale = ROOT_TAILSCALE }) {
   const { entries, funnel } = serveEntries(status);
   r.covered = entries.length;
   r.log.push(...entries.map((e) => `serve: ${e.name} to ${e.to}`));
-  if (listOk) r.failures.push(...compareServe(list, entries));
+  // Each environment's own Services, from its root-owned file. RecursicaChat's own stay in security.serve.
+  const envs = environmentServices(sys.fs);
+  r.failures.push(...envs.problems);
+  r.log.push(...envs.log);
+  const served = new Set(entries.map((e) => e.name));
+  for (const e of envs.services) r.log.push(`serve: ${e.name} to ${e.to} is ${path.dirname(e.from)}'s${served.has(e.name) ? "" : ", not served now"}`);
+  if (listOk) {
+    const { allowed, problems } = allowedServe(list, envs.services);
+    r.failures.push(...problems, ...compareServe(allowed, entries));
+  }
   r.failures.push(...funnel.map((w) => `Funnel is on for ${w}`));
   return r;
 }

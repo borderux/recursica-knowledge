@@ -9,7 +9,7 @@ import path from "node:path";
 import {
   ACCEPT, BASELINE, PF_BASE, PF_CONF, PF_MAIN_SH, REQUIRED_JOBS, ROOT_RUSTDESK, RUSTDESK_TOML, SCRIPT,
   accept, capped, chainProblems, checkFirewall, checkHome, checkOllamaRustdesk, checkRootCopies, checkRootPath,
-  checkRootTools, checkSealed, checkServe, compareServe, hashChanges, homebrewIn, listeners, main, nightly,
+  allowedServe, checkRootTools, checkSealed, checkServe, compareServe, environmentServices, hashChanges, homebrewIn, listeners, main, nightly,
   normalizePfRules, ollamaCloud, readBaseline, readConf, readSite, ruleDiff, runChecks, securePath, serveEntries, slackText,
   statusDetail, treeOwnership, writeBaseline,
 } from "./security-check.mjs";
@@ -391,7 +391,7 @@ test("serveEntries: one entry for each top-level port and each Service, with its
 test("compareServe: an extra entry, a missing entry and another target each fail; Funnel fails", () => {
   const { entries } = serveEntries(SERVE);
   assert.deepEqual(compareServe(EXPECTED, entries), []);
-  assert.deepEqual(compareServe(EXPECTED.filter((e) => e.name !== "svc:demo"), entries), ["svc:demo is served, to http://127.0.0.1:5400/demo/, and security.serve doesn't list it"]);
+  assert.deepEqual(compareServe(EXPECTED.filter((e) => e.name !== "svc:demo"), entries), ["svc:demo is served, to http://127.0.0.1:5400/demo/, and neither security.serve nor any environment's file lists it"]);
   assert.deepEqual(compareServe([...EXPECTED, { name: "svc:docs", to: "http://127.0.0.1:7000" }], entries), ["svc:docs is in security.serve, and tailscale serve doesn't serve it"]);
   assert.deepEqual(compareServe(EXPECTED.map((e) => (e.name === "tcp:4000" ? { ...e, to: "127.0.0.1:4002" } : e)), entries), ["tcp:4000 serves to 127.0.0.1:4001, and security.serve says 127.0.0.1:4002"]);
   const funnel = serveEntries({ ...SERVE, AllowFunnel: { "node-a.example.ts.net:443": true }, Services: { "svc:demo": { ...SERVE.Services["svc:demo"], AllowFunnel: { "demo.example.ts.net:443": true } } } });
@@ -449,6 +449,109 @@ test("check 5 needs no owner: it reads tailscale serve even when the cluster's s
   const r = checkServe(ctxOf(fakeFs(rootTailscale()), run, { site: siteWith({ serve: EXPECTED }) }));
   assert.deepEqual(r.failures, []);
   assert.ok(!run.calls.some((c) => /sudo|-u person-a/.test(c.line)));
+});
+
+// An environment's rendered file, as deploy/environment.sh writes it: root:wheel 600, with lines the
+// check never reads.
+const envFile = (name, lines, extra = {}) => ({
+  [`/opt/${name}-environment/environment.env`]: {
+    file: [`NAME=${name}`, "RC_VAULT_KEY=/opt/recursicachat-acme/etc/vault.key", ...lines, ""].join("\n"),
+    mode: 0o600,
+    ...extra,
+  },
+});
+const ACME_ENV = envFile("acme", [
+  "TS_CHAT_SERVICE=svc:acme-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400",
+  "TS_EXPLORER_SERVICE=svc:acme-explorer", "TS_EXPLORER_TARGET=http://127.0.0.1:20452",
+]);
+const acmeServe = (chat = "http://127.0.0.1:20400") => ({
+  ...SERVE,
+  Services: {
+    ...SERVE.Services,
+    "svc:acme-chat": { TCP: { 443: { HTTPS: true } }, Web: { "acme-chat.example.ts.net:443": { Handlers: { "/": { Proxy: chat } } } } },
+    "svc:acme-explorer": { TCP: { 443: { HTTPS: true } }, Web: { "acme-explorer.example.ts.net:443": { Handlers: { "/": { Proxy: "http://127.0.0.1:20452" } } } } },
+  },
+});
+
+test("environmentServices: each environment's own Services from its root-owned file, and nothing else", () => {
+  const fsx = fakeFs({
+    ...ACME_ENV,
+    ...envFile("acmetemp", ["TS_CHAT_SERVICE=svc:acme-chat-temp", "TS_CHAT_TARGET=http://127.0.0.1:20500"]),
+    "/opt/cluster-environment/site.json": { file: "{}", mode: 0o640 },
+    "/opt/empty-environment/stacks-commit": { file: C1 },
+  });
+  const r = environmentServices(fsx);
+  assert.deepEqual(r.services, [
+    { name: "svc:acme-chat", to: "http://127.0.0.1:20400", from: "/opt/acme-environment/environment.env" },
+    { name: "svc:acme-explorer", to: "http://127.0.0.1:20452", from: "/opt/acme-environment/environment.env" },
+    { name: "svc:acme-chat-temp", to: "http://127.0.0.1:20500", from: "/opt/acmetemp-environment/environment.env" },
+  ]);
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.log, ["serve: /opt/empty-environment has no environment.env, so it declares no Service"]);
+  assert.ok(!JSON.stringify(r).includes("vault"), "only NAME and the TS_ lines are read");
+  assert.deepEqual(environmentServices(fakeFs({ "/etc/x": { file: "" } })), { services: [], problems: [], log: [] });
+});
+
+test("environmentServices: a file another account could change declares nothing, and says why", () => {
+  const cases = [
+    [{ mode: 0o620 }, /environment\.env can be changed by its group/],
+    [{ uid: 501 }, /environment\.env is not root's/],
+  ];
+  for (const [extra, want] of cases) {
+    const r = environmentServices(fakeFs(envFile("acme", ["TS_CHAT_SERVICE=svc:acme-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400"], extra)));
+    assert.deepEqual(r.services, []);
+    assert.equal(r.problems.length, 1);
+    assert.match(r.problems[0], /^\/opt\/acme-environment\/environment\.env declares no Service: another account could change it/);
+    assert.match(r.problems[0], want);
+  }
+  const folder = environmentServices(fakeFs({ ...ACME_ENV, "/opt/acme-environment": { dir: true, mode: 0o777 } }));
+  assert.match(folder.problems[0], /\/opt\/acme-environment can be changed by any account/);
+  const link = environmentServices(fakeFs({ "/opt/acme-environment/environment.env": { link: "/tmp/env" } }));
+  assert.match(link.problems[0], /environment\.env is a link/);
+});
+
+test("environmentServices: a file may declare only its own Services, each to a local port", () => {
+  const r = environmentServices(fakeFs({
+    ...envFile("acme", ["TS_CHAT_SERVICE=svc:recursica-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400", "TS_GIT_SERVICE=svc:acme-git", "TS_GIT_TARGET=http://0.0.0.0:20410"]),
+    ...envFile("other", ["TS_CHAT_SERVICE=svc:other-chat", "TS_CHAT_TARGET=http://127.0.0.1:20600"], {}),
+  }));
+  assert.deepEqual(r.problems, [
+    "/opt/acme-environment/environment.env: TS_CHAT_SERVICE isn't svc:acme-chat, the environment's own, so it isn't accepted",
+    "/opt/acme-environment/environment.env: svc:acme-git has no target of the form http://127.0.0.1:<port>, so it isn't accepted",
+  ]);
+  assert.deepEqual(r.services.map((e) => e.name), ["svc:other-chat"]);
+  const renamed = environmentServices(fakeFs({ "/opt/acme-environment/environment.env": { file: "NAME=other\nTS_CHAT_SERVICE=svc:other-chat\nTS_CHAT_TARGET=http://127.0.0.1:20600\n", mode: 0o600 } }));
+  assert.deepEqual(renamed.problems, ["/opt/acme-environment/environment.env names another environment, so it declares no Service"]);
+});
+
+test("allowedServe: a Service in security.serve and an environment's file must name one target", () => {
+  const env = [{ name: "svc:demo", to: "http://127.0.0.1:9999", from: "/opt/demo-environment/environment.env" }];
+  assert.deepEqual(allowedServe(EXPECTED, env).problems, ["svc:demo: /opt/demo-environment/environment.env says http://127.0.0.1:9999, and security.serve says http://127.0.0.1:5400/demo/"]);
+  assert.deepEqual(allowedServe(EXPECTED, [{ ...env[0], to: "http://127.0.0.1:5400/demo/" }]), { allowed: EXPECTED, problems: [] });
+});
+
+test("check 5 accepts an environment's own Services on the ports its file names, and only those", () => {
+  const fsx = fakeFs({ ...confFile(), ...rootTailscale(), ...ACME_ENV });
+  const ok = checkServe(ctxOf(fsx, fakeRun([[/tailscale serve status --json$/, { stdout: JSON.stringify(acmeServe()) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(ok.failures, []);
+  assert.ok(ok.log.includes("serve: svc:acme-chat to http://127.0.0.1:20400 is /opt/acme-environment's"));
+  // Another port than the file names fails.
+  const moved = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { stdout: JSON.stringify(acmeServe("http://127.0.0.1:20401")) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(moved.failures, ["svc:acme-chat serves to http://127.0.0.1:20401, and /opt/acme-environment/environment.env says http://127.0.0.1:20400"]);
+  // With no environment's file, the same Services fail, as before.
+  const none = checkServe(ctxOf(fakeFs({ ...confFile(), ...rootTailscale() }), fakeRun([[/tailscale/, { stdout: JSON.stringify(acmeServe()) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(none.failures, [
+    "svc:acme-chat is served, to http://127.0.0.1:20400, and neither security.serve nor any environment's file lists it",
+    "svc:acme-explorer is served, to http://127.0.0.1:20452, and neither security.serve nor any environment's file lists it",
+  ]);
+  // An environment's Service that isn't served yet is logged, not failed.
+  const down = checkServe(ctxOf(fsx, fakeRun([[/tailscale/, { stdout: JSON.stringify(SERVE) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.deepEqual(down.failures, []);
+  assert.ok(down.log.includes("serve: svc:acme-chat to http://127.0.0.1:20400 is /opt/acme-environment's, not served now"));
+  // A file another account could change accepts nothing, and says so.
+  const loose = checkServe(ctxOf(fakeFs({ ...confFile(), ...rootTailscale(), ...envFile("acme", ["TS_CHAT_SERVICE=svc:acme-chat", "TS_CHAT_TARGET=http://127.0.0.1:20400"], { mode: 0o666 }) }), fakeRun([[/tailscale/, { stdout: JSON.stringify(acmeServe()) }]]), { site: siteWith({ serve: EXPECTED }) }));
+  assert.equal(loose.failures.length, 3);
+  assert.match(loose.failures[0], /environment\.env declares no Service: another account could change it/);
 });
 
 test("the site check takes security.serve as svc:<name> or tcp:<port> entries with a target", () => {
