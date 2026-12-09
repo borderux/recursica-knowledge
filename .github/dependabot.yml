@@ -1,5 +1,6 @@
-# Dependabot version updates: daily, with a 7-day cooldown, one pull request per package system.
-# Security updates skip the cooldown.
+# Dependabot version updates: daily, with a 14-day cooldown, one pull request per package system. A
+# version must be out 14 days before it is proposed, as our rule for packages says.
+# Security updates skip the cooldown and come at once.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -11,7 +12,7 @@ updates:
     schedule:
       interval: daily
     cooldown:
-      default-days: 7
+      default-days: 14
     groups:
       npm:
         patterns: ["*"]
@@ -20,7 +21,7 @@ updates:
     schedule:
       interval: daily
     cooldown:
-      default-days: 7
+      default-days: 14
     groups:
       github-actions:
         patterns: ["*"]
@@ -31,7 +32,7 @@ updates:
     schedule:
       interval: daily
     cooldown:
-      default-days: 7
+      default-days: 14
     groups:
       docker:
         patterns: ["*"]
