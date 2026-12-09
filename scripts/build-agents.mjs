@@ -49,8 +49,8 @@
  *
  * Subagents live at agents/<name>/subagents/<folder>/ and build to the places below, named by
  * the subagent's ID, <sub>: the `id:` line in the front matter of its SKILL.md, or the folder's
- * name when there is none. A helper with a display name keeps its files in a folder named by
- * the display name, such as subagents/persona-writer-percy/, with `id: persona`, so every
+ * name when there is none. A helper with a name and job keeps its files in a folder named by
+ * its job and name, such as subagents/persona-writer-percy/, with `id: persona`, so every
  * built file, served prompt and install keeps the ID (agents/NAMES.md).
  *
  *   nest          → nest/mcp/templates/agents/<sub>.md.tmpl

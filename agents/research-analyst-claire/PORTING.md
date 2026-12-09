@@ -1,6 +1,6 @@
 # Porting Claire
 
-Display name: **Research analyst (Claire)**. The handle stays `claire`. [NAMES.md](../NAMES.md) lists every display name.
+Name: **Claire**, job: **Research analyst**, shown as Claire (Research analyst). The handle stays `claire`. [NAMES.md](../NAMES.md) lists every agent's name and job.
 
 **Read this before copying the prompt. A prompt does not carry a data fence.**
 

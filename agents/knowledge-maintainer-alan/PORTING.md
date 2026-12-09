@@ -1,6 +1,6 @@
 # Porting Alan
 
-Display name: **Knowledge maintainer (Alan)**. The handle stays `alan`. [NAMES.md](../NAMES.md) lists every display name.
+Name: **Alan**, job: **Knowledge maintainer**, shown as Alan (Knowledge maintainer). The handle stays `alan`. [NAMES.md](../NAMES.md) lists every agent's name and job.
 
 Alan turns feedback about the design system — designers' Snippy reports and Barb's review
 findings — into pull requests against the knowledge repository. When the problem is in the code of
