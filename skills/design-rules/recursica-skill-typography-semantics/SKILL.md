@@ -276,7 +276,7 @@ A correct structure with a long readout is better than a clever structure with a
 ## Pre-flight checklist
 
 - [ ] Every typeface the brand names is loaded, not only the primary typeface. `impact: low`
-- [ ] The page's base font family is set from the brand's primary typeface token. `impact: low`
+
 - [ ] The computed font family is the same typeface on the body, on a navigation link, and inside a component. `impact: low`
 - [ ] Every interactive element is the web platform element made for that purpose. No `div` carries an `onclick` or a `role="button"`. `impact: high`
 - [ ] Emphasis uses `em` or `strong`, never a visual style in place of one of those tags. `impact: medium`
@@ -298,3 +298,7 @@ A correct structure with a long readout is better than a clever structure with a
 - [ ] The line-length check produced only a width, and changed no font size, line height, or letter-spacing value. `impact: low`
 - [ ] Any `h1` or `h2` long enough to wrap is reported as a wording problem, with no measure computed for the `h1` or `h2`. `impact: low`
 - [ ] Open questions were asked about, not decided: the `c_font` value for a specific typeface, text wrapping and truncation, which heading level a page's sections start at, whether `abbr` markup is used, and whether every type style includes a capitalization setting. `impact: medium`
+
+### Confirmed with the user, not in the code
+
+- [ ] The page's base font family is set from the brand's primary typeface token. `impact: low`
