@@ -126,10 +126,12 @@ sudo -u nobody nc -z -G 3 127.0.0.1 "$FREE" >/dev/null 2>&1 || fail "nobody coul
 echo "ok: the loopback-only account reaches loopback and nothing outside"
 
 # 7. A VM's account.
+vm_counts() { echo "The anchor's rules for daemon, with pf's counters:"; sudo pfctl -a "$ANCHOR" -vsr 2>/dev/null | grep -A1 "user = daemon\|user = 1 " || true; }
 refused_at_once() { # account host port: true when the connection fails within 3 seconds, as pf's refusal does
-  local start; start=$(date +%s)
-  if sudo -u "$1" nc -z -G 5 "$2" "$3" >/dev/null 2>&1; then return 1; fi
-  [ $(($(date +%s) - start)) -lt 3 ]
+  local start took; start=$(date +%s)
+  if sudo -u "$1" nc -z -G 5 "$2" "$3" >/dev/null 2>&1; then echo "  $1 connected to $2:$3"; vm_counts; return 1; fi
+  took=$(($(date +%s) - start))
+  [ "$took" -lt 3 ] || { echo "  $1's connection to $2:$3 failed after ${took}s, not at once"; vm_counts; return 1; }
 }
 listen_as "$(id -un)" "$GW"
 sudo -u daemon nc -z -G 3 127.0.0.1 "$GW" >/dev/null 2>&1 || fail "the VM's account couldn't reach the gateway's port $GW"
