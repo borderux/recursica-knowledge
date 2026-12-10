@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseRules, pfLines, readRules } from "./loopback.mjs";
+import { parseRules, pfLines, readRules, vmLines, VM_BLOCKED_V4, VM_BLOCKED_V6 } from "./loopback.mjs";
 
 test("a file's rules: listen with a port and an account, local with an account, and comments", () => {
   assert.deepEqual(parseRules("# the model server\nlisten 11434 _models   # its own account\n\nlocal _stackchat\n", "a.conf"), [
@@ -22,7 +22,7 @@ test("a rule that doesn't parse names the file and the line", () => {
   assert.throws(() => parseRules("listen 80x _models", "a.conf"), /80x is not a port/);
   assert.throws(() => parseRules("\nlisten 80 Bad;Name", "a.conf"), /line 2: Bad;Name is not an account name/);
   assert.throws(() => parseRules("local $(id)", "a.conf"), /is not an account name/);
-  assert.throws(() => parseRules("allow 80 _models", "a.conf"), /write "listen <port> <account>" or "local <account>"/);
+  assert.throws(() => parseRules("allow 80 _models", "a.conf"), /write "listen <port> <account>", "local <account>" or "vm <account> <gateway port> <ssh port>"/);
   assert.throws(() => parseRules("listen 80", "a.conf"), /write "listen/);
 });
 
@@ -34,6 +34,56 @@ test("the pf lines: a refusal for each port's other accounts, in port order, the
     "block return out log quick on ! lo0 proto { tcp udp } user _stackchat",
   ]);
   assert.deepEqual(pfLines([]), []);
+});
+
+test("a vm rule: the account, the gateway's port and the VM's ssh port", () => {
+  assert.deepEqual(parseRules("# a trial's VM\nvm _trial_alpha 4100 52201\n", "trial-alpha.conf"), [
+    { kind: "vm", account: "_trial_alpha", gateway: 4100, ssh: 52201, where: "trial-alpha.conf, line 2" },
+  ]);
+  assert.throws(() => parseRules("vm _trial_alpha 4100", "t.conf"), /t\.conf, line 1: write "listen/);
+  assert.throws(() => parseRules("vm _trial_alpha 4100 52201 dns", "t.conf"), /write "listen/);
+  assert.throws(() => parseRules("vm _trial_alpha 0 52201", "t.conf"), /0 is not a port/);
+  assert.throws(() => parseRules("vm _trial_alpha 4100 70000", "t.conf"), /70000 is not a port/);
+  assert.throws(() => parseRules("vm Bad;Name 4100 52201", "t.conf"), /Bad;Name is not an account name/);
+  assert.throws(() => parseRules("vm _trial_alpha 4100 4100", "t.conf"), /the gateway's port and the VM's ssh port must differ/);
+});
+
+test("a vm rule's pf lines: loopback to the gateway and ssh only, no private or own address, Tailscale's ports out, and nothing else", () => {
+  const a = "_trial_alpha";
+  const lines = vmLines({ account: a, gateway: 4100, ssh: 52201 });
+  assert.deepEqual(lines, [
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port 4100 user ${a}`,
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port 52201 user ${a}`,
+    `pass out quick on lo0 proto tcp from any port 52201 to any user ${a}`,
+    `block return out log quick on lo0 proto { tcp udp } user ${a}`,
+    `block return out log quick proto { tcp udp } to self user ${a}`,
+    `block return out log quick inet proto { tcp udp } to { ${VM_BLOCKED_V4.join(" ")} } user ${a}`,
+    `block return out log quick inet6 proto { tcp udp } to { ${VM_BLOCKED_V6.join(" ")} } user ${a}`,
+    `pass out quick proto tcp to port { 443 } user ${a}`,
+    `pass out quick proto udp to port { 3478 41641 } user ${a}`,
+    `block return out log quick proto { tcp udp } user ${a}`,
+  ]);
+  // every line names the account, so no other account's traffic is touched
+  for (const l of lines) assert.match(l, / user _trial_alpha$/);
+  // the LAN, Docker's and Colima's networks, and Border's tailnet through the Mac
+  for (const r of ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16"]) assert.ok(VM_BLOCKED_V4.includes(r), r);
+  for (const r of ["fc00::/7", "fe80::/10"]) assert.ok(VM_BLOCKED_V6.includes(r), r);
+  // the blocks come before the passes out, and the last line refuses the rest
+  assert.ok(lines.findIndex((l) => l.includes("to self")) < lines.findIndex((l) => l.includes("port { 443 }")));
+  assert.match(lines.at(-1), /^block return out log quick proto \{ tcp udp \} user /);
+});
+
+test("vm rules come after the ports and the loopback-only accounts, each account once, in name order", () => {
+  const rules = parseRules("vm _trial_beta 4100 52202\nlisten 4100 _gateway\nlocal _stackchat\nvm _trial_alpha 4100 52201\n", "a.conf");
+  const lines = pfLines(rules);
+  assert.equal(lines[0], "block return in log quick on lo0 proto { tcp udp } to port 4100 user != _gateway");
+  assert.equal(lines[1], "block return out log quick on ! lo0 proto { tcp udp } user _stackchat");
+  assert.deepEqual(lines.slice(2), [...vmLines({ account: "_trial_alpha", gateway: 4100, ssh: 52201 }), ...vmLines({ account: "_trial_beta", gateway: 4100, ssh: 52202 })]);
+});
+
+test("two vm rules for one account, or an account that is both local and vm, stop the render", () => {
+  assert.throws(() => pfLines([...parseRules("vm _trial_alpha 4100 52201", "a.conf"), ...parseRules("vm _trial_alpha 4100 52209", "b.conf")]), /_trial_alpha has two vm rules: a\.conf, line 1 and b\.conf, line 1/);
+  assert.throws(() => pfLines(parseRules("local _trial_alpha\nvm _trial_alpha 4100 52201", "a.conf")), /a\.conf, line 2: _trial_alpha is also kept to loopback by a local rule/);
 });
 
 test("two accounts for one port stop the render, naming both files", () => {

@@ -1338,6 +1338,12 @@ On a Mac, launchd gives a job no `HOME`. Each job that runs as root, such as a b
 
 - **A port kept to one account.** Only that account may listen on the port. pf looks up the socket that receives each packet, so a program of another account that takes the port first gets nothing, and its client is refused at once. That stops a program from posing as a service, such as another stack's gateway, to read what the service's clients send.
 - **An account kept to loopback.** The account's TCP and UDP traffic passes only on loopback. A service's own account, kept to loopback, can reach the Mac's other services and the kit's outgoing filter, and nothing outside. pf knows a packet's account only for TCP and UDP, so ICMP stays open.
+- **A VM's account behind walls.** The account that runs a Colima VM, such as a trial's, reaches only three things:
+  - on loopback, the gateway's port, and the VM's own ssh port, which is how root works inside the VM with `colima ssh`. The account also answers on that ssh port. Every other loopback port is refused, including any port Colima forwards from the VM;
+  - public addresses on TCP 443 and UDP 3478 and 41641, which is what Tailscale needs;
+  - nothing else. The Mac's own addresses and every private, shared, link-local and reserved range are refused first: the office network, Docker's and Colima's networks, and Border's tailnet through the Mac (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`).
+
+  Colima's vz VMs use lima's user-mode network (`user-v2`). The VM's connections leave the Mac as sockets of the VM's own processes, owned by the account, so pf's `user` rules see them. `firewall/vm-probe.sh` proves that on a real VM before a trial relies on it (below). Pin the VM's ssh port in its `colima.yaml` (`sshPort`), so the rule can name it.
 
 Every other loopback packet passes, with no state. pf keeps no record of a loopback connection, so a connection opened before the rules load, such as Colima's ssh link from the Mac into the VM, keeps working. An earlier version skipped loopback with `set skip on lo0` in `/etc/pf.conf` for that reason. `install-cluster.sh` now removes the line, and loads the anchor before the main rules, so loopback is never refused in between.
 
@@ -1347,7 +1353,18 @@ Each service that needs a rule writes one file in `/etc/agent-cluster/loopback.d
 # /etc/agent-cluster/loopback.d/models.conf
 listen 11434 _recursicaollama   # only this account listens on port 11434
 local _stackchat                # this account connects only over loopback
+vm _trial_alpha 4100 52201      # a VM's account: the gateway's port 4100, its own ssh port 52201
 ```
+
+One vm rule per account. An account can't be both `local` and `vm`.
+
+**Prove a VM's walls before relying on them,** in a quiet window, after the firewall step has loaded the vm rule:
+
+```
+sudo /opt/recursica-kit/current/circlechat/cluster/firewall/vm-probe.sh <account> <colima profile> <gateway port> [<other loopback port> [<LAN address>]]
+```
+
+The probe connects from inside the VM, as the account, and checks each result. The gateway's port and a public address on 443 must answer. Another loopback port, a LAN address, the tailnet's resolver, the Mac's own address, and a public address on port 80 must be refused. It also reads pf's counters for the account's rules before and after. The walls count as proven only when pf counted both passes and refusals for the account: that shows pf saw the VM's traffic as the account's, not that something else, such as macOS's NAT, gave the same results. The probe also says whether names resolve inside the VM. The vm rule lets no DNS out from the account, so if names don't resolve, the walls need a DNS rule before a trial can use Tailscale. `ci/pf-loopback.sh` checks the same rule in a CI runner's real pf, with a plain account in place of a VM's.
 
 The folder and each file must be root's alone: owned by root, with no write bit for the group or other accounts. `install-cluster.sh` makes the folder. `firewall/rules.sh` reads the files with `firewall/loopback.mjs` and puts the rules in place of `@LOOPBACK@` in `pf-base.conf` and `pf-lockdown.conf`, so a lockdown keeps them. A file that isn't root's alone, a rule that doesn't parse, an account the Mac doesn't have, or one port with two accounts stops the setup, and nothing loads. The rules load with the firewall step, so a new file takes effect when a person runs `install-cluster.sh`. The update job holds that step. The step writes `pf-base.conf` and `pf-lockdown.conf`, then `firewall/anchor-load.mjs` compares the `agentguard` anchor's loaded rules with the file and loads the file only when they differ. During a lockdown it loads `pf-lockdown.conf`, so a rerun never ends the lockdown. While a `pf-apply-tailnet.sh` apply is pending it loads nothing, and says so. Before this, a rerun whose start-up job hadn't changed wrote the files and loaded nothing until the next start-up. Linux and Windows have no such rules: nftables can't match the account that listens.
 

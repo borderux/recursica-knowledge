@@ -6,6 +6,8 @@
 //   /etc/agent-cluster/loopback.d/<name>.conf, one rule per line, # starts a comment:
 //     listen <port> <account>    only <account> may listen on <port>, over TCP or UDP
 //     local <account>            <account> connects only over loopback
+//     vm <account> <gateway port> <ssh port>
+//                                <account> runs a Colima VM, such as a trial's, behind walls (below)
 //
 // A listen rule refuses a packet on lo0 to the port unless the account that owns the receiving
 // socket is <account>. pf looks up the socket for each packet, so a program of another account that
@@ -13,6 +15,20 @@
 // Mac's traffic to its own addresses too, such as its Tailscale address, so the rule covers those.
 // A local rule refuses each TCP or UDP packet the account sends on any interface but lo0. pf knows
 // a packet's account only for TCP and UDP, so ICMP, which macOS lets any account send, stays open.
+//
+// A vm rule walls in the account that runs a Colima VM. Colima's vz VM uses lima's user-mode
+// network (user-v2): the VM's connections leave the Mac as sockets of the VM's own processes, owned by
+// the account, so pf's user rules see them. cluster/firewall/vm-probe.sh proves that on a real VM, and
+// ci/pf-loopback.sh checks the rule in a runner's real pf. The rule:
+//   - on loopback, lets the account reach the gateway's port and the VM's own ssh port, and answer on
+//     the ssh port, which is how root works inside the VM (colima ssh). Every other loopback packet the
+//     account sends is refused: the Mac's other services, and any port Colima forwards from the VM;
+//   - refuses the Mac's own addresses (pf's self), and every private, shared, link-local, loopback,
+//     multicast and reserved range: the LAN, Docker's and Colima's networks, and 100.64.0.0/10 and
+//     fd7a:115c:a1e0::/48, Border's tailnet through the Mac;
+//   - lets through, to public addresses only, TCP 443 and UDP 3478 and 41641: what Tailscale needs;
+//   - refuses everything else the account sends.
+// One vm rule an account. A vm account can't also be a local one: the two contradict.
 //
 // The folder and each file must be root's alone: owned by root, with no write bit for the group or
 // other accounts. Another account that could write a rule could open a port to itself, or move a
@@ -45,15 +61,51 @@ export function parseRules(text, name = "rules") {
     } else if (f[0] === "local" && f.length === 2) {
       if (!ACCOUNT.test(f[1])) throw new Error(`${where}: ${f[1]} is not an account name`);
       rules.push({ kind: "local", account: f[1], where });
+    } else if (f[0] === "vm" && f.length === 4) {
+      if (!ACCOUNT.test(f[1])) throw new Error(`${where}: ${f[1]} is not an account name`);
+      const [gateway, ssh] = [f[2], f[3]].map((p) => {
+        const n = Number(p);
+        if (!/^\d+$/.test(p) || n < 1 || n > 65535) throw new Error(`${where}: ${p} is not a port from 1 to 65535`);
+        return n;
+      });
+      if (gateway === ssh) throw new Error(`${where}: the gateway's port and the VM's ssh port must differ`);
+      rules.push({ kind: "vm", account: f[1], gateway, ssh, where });
     } else {
-      throw new Error(`${where}: write "listen <port> <account>" or "local <account>"`);
+      throw new Error(`${where}: write "listen <port> <account>", "local <account>" or "vm <account> <gateway port> <ssh port>"`);
     }
   });
   return rules;
 }
 
-// The pf lines for the rules, ports in order, then accounts in order. Two accounts for one port is
-// an error: the second file would take the port from the first file's service.
+// The ranges a VM's account may never reach (RFC 6890's special-purpose ranges): this network, the
+// private ranges, the shared range (Tailscale's addresses among them), loopback, link-local, the
+// documentation, benchmark, multicast and reserved ranges; and in IPv6 loopback, unique local
+// (Tailscale's among them), link-local, multicast, the documentation range and the IPv4 ones.
+export const VM_BLOCKED_V4 = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"];
+export const VM_BLOCKED_V6 = ["::/127", "::ffff:0:0/96", "64:ff9b::/96", "100::/64", "2001:db8::/32", "fc00::/7", "fe80::/10", "ff00::/8"];
+/** What a VM's account may send to a public address: Tailscale's TCP 443, and its UDP 3478 (STUN) and 41641. */
+export const VM_OUT = { tcp: [443], udp: [3478, 41641] };
+
+// A vm rule's pf lines, in the order pf must meet them. Every line names the account, so no other
+// account's traffic is touched.
+export function vmLines({ account: a, gateway, ssh }) {
+  return [
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port ${gateway} user ${a}`,
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port ${ssh} user ${a}`,
+    `pass out quick on lo0 proto tcp from any port ${ssh} to any user ${a}`,
+    `block return out log quick on lo0 proto { tcp udp } user ${a}`,
+    `block return out log quick proto { tcp udp } to self user ${a}`,
+    `block return out log quick inet proto { tcp udp } to { ${VM_BLOCKED_V4.join(" ")} } user ${a}`,
+    `block return out log quick inet6 proto { tcp udp } to { ${VM_BLOCKED_V6.join(" ")} } user ${a}`,
+    `pass out quick proto tcp to port { ${VM_OUT.tcp.join(" ")} } user ${a}`,
+    `pass out quick proto udp to port { ${VM_OUT.udp.join(" ")} } user ${a}`,
+    `block return out log quick proto { tcp udp } user ${a}`,
+  ];
+}
+
+// The pf lines for the rules: ports in order, then loopback-only accounts in order, then VM accounts
+// in order. Two accounts for one port is an error: the second file would take the port from the
+// first file's service. So are two vm rules for one account, and an account that is both local and vm.
 export function pfLines(rules) {
   const ports = new Map();
   for (const r of rules.filter((r) => r.kind === "listen")) {
@@ -62,9 +114,17 @@ export function pfLines(rules) {
     ports.set(r.port, r);
   }
   const locals = [...new Set(rules.filter((r) => r.kind === "local").map((r) => r.account))].sort();
+  const vms = new Map();
+  for (const r of rules.filter((r) => r.kind === "vm")) {
+    const had = vms.get(r.account);
+    if (had) throw new Error(`${r.account} has two vm rules: ${had.where} and ${r.where}`);
+    if (locals.includes(r.account)) throw new Error(`${r.where}: ${r.account} is also kept to loopback by a local rule; a VM's account needs the vm rule alone`);
+    vms.set(r.account, r);
+  }
   return [
     ...[...ports.values()].sort((a, b) => a.port - b.port).map((r) => `block return in log quick on lo0 proto { tcp udp } to port ${r.port} user != ${r.account}`),
     ...locals.map((a) => `block return out log quick on ! lo0 proto { tcp udp } user ${a}`),
+    ...[...vms.keys()].sort().flatMap((a) => vmLines(vms.get(a))),
   ];
 }
 

@@ -7,7 +7,11 @@
 #   3. a port with no rule is untouched;
 #   4. an account kept to loopback reaches nothing outside, and still reaches loopback;
 #   5. a loopback connection opened before the load keeps working, since lo0 passes with no state;
-#   6. the guard doesn't mistake the rules for a lockdown (cluster/platform.mjs pfLockdownLoaded).
+#   6. the guard doesn't mistake the rules for a lockdown (cluster/platform.mjs pfLockdownLoaded);
+#   7. a VM's account (a vm rule) reaches the gateway's port on loopback and answers on its ssh port,
+#      and nothing else on loopback; never the runner's own addresses or a private or tailnet one;
+#      public TCP 443, and no other public port. The account is daemon, since nobody is the
+#      loopback-only account here; a refusal comes at once, so pf refused it, not a timeout.
 #
 # The rules are the rendered loopback rules, then "pass quick on lo0 no state", then pass all: the
 # base rules' refusals of other computers would cut the runner's own connection to GitHub. The
@@ -19,6 +23,8 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 ANCHOR=agentguard-loopback-ci
 # Checks 1 and 2 each get a port with a rule for nobody, so neither waits for the other to free one.
 OWN=18080 SQUAT=18083 FREE=18081 EARLY=18082
+# Check 7's ports: the gateway's, the VM's ssh port, and a port of the VM's account with no rule.
+GW=18090 VMSSH=18091 VMOTHER=18092
 dir="$(mktemp -d)"
 token=""
 pids=()
@@ -41,7 +47,7 @@ stop_listeners() { for p in ${pids[@]+"${pids[@]}"}; do sudo kill "$p" >/dev/nul
 
 # The rules, from a root-owned folder, with the owner and account checks on.
 sudo install -d -m 755 -o root -g wheel "$dir/loopback.d"
-printf 'listen %s nobody\nlisten %s nobody\nlocal nobody\n' "$OWN" "$SQUAT" | sudo tee "$dir/loopback.d/ci.conf" >/dev/null
+printf 'listen %s nobody\nlisten %s nobody\nlocal nobody\nvm daemon %s %s\n' "$OWN" "$SQUAT" "$GW" "$VMSSH" | sudo tee "$dir/loopback.d/ci.conf" >/dev/null
 sudo chmod 644 "$dir/loopback.d/ci.conf"
 node "$HERE/cluster/firewall/loopback.mjs" pf "$dir/loopback.d" >"$dir/anchor.conf"
 cat "$dir/anchor.conf"
@@ -118,6 +124,31 @@ curl -sS -m 10 -o /dev/null https://github.com || fail "the runner's account cou
 if sudo -u nobody curl -sS -m 10 -o /dev/null https://github.com 2>/dev/null; then fail "nobody reached github.com"; fi
 sudo -u nobody nc -z -G 3 127.0.0.1 "$FREE" >/dev/null 2>&1 || fail "nobody couldn't reach loopback"
 echo "ok: the loopback-only account reaches loopback and nothing outside"
+
+# 7. A VM's account.
+refused_at_once() { # account host port: true when the connection fails within 3 seconds, as pf's refusal does
+  local start; start=$(date +%s)
+  if sudo -u "$1" nc -z -G 5 "$2" "$3" >/dev/null 2>&1; then return 1; fi
+  [ $(($(date +%s) - start)) -lt 3 ]
+}
+listen_as "$(id -un)" "$GW"
+sudo -u daemon nc -z -G 3 127.0.0.1 "$GW" >/dev/null 2>&1 || fail "the VM's account couldn't reach the gateway's port $GW"
+refused_at_once daemon 127.0.0.1 "$FREE" || fail "the VM's account reached loopback port $FREE, or waited for a timeout"
+listen_as daemon "$VMSSH"
+answers "$VMSSH" || fail "the VM's account didn't answer on its ssh port $VMSSH"
+listen_as daemon "$VMOTHER"
+if answers "$VMOTHER"; then fail "the VM's account answered on $VMOTHER, a port with no rule, such as one Colima forwards"; fi
+self_v4="$(ifconfig | awk '/inet / && $2 != "127.0.0.1" { print $2; exit }')"
+[ -z "$self_v4" ] || { refused_at_once daemon "$self_v4" "$GW" || fail "the VM's account reached the runner's own address $self_v4"; }
+for target in 10.255.255.1 172.31.255.1 192.168.255.1 100.100.100.100 169.254.169.254; do
+  refused_at_once daemon "$target" 443 || fail "the VM's account wasn't refused at once at $target"
+done
+sudo -u daemon curl -sS -m 10 -o /dev/null https://github.com || fail "the VM's account couldn't reach github.com on 443"
+refused_at_once daemon github.com 80 || fail "the VM's account reached github.com on port 80"
+sudo -u nobody nc -z -G 3 127.0.0.1 "$FREE" >/dev/null 2>&1 || fail "the vm rule changed what the loopback-only account reaches"
+curl -sS -m 10 -o /dev/null http://github.com || fail "the vm rule changed what the runner's own account reaches"
+echo "ok: the VM's account reaches the gateway, its ssh port and public 443, and nothing else"
+stop_listeners
 
 # 6.
 sudo pfctl -a "$ANCHOR" -sr | cat >"$dir/rules.txt"
