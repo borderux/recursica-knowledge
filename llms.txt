@@ -36,7 +36,7 @@ Recursica is an adapter-based design system. It allows developers to write clean
 
 **Use:** `skills/meta/`, `skills/design-rules/`, `skills/psychology/`, `skills/components/` — the `SKILL.md` files, with the router loaded first.
 
-**Never use as a source when building:** any `DOCS.md`; the rest of `docs/`; `template/`, `scripts/`, `spec/`, `scratch/`, `n8n/`, `dist/`; and the conventions of any other design system, including Material, Carbon, and Mantine. Where a Recursica skill is silent the answer is to ask, not to import a rule from elsewhere.
+**Never use as a source when building:** any `DOCS.md`; the rest of `docs/`; `template/`, `scripts/`, `spec/`, `dist/`; and the conventions of any other design system, including Material, Carbon, and Mantine. Where a Recursica skill is silent the answer is to ask, not to import a rule from elsewhere.
 
 **Load both layers for every component placed.** The component skill says what the component is and how to make it accessible. The design-rules skill says whether it belongs on the screen at all. Working from a component skill alone is the most common way to build something individually correct and collectively wrong.
 
