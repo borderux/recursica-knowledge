@@ -35,7 +35,7 @@
 // Every tools/call answer names the knowledge commit it served: `structuredContent.commit`, and
 // the text ends with the line `knowledge commit: <40-hex>`. Each call is answered wholly from one
 // commit. KNOWLEDGE_ROOT may be a link that the kit's hourly update moves to a new export
-// (circlechat/kit/knowledge-export.mjs); the link is resolved once at the start of each call, and
+// (the cluster's knowledge export, in borderux/recursica-cluster); the link is resolved once at the start of each call, and
 // the old export stays on disk for a while, so a call never reads two commits.
 //
 // Env:
@@ -65,7 +65,7 @@ const ROOT = path.resolve(process.env.KNOWLEDGE_ROOT || path.join(HERE, '..', '.
 const CATEGORIES = ['meta', 'design-rules', 'psychology', 'components']
 const ROUTER_SLUG = 'recursica-skill-design-router'
 const STARTED = new Date()
-// The file an export carries beside its tree (circlechat/kit/knowledge-export.mjs): the commit and
+// The file an export carries beside its tree (the cluster's knowledge export): the commit and
 // the commit's date. A git archive has no .git, so the export says which commit it is.
 export const EXPORT_FILE = '.knowledge-export.json'
 const SHA = /^[0-9a-f]{40}$/
@@ -145,7 +145,7 @@ function logf(...parts) {
   process.stderr.write(`[${SERVER_NAME}] ${parts.join(' ')}\n`)
 }
 
-// KNOWLEDGE_MCP_LOG=counts (a sealed stack's server, circlechat/knowledge-mcp.sh): an error's own text
+// KNOWLEDGE_MCP_LOG=counts (a sealed stack's server, set by the cluster's kit): an error's own text
 // stays out of the log, since it can quote a caller's lookup. The log keeps the tool, the caller,
 // the commit, ok or error, and the time.
 export const errorText = (err, env = process.env) => (env.KNOWLEDGE_MCP_LOG === 'counts' ? `(${err?.name ?? 'Error'}; its text is left out)` : err?.stack || err?.message || String(err))

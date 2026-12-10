@@ -68,8 +68,7 @@ test("a subagent's built files are named by its ID, never by a folder named for 
   const built = ["claude-code", "grok", "harness"].map((t) => path.join(repoRoot, "portable", t, "agents"));
   for (const s of moved) {
     assert.ok(
-      built.some((d) => fs.existsSync(path.join(d, `${s.id}.md`))) ||
-        fs.existsSync(path.join(repoRoot, "nest", "mcp", "templates", "agents", `${s.id}.md.tmpl`)),
+      built.some((d) => fs.existsSync(path.join(d, `${s.id}.md`))),
       `${s.name}/${s.folder} builds no file named ${s.id}`,
     );
     for (const d of built) assert.ok(!fs.existsSync(path.join(d, `${s.folder}.md`)), `${s.name}/${s.folder} built a file named by its folder`);
@@ -192,10 +191,6 @@ test("the Betty-to-Barb dispatch chain has Task at every hop", () => {
 });
 
 /**
- * The nest installs all three or Barb runs without her fan-out, which fails silently and
- * looks like a clean review.
- */
-/**
  * Edie's comparer checks a rewrite for lost rules. A comparer with a write tool could edit the file
  * it checks and make a lost rule disappear instead of reporting it.
  */
@@ -218,23 +213,6 @@ test("Edie's comparer holds no write tool, and Edie can dispatch it", () => {
     toolsOf(path.join(artifactDir, "edie.md")).includes("Task"),
     "edie.md cannot dispatch the comparer",
   );
-});
-
-test("the nest manifest installs Barb with both of her checkers", () => {
-  const manifest = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, "nest", "nest-manifest.json"), "utf8"),
-  );
-  for (const name of ["barb", "checker", "feisty"]) {
-    const entry = manifest.files.find(
-      (f) => f.to === `.claude/agents/${name}.md`,
-    );
-    assert.ok(entry, `${name} is not installed into .claude/agents/`);
-    assert.equal(
-      entry.fromRoot,
-      true,
-      `${name} is read from nest/, where its artifact does not live`,
-    );
-  }
 });
 
 /**
@@ -267,23 +245,6 @@ test("no committed artifact has drifted from its source", () => {
     /--check complete\. 0 changes pending\./,
     "artifacts differ from what their sources compose to — run `npm run agents:build`",
   );
-});
-
-/** A manifest entry naming a file that is not there installs nothing and says so only at run time. */
-test("every manifest source exists where the manifest says it does", () => {
-  const manifest = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, "nest", "nest-manifest.json"), "utf8"),
-  );
-  for (const f of manifest.files) {
-    const src = path.join(
-      f.fromRoot ? repoRoot : path.join(repoRoot, "nest"),
-      f.from,
-    );
-    assert.ok(
-      fs.existsSync(src),
-      `${f.from} is missing from ${f.fromRoot ? "the repository root" : "nest/"}`,
-    );
-  }
 });
 
 // ---------------------------------------------------------------- the Grok plugin
@@ -427,28 +388,20 @@ test("the Grok marketplace lists the plugin by this repository's git URL", () =>
 });
 
 /**
- * Loki's instructions name no platform, because Loki runs on several: every target builds the same
- * text from SKILL.md. The one fragment, "languages", is empty on CircleChat: only RecursicaChat 2.0's
- * harness writes interviews in Spanish as well as English, so only its instructions say so. On CircleChat, a step-by-step
- * procedure for writing, checking and attaching files failed on gpt-oss: Loki wrote the tool calls
- * as action entries, called a tool that does not exist, and never wrote a file. So the instructions
- * say the transcript is the reply, make only what the request asks for, keep the synthetic banner
- * and the made-up-names rule, and ask only when a detail is truly open. Checked in the built files,
- * not the source.
+ * Loki's instructions name no platform: the text is SKILL.md's, and the one fragment, "languages",
+ * says that RecursicaChat 2.0's harness writes interviews in Spanish as well as English. A
+ * step-by-step procedure for writing, checking and attaching files once failed on gpt-oss: Loki
+ * wrote the tool calls as action entries, called a tool that does not exist, and never wrote a
+ * file. So the instructions say the transcript is the reply, make only what the request asks for,
+ * keep the synthetic banner and the made-up-names rule, and ask only when a detail is truly open.
+ * Checked in the built file, not the source.
  */
-const LOKI_BUILDS = [
-  ["portable", "circlechat", "agents", "loki", "SOUL.md"],
-  ["portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md"],
-];
+const LOKI_BUILDS = [["portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md"]];
 const lokiBuilds = () => LOKI_BUILDS.map((p) => [p.join("/"), fs.readFileSync(path.join(repoRoot, ...p), "utf8")]);
 
-test("Loki's instructions are the same on every platform apart from RecursicaChat's languages, and name no platform", () => {
-  const [[, soul], [, instructions]] = lokiBuilds();
-  const at = instructions.indexOf("\n## Languages\n");
-  assert.ok(at > 0, "RecursicaChat's instructions end with the languages passage");
-  assert.equal(instructions.slice(0, at).trimEnd(), soul.trimEnd(), "the rest is the same on both");
-  assert.doesNotMatch(soul, /## Languages|Spanish/, "CircleChat's persona has no languages passage");
+test("Loki's instructions end with RecursicaChat's languages passage, and name no platform", () => {
   for (const [file, text] of lokiBuilds()) {
+    assert.ok(text.indexOf("\n## Languages\n") > 0, `${file}: the languages passage`);
     assert.doesNotMatch(text, /CircleChat|RecursicaChat|Claude|OpenCode|Buzz|Hermes|reply\.md|share_to_task|actions block|Blocked sites/i, file);
   }
 });
@@ -523,83 +476,12 @@ test("Loki's instructions ask only when a detail is truly open", () => {
 });
 
 /**
- * How every agent reads a request lives in CircleChat's prompt for every agent, not in a persona
- * (REQUEST_RULES in the fork's api/hermes-multi-bridge.mjs): the person's newest comment is the
- * request and the title is a label; a request that names its deliverable is clear; ask once, then
- * wait. Loki's persona must not contradict them with a step that asks before making a named
- * deliverable, or that asks again.
- */
-test("Loki's CircleChat persona does not contradict CircleChat's request rules", () => {
-  const text = fs
-    .readFileSync(path.join(repoRoot, "portable", "circlechat", "agents", "loki", "SOUL.md"), "utf8")
-    .replace(/\s+/g, " ");
-  assert.match(text, /Then ask that one question, in one short message, and nothing else\./);
-  assert.doesNotMatch(text, /\bask\b[^.]{0,80}\bbefore (?:writing|making|starting|you write|he writes)/i);
-  assert.doesNotMatch(text, /\bconfirm\b[^.]{0,60}\bbefore\b/i);
-  assert.doesNotMatch(text, /\bask\b[^.]{0,40}\bagain\b/i);
-  assert.doesNotMatch(text, /\b(?:remind|follow up|waiting for)\b/i);
-  assert.doesNotMatch(text, /the (?:task's )?title is the request/i);
-});
-
-/**
- * On CircleChat, a page Betty built in the prototype repository imported its components from
- * `@mantine/core`, skipped the `<Prototype>` wrapper, and looked like stock Mantine. Her file tools
- * could not write to the workspace either, and her handoff pushed a branch and opened a pull
- * request. The persona that ships therefore names the adapter, the lookup, the wrapper, the path
- * and the write tool, never pushes a prototype, replies with the preview route, and still puts the
- * interview and the brief first. Checked in the built SOUL.md, not the source.
- */
-test("Betty's CircleChat persona builds prototypes with Recursica's adapter, never pushes, and still interviews first", () => {
-  const text = fs
-    .readFileSync(path.join(repoRoot, "portable", "circlechat", "agents", "betty", "SOUL.md"), "utf8")
-    .replace(/\s+/g, " ");
-  assert.match(text, /\*\*Import every UI component from `@recursica\/adapter-mantine-v8`\.\*\* Never import a component from `@mantine\/core`\./);
-  assert.match(text, /\*\*Look up each component with the knowledge server's `component_api` tool\*\*/);
-  assert.match(text, /\*\*Wrap each page in `<Prototype>`\*\* from `\.\.\/\.\.\/Prototype`, the way `src\/routes\/prototypes\/demo\/index\.tsx` does\./);
-  assert.match(text, /\*\*Put each page at `src\/routes\/prototypes\/<slug>\/index\.tsx`\.\*\*/);
-  assert.match(text, /\*\*Write each file with the `write_file` tool,\*\*/);
-  assert.match(text, /\*\*A prototype in `@APP_REPO@` is never pushed\.\*\* .* Do not push a branch, and do not open a pull request/);
-  assert.match(text, /Then reply with the preview route first/);
-  // The interview and the brief still come before building.
-  assert.match(text, /The interview and the brief still come first\./);
-  assert.match(text, /However the request arrives, get answers to the six questions below before building/);
-  assert.match(text, /Post the brief in the thread, and wait for agreement before building\./);
-  // The rules come after the interview and brief stages are named, and before the build.
-  assert.ok(text.indexOf("Import every UI component from") < text.indexOf("## Stage 3"), "the build rules come before Stage 3");
-});
-
-/**
- * CircleChat's reply guard refuses a reply that is pasted code, so a person who asked for a page got
- * no reply at all. After a build, Betty's CircleChat reply is the preview address and at most two
- * sentences.
- */
-test("Betty's CircleChat persona replies after a build with the preview address and two sentences at most, never code", () => {
-  const text = fs
-    .readFileSync(path.join(repoRoot, "portable", "circlechat", "agents", "betty", "SOUL.md"), "utf8")
-    .replace(/\s+/g, " ");
-  assert.match(text, /After building, reply with the page's preview address and at most two sentences, never code\./);
-});
-
-/**
- * Hermes put CircleChat's tools behind its tool search, and Betty called delegate_task eight times
- * to move a card. Her CircleChat persona names the two tools, and rules delegate_task out.
- */
-test("Betty's CircleChat persona reports with task_comment and moves the card with update_task, never delegate_task", () => {
-  const text = fs
-    .readFileSync(path.join(repoRoot, "portable", "circlechat", "agents", "betty", "SOUL.md"), "utf8")
-    .replace(/\s+/g, " ");
-  assert.match(text, /Report on a task with the `task_comment` tool, and move the task's card with the `update_task` tool\. Never use `delegate_task` for either/);
-});
-
-/**
  * Betty's persona used to ask "a few questions at a time". Every built Betty now asks exactly one
  * question per message and waits for the answer, keeps her six intake questions, asked one by one,
  * and never batches questions.
  */
 test("every built Betty asks one question per message, and asks her six intake questions one by one", () => {
   const built = [
-    ["buzz-agents", "agents", "betty", "SYSTEM_PROMPT.md"],
-    ["portable", "circlechat", "agents", "betty", "SOUL.md"],
     ["portable", "claude-code", "agents", "betty.md"],
     ["portable", "grok", "agents", "betty.md"],
   ];
@@ -626,8 +508,6 @@ test("every built Betty asks one question per message, and asks her six intake q
  */
 test("every built Betty asks at least one question before building a prototype, unless the request says \"no questions\"", () => {
   const built = [
-    ["buzz-agents", "agents", "betty", "SYSTEM_PROMPT.md"],
-    ["portable", "circlechat", "agents", "betty", "SOUL.md"],
     ["portable", "claude-code", "agents", "betty.md"],
     ["portable", "grok", "agents", "betty.md"],
   ];
@@ -648,59 +528,11 @@ test("every built Betty asks at least one question before building a prototype, 
   }
 });
 
-/**
- * On CircleChat, Betty was assigned a one-line prototype request and wrote the page two minutes
- * into her turn, without a question. Her CircleChat fragment said "a plain request is enough"
- * just before the build rules, and the ask-first rule sat far away in the middle of her persona.
- * She also ran `npm run type-check`, a script the prototype repository does not have. The built
- * SOUL.md now puts the ask-first rule beside the build rules and names the real check scripts.
- */
-test("Betty's CircleChat persona asks first beside the build rules, and names the prototype repository's check scripts", () => {
-  const text = fs
-    .readFileSync(path.join(repoRoot, "portable", "circlechat", "agents", "betty", "SOUL.md"), "utf8")
-    .replace(/\s+/g, " ");
-  assert.doesNotMatch(text, /a plain request is enough/);
-  const rule = "**On a new prototype, the turn's reply is one question and nothing else, and Betty writes no files in that turn.**";
-  assert.ok(text.includes(rule), "the ask-first rule");
-  assert.match(text, /Build in a later turn, after the answer\. The only exception is a request that says "no questions"\./);
-  // Right next to the build rules: in the same paragraph, just before them.
-  const at = text.indexOf(rule);
-  const buildRules = text.indexOf("Then build by these rules:");
-  assert.ok(at > 0 && buildRules > at && buildRules - at < 450, "the rule sits just before the build rules");
-  assert.ok(buildRules < text.indexOf("**Import every UI component from `@recursica/adapter-mantine-v8`.**"));
-  // The prototype repository's real check scripts, by name.
-  assert.match(text, /\*\*Check the page with `npm run check-types` and `npm run lint`,\*\* run in `\/workspace\/@APP_REPO@`\./);
-  assert.match(text, /The repository has no `type-check` script\./);
-  assert.doesNotMatch(text, /npm run type-check/);
-  // The interview and the brief still come first, and the persona-wide rule is still there.
-  assert.match(text, /The interview and the brief still come first\./);
-  assert.match(text, /\*\*Always ask at least one question before building a prototype, and wait for the answer\.\*\*/);
-});
-
-/**
- * On CircleChat, Betty's reply to a prototype request opened with "Now I'll examine the components
- * available for building this pricing page." and held nothing else a person could read, so the
- * reply check refused it as reasoning, and she asked nothing. The built SOUL.md now says to start
- * the reply with the question itself, right after the ask-first rule.
- */
-test("Betty's CircleChat persona starts her reply with the question itself, right after the ask-first rule", () => {
-  const text = fs
-    .readFileSync(path.join(repoRoot, "portable", "circlechat", "agents", "betty", "SOUL.md"), "utf8")
-    .replace(/\s+/g, " ");
-  const rule = "**On a new prototype, the turn's reply is one question and nothing else, and Betty writes no files in that turn.**";
-  const line = "Start the reply with the question itself: no line about what Betty will do, check or read first.";
-  assert.ok(text.includes(line), "the question-first line");
-  assert.ok(text.includes(`${rule} ${line}`), "it follows the ask-first rule directly");
-  assert.ok(text.indexOf(line) < text.indexOf("Then build by these rules:"), "before the build rules");
-  assert.equal(text.split(line).length - 1, 1, "once");
-});
-
-test("Loki is built for CircleChat and RecursicaChat 2.0 only", () => {
+test("Loki is built for RecursicaChat 2.0 only", () => {
   assert.ok(!fs.existsSync(path.join(artifactDir, "loki.md")), "no claude-code artifact");
-  assert.ok(!fs.existsSync(path.join(repoRoot, "buzz-agents", "agents", "loki")), "no Buzz agent");
   assert.match(
     fs.readFileSync(path.join(agentDir("loki"), "SKILL.md"), "utf8"),
-    /^targets: circlechat, recursicachat$/m,
+    /^targets: recursicachat$/m,
   );
   assert.ok(fs.existsSync(path.join(repoRoot, "portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md")), "the RecursicaChat 2.0 instructions");
 });
@@ -718,8 +550,6 @@ test("Claire's RecursicaChat instructions come from SKILL.recursicachat.md, with
   assert.ok(built.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   for (const tool of ["list_files", "read_file", "propose_changes", "list_proposals"]) assert.match(built, new RegExp(`claire_repos__${tool}`), tool);
   assert.match(built, /one transcript and one pass at a time/i);
-  const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "claire", "SYSTEM_PROMPT.md"), "utf8");
-  assert.doesNotMatch(buzz, /claire_repos__/, "her Buzz prompt is still SKILL.md's");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("claire"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox], ["ask", "docker"]);
 });
@@ -765,8 +595,6 @@ test("Barb's RecursicaChat instructions come from SKILL.recursicachat.md: the fi
   assert.ok(built.includes("Barb never files an issue."), "adapter issues are drafts for a person");
   assert.ok(built.includes("**Barb's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
   assert.doesNotMatch(built, /entry file is under 300 lines|screen-skill-manifest|KEV_ENGINE|share_files|\/workspace|delegated sub-task/, "nothing of her other targets");
-  const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "barb", "SYSTEM_PROMPT.md"), "utf8");
-  assert.doesNotMatch(buzz, /`@barb review <screen path or pull request>`/, "her Buzz prompt is still SKILL.md's");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("barb"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
 });
@@ -799,8 +627,6 @@ test("Betty's RecursicaChat instructions come from SKILL.recursicachat.md: the b
   assert.ok(built.includes("from the branch `betty/<slug>`"), "the record's pull request");
   assert.ok(built.includes("A person merges the pull request, never Betty."), "never merges");
   assert.doesNotMatch(built, /write_file|task_comment|update_task|create_task|component_api|screen-skill-manifest|BETTY_GITHUB_TOKEN|HEARTBEAT_OK/, "no tool of her other targets");
-  const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "betty", "SYSTEM_PROMPT.md"), "utf8");
-  assert.doesNotMatch(buzz, /`@betty brief <design slug>`/, "her Buzz prompt is still SKILL.md's");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("betty"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
   assert.ok(runtime.starters.includes("@betty brief [design slug]"), "the brief starter");
@@ -833,8 +659,6 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
   assert.ok(built.includes("Alan never files an issue on RecursicaChat."), "adapter issues are drafts for a person");
   assert.ok(built.includes("**Alan's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
   assert.doesNotMatch(built, /proposals checkout|read-snippy-report|ALAN_GITHUB_TOKEN|\/workspace|task_comment|update_task|check-text-for-names/, "nothing of his other targets");
-  const buzz = fs.readFileSync(path.join(repoRoot, "buzz-agents", "agents", "alan", "SYSTEM_PROMPT.md"), "utf8");
-  assert.doesNotMatch(buzz, /`@alan signals`/, "his Buzz prompt is still SKILL.md's");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("alan"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
   assert.deepEqual(runtime.routes, ["judge", "reasoning"], "his runs ask for routes by role");

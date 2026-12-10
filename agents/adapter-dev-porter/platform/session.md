@@ -3,10 +3,10 @@ Platform fragments for Porter in a plain session, such as Claude Code on a lapto
 
 A session runs every porter-adapter on one machine. Three adapter builds at once ran a laptop out
 of memory, so a session dispatches one porter-adapter at a time. The memory limit is also why the
-CircleChat build sends each porter-adapter to a job runner with a memory cap.
+cluster sends each porter-adapter to a job runner with a memory cap.
 
-SKILL.md names the adapters and their documents by role. The repositories block below, and the
-same block in circlechat.md, gives each repository name, file path and address.
+SKILL.md names the adapters and their documents by role. The repositories block below gives each
+repository name, file path and address.
 -->
 
 ## identity

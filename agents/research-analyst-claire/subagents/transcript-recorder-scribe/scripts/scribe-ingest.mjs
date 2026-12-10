@@ -19,8 +19,8 @@
 // the fence itself are the same code paths the agents use, unmodified.
 //
 // THIS FILE IS AN INSTALL SOURCE. It lives beside the skill that documents it so the tool
-// and its instructions version together, and bootstrap-nest.mjs installs it to ~/.buzz/bin/
-// (see nest/nest-manifest.json), resolving the project placeholder below on the way in. The
+// and its instructions version together, and Buzz's installer, now retired, installed it to ~/.buzz/bin/,
+// resolving the project placeholder below on the way in. The
 // two helper paths are relative to that installed location; set BUZZ_HOME to run it from a
 // checkout, which is how it gets tested before release.
 //

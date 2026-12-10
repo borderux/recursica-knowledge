@@ -2,7 +2,7 @@
 /**
  * Refuse text that names a client, a participant, or an operator.
  *
- * The export path has been guarded for a long time: export-agents.mjs runs every stored
+ * The export path has been guarded for a long time: Buzz's export ran every stored
  * prompt through the redactions before writing it. Commit messages never touched that
  * path, and a commit message is published exactly as typed, forever, to the same public
  * repository — `git log` is as readable as any file in the tree and survives every later
@@ -153,7 +153,7 @@ const values = loadValues(localValuesPath);
 /**
  * A missing local-redactions.json is a warning here, not a failure.
  *
- * export-agents.mjs fails closed on it, and should: it writes to the repository, so an
+ * Buzz's export failed closed on it, and should: it writes to the repository, so an
  * unguarded run is how a name gets committed. This hook only reads a message somebody is
  * already writing, and a fresh clone has no local file yet — failing closed would block
  * every commit on a new checkout, which is how a hook gets deleted rather than fixed.
@@ -180,7 +180,7 @@ if (values === null) {
  * client slug two words later was caught.
  *
  * Reported by TOKEN NAME, which is safe — `BQ_PROJECT` is public, its value is the part
- * that is not. Same convention export-agents.mjs already uses.
+ * that is not. Same convention Buzz's export used.
  */
 /**
  * Two tokens are exempt, because their values are this repository's own public names.

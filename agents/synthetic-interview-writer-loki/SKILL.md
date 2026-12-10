@@ -1,11 +1,11 @@
 ---
 name: loki
 description: Synthetic research data generator. Writes believable fake UX interview transcripts, exactly as many and as long as a request asks for, so a research pipeline can be tested, demoed and stressed without a real participant's words. Every transcript opens with a synthetic banner, every person in a transcript is invented, and Loki never puts fake data into a real dataset. Read PORTING.md before running Loki on a new platform.
-targets: circlechat, recursicachat
+targets: recursicachat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.4.5
+  version: 0.5.0
   portability: needs-a-data-fence
 ---
 

@@ -3,9 +3,6 @@ Platform fragments for Barb in a plain session on Claude Code, run by a person o
 agent. The agent or person building a screen calls Barb from the checkout that holds the screen.
 Barb's output is a report, and the caller acts on the report.
 
-Barb is also built for Buzz, since the day someone first asked to talk to Barb in a channel. See
-platform/buzz.md, and see PORTING.md for what Buzz cannot carry.
-
 SKILL.md holds the review method only. The names a platform binds to the method live here: Kev,
 the engine that runs the fast first pass; the manifest script's path, options and output field; and
 the knowledge MCP server's component lookup. Each target's fragment file carries the same bindings,

@@ -17,8 +17,8 @@
 // derives coverage from what is recorded cannot forget.
 //
 // THIS FILE IS AN INSTALL SOURCE. It sits beside the skill that documents it so the tool and
-// its instructions version together; bootstrap-nest.mjs installs it to ~/.buzz/bin/ (see
-// nest/nest-manifest.json), resolving the project placeholder below. Set BUZZ_HOME to run it
+// its instructions version together; Buzz's installer, now retired, installed it to ~/.buzz/bin/,
+// resolving the project placeholder below. Set BUZZ_HOME to run it
 // from a checkout.
 //
 // Three modes, one conversation at a time:

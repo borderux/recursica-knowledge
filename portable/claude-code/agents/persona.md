@@ -324,7 +324,7 @@ issue rather than adding a caveat and leaving the issue in place.
 This self-check is the first check, not the last. The write path still checks citations the way the
 findings write path does, and a human still reviews the persona set in the review tool.
 
-The review tool is Stu.
+A person reviews the persona set outside this session.
 
 ## If data is insufficient
 

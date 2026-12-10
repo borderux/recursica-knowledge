@@ -1,8 +1,8 @@
 {
-  "$comment": "Stu's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. circlechat/rc-sync.sh sets them through the server's API, with the instructions in portable/recursicachat/agents/stu/INSTRUCTIONS.md, built from SKILL.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.stu.recursicachat in the stack's site.json, where the model is a route. His harness drives him, so the server's engine runs no turn of his: the harness answers each message with its own service key.",
+  "$comment": "Stu's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. The cluster's rc-sync sets them through the server's API, with the instructions in portable/recursicachat/agents/stu/INSTRUCTIONS.md, built from SKILL.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.stu.recursicachat in the stack's site.json, where the model is a route. His harness drives him, so the server's engine runs no turn of his: the harness answers each message with its own service key.",
   "name": "Stu",
   "job": "Project librarian",
-  "$nameComment": "The agent's Name and Job on a RecursicaChat server, as agents/NAMES.md lists them. circlechat/rc-sync.sh sets both, and the chat shows \"Stu (Project librarian)\" over each message. The handle stays stu.",
+  "$nameComment": "The agent's Name and Job on a RecursicaChat server, as agents/NAMES.md lists them. The cluster's rc-sync sets both, and the chat shows \"Stu (Project librarian)\" over each message. The handle stays stu.",
   "autonomy": "ask",
   "$autonomyComment": "ask: Stu asks before each action that is not a read. He has no tool on the server and writes nothing, so a question before any action means a turn went outside his work.",
   "sandbox": "docker",

@@ -17,7 +17,7 @@
  *
  * and writes them to the gitignored local-redactions.json, under "participants", numbered:
  * each becomes, and is reported as, "Participant 1" and so on (lib/names-list.mjs). The list's
- * Every other group is kept as it is (local-redactions.schema.json). export-agents.mjs and the names checks pick them up.
+ * Every other group is kept as it is (local-redactions.schema.json). The names checks pick them up.
  * Re-run it after ingesting new transcripts.
  *
  * Deliberately self-contained: it mints its own access token rather than shelling out to

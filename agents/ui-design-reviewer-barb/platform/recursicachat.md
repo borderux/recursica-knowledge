@@ -8,7 +8,7 @@ order (the code checks, Kev, a checker per skill, Feisty on every finding), neve
 people ask for a review and answer her findings with messages. A chat reply has one tool, for posting a plan. Screenshots
 are not reviewed yet. This block says which messages people send and how to answer any other message.
 Her settings on the server (the model, autonomy, the sandbox, the monthly budget and the starters) are
-in ../runtime/recursicachat.json and the stack's site.json, and circlechat/rc-sync.sh sets them, with
+in ../runtime/recursicachat.json and the stack's site.json, and the cluster's rc-sync sets them, with
 the instructions, through the server's API.
 
 SKILL.recursicachat.md names RecursicaChat only. The never-skipped, first-pass and answer-labels

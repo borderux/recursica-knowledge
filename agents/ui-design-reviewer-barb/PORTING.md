@@ -16,7 +16,7 @@ read-only tool set.**
 | The application | A checkout of the app being reviewed, built on any Recursica adapter. |
 | The knowledge MCP server | `tools/knowledge-mcp/server.mjs` from this repository, registered as `recursica-knowledge`. The server's `component_api` tool reads the adapter the app installs and gives the adapter's names for the design-system names the skills use. Without the server, Barb reads the installed adapter's API instead, which is slower and easier to get wrong. On Claude Code, `npm run mcp:install` registers the server, and `npm run agents:install` runs that step too. The old `@recursica/mcp` package is retired. |
 | Subagent dispatch | `checker` and `feisty` must be registered, and the platform must support one agent spawning another. |
-| Room to fan out | Around 30–60 sub-agents in one turn, and a turn long enough to finish them (a full review of a small screen took about 17 minutes). Check the platform's per-turn caps and timeouts before anything else: every one Hermes had was below that, and each failed silently. See `runtime/hermes.md`. |
+| Room to fan out | Around 30–60 sub-agents in one turn, and a turn long enough to finish them (a full review of a small screen took about 17 minutes). Check the platform's per-turn caps and timeouts before anything else: every one CircleChat 1.x's Hermes runtime had was below that, and each failed silently. |
 | Somewhere to put the report | A file she can write and attach, if the chat surface limits message length. |
 | Kev (optional) | `tools/quick-qa-analyst-kev` plus a reachable Kev-engine. Without it she skips step 0 and every review is a full one. |
 | A harness, for the theme check (optional) | `portable/harness/agents/barb-theme.md`, which the knowledge MCP server serves with `agent_prompt` and the target `harness`. The theme check is a scaffold for now. Code checks hard-coded values, unknown tokens and restyled components first, then gives barb-theme the settled version's screen code, the theme's token names with each token's stated purpose, and code's findings so far. |
@@ -43,10 +43,9 @@ Two properties of that arrangement are easy to lose:
   away.** She cannot write; the builder cannot edit the knowledge repository. Neither half is
   sufficient alone.
 
-On Buzz, `scripts/bootstrap-nest.mjs` installs all three files into `~/.buzz/.claude/agents/`
-from `portable/claude-code/agents/` — statically, not rendered per client, because a design
-reviewer holds nothing specific to a client. Run `npm run agents:build` first if they are
-missing; they are build outputs.
+`npm run agents:install` installs all three files into `~/.claude/agents/` from
+`portable/claude-code/agents/`. Run `npm run agents:build` first if they are missing; they are
+build outputs.
 
 ## The one property that has to survive the port
 
@@ -93,48 +92,6 @@ Grok allows one level of subagents by default. Run as the main agent, with
 The plugin's install folder is her knowledge checkout. `grok plugin details recursica` prints the install
 folder's path.
 
-## On Buzz, where there is no tool allowlist at all
-
-She is deployable with the rest — `buzz-agents/agents/barb/` holds her prompt and settings, and
-`restore-agents.mjs` opens her draft alongside Claire's and Stu's. She needs no credential, no
-values file entry and no dataset. Nothing in the install is hers alone.
-
-**Her one property does not come with her, and three of the four ways to carry it do not work.**
-A Buzz agent has no `tools:` line: it inherits whatever the session holds. Two mechanisms that
-look like they would fix that were tried, for a Buzz agent before her, and failed. `agent_args` is
-dropped before it reaches the CLI. Buzz overwrites a per-agent `CLAUDE_CODE_EXECUTABLE` after
-per-agent config, and a wrapper script set there never runs. Neither says anything when it
-fails.
-
-**What works is `CLAUDE_CONFIG_DIR`,** which Buzz does not set. Point it at a directory of her
-own holding a `settings.json` with:
-
-```json
-{ "permissions": { "deny": ["Write", "Edit", "NotebookEdit"] } }
-```
-
-In a test, a session running with that settings file was asked to write a file. It reported the
-tool as unavailable and *"disabled for this session, in subagents as well as here"*, and no file
-appeared. The deny list therefore covers subagents too. That closes the leak a front-matter
-allowlist leaves open, where a general-purpose subagent comes with write tools the parent does not have. On this surface she is
-better fenced than on the one she was designed for, not worse.
-
-The same directory is where an empty MCP registry goes, and `disableClaudeAiConnectors: true`
-with it. The registry is per machine. By default a Buzz session sees every client's dataset
-and Drive server, and the account-level Drive connector is unfenced regardless of the registry.
-A design reviewer should be able to reach none of it.
-
-**The cost is the operator's to weigh, not ours to hide.** An isolated config directory is not
-read from the Keychain. The login token has to be written into a file in that directory instead.
-For an agent whose entire risk is editing a git checkout, an operator may reasonably decide
-the prose fence plus code review is the better choice.
-
-**If the operator chooses the prose fence, her prompt is honest about it.** The Buzz fragment tells her she is
-holding write tools, forbids the two paths that survive any fence (`Bash`, and dispatching a
-general-purpose agent), and tells her to say so in her report if she can see `Write`. Nobody
-else is in a position to notice, and an unenforced guarantee that everyone believes is
-enforced is the worst of the three states.
-
 ## What breaks quietly
 
 **The manifest is version-coupled to the adapter.** `ADAPTER_COMPONENTS` in the script is a copy of
@@ -173,7 +130,7 @@ there are `portable/recursicachat/agents/barb/INSTRUCTIONS.md`, built from `SKIL
 `platform/recursicachat.md`, not from `SKILL.md`. Her `SKILL.md` runs the manifest script and Kev in a
 shell, fans out to subagents, and skips Kev on a large file or a full review, and a chat reply of hers on
 RecursicaChat has one tool, propose_plan, for posting a plan. The order there is the code checks, then Kev's first pass, then one checker per
-skill, then Feisty on every finding, with her own `checker` and `feisty` prompts. `circlechat/rc-sync.sh`
+skill, then Feisty on every finding, with her own `checker` and `feisty` prompts. The cluster's `rc-sync`
 sets the instructions, with the autonomy, the sandbox and the starters in `runtime/recursicachat.json`,
 and the model, a route, and the monthly budget in the stack's site.json (`agents.barb.recursicachat`).
 
@@ -185,8 +142,8 @@ training labels. **Screenshots are not reviewed yet:** each rule that only a ren
 listed as not checked.
 
 **Her one property holds there as well.** A chat reply of hers has one tool, propose_plan, for posting a plan, so she cannot write. She
-writes nothing to the app or the skills, posts her report in the chat, and files no issue. Her Buzz
-prompt, her Claude Code agent and her CircleChat persona are unchanged.
+writes nothing to the app or the skills, posts her report in the chat, and files no issue. Her Claude Code agent
+is unchanged.
 
 ## What she cannot do, wherever she runs
 

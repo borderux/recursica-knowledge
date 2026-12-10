@@ -8,7 +8,7 @@ and stop with three messages, and asks each conflict and the brief's approval as
 question. A chat reply has one tool, for posting a plan. This block says which messages people send and how to answer
 any other message. Her settings on the server (the model, autonomy, the sandbox, the monthly budget
 and the starters) are in ../runtime/recursicachat.json and the stack's site.json, and
-circlechat/rc-sync.sh sets them, with the instructions, through the server's API.
+the cluster's rc-sync sets them, with the instructions, through the server's API.
 -->
 
 ## prototype

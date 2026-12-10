@@ -32,7 +32,7 @@ export function knowledgeClient({ url, keyFile, fetchImpl = globalThis.fetch, ti
     } catch (e) {
       throw new KnowledgeError(`the knowledge server at ${url} did not answer: ${e.cause?.message ?? e.message}`);
     }
-    if (r.status === 401) throw new KnowledgeError(`the knowledge server refused Kev's key (${keyFile}). The kit makes a new one: see circlechat/README.md, "The knowledge MCP server".`);
+    if (r.status === 401) throw new KnowledgeError(`the knowledge server refused Kev's key (${keyFile}). The cluster kit makes a new one: see "The knowledge MCP server" in its README.`);
     if (!r.ok) throw new KnowledgeError(`the knowledge server answered ${r.status} to ${name}`);
     const j = await r.json();
     if (j.error) throw new KnowledgeError(`the knowledge server refused ${name}: ${j.error.message}`);

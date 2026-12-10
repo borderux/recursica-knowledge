@@ -18,8 +18,9 @@ loaded) is the usual reason Kev-engine fails with "CUDA error: out of memory".
 
 ## Install: the kit's way
 
-On a cluster computer, the kit installs Kev-engine (`circlechat/setup-node.sh`, and
-`circlechat/README.md`, "Kev engines"). The engine runs from a copy of the Kev code that root owns,
+On a cluster computer, the cluster kit installs Kev-engine. The kit is in the private
+`borderux/recursica-cluster` repository (`circlechat/setup-node.sh`, and "Kev engines" in its
+`circlechat/README.md`). The engine runs from a copy of the Kev code that root owns,
 at a pinned commit, never from a person's checkout, and with model files whose SHA-256 site.json
 lists. The same steps run on a Mac (Apple Silicon) and on Linux or WSL (NVIDIA).
 
@@ -29,10 +30,16 @@ The engine's entry in the node's `services` in site.json:
 {
   "name": "kev-engine",
   "kev": {
-    "code": { "repo": "https://github.com/jaredpalmer/kev", "commit": "<40 hex>" },
+    "code": {
+      "repo": "https://github.com/jaredpalmer/kev",
+      "commit": "<40 hex>"
+    },
     "model": "jaredpalmer/kev-4b@<40 hex>",
     "weights": {
-      "jaredpalmer/kev-4b@<40 hex>": { "adapter_model.safetensors": "<64 hex>", "head.pt": "<64 hex>" },
+      "jaredpalmer/kev-4b@<40 hex>": {
+        "adapter_model.safetensors": "<64 hex>",
+        "head.pt": "<64 hex>"
+      },
       "Qwen/Qwen3.5-4B-Base@<40 hex>": {
         "model.safetensors-00001-of-00002.safetensors": "<64 hex>",
         "model.safetensors-00002-of-00002.safetensors": "<64 hex>"
@@ -77,6 +84,7 @@ The update job's run builds no copy and downloads no model: the run prints the c
 To check a computer's model files by hand, as the account that runs the engine, with no change:
 
 ```sh
+# in a checkout of borderux/recursica-cluster
 node circlechat/kit/kev-engine.mjs check ~/recursica-stack/site.json machine-2
 ```
 

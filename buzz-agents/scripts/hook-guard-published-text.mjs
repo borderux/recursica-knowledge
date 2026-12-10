@@ -16,7 +16,7 @@
  * deny decision naming the rule labels. Exit is always 0 — a hook that crashes must not
  * take every git command down with it.
  *
- * Wired from `.claude/settings.json` here and from `nest/.claude/settings.json` for the
+ * Wired from `.claude/settings.json` here, and from Buzz's nest settings for the
  * agents, whose working directory is the nest rather than this checkout.
  */
 

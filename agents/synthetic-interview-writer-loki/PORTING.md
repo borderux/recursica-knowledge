@@ -13,20 +13,14 @@ prompt asks him not to let that happen. Only the configuration can stop it.
 
 ## Where he runs
 
-**CircleChat was Loki's first target.** The prompt is
-`portable/circlechat/agents/loki/SOUL.md`, built from `SKILL.md` and `platform/circlechat.md`,
-and installed by `circlechat/setup-agent.sh loki`. `runtime/hermes.md` has his settings there.
-
-On CircleChat the fence is simple, because he holds nothing: no Drive, no database, no tool
-server. His reply is the transcript on 1.x, and CircleChat saves a long reply as a file on the message
-or the task. `setup-agent.sh` refuses to set him up if his `config.yaml` has any `mcp_servers`,
-since a server that reaches client data is the one thing that would break that.
+**CircleChat 1.x was Loki's first target.** It is retired, and its build is gone. There the fence
+was simple, because he held nothing: no Drive, no database, no tool server.
 
 ## On RecursicaChat 2.0
 
-**RecursicaChat 2.0 is Loki's second target.** The instructions are
+**RecursicaChat 2.0 is Loki's one target now.** The instructions are
 `portable/recursicachat/agents/loki/INSTRUCTIONS.md`, built from `SKILL.md` and
-`platform/recursicachat.md`. `circlechat/rc-sync.sh` sets the instructions on the server through
+`platform/recursicachat.md`. The cluster's `rc-sync` sets the instructions on the server through
 the server's API, with the autonomy and the sandbox in `runtime/recursicachat.json` and the model and
 monthly budget in the stack's site.json. Nobody pastes the instructions by hand.
 
@@ -60,7 +54,7 @@ tidier.
 
 Loki was written for Buzz, where he wrote a study plan, one transcript per participant and an
 answer key as Google Docs into a sandbox shared drive. Now he makes exactly what a request asks
-for, and writes it as his reply. The Buzz prompt, his Buzz settings, `nest/bin/deploy-loki.sh`
+for, and writes it as his reply. The Buzz prompt, his Buzz settings, his Buzz deploy script
 and the Loki sandbox guide are gone. Their reasons still apply to any surface that gives him a
 store to write into, so they are kept here.
 
@@ -73,7 +67,7 @@ and that reaches no client:
 |---|---|
 | **A sandbox shared drive** of his own | Not a folder in anyone's My Drive. A shared drive cannot become a descendant of a client folder by accident. A folder can, by anyone with Drive access dragging it. |
 | **A dedicated service account**, member of that drive and of nothing else | Content manager, not Manager. No Google Cloud roles at all: Loki touches no cloud resource. |
-| **One fenced Drive server** rooted at that drive | `nest/mcp/drive-fence/`, which handles shared drives already. |
+| **One fenced Drive server** rooted at that drive | A Drive server that refuses any folder outside that drive. |
 | **No database server** | See above. |
 
 **Prove the fence in both directions before generating anything.** Three of the four checks
@@ -85,7 +79,7 @@ pass by failing:
 | Loki's | each client folder | fail — a success means his account was shared onto a client folder |
 | each client's | Loki's drive | fail — a success means his drive sits inside a client folder |
 
-`nest/mcp/drive-fence/preflight.mjs` answers each check: exit 0 means the key reached the folder.
+Each check asks whether the key reached the folder.
 
 **Make the client servers absent, not merely forbidden.** A tools allowlist keeps Loki off a
 client's Drive only while no client server is registered in the same config; it is a floor, not a

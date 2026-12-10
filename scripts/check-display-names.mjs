@@ -3,7 +3,7 @@
  * Fails when an agent's name or job in runtime/recursicachat.json differs from agents/NAMES.md, or
  * a folder isn't the agent's or helper's job and name as a folder name.
  *
- * agents/NAMES.md is the list people read. circlechat/rc-sync.sh sets each agent's Name and Job on a
+ * agents/NAMES.md is the list people read. The cluster's rc-sync sets each agent's Name and Job on a
  * RecursicaChat server from "name" and "job" in the agent's runtime file. So the two must agree, or
  * the chat shows a name the list doesn't.
  *

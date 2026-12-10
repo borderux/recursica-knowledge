@@ -3,7 +3,7 @@
 // that is down costs one failed request, not one per question.
 //
 // An engine that refuses the key (401) is skipped too. During a key rotation
-// (circlechat/deploy/rotate-tokens.sh), one engine holds the new key while the next one still
+// (the cluster kit's rotate-tokens.sh), one engine holds the new key while the next one still
 // holds the old key, so Kev moves on to the engine that still takes its key.
 //
 //   failover(clients): clients is [{ url, c }], where c.systemOne(req) asks one engine.

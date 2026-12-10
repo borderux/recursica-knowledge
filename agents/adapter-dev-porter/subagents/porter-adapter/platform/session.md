@@ -1,6 +1,6 @@
 <!--
-Platform fragment for Porter's porter-adapter in a plain session. A CircleChat porter job uses the
-same file as the job's system prompt (circlechat/jobd/porter-job/run.sh). A job has no chat, so the job
+Platform fragment for Porter's porter-adapter in a plain session. A port job on the cluster uses the
+same file as the job's system prompt. A job has no chat, so the job
 writes the report to a file.
 
 SKILL.md holds the porting method only. The front matter (name, description and the tool

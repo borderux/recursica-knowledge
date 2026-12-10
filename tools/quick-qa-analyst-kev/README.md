@@ -90,7 +90,7 @@ longer fits beside the state with a 422 (`branch too long`), which fails the who
 - **Kev has no tokenizer, so it counts characters, and each digit as one token**, as the engine's
   tokenizer makes them. Every other character counts as 1/`KEV_CHARS_PER_TOKEN` (2.4) of a token. A
   count of characters alone fell short on short numbered lines and on numbers, such as an SVG path:
-  a line's number (`  12| `) is 6 characters and 5 or 6 tokens. Measured with the engine's tokenizer
+  a line's number (` 12|`) is 6 characters and 5 or 6 tokens. Measured with the engine's tokenizer
   on 786 line-numbered TS and TSX texts and the eval screens' states, the count is 0.79 of the real
   one at the median, and at most 1.12 times short. The engine's `KEV_DATE_FACTS` preprocessing, off
   by default, would add text Kev doesn't count.
@@ -113,7 +113,8 @@ longer fits beside the state with a 422 (`branch too long`), which fails the who
 
 Kev reads the skills only through the knowledge MCP server, `tools/knowledge-mcp/server.mjs` in
 its HTTP mode, with a key of its own. On the cluster, the kit runs the server and makes Kev's key
-(circlechat/README.md, "The knowledge MCP server"), and Kev runs from the served export,
+("The knowledge MCP server" in the cluster kit's README, in the private
+`borderux/recursica-cluster` repository), and Kev runs from the served export,
 `/opt/recursica-knowledge/current/tools/quick-qa-analyst-kev`. Kev sends the screen's files as contents: the server
 runs as its own account and reads no file of Kev's.
 
