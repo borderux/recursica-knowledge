@@ -85,7 +85,7 @@ Rules for every spelling:
 
 There is one source, which the list's owner keeps, and these copies:
 
-1. **The org secret `LOCAL_REDACTIONS_JSON`** on the GitHub org, shared with `recursica-knowledge` and `recursica-agent-stacks` only. Each repo's CI reads it.
+1. **The org secret `LOCAL_REDACTIONS_JSON`** on the GitHub org, shared with `recursica-knowledge`, `recursica-agent-stacks` and `recursica-sample-data` only. Each repo's CI reads it.
 2. **The Studio's file, `/opt/recursica-private/local-redactions.json`:**
    - root:`_recursicanames`, mode 440, in a folder that is root:wheel 755.
    - The group's only member is the cluster's owner. Every clone on the Studio reads this file, so no clone keeps a copy of its own. No agent account can read it.

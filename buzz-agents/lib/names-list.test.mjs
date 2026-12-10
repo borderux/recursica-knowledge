@@ -538,7 +538,10 @@ describe("names-list.mjs", () => {
       "--visibility",
       "selected",
     ]);
-    assert.equal(calls[0][1][8], "recursica-knowledge,recursica-agent-stacks");
+    assert.equal(
+      calls[0][1][8],
+      "recursica-knowledge,recursica-agent-stacks,recursica-sample-data",
+    );
   });
 
   it("sync refuses an environment with no client of its own before any copy changes", async () => {

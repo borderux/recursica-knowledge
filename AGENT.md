@@ -158,9 +158,9 @@ GitHub no-reply address before the first commit: a rewrite after a push leaves t
 fetchable by its id.
 
 **CI checks client names only if the `LOCAL_REDACTIONS_JSON` secret holds a copy of
-`local-redactions.json`.** It is an org secret, shared with this repo and the stacks repo, set by
-`buzz-agents/scripts/names-list.mjs sync` from the one source. Without it the log says so and the
-other rules still run. Each run prints the list's fingerprint, never its contents.
+`local-redactions.json`.** It is an org secret, shared with this repo, the stacks repo and the
+sample-data repo, set by `buzz-agents/scripts/names-list.mjs sync` from the one source. Without it
+the log says so and the other rules still run. Each run prints the list's fingerprint, never its contents.
 
 **None of this stops a push.** A pushed branch is public before CI starts, so CI decides whether
 a change can merge, not whether it was published. What stops publication is the pre-commit hook
