@@ -22,7 +22,6 @@
   "files": [
     "skills",
     "docs",
-    "n8n",
     "scripts",
     "llms.txt",
     "AGENT.md",
