@@ -1,0 +1,7 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-prototype-audit": {
+    "bump": "patch",
+    "why": "a new skill"
+  }
+}

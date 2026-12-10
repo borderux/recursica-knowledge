@@ -15,6 +15,7 @@
       "source": "./",
       "skills": [
         "./skills/meta/recursica-skill-design-router",
+        "./skills/meta/recursica-skill-prototype-audit",
         "./skills/design-rules/recursica-skill-badges-chips",
         "./skills/design-rules/recursica-skill-buttons-links",
         "./skills/design-rules/recursica-skill-dashboards",
