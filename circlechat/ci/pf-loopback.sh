@@ -11,7 +11,8 @@
 #   7. a VM's account (a vm rule) reaches the gateway's port on loopback and answers on its ssh port,
 #      and nothing else on loopback; never the runner's own addresses or a private or tailnet one;
 #      public TCP 443, and no other public port. The account is daemon, since nobody is the
-#      loopback-only account here; a refusal comes at once, so pf refused it, not a timeout.
+#      loopback-only account here. Each refusal must raise pf's counters for the account's block
+#      rules, so pf refused it, not a route or a timeout; the gateway's pass must count too.
 #
 # The rules are the rendered loopback rules, then "pass quick on lo0 no state", then pass all: the
 # base rules' refusals of other computers would cut the runner's own connection to GitHub. The
@@ -126,27 +127,40 @@ sudo -u nobody nc -z -G 3 127.0.0.1 "$FREE" >/dev/null 2>&1 || fail "nobody coul
 echo "ok: the loopback-only account reaches loopback and nothing outside"
 
 # 7. A VM's account.
-vm_counts() { echo "The anchor's rules for daemon, with pf's counters:"; sudo pfctl -a "$ANCHOR" -vsr 2>/dev/null | grep -A1 "user = daemon\|user = 1 " || true; }
-refused_at_once() { # account host port: true when the connection fails within 3 seconds, as pf's refusal does
-  local start took; start=$(date +%s)
-  if sudo -u "$1" nc -z -G 5 "$2" "$3" >/dev/null 2>&1; then echo "  $1 connected to $2:$3"; vm_counts; return 1; fi
-  took=$(($(date +%s) - start))
-  [ "$took" -lt 3 ] || { echo "  $1's connection to $2:$3 failed after ${took}s, not at once"; vm_counts; return 1; }
+# pf's packet count for daemon's pass or block rules: pfctl -vsr prints a rule, then its counters.
+VMUID="$(id -u daemon)"
+vm_packets() { # pass|block
+  sudo pfctl -a "$ANCHOR" -vsr 2>/dev/null | awk -v kind="$1" -v uid="$VMUID" '
+    /^(pass|block)/ { mine = ($1 == kind && $0 ~ ("user = " uid "( |$)")); next }
+    mine && /Packets:/ { for (i = 1; i <= NF; i++) if ($i == "Packets:") n += $(i + 1); mine = 0 }
+    END { print n + 0 }'
+}
+vm_rules() { echo "The anchor's rules for daemon, with pf's counters:"; sudo pfctl -a "$ANCHOR" -vsr 2>/dev/null | grep -A1 "user = $VMUID\( \|$\)" || true; }
+refused() { # account host port: true when the connection fails and pf's block rules for daemon counted it
+  local before after
+  before=$(vm_packets block)
+  if sudo -u "$1" nc -z -G 4 "$2" "$3" >/dev/null 2>&1; then echo "  $1 connected to $2:$3"; vm_rules; return 1; fi
+  after=$(vm_packets block)
+  [ "$after" -gt "$before" ] || { echo "  $1's connection to $2:$3 failed, but not by its block rules"; vm_rules; return 1; }
 }
 listen_as "$(id -un)" "$GW"
+passed=$(vm_packets pass)
 sudo -u daemon nc -z -G 3 127.0.0.1 "$GW" >/dev/null 2>&1 || fail "the VM's account couldn't reach the gateway's port $GW"
-refused_at_once daemon 127.0.0.1 "$FREE" || fail "the VM's account reached loopback port $FREE, or waited for a timeout"
+[ "$(vm_packets pass)" -gt "$passed" ] || { vm_rules; fail "the gateway's port answered, but not through daemon's pass rule"; }
+refused daemon 127.0.0.1 "$FREE" || fail "the VM's account wasn't refused at loopback port $FREE"
 listen_as daemon "$VMSSH"
 answers "$VMSSH" || fail "the VM's account didn't answer on its ssh port $VMSSH"
 listen_as daemon "$VMOTHER"
 if answers "$VMOTHER"; then fail "the VM's account answered on $VMOTHER, a port with no rule, such as one Colima forwards"; fi
 self_v4="$(ifconfig | awk '/inet / && $2 != "127.0.0.1" { print $2; exit }')"
-[ -z "$self_v4" ] || { refused_at_once daemon "$self_v4" "$GW" || fail "the VM's account reached the runner's own address $self_v4"; }
+[ -z "$self_v4" ] || { refused daemon "$self_v4" "$GW" || fail "the VM's account wasn't refused at the runner's own address $self_v4"; }
 for target in 10.255.255.1 172.31.255.1 192.168.255.1 100.100.100.100 169.254.169.254; do
-  refused_at_once daemon "$target" 443 || fail "the VM's account wasn't refused at once at $target"
+  refused daemon "$target" 443 || fail "the VM's account wasn't refused at $target"
 done
+passed=$(vm_packets pass)
 sudo -u daemon curl -sS -m 10 -o /dev/null https://github.com || fail "the VM's account couldn't reach github.com on 443"
-refused_at_once daemon github.com 80 || fail "the VM's account reached github.com on port 80"
+[ "$(vm_packets pass)" -gt "$passed" ] || { vm_rules; fail "github.com answered on 443, but not through daemon's pass rule"; }
+refused daemon github.com 80 || fail "the VM's account wasn't refused at github.com on port 80"
 sudo -u nobody nc -z -G 3 127.0.0.1 "$FREE" >/dev/null 2>&1 || fail "the vm rule changed what the loopback-only account reaches"
 curl -sS -m 10 -o /dev/null http://github.com || fail "the vm rule changed what the runner's own account reaches"
 echo "ok: the VM's account reaches the gateway, its ssh port and public 443, and nothing else"

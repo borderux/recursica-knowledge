@@ -52,9 +52,9 @@ test("a vm rule's pf lines: loopback to the gateway and ssh only, no private or 
   const a = "_trial_alpha";
   const lines = vmLines({ account: a, gateway: 4100, ssh: 52201 });
   assert.deepEqual(lines, [
-    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port 4100 user ${a}`,
-    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port 52201 user ${a}`,
-    `pass out quick on lo0 proto tcp from any port 52201 to any user ${a}`,
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port 4100 user ${a} no state`,
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port 52201 user ${a} no state`,
+    `pass out quick on lo0 proto tcp from any port 52201 to any user ${a} no state`,
     `block return out log quick on lo0 proto { tcp udp } user ${a}`,
     `block return out log quick proto { tcp udp } to self user ${a}`,
     `block return out log quick inet proto { tcp udp } to { ${VM_BLOCKED_V4.join(" ")} } user ${a}`,
@@ -64,7 +64,9 @@ test("a vm rule's pf lines: loopback to the gateway and ssh only, no private or 
     `block return out log quick proto { tcp udp } user ${a}`,
   ]);
   // every line names the account, so no other account's traffic is touched
-  for (const l of lines) assert.match(l, / user _trial_alpha$/);
+  for (const l of lines) assert.match(l, / user _trial_alpha( no state)?$/);
+  // loopback keeps no state: pf's default S/SA flags would never match the ssh port's answers
+  for (const l of lines.filter((l) => l.startsWith("pass out quick on lo0"))) assert.match(l, / no state$/);
   // the LAN, Docker's and Colima's networks, and Border's tailnet through the Mac
   for (const r of ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16"]) assert.ok(VM_BLOCKED_V4.includes(r), r);
   for (const r of ["fc00::/7", "fe80::/10"]) assert.ok(VM_BLOCKED_V6.includes(r), r);

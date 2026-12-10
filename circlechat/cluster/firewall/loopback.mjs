@@ -87,12 +87,15 @@ export const VM_BLOCKED_V6 = ["::/127", "::ffff:0:0/96", "64:ff9b::/96", "100::/
 export const VM_OUT = { tcp: [443], udp: [3478, 41641] };
 
 // A vm rule's pf lines, in the order pf must meet them. Every line names the account, so no other
-// account's traffic is touched.
+// account's traffic is touched. The loopback passes keep no state, like the rest of loopback: with
+// pf's default state and its S/SA flags, the ssh port's answers, which carry SYN and ACK, would
+// never match. On loopback an outgoing refusal is a drop, so a client there waits for its timeout;
+// elsewhere pf answers at once.
 export function vmLines({ account: a, gateway, ssh }) {
   return [
-    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port ${gateway} user ${a}`,
-    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port ${ssh} user ${a}`,
-    `pass out quick on lo0 proto tcp from any port ${ssh} to any user ${a}`,
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port ${gateway} user ${a} no state`,
+    `pass out quick on lo0 proto tcp from any to { 127.0.0.1 ::1 } port ${ssh} user ${a} no state`,
+    `pass out quick on lo0 proto tcp from any port ${ssh} to any user ${a} no state`,
     `block return out log quick on lo0 proto { tcp udp } user ${a}`,
     `block return out log quick proto { tcp udp } to self user ${a}`,
     `block return out log quick inet proto { tcp udp } to { ${VM_BLOCKED_V4.join(" ")} } user ${a}`,
