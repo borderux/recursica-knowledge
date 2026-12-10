@@ -275,7 +275,7 @@ A correct structure with a long readout is better than a clever structure with a
 
 ## Pre-flight checklist
 
-- [ ] Every typeface the brand names is loaded, not only the primary typeface. `impact: low`
+
 
 - [ ] The computed font family is the same typeface on the body, on a navigation link, and inside a component. `impact: low`
 - [ ] Every interactive element is the web platform element made for that purpose. No `div` carries an `onclick` or a `role="button"`. `impact: high`
@@ -302,3 +302,4 @@ A correct structure with a long readout is better than a clever structure with a
 ### Confirmed with the user, not in the code
 
 - [ ] The page's base font family is set from the brand's primary typeface token. `impact: low`
+- [ ] Every typeface the brand names is loaded, not only the primary typeface. `impact: low`
