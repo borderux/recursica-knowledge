@@ -135,7 +135,6 @@ An announcement has one of two priority levels:
 
 - [ ] Every change that happens without a page reload is announced if the change adds new content or new interactive elements. `impact: high`
 - [ ] A change that is only visual, such as a hover effect, is not announced. `impact: medium`
-- [ ] Every change the persona did not cause is announced, unless the change is only visual. `impact: high`
 - [ ] Each component announces for itself, and each component is given the information the component needs to announce. `impact: high`
 - [ ] The application announces every change that no component announces. `impact: high`
 - [ ] A flow that succeeds, shows no message and goes to another page is announced by the application. `impact: high`
@@ -146,3 +145,7 @@ An announcement has one of two priority levels:
 - [ ] Every truly new piece of content is announced. `impact: high`
 - [ ] Each announcement is correct as built, not left for testing to catch. `impact: medium`
 - [ ] Open questions were asked about, not decided: how many announcements become noise, which components announce for themselves, what each component must be given, background progress, translated announcements, and exceptions to announcing new content. `impact: medium`
+
+### Confirmed with the user, not in the code
+
+- [ ] Every change the persona did not cause is announced, unless the change is only visual. `impact: high`
