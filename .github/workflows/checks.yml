@@ -127,6 +127,23 @@ jobs:
           fi
           node scripts/check-changes-for-names.mjs --base "origin/$BASE_REF"
 
+      # circlechat/ moved to the private borderux/recursica-cluster on 2026-12-10, and changes there
+      # now. Root keeps running this repo's copy until each computer runs the new repo, so the folder
+      # stays here until then, frozen: a pull request that adds or changes a file under it fails.
+      # Removing files passes, so the last step of the move, the folder's removal, can merge.
+      - name: circlechat/ is frozen (it moved to recursica-cluster)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          changed="$(git diff --name-only --diff-filter=ACMRT "origin/$BASE_REF...HEAD" -- circlechat/)"
+          if [ -n "$changed" ]; then
+            echo "::error::circlechat/ moved to borderux/recursica-cluster. Make this change there. Files changed here:"
+            printf '%s\n' "$changed"
+            exit 1
+          fi
+          echo "No file under circlechat/ is added or changed."
+
       # Warnings, never a failure: a rule change and a careless rewrite leave the same signals,
       # and only a reviewer can tell them apart. Each one is an annotation on the changed file.
       # The base branch is passed through env, not interpolated into the script.
