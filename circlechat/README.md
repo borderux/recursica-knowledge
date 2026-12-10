@@ -1165,7 +1165,7 @@ The answer holds handle and model names and numbers only, with no key, prompt or
 - Slack: `site.slack_channel_id` and `notify`
 - Kev and the usage export: a service's `gateway.kev`, `health_report` and `kev_labels`
 
-A sealed stack with a RecursicaChat 2.0 server must also set `recursicachat.google_domain`. The kit's `run.sh` turns password sign-in off on every server it installs but a trial's. So only Google accounts of that domain get in.
+A sealed stack with a RecursicaChat 2.0 server must also set `recursicachat.google_domain`. The kit's `run.sh` turns password sign-in off on every server it installs. So only Google accounts of that domain get in.
 
 The gateway's spend log then keeps a fixed list of fields, each with a checked shape (`gateway/router.mjs`, `countsOnly`):
 
@@ -1184,13 +1184,14 @@ The cluster's updater and the morning summary read only the cluster stack's own 
 
 - a cloud model: `site.cloud_models.allowed: true`, `model_keys`, a route that names a cloud model, and `privacy.mask_pii`
 - backups: `backup`, and a RecursicaChat 2.0 server without `recursicachat.backups: false`
-- Slack details: `notify.details: true`. Task details in Slack are off for a trial.
+- Slack, as on a sealed stack: `site.slack_channel_id` and the `notify` block. A trial posts nothing to Slack. The one Slack line before a trial ends comes from root's hourly job on the cluster's Mac, with counts only.
+- Google sign-in: `recursicachat.google_client_id` and `recursicachat.google_domain`.
 - Kev and a data repo: the `data` block, and a service's `gateway.kev` and `kev_labels`
 - the usage export: a service's `health_report`
 
 A trial uses the cluster's models only, so the secrets helper refuses a cloud key for it. A trial is never sealed: its walls are its VM's.
 
-**A trial's server is the one server with password sign-in.** `run.sh` sets `CIRCLECHAT_PASSWORD_SIGNIN` to `members` on a trial's server, and to `off` on every other (`recursicachat/render.mjs`, `passwordSignin`). Each guest is a member that the trial setup makes through the admin API, with a generated password. No one signs up. A trial's server gets neither `rc-clear` nor save and reset: its teardown deletes it.
+**A trial's server has no Google sign-in.** It runs inside the trial's VM, from the harness's trial image, never on the cluster's Mac: `recursicachat/render.mjs` refuses to render it, so `install.sh` never installs it, and it gets neither `rc-clear` nor save and reset. Everyone on it signs in with a password, so the trial image sets `CIRCLECHAT_PASSWORD_SIGNIN=all`: the server takes `members` or `off` only with Google, or no admin could sign in. Each guest is a member that the trial setup makes through the admin API, with a generated password. The setup's own admin login is deleted when the setup finishes, so no admin can sign in afterward. No one signs up. Every server `run.sh` starts keeps password sign-in off.
 
 **A trial's Forgejo is local-only,** as "Forgejo: a git server on the control Mac" describes.
 

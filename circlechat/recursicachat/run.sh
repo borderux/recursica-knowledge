@@ -15,9 +15,6 @@ KEY_FILE=@RC_ETC@/master.key
 GOOGLE_CLIENT_ID=@GOOGLE_CLIENT_ID@
 GOOGLE_SECRET_FILE=@RC_ETC@/google-client-secret
 GOOGLE_DOMAIN=@GOOGLE_DOMAIN@
-# Password sign-in, members or off (render.mjs passwordSignin): members only on a trial's server,
-# whose guests are members made through the admin API with generated passwords; off on every other.
-PASSWORD_SIGNIN=@PASSWORD_SIGNIN@
 PUBLIC_URL=@PUBLIC_URL@
 # Direct messages to agents, on or off (site.json recursicachat.agent_direct_messages). Off, people
 # talk to an agent in a channel with it, and the server refuses a new direct message.
@@ -78,7 +75,6 @@ cd /
 [[ "$AGENT_DMS" =~ ^(on|off)$ ]] || fail "AGENT_DMS must be on or off"
 [[ "$WORK_ROLES" =~ ^(on|off)$ ]] || fail "WORK_ROLES must be on or off"
 [[ "$APP_TICKETS" =~ ^(on|off)$ ]] || fail "APP_TICKETS must be on or off"
-[[ "$PASSWORD_SIGNIN" =~ ^(members|off)$ ]] || fail "PASSWORD_SIGNIN must be members or off"
 [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || fail "GOOGLE_CLIENT_ID isn't a Google client ID"
 [ -f "$GOOGLE_SECRET_FILE" ] && [ ! -L "$GOOGLE_SECRET_FILE" ] && [ -r "$GOOGLE_SECRET_FILE" ] || fail "can't read $GOOGLE_SECRET_FILE"
 [ "$(stat -f %Su:%Sg:%Lp "$GOOGLE_SECRET_FILE")" = root:@RC_ACCOUNT@:440 ] || fail "$GOOGLE_SECRET_FILE must be root:@RC_ACCOUNT@, mode 440"
@@ -173,10 +169,9 @@ export CIRCLECHAT_ENVIRONMENT_LABEL="$ENVIRONMENT_LABEL"
 # A connected app's tool with no rule is blocked; an admin allows each tool on purpose.
 export CIRCLECHAT_TOOL_DEFAULT=block
 # Nobody signs in with a password (off): everyone here signs in with Google. Google sign-in
-# finds any existing account at GOOGLE_DOMAIN, whatever its role. Only a trial's server sets members:
-# a member may sign in with the password the admin API gave the account, and no one signs up.
+# finds any existing account at GOOGLE_DOMAIN, whatever its role.
 export CIRCLECHAT_GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" CIRCLECHAT_GOOGLE_CLIENT_SECRET_FILE="$GOOGLE_SECRET_FILE"
-export CIRCLECHAT_GOOGLE_DOMAIN="$GOOGLE_DOMAIN" CIRCLECHAT_PASSWORD_SIGNIN="$PASSWORD_SIGNIN"
+export CIRCLECHAT_GOOGLE_DOMAIN="$GOOGLE_DOMAIN" CIRCLECHAT_PASSWORD_SIGNIN=off
 export CIRCLECHAT_MASTER_KEY="$key"
 # the PDF text reader by its recorded image ID, so the server runs exactly that image
 [ -z "$pdf_id" ] || export CIRCLECHAT_PDF_IMAGE="$pdf_id"

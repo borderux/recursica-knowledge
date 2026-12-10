@@ -1307,13 +1307,13 @@ const trialSite = () => {
   return s;
 };
 
-test("a trial stack: the cluster's models only, no Slack details, no cloud key, no backups", () => {
+test("a trial stack: the cluster's models only, no Slack, no cloud key, no backups", () => {
   const s = trialSite();
   assert.deepEqual(validate(s), []);
   const r = render(s);
   assert.match(r.tenantEnv, /^TENANT_KIND=trial$/m);
   assert.match(r.tenantEnv, /^CLOUD_MODELS=local-only$/m);
-  assert.match(r.tenantEnv, /^NOTIFY_DETAILS=off$/m, "a trial's Slack posts carry no task title or name");
+  assert.match(r.tenantEnv, /^NOTIFY_DETAILS=off$/m, "a trial posts nothing to Slack, and no task title or name");
   assert.match(r.tenantEnv, /^MASK_PII=off$/m);
   assert.match(r.tenantEnv, /^BACKUP_REMOTE=$/m);
   assert.equal(r.gateway.cloud_allowed, false);
@@ -1330,7 +1330,7 @@ test("a trial stack: the cluster's models only, no Slack details, no cloud key, 
   assert.ok(validate(other).includes("site.kind must be internal, client, demo or trial"));
 });
 
-test("a trial stack refuses backups, Kev, Slack details, cloud models, a data repo and the usage export", () => {
+test("a trial stack refuses backups, Kev, Slack, Google sign-in, cloud models, a data repo and the usage export", () => {
   const errs = (change) => { const s = trialSite(); change(s); return validate(s).filter((e) => e.startsWith("site.kind trial")).join("\n"); };
   assert.equal(errs(() => {}), "");
   assert.match(errs((s) => { s.site.cloud_models = { allowed: true, granted_by: "Person A, acme.com", granted_on: "2026-10-20", payer: "operator" }; }), /site\.cloud_models\.allowed must not be true/);
@@ -1339,12 +1339,17 @@ test("a trial stack refuses backups, Kev, Slack details, cloud models, a data re
   assert.match(errs((s) => { s.routes.general = ["anthropic/claude-example"]; }), /routes\.general names the cloud model anthropic\/claude-example/);
   assert.match(errs((s) => { s.privacy = { mask_pii: true }; }), /privacy\.mask_pii must be left out/);
   assert.match(errs((s) => { s.backup = { remote: "remote-a:backups" }; }), /backup must be left out/);
-  assert.match(errs((s) => { s.notify = { details: true }; }), /notify\.details must not be true/);
-  assert.equal(errs((s) => { s.notify = { details: false }; }), "");
+  // No Slack at all, as on a sealed stack: not its channel, and not its notices, details or not.
+  assert.match(errs((s) => { s.site.slack_channel_id = "C0123ABCD"; }), /site\.slack_channel_id must be left out: a trial posts nothing to Slack/);
+  assert.match(errs((s) => { s.notify = { details: true }; }), /notify must be left out: a trial posts nothing to Slack/);
+  assert.match(errs((s) => { s.notify = { details: false }; }), /notify must be left out/);
   assert.match(errs((s) => { s.data = { repo: "acme/example-data" }; }), /data must be left out/);
-  const named = { google_client_id: "123456-abc123.apps.googleusercontent.com", google_domain: "example.com", instance: "acme", url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
+  const named = { instance: "acme", url: "http://127.0.0.1:3200", gateway_listener_port: 3201 };
   assert.match(errs((s) => { s.recursicachat = { ...named }; }), /recursicachat\.backups must be false/);
   assert.equal(errs((s) => { s.recursicachat = { ...named, backups: false }; }), "");
+  // No Google sign-in: guests sign in with passwords.
+  assert.match(errs((s) => { s.recursicachat = { ...named, backups: false, google_client_id: "123456-abc123.apps.googleusercontent.com" }; }), /recursicachat\.google_client_id must be left out: a trial's server has no Google sign-in/);
+  assert.match(errs((s) => { s.recursicachat = { ...named, backups: false, google_domain: "example.com" }; }), /recursicachat\.google_domain must be left out/);
   const svc = (extra) => (s) => { s.recursicachat = { ...named, backups: false, services: [{ name: "example-app", agents: [], ...extra }] }; };
   assert.match(errs(svc({ gateway: { routes: ["local-small"], kev: ["machine-1"] } })), /recursicachat\.services\[0\]\.gateway\.kev must be left out/);
   assert.match(errs(svc({ kev_labels: "/opt/example-app/kev-labels" })), /recursicachat\.services\[0\]\.kev_labels must be left out/);
@@ -1356,6 +1361,7 @@ test("a trial stack refuses backups, Kev, Slack details, cloud models, a data re
     const s = trialSite();
     s.site.kind = kind;
     s.backup = { remote: "remote-a:backups" };
+    s.notify = { details: false };
     assert.equal(validate(s).filter((e) => e.startsWith("site.kind trial")).length, 0, kind);
   }
 });

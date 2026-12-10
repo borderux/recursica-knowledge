@@ -707,11 +707,11 @@ export function sealedErrors(site = {}) {
 // site.kind "trial": a short-lived stack for guests, in a VM of its own, made and torn down by the
 // harness's trial setup. Nothing of a trial may leave it or outlive it, so the site check refuses,
 // as a sealed stack's does, each setting that would carry any of it out or keep it: a cloud model
-// or key, backups, Kev (a program's Kev-engine route and Kev labels), Slack details, a data repo
-// and the usage export. A trial is the one kind whose RecursicaChat server lets members sign in with
-// a password (recursicachat/render.mjs PASSWORD_SIGNIN): guests are made through the admin API, and
-// no one signs up. Its Forgejo is local-only: no one signs in, and it is never served
-// (forgejo/render.mjs). A trial is never sealed: its walls are its VM's.
+// or key, backups, Kev (a program's Kev-engine route and Kev labels), Slack (as a sealed stack's), a
+// data repo and the usage export. Its RecursicaChat server has no Google sign-in: it runs inside the
+// trial's VM, where guests sign in with generated passwords made through the admin API, and no one
+// signs up (recursicachat/render.mjs TRIAL_REFUSED). Its Forgejo is local-only: no one signs in, and
+// it is never served (forgejo/render.mjs). A trial is never sealed: its walls are its VM's.
 export const trial = (site) => site?.site?.kind === "trial";
 export function trialErrors(site = {}) {
   if (!trial(site)) return [];
@@ -723,7 +723,10 @@ export function trialErrors(site = {}) {
   if (site.privacy?.mask_pii === true) no("privacy.mask_pii", "must be left out: it masks cloud calls, and a trial makes none");
   if (site.backup !== undefined) no("backup", "must be left out: a trial has no backups, and its teardown deletes it");
   if (site.recursicachat !== undefined && site.recursicachat?.backups !== false) no("recursicachat.backups", "must be false: a trial has no backups, and its teardown deletes it");
-  if (site.notify?.details === true) no("notify.details", "must not be true: no task title or name of a trial reaches Slack");
+  if (site.site?.slack_channel_id !== undefined) no("site.slack_channel_id", "must be left out: a trial posts nothing to Slack");
+  if (site.notify !== undefined) no("notify", "must be left out: a trial posts nothing to Slack");
+  if (site.recursicachat?.google_client_id !== undefined) no("recursicachat.google_client_id", "must be left out: a trial's server has no Google sign-in; guests sign in with passwords");
+  if (site.recursicachat?.google_domain !== undefined) no("recursicachat.google_domain", "must be left out: a trial's server has no Google sign-in; guests sign in with passwords");
   if (site.data !== undefined) no("data", "must be left out: a trial has no data repo, and nothing of it trains anything");
   (site.recursicachat?.services ?? []).forEach((v, i) => {
     if (v?.gateway?.kev !== undefined) no(`recursicachat.services[${i}].gateway.kev`, "must be left out: nothing of a trial reaches Kev");
@@ -1626,8 +1629,8 @@ export function render(site) {
     `PROXY=${site.site?.proxy ?? "tailscale"}`,
     `UPGRADE_AUTO=${site.upgrade?.auto === true ? "on" : "off"}`,
     // Task details in Slack: on for the cluster's own stack and a demo; off for a client stack unless the client
-    // allows details (notify.details), because Slack is an outside company. Always off for a trial
-    // (trialErrors refuses notify.details true).
+    // allows details (notify.details), because Slack is an outside company. Always off for a trial,
+    // which posts nothing to Slack (trialErrors refuses notify).
     `NOTIFY_DETAILS=${(site.notify?.details ?? !["client", "trial"].includes(st.kind)) ? "on" : "off"}`,
     `PUBLIC_KNOWLEDGE=${PUBLIC_KNOWLEDGE.test(site.repos?.knowledge ?? "") ? "yes" : "no"}`,
     // The GitHub token service: on with a github_apps block, and its port.
