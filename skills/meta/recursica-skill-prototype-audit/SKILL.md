@@ -4,7 +4,7 @@ description: Score a finished Recursica prototype as a reference for the real pr
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # Prototype audit
