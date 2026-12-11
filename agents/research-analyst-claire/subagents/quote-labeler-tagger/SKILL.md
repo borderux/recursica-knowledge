@@ -1,7 +1,7 @@
 ---
 id: tagger
 <!-- platform:front-matter -->
-targets: nest claude-code harness
+targets: claude-code harness
 ---
 
 <!-- platform:role-line -->

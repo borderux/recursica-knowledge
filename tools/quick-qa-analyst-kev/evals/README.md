@@ -27,7 +27,7 @@ Each score runs from 0 to 1. The counts to the right of the scores are context.
 
 The scores come from the counts in the same table row. No screen had a not-checkable finding.
 
-¹ Before the Hermes delegation cap was lifted (see `agents/ui-design-reviewer-barb/runtime/hermes.md`), so these
+¹ Before the delegation cap of CircleChat 1.x's Hermes runtime was lifted, so these
 findings were never challenged by feisty. The full-review row is the trustworthy one.
 
 On delivery-manager, Barb's findings ranked 42nd to 478th of 535 by Kev's score: some signal,
@@ -42,7 +42,8 @@ not enough to be useful. That is why Barb only runs Kev on files under 300 lines
    private repo first. Training reads only the reviewed ones from that repo's `main` branch:
    `$CC_DIR/kev-reviewed/kev-labels.jsonl`, which holds only real-review labels (an eval run's
    labels never reach it, nor a label that `data.excluded_labels` in site.json excludes), and `$CC_DIR/kev-reviewed/kev-disagreements.md`
-   (`circlechat/README.md`, "Kev's review data").
+   ("Kev's review data" in the cluster kit's README, in the private `borderux/recursica-cluster`
+   repository).
 2. **Thresholds from those labels.** `KEV_FLAG` / `KEV_PASS` are guesses from two screens.
 3. **Fine-tuning Kev-engine on Barb's verdicts** once there are a few hundred labels. Its trainer
    runs on a Mac (MPS); 4B may also fit 16 GB with bf16 weights and checkpointing.

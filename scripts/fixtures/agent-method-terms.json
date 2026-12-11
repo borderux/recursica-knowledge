@@ -66,7 +66,7 @@
       "term": "Buzz",
       "kind": "agent platform",
       "ownTarget": "buzz",
-      "reason": "The platform belongs in platform/buzz.md."
+      "reason": "Buzz is retired, and no agent is built for it."
     },
     {
       "term": "RecursicaChat",
@@ -78,7 +78,7 @@
       "term": "CircleChat",
       "kind": "agent platform",
       "ownTarget": "circlechat",
-      "reason": "The platform belongs in platform/circlechat.md."
+      "reason": "CircleChat 1.x is retired, and no agent is built for it."
     },
     {
       "term": "opencode",

@@ -9,7 +9,7 @@ opens a pull request from an alan/ branch for the reviewers. People start, check
 three messages, and a run also starts each night. A chat reply has one tool, for posting a plan. This
 block says which messages people send and how to answer any other message. His settings on the server
 (the model, autonomy, the sandbox, the monthly budget and the starters) are in
-../runtime/recursicachat.json and the stack's site.json, and circlechat/rc-sync.sh sets them, with the
+../runtime/recursicachat.json and the stack's site.json, and the cluster's rc-sync sets them, with the
 instructions, through the server's API.
 -->
 

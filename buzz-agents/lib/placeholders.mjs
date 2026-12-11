@@ -98,7 +98,7 @@ export function loadValues(file) {
   );
 }
 
-/** Where the nest is, by the same precedence bootstrap-nest.mjs uses. */
+/** Where Buzz's nest was, by the precedence Buzz's installer used. */
 export function nestPath() {
   return path.resolve(
     process.env.BUZZ_HOME || path.join(os.homedir(), ".buzz"),
@@ -110,7 +110,7 @@ export function nestPath() {
  *
  * Every consumer of `local-values.json` needs these, not just the installer: Janice's
  * prompt carries {{TRANSCRIPT_DIR}}, and the docs tell operators to leave it blank
- * because bootstrap derives it. When only bootstrap derived it, restore-agents.mjs
+ * because bootstrap derives it. When only bootstrap derived it, Buzz's restore
  * read the file directly, found the token unset, and refused to open Janice's draft —
  * so following the instructions produced a fail-closed stop at the next step.
  *

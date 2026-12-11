@@ -26,12 +26,11 @@ grant to save a message.
 | `portable/claude-code/agents/betty.md` | Claude Code — drop into `.claude/agents/` |
 | `portable/claude-code/agents/{barb,checker,feisty}.md` | Barb, who reviews what Betty builds — same directory, all three |
 | `agents/ui-designer-betty/runtime/claude-code.json` | model, tool allowlist, and why each absence is deliberate |
-| `buzz-agents/agents/betty/SYSTEM_PROMPT.md` | the Buzz prompt |
 | `portable/recursicachat/agents/betty/INSTRUCTIONS.md` | RecursicaChat 2.0: see below |
 | `agents/ui-designer-betty/runtime/recursicachat.json` | her autonomy, sandbox and starters on RecursicaChat 2.0 |
 | `portable/harness/agents/betty-*.md` | Her twelve specialists for a harness, such as `betty-frame` for the app's shell. The knowledge MCP server serves each with `agent_prompt` and the target `harness`. Code gives each one a slice of the brief, map and research in the message. `betty-frame`, `betty-forms`, `betty-data-display`, `betty-states` and `betty-responsive` are written in full. The other seven are scaffolds until each harness pass is built. |
 
-Both prompt files are generated from `agents/ui-designer-betty/SKILL.md` by
+The prompt files are generated from `agents/ui-designer-betty/SKILL.md` by
 `node scripts/build-agents.mjs`. Edit the source, not the artifact. The build overwrites the
 artifact, and `--check` reports whether the two have diverged.
 
@@ -77,7 +76,7 @@ Grok reads this setting only from the user's own config, so the plugin cannot se
 **On RecursicaChat 2.0, Betty works through the brief stage.** Her instructions there are
 `portable/recursicachat/agents/betty/INSTRUCTIONS.md`, built from `SKILL.recursicachat.md` and
 `platform/recursicachat.md`, not from `SKILL.md`. Her `SKILL.md` is a builder with a shell, a knowledge
-checkout and a repo, and a chat reply of hers on RecursicaChat has one tool, propose_plan, for posting a plan. `circlechat/rc-sync.sh` sets
+checkout and a repo, and a chat reply of hers on RecursicaChat has one tool, propose_plan, for posting a plan. The cluster's `rc-sync` sets
 the instructions, with the autonomy, the sandbox and the starters in `runtime/recursicachat.json`, and the
 model, a route, and the monthly budget in the stack's site.json (`agents.betty.recursicachat`).
 

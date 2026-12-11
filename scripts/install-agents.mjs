@@ -5,8 +5,7 @@
  * Each place an agent runs keeps its own copy, and a copy does not update when this repository
  * does. On the machine this was written for, three copies of Barb and Betty had drifted apart —
  * one behind by the object map, one reading a knowledge checkout six commits old — and nothing
- * said so. Buzz has `sync-prompts.mjs` and RecursicaChat 2.0 has `circlechat/rc-sync.sh`; Claude
- * Code had nothing.
+ * said so. RecursicaChat 2.0 has the cluster's `rc-sync`; Claude Code had nothing.
  *
  * So, into ~/.claude/agents by default (every project on the machine):
  *
@@ -20,9 +19,9 @@
  *   WORKSPACE_ROOT        the folder that holds it
  * `--knowledge-repo-name` and `--workspace-root` override them.
  *
- * Only the agents that touch no client data. Claire, Stu, Janice and Loki are not installed here: their
+ * Only the agents that touch no client data. Claire, Stu and Loki are not installed here: their
  * isolation is a data fence a prompt cannot carry, and a copy in every project on the machine is
- * the opposite of a fence. Loki runs on CircleChat only. See their PORTING.md.
+ * the opposite of a fence. Loki runs on RecursicaChat 2.0 only. See their PORTING.md.
  *
  * Betty and Barb also need the Recursica knowledge MCP server, so this registers it for every
  * project on the machine through `install-mcp.mjs`. `--no-mcp` skips that, and `npm run mcp:install` does it on
@@ -236,7 +235,7 @@ if (invokedDirectly) {
   }
 
   console.log(
-    `\n  Not installed here: Claire, Stu, Janice and Loki, whose data fence a prompt cannot carry — see their PORTING.md.`,
+    `\n  Not installed here: Claire, Stu and Loki, whose data fence a prompt cannot carry — see their PORTING.md.`,
   );
   if (problems) process.exit(1);
 }

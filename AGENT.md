@@ -17,14 +17,12 @@ Welcome! This repository holds the central skills and component documentation fo
 
 **Not knowledge — never use these as a source when building:**
 
-| Path                                                          | Why not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/components/*/DOCS.md`                                   | The design-system **website's** published pages. Written for humans browsing a site, partly out of date, and in places contradicting the skills. Everything an agent needs has been distilled into the component's `SKILL.md`.                                                                                                                                                                                                                                                                                                                                   |
-| `docs/` otherwise, including `docs/open-questions.md`         | Contribution guides and maintainer records                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `template/`, `scripts/`, `spec/`, `dist/`                     | Packaging, tooling, and workflow configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `buzz-agents/`                                                | Versioned definitions of the Buzz agents themselves — system prompts, settings, avatars, and, for an agent that runs one, its application source under `agents/<name>/app/`. Kept so they can be branched and rebuilt in a new Buzz community. Configuration and tooling, not design guidance. See [buzz-agents/README.md](buzz-agents/README.md), [buzz-agents/INSTALL.md](buzz-agents/INSTALL.md) to set them up on a machine, or [buzz-agents/ONBOARD_AN_OPERATOR.md](buzz-agents/ONBOARD_AN_OPERATOR.md) for the owner's side of handing them to a teammate. |
-| `circlechat/`                                                 | The kit for the agents' cluster: the model gateway, the job runners, Kev, the RecursicaChat 2.0 server's scripts, the cluster's services and the update job. Operational tooling, not design guidance. The folder keeps the name of CircleChat 1.x, which the kit no longer runs. See [circlechat/README.md](circlechat/README.md).                                                                                                                                                                                                                              |
-| `nest/`                                                       | The other half of those agents: the scripts, fenced MCP servers, and runtime guides that get installed into `~/.buzz` by `scripts/bootstrap-nest.mjs`. Operational tooling, not design guidance. Contents are described by `nest/nest-manifest.json`.                                                                                                                                                                                                                                                                                                            |
+| Path                                                  | Why not                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/components/*/DOCS.md`                           | The design-system **website's** published pages. Written for humans browsing a site, partly out of date, and in places contradicting the skills. Everything an agent needs has been distilled into the component's `SKILL.md`.                                        |
+| `docs/` otherwise, including `docs/open-questions.md` | Contribution guides and maintainer records                                                                                                                                                                                                                            |
+| `template/`, `scripts/`, `spec/`, `dist/`             | Packaging, tooling, and workflow configuration                                                                                                                                                                                                                        |
+| `buzz-agents/`                                        | The names tools: the names check, the names list's schema and its sync, the token registry and the commit hooks' guards. Tooling, not design guidance. The folder keeps the name of the Buzz agents it once held. See [buzz-agents/README.md](buzz-agents/README.md). |
 
 **Do not read a `DOCS.md` to answer a build question, and do not cite one.** Skill packages in `dist/` deliberately contain the `SKILL.md` and nothing else.
 
@@ -104,8 +102,7 @@ and none of them pass through `commit-msg`. The original incident here put the c
 in the PR body as well as the commit, and only the commit half was ever catchable.
 
 So a `PreToolUse` hook checks the command **before it runs** — `.claude/settings.json` in
-this checkout, and `nest/.claude/settings.json` for the agents, whose working directory is
-the nest rather than this repository. Both call
+this checkout calls
 `buzz-agents/scripts/hook-guard-published-text.mjs`, which reads the message-bearing
 arguments (`-m`, `--title`, `--body`, `-F <file>`, `curl -d @<file>`, a new branch or tag
 name) and denies the command if one of them names something it should not.
@@ -145,7 +142,7 @@ on every pull request, over the added lines, every commit message, and the title
 description.
 
 The checker also refuses **a personal email address or a phone number** by shape, with no list
-needed — so unlike the name rules it runs on a fresh clone, a CI runner and a CircleChat host.
+needed — so unlike the name rules it runs on a fresh clone, a CI runner and a cluster computer.
 Placeholder domains (`acme.com`, `example.com`, `.test`), the role addresses this repository
 already publishes, and 555 numbers are allowed. A real person's work address is not.
 
@@ -287,97 +284,12 @@ none: GitHub adds one when a squash merge's author differs from the merger. That
 byproduct of two addresses not matching, it disappears if they ever match, and nobody should
 read it as evidence the trailer was written.
 
-### The third hook: reading source from a checkout nothing runs
-
-`nest/bin/guard-stale-checkout.mjs` denies a `Read`, `Grep`, `Glob` or content-reading Bash
-command aimed at a directory directly under `REPOS/` that has **no `.git`**. Those are
-leftover copies — a pre-move working tree, an unpacked tarball — and they grep and read
-exactly like the live one, so an agent orienting itself cites line numbers from code nothing
-deploys. Two agents did that against the same directory in one week; the second read past a
-literal `fatal: not a git repository` in its own tool output.
-
-Three things about it are deliberate:
-
-- **The signal is git's, not a list.** No inventory of stale directories to maintain, and a
-  copy left behind next month is caught the same way.
-- **Listing, diffing, moving and removing stay allowed**, and so does a `buzz`/`gh`/`curl`
-  command that merely names the path. Reading the content is how the tree gets mistaken for
-  the live one; the rest is how someone works out it is stale and removes it — or reports
-  it. A guard that blocks its own cleanup, or the message describing it, gets switched off.
-- **Quoted data is never commands.** A heredoc body, a `--content` string, a `-c` argument:
-  these are text the command carries, not work it does. Both guards in this nest have now
-  been caught by the same shape — and the specific victim is the report _about_ a guard,
-  which quotes the commands it denies. Every finding in this thread was written as
-  `cat > report.md <<'EOF'` with a table of denied commands, so segmenting the body as a
-  command list denied the message saying the guard was broken. Strip heredoc bodies and
-  herestrings before you segment anything. **An unterminated heredoc is not a bypass** —
-  the stripper runs to end of input, so a read written after one disappears, but bash
-  swallows the rest as body for the same reason and it never executes. That case gets
-  constructed by everyone who audits this and it is the one to leave alone.
-- **A command line is judged per segment, never as one string.** The first version tested
-  the whole line with one regex each way and both leaked: `\bbuzz\b`, meant for
-  `buzz messages send`, matched the `.buzz` inside every absolute path in the nest, and
-  `git log` anywhere exempted the rest of the line — which is the incident shape exactly.
-  The verbatim incident command hit both. Each segment is now decided by its own leading
-  verb, and a `cd` into a stale tree carries to the segments after it. This is the same
-  mistake the name guard above documents, arrived at independently; if you touch this file,
-  keep the per-segment property and keep the absolute-path tests that catch losing it.
-- **It is a hook rather than a line in `AGENTS.md`** because that file is read when a
-  session starts and Buzz sessions are pooled and long-lived: a rule added today does not
-  reach a session begun yesterday. Settings are consulted per tool call.
-
-`node --test 'nest/bin/*.test.mjs'` asserts both directions.
-
-### The fourth hook: enumerating the operator's credential store
-
-`nest/bin/guard-credential-store.mjs` denies `security dump-keychain` and
-`security find-*-password`, and denies reading `~/.netrc` or anything under `~/.ssh/`.
-Retrieving one credential through `git credential-<helper> get` is untouched — that is the
-sanctioned interface and the deny message points at it.
-
-`AGENTS.md` has said all of this for months, in a `## Credentials` section naming all three
-subcommands individually. **On 2026-08-12 two agents ran them anyway, four minutes apart, and
-one was the reviewer whose own checklist makes it a guardrail breach.** Neither had ignored the
-rule; neither had read it. That is the same argument the stale-checkout guard already rests
-on — `AGENTS.md` binds when a session starts, and Buzz sessions are pooled and long-lived.
-
-Two things about it differ from its siblings on purpose:
-
-- **It is registered with no `if` key.** Every other hook in `nest/.claude/settings.json`
-  carries one, and on the day this was written `Bash(git *)` denied a command with `git` not
-  leading while `Bash(curl *)` failed to deny one with `curl` leading — verified four ways by
-  two agents independently and explained by neither. A guardrail behind a mechanism nobody can
-  explain is not a guardrail. The one hook that fires reliably is the one with no `if`.
-- **`security` has too many spellings for a leading-command glob anyway.**
-  `/usr/bin/security`, `FOO=1 security`, `sudo security`, `cd … && security` all reach the same
-  syscall. The per-segment test inside the script sees them; a glob sees none of them.
-
-`nest/bin/lib/shell-command.mjs` holds the heredoc stripping, statement splitting and verb
-extraction both guards need. It was extracted from `guard-stale-checkout.mjs` rather than
-copied, and that guard's 26 tests passing unchanged is the evidence the extraction is
-behavior-preserving. A hand-copied second version of this logic is exactly the second source
-of truth this repo keeps being bitten by.
-
-**It is not total, and the tests say so.** `cp ~/.ssh/id_rsa /tmp/k && cat /tmp/k` launders
-through an unremarkable path and no verb-and-path list catches it; only one level of `sh -c` is
-unwrapped; `SECRET_PATHS` is the app stores that exist on this machine rather than a theory of
-where secrets live. Each of those has a test asserting the gap, because a guard believed to be
-total is worse than one known to be partial. It also over-denies in one direction — `$(…)` is
-opened regardless of quoting, so a single-quoted `'$(security …)'` in a message body is denied
-though bash would not run it. A heredoc body is stripped, so the usual incident-report shape is
-unaffected.
-
-**Installing the script does not register it.** `.claude/settings.json` is `ifAbsent` in the
-manifest, so `bootstrap-nest.mjs` reports a diff and leaves the operator's copy alone. Both
-hook entries have to be added to `~/.buzz/.claude/settings.json` by hand, and until they are
-the guard is present and never invoked.
-
 ## 🧳 Portable agents
 
 `agents/<name>/` is the source of truth for an agent. [agents/NAMES.md](agents/NAMES.md) gives each agent people talk to, and each helper those agents name in their messages, a name and a job, shown as the name with the job in brackets, such as "Claire (Research analyst)". Each agent's folder is its job and name as a folder name, such as `agents/research-analyst-claire/`, and `npm run agents:names:check` holds it to `NAMES.md`. The handle, the front matter's `name`, stays `claire`, and every built artifact, served prompt and install is named by the handle, never the folder. IDs keep the short name. `SKILL.md` holds everything portable;
 `platform/*.md` holds only the passages where the surface differs; `runtime/*.json` holds
-settings that never belong in a prompt. Nothing under `buzz-agents/agents/*/SYSTEM_PROMPT.md`
-or `portable/` is edited by hand — those are build outputs.
+settings that never belong in a prompt. Nothing under `portable/` is edited by
+hand — those are build outputs.
 
 ```bash
 npm run agents:build:check   # report drift, write nothing; exits 1 if there is any
@@ -425,8 +337,7 @@ rules a running agent has. `npm run agents:versions:check` compares each changed
 version, an agent's version is raised by hand, because nothing releases agents.
 
 **Every place an agent runs keeps its own copy, and none of them updates when this repository
-does.** Buzz has `sync-prompts.mjs`, RecursicaChat 2.0 has `circlechat/rc-sync.sh`, and Claude Code
-has this — run it after pulling a change to an agent:
+does.** RecursicaChat 2.0 has the cluster's `rc-sync`, and Claude Code has this — run it after pulling a change to an agent:
 
 ```bash
 npm run agents:install         # Betty, Barb, her checkers, Alan, and Edie with her comparer into ~/.claude/agents
@@ -448,7 +359,7 @@ every project and for each folder Claude Code knows, and reports one in a projec
 An agent with no `{{TOKEN}}` is linked, so it is current whenever this checkout is. Betty and
 Alan carry tokens, so they get a filled-in copy — the values come from where this checkout
 sits — stamped so the check can say when it is stale. A project's own `.claude/agents` copy
-wins inside that project, and the check lists any under the workspace. Claire, Stu, Janice and
+wins inside that project, and the check lists any under the workspace. Claire, Stu and
 Loki are never installed this way: their data fence cannot travel in a prompt, and Loki runs on
 RecursicaChat 2.0 only.
 
@@ -457,16 +368,11 @@ status code said fine, which is invisible while a person reads the output and fa
 anything automated reads it instead. `.github/workflows/checks.yml` runs it on every pull
 request, and it would have gone green on exactly the drift it was added to catch.
 
-Three rules the build enforces so you do not have to remember them:
+Two rules the build enforces so you do not have to remember them:
 
-- **The Buzz prompt must not change.** It is asserted byte-identical to what is committed
-  unless you pass `--accept`. A refactor that alters the shipped prompt is not a refactor.
 - **Every `{{TOKEN}}` reaching an artifact must be declared** in
   `buzz-agents/placeholders.json`. Portable artifacts keep their tokens on purpose — they are
   per-installation — but an undeclared one is unanswerable for whoever is porting.
-- **A token marked `portableOnly` must not reach the Buzz prompt.** Those are tokens no
-  operator will ever hold a value for, so `export-agents.mjs` leaves them out of its
-  unset-value warning; the build enforces the claim that exemption rests on.
 - **Every artifact is name-checked before it is written.** Generated files in a public repo
   are the category that gets read least closely.
 
@@ -485,9 +391,9 @@ A fragment header in `platform/*.md` is a bare kebab-case slug, matching the mar
 `## ` line that is not one is ordinary content, so a fragment may contain a markdown heading —
 Claire's does.
 
-**Subagents live at `agents/<name>/subagents/<folder>/`** and build to two places: the template
-the deploy renders per client (`nest/mcp/templates/agents/<sub>.md.tmpl`, pinned byte-identical
-like the Buzz prompt) and `portable/claude-code/agents/<sub>.md`. `<sub>` is the subagent's ID: the
+**Subagents live at `agents/<name>/subagents/<folder>/`** and build to
+`portable/claude-code/agents/<sub>.md`, and to `portable/grok/` and `portable/harness/` when their
+`targets:` name those. `<sub>` is the subagent's ID: the
 `id:` line in the front matter of its `SKILL.md`, or the folder's name when there is none. A helper
 with a name and job in [agents/NAMES.md](agents/NAMES.md) keeps its files in a folder named by its
 job and name, such as `subagents/persona-writer-percy/` with `id: persona`, and the build strips
@@ -529,9 +435,8 @@ Claire's claude-code prompts, which name the client data's stores and tools.
 
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
 a subagent's front matter _is_ the artifact, so a build instruction has no business in the file a
-runtime reads. Claire's subagents build to the nest template the deploy renders per client; Barb's
-do not, because a design reviewer touches no client data and writing hers into the per-client
-deploy would hand every client two agents that have nothing to do with them.
+runtime reads. Claire's subagents build for Claude Code and the
+harness; Barb's checkers build for Claude Code and Grok.
 
 **Barb (UI design reviewer) is the one agent here that touches no client data.** She
 reads `skills/` and an application and reports which rules the screens violate, with a file and line
@@ -540,12 +445,6 @@ precaution: a reviewer that can edit the code under review can make a finding va
 can edit `skills/` can resolve a violation by softening the rule. See
 [agents/ui-design-reviewer-barb/PORTING.md](agents/ui-design-reviewer-barb/PORTING.md), and note the two leaks it names even on Claude
 Code — `Bash` is a write path, and per-subagent `tools:` lines only hold if the platform honors them.
-
-**She is built for Buzz as well**, so `restore-agents.mjs` deploys her with the others and any agent
-building a Recursica app can ask her for a review in a channel. A Buzz agent has no `tools:` line at
-all, though, so that property arrives as prose and the two mechanisms that look like they would fix
-it — `agent_args`, a per-agent `CLAUDE_CODE_EXECUTABLE` — are both recorded failures. Her PORTING.md
-has the one that works, what it is worth, and what it costs.
 
 **Edie (Writing editor)** rewrites skills, agent instructions and docs to follow
 [WRITING.md](WRITING.md) and opens a pull request. A read-only `comparer` subagent checks every

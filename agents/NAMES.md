@@ -11,7 +11,7 @@ The name and the job are labels for people, and the folder names here. The handl
 - Each agent's folder here is its job and name as a folder name: lower case, each run of other characters a hyphen. Claire keeps her files in `agents/research-analyst-claire/`. The handle in the front matter of her `SKILL.md` stays `claire`, and every built file, served prompt and install keeps the handle. `npm run agents:names:check` fails when a folder differs.
 - Each helper below keeps its files in a folder named the same way, under its agent's `subagents/`, such as `agents/research-analyst-claire/subagents/persona-writer-percy/`. The `id:` line in the front matter of its `SKILL.md` keeps its ID, `persona`, and every built file, served prompt and install keeps the ID. Kev's code is in `tools/quick-qa-analyst-kev/`. `npm run agents:names:check` fails when a helper's folder differs.
 - An agent's instructions keep the name alone. A model reads them, and a change there is a method change.
-- On RecursicaChat, each agent's Name is its name and its Job is its job. `circlechat/rc-sync.sh` sets both from `"name"` and `"job"` in `agents/<folder>/runtime/recursicachat.json`, and nobody can change them on the agent's page. The chat shows "Claire (Research analyst)" over each message, and "Claire" everywhere else, with the job as a tooltip. `npm run agents:names:check` fails when a runtime file differs from this list, and CI runs it.
+- On RecursicaChat, each agent's Name is its name and its Job is its job. The cluster's `rc-sync` sets both from `"name"` and `"job"` in `agents/<folder>/runtime/recursicachat.json`, and nobody can change them on the agent's page. The chat shows "Claire (Research analyst)" over each message, and "Claire" everywhere else, with the job as a tooltip. `npm run agents:names:check` fails when a runtime file differs from this list, and CI runs it.
 - On a server too old to take a job, the sync sets the Name to the name with the job in brackets, "Claire (Research analyst)", and prints one warning. On a server too old to take a name, the sync sets neither, and prints one warning.
 - Helper rows in an agent's status messages show the name with the job in brackets, such as "Kev (Quick QA analyst)".
 
@@ -25,7 +25,6 @@ The name and the job are labels for people, and the folder names here. The handl
 | Stu | Project librarian | `stu` | Answers questions from the project's research and design work, with quotes |
 | Loki | Synthetic interview writer | `loki` | Writes synthetic interview transcripts for testing and demos |
 | Alan | Knowledge maintainer | `alan` | Turns feedback and review findings into knowledge changes |
-| Janice | Agent auditor | `janice` | Checks the research team's work against their session transcripts |
 | Edie | Writing editor | `edie` | Rewrites documents to follow guidelines without changing the meaning |
 | Porter | Adapter dev | `porter` | Creates new adapters and maintains existing ones |
 | Otto | Improvement analyst | `otto` | Builds the nightly improvement report and suggests changes |

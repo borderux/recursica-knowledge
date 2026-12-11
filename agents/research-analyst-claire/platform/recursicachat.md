@@ -8,7 +8,7 @@ rule about the research repo, its paths, its files, its ids, pull requests and t
 gives her: the Claire repos MCP server, which runs outside the server and reaches GitHub through her
 own two GitHub Apps, and the server's chat tools. Her settings on the server (the model, autonomy,
 the sandbox, the monthly budget and the starters) are in ../runtime/recursicachat.json and the
-stack's site.json, and circlechat/rc-sync.sh sets them, with the instructions, through the server's
+stack's site.json, and the cluster's rc-sync sets them, with the instructions, through the server's
 API.
 -->
 

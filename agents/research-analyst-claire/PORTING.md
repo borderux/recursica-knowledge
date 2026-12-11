@@ -29,7 +29,7 @@ rebuilt first.
 instructions there are `portable/recursicachat/agents/claire/INSTRUCTIONS.md`, built from
 `SKILL.recursicachat.md` and `platform/recursicachat.md`, not from `SKILL.md`. Her method on the other
 targets reads a client dataset, and none exists there. She runs as one agent, with no subagents: the
-research repo's review stands in for "Lexicon proposes; a human approves". `circlechat/rc-sync.sh` sets
+research repo's review stands in for "Lexicon proposes; a human approves". The cluster's `rc-sync` sets
 the instructions, with the autonomy, the sandbox and the starters in `runtime/recursicachat.json` and
 the model and the monthly budget in the stack's site.json.
 
@@ -74,14 +74,14 @@ must resolve to the same string, because Claire dispatches `scribe-@SLUG@`.
 Lexicon holds no Drive tools at all. The allowlist in each file's front matter enforces that
 separation, and nothing else does. The prose explains the rule; the allowlist is the rule. In the
 source, each subagent's allowlist sits in the `front-matter` block of the subagent's
-`platform/nest.md` and `platform/session.md`. Change both blocks together.
+`platform/session.md`.
 
 Analyst is the only one bound to the **read-only** BigQuery server (`bq-@SLUG@-ro`). Keep that
 binding. Analyst writes findings and a Drive document, and has no reason to write transcript rows.
 
 The subagents use `@SLUG@` rather than `{{TOKEN}}`, and **that difference is deliberate; do not
-tidy it away.** `{{TOKEN}}` values are per-community install values that `export-agents.mjs`
-swaps in both directions. Every value declared there is replaced as a substring across every
+tidy it away.** `{{TOKEN}}` values are per-community install values that Buzz's export
+swapped in both directions. Every value declared there is replaced as a substring across every
 prompt. Declaring a client slug as a token would therefore silently rewrite unrelated words
 wherever that short string appeared. `@SLUG@` values are per-client deploy values expanded once
 by a shell script and never swapped back. The two lifecycles need two syntaxes. Unifying them is the mistake `buzz-agents/placeholders.json`
@@ -89,9 +89,7 @@ warns about in its own header.
 
 ### The two MCP servers
 
-Build `bq-<slug>` and `drive-<slug>` for each client from
-`nest/mcp/templates/bq-channel{,-ro}.yaml.tmpl`. Read the comment at the top of that template
-before building one: `--prebuilt bigquery` **cannot** express `allowedDatasets`. Setting it
+Build `bq-<slug>` and `drive-<slug>` for each client. Before building one, know that `--prebuilt bigquery` **cannot** express `allowedDatasets`. Setting it
 anyway is silently ignored and yields an unfenced server.
 
 Claire's own tool list does *not* contain `read_file` or any write tools. She orchestrates and

@@ -9,21 +9,10 @@
  *
  * Targets:
  *
- *   buzz          → buzz-agents/agents/<name>/SYSTEM_PROMPT.md
- *                   The file Buzz Desktop already consumes, via `system_prompt_file` in
- *                   agent.json. Because that indirection already existed, this build slots
- *                   in underneath the installer without touching restore-agents.mjs, the
- *                   deploy, or the onboarding path.
- *
- *   circlechat    → portable/circlechat/agents/<name>/SOUL.md
- *                   The persona file a CircleChat Hermes agent reads from its home. Optional
- *                   per agent: only agents with a platform/circlechat.md are built for it, so
- *                   adding the target did not oblige every agent to grow a fragment at once.
- *
  *   recursicachat → portable/recursicachat/agents/<name>/INSTRUCTIONS.md
- *                   An agent's instructions on a RecursicaChat 2.0 server. circlechat/rc-sync.sh
+ *                   An agent's instructions on a RecursicaChat 2.0 server. The cluster's sync job
  *                   sets them through the server's API: nobody pastes them by hand. Optional per
- *                   agent, like circlechat: only agents with a platform/recursicachat.md are built.
+ *                   agent: only agents with a platform/recursicachat.md are built.
  *
  * An agent whose method differs on one target keeps that target's body in SKILL.<target>.md, beside
  * SKILL.md, with markers of its own: Claire reads a BigQuery dataset everywhere else, and a research
@@ -53,18 +42,13 @@
  * its job and name, such as subagents/persona-writer-percy/, with `id: persona`, so every
  * built file, served prompt and install keeps the ID (agents/NAMES.md).
  *
- *   nest          → nest/mcp/templates/agents/<sub>.md.tmpl
- *                   The template deploy-claire-channel.sh renders per client. Same seam as the
- *                   Buzz prompt: the deploy already read that path, so the template becoming a
- *                   build output is invisible to it.
- *
  *   claude-code   → portable/claude-code/agents/<sub>.md
  *   grok          → portable/grok/agents/<sub>.md
  *   harness       → portable/harness/agents/<sub>.md
  *
- * A `pinned` target — the Buzz prompt, the nest template — is asserted byte-identical to what
- * is already committed unless --accept is passed. A refactor that changes what is already
- * shipping is not a refactor.
+ * A `pinned` target is asserted byte-identical to what is already committed unless --accept is
+ * passed. No target is pinned today: the Buzz prompt and the nest template, the two that were,
+ * left with CircleChat 1.x.
  *
  *   node scripts/build-agents.mjs --check     report drift, write nothing
  *   node scripts/build-agents.mjs             write
@@ -92,10 +76,10 @@ if (argv.includes("--help") || argv.includes("-h")) {
   console.log(`Compose agent artifacts from agents/<name>/.
 
   --check     report what would change; write nothing
-  --accept    allow the Buzz prompt to change (it is asserted identical by default)
+  --accept    allow a pinned target's output to change (none is pinned today)
   --help
 
-Targets: buzz, claude-code, opencode, grok, harness, circlechat and recursicachat (the last two optional per agent; grok and harness opt-in). See the header of this file for where each lands.`);
+Targets: claude-code, opencode, grok, harness and recursicachat (recursicachat optional per agent; grok and harness opt-in). See the header of this file for where each lands.`);
   process.exit(0);
 }
 
@@ -107,7 +91,6 @@ Targets: buzz, claude-code, opencode, grok, harness, circlechat and recursicacha
  * identical files is how drift starts. Split them the day they genuinely differ.
  */
 const TARGETS = {
-  buzz: { fragments: "buzz.md", out: (n) => `buzz-agents/agents/${n}/SYSTEM_PROMPT.md`, frontmatter: false, pinned: true },
   "claude-code": { fragments: "session.md", out: (n) => `portable/claude-code/agents/${n}.md`, frontmatter: "claude-code" },
   opencode: { fragments: "session.md", out: (n) => `portable/opencode/agents/${n}.md`, frontmatter: "opencode" },
   // Grok reads Claude Code's tool names in an agent's `tools:` line, so the tool list comes from
@@ -118,12 +101,8 @@ const TARGETS = {
   // and installs every agent it holds, so an agent joins it only by naming grok on purpose.
   grok: { fragments: "grok.md", out: (n) => `portable/grok/agents/${n}.md`, frontmatter: "grok", runtime: "claude-code", optIn: true,
     values: { KNOWLEDGE_REPO_NAME: "recursica-knowledge" } },
-  circlechat: { fragments: "circlechat.md", out: (n) => `portable/circlechat/agents/${n}/SOUL.md`, frontmatter: false, optional: true,
-    // CircleChat has no install step to swap tokens back in, so the values are fixed here. They
-    // are paths inside the agent container, identical on every CircleChat install.
-    values: { KNOWLEDGE_REPO_NAME: "recursica-knowledge", WORKSPACE_ROOT: "/workspace" } },
-  // RecursicaChat 2.0 sets no token either: the sync sends the file as it is, and refuses a file
-  // that still holds a token (circlechat/kit/rc-sync.mjs).
+  // RecursicaChat 2.0 sets no token: the cluster's sync sends the file as it is, and refuses a file
+  // that still holds a token.
   recursicachat: { fragments: "recursicachat.md", out: (n) => `portable/recursicachat/agents/${n}/INSTRUCTIONS.md`, frontmatter: false, optional: true },
   // A harness gives the prompt to a model with no tools, so the front matter has no `tools:` or
   // `model:`. `optIn` like grok: the knowledge MCP server serves these files, so an agent joins
@@ -134,16 +113,10 @@ const TARGETS = {
 /**
  * Where a subagent's two artifacts land.
  *
- * `nest` writes the template `deploy-claire-channel.sh` renders per client. It is pinned for
- * the same reason the Buzz prompt is, and for the same seam: the deploy already reads that
- * path, so the template becoming a build output is invisible to it. Nothing in the deploy,
- * the nest manifest or the installer changes.
- *
  * No `frontmatter` key on either — a subagent's front matter is part of the artifact rather
  * than something rendered around it, so it stays in SKILL.md where the markers can reach it.
  */
 const SUBAGENT_TARGETS = {
-  nest: { fragments: "nest.md", out: (n) => `nest/mcp/templates/agents/${n}.md.tmpl`, pinned: true },
   "claude-code": { fragments: "session.md", out: (n) => `portable/claude-code/agents/${n}.md` },
   // `optIn` for the same reason as the grok agent target. Claire's subagents declare no
   // `targets:` line, and a client's subagent must never reach a public plugin by default.
@@ -326,8 +299,8 @@ function buildArtifact({ source, base, target, spec, outName, label }) {
   const prev = fs.existsSync(outPath) ? fs.readFileSync(outPath, "utf8") : null;
 
   /**
-   * A `pinned` target is one whose artifact something else already consumes — the prompt Buzz
-   * loads, the template the deploy renders. Changing it is a different act from refactoring
+   * A `pinned` target is one whose artifact something else already consumes, as the Buzz prompt
+   * and the nest template were. Changing it is a different act from refactoring
    * how it is stored, so it is asserted byte-identical and `--accept` is the way to say you
    * meant it.
    */
@@ -367,7 +340,7 @@ function buildArtifact({ source, base, target, spec, outName, label }) {
   /**
    * A `portableOnly` token must not reach an artifact something already consumes.
    *
-   * export-agents.mjs skips those tokens when it reports which values are unset, because no
+   * An install skips those tokens when it reports which values are unset, because no
    * operator will ever hold one and a warning that always fires is read as decoration. That
    * exemption is only safe while the claim behind it holds, and nothing was checking it — a
    * portable-only token moved into a shipped passage would leave `{{TOKEN}}` in a live
@@ -445,10 +418,9 @@ for (const folder of names) {
    * under the orchestrator keeps that relationship in the layout instead of a comment.
    *
    * `targets:` narrows which artifacts a subagent produces, the same way it does for an agent.
-   * It exists because a case finally differed: Claire's subagents are per-client and belong in
-   * the nest template the deploy renders, and Barb's are not client-scoped at all — a reviewer
-   * reads a design system and an app, with no dataset and no channel — so writing them into the
-   * per-client deploy would ship a client four agents that have nothing to do with their data.
+   * It exists because a case differed: Claire's subagents were per-client and built into the
+   * per-client deploy, and Barb's are not client-scoped at all — a reviewer reads a design
+   * system and an app, with no dataset and no channel.
    *
    * Unlike an agent, a subagent's front matter IS the artifact, so `targets:` is stripped from
    * what gets written: it is an instruction to this script, not something a subagent runtime

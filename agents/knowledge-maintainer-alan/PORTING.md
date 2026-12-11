@@ -32,8 +32,7 @@ the fence.
 |---|---|
 | `portable/claude-code/agents/alan.md` | Claude Code — drop into `.claude/agents/` |
 | `portable/opencode/agents/alan.md` | opencode — drop into `.opencode/agents/` |
-| `portable/circlechat/agents/alan/SOUL.md` | CircleChat on the Hermes runtime |
-| `portable/recursicachat/agents/alan/INSTRUCTIONS.md` | RecursicaChat 2.0, which `circlechat/rc-sync.sh` sets through the server's API |
+| `portable/recursicachat/agents/alan/INSTRUCTIONS.md` | RecursicaChat 2.0, which the cluster's `rc-sync` sets through the server's API |
 | `agents/knowledge-maintainer-alan/runtime/claude-code.json` | model and tool allowlist |
 | `agents/knowledge-maintainer-alan/runtime/opencode.json` | merge the `agent` block into the project's `opencode.json` |
 | `agents/knowledge-maintainer-alan/runtime/recursicachat.json` | autonomy, the sandbox, the starters and the routes on RecursicaChat 2.0 |
@@ -99,7 +98,7 @@ A run has five parts:
 `.github/CODEOWNERS` asks `@borderux/recursica-knowledge-reviewers` to review each pull request.
 
 People send `@alan signals` to start a run, `@alan status` and `@alan stop`. A run also starts each
-night. `circlechat/rc-sync.sh` sets the instructions, with the autonomy, the sandbox and the starters
+night. The cluster's `rc-sync` sets the instructions, with the autonomy, the sandbox and the starters
 in `runtime/recursicachat.json`. The model, a route, and the monthly budget are in the stack's
 site.json, in `agents.alan.recursicachat`. `agents.alan.routes` must list `judge` and `reasoning`.
 

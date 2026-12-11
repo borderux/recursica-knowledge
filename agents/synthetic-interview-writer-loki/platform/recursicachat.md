@@ -5,7 +5,7 @@ Loki's instructions name no platform, because Loki runs on several. RecursicaCha
 instructions from SKILL.md and one fragment, "languages": on RecursicaChat, the harness that writes
 the interviews writes each one in English or Spanish, and no other platform does. Loki's settings on
 the server (the model, autonomy, the sandbox, the monthly budget and the starters) are in
-../runtime/recursicachat.json and the stack's site.json, and circlechat/rc-sync.sh sets the
+../runtime/recursicachat.json and the stack's site.json, and the cluster's rc-sync sets the
 settings, with the instructions, through the server's API.
 -->
 

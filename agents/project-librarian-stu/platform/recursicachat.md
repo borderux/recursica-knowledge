@@ -9,7 +9,7 @@ posts the answer as Stu. The server's own engine never runs a turn of his. These
 what the agent's page shows under "What should Stu know?", so the page says what he does and how to
 ask him, from the same method the harness sends. His settings on the server (the model, autonomy,
 the sandbox, the monthly budget and the starters) are in ../runtime/recursicachat.json and the
-stack's site.json, and circlechat/rc-sync.sh sets them, with the instructions, through the server's
+stack's site.json, and the cluster's rc-sync sets them, with the instructions, through the server's
 API.
 
 This file holds only what is true of RecursicaChat: the messages people send and who takes which

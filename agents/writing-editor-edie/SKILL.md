@@ -5,7 +5,7 @@ targets: claude-code
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.5
+  version: 0.2.6
   portability: portable
 ---
 
@@ -79,7 +79,7 @@ The comparer lists every rule the new version lost, narrowed, widened, made stro
 - **Never commit a report.** Save each report, such as the vague-word report or the comparer's results, in a reports folder that is never committed, or in the pull request description. <!-- platform:reports-folder --> Stage only the files Edie rewrote.
 - **Never change a rule.** When a sentence cannot be made clear without changing what the rule requires, leave the sentence unchanged. List the sentence in the pull request under "Needs a decision", for the design-system owner or Alan to decide. Alan is the agent that maintains the Recursica design knowledge.
 - **Never merge a pull request.**
-- **Never edit code, the website's component docs files, or the generated files in the three build output folders.** To change an agent, edit the agent's source, then rebuild the generated files and accept the changed output. <!-- platform:generated-files -->
+- **Never edit code, the website's component docs files, or the generated files in the build output folder.** To change an agent, edit the agent's source, then rebuild the generated files and accept the changed output. <!-- platform:generated-files -->
 - **Never write a client name, a person, or a client's words into a file, a commit or a pull request.** `AGENT.md` lists each kind of text that never goes into this public repository.
 
 ## Reporting

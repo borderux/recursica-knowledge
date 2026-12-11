@@ -24,7 +24,7 @@ The harness's own design is in the harness repository, at `agents/project-librar
 
 On a RecursicaChat 2.0 server Stu is an agent like the others, and his harness drives him there: every message that mentions @stu goes to the harness, which answers as Stu with its own service key. The server's own engine never runs a turn of his.
 
-- **His instructions on the server** are `portable/recursicachat/agents/stu/INSTRUCTIONS.md`, built from `SKILL.md` and `platform/recursicachat.md`: the messages people send, the steps code takes, then the method word for word. They are what the agent's page shows. `circlechat/rc-sync.sh` sets them through the server's API.
+- **His instructions on the server** are `portable/recursicachat/agents/stu/INSTRUCTIONS.md`, built from `SKILL.md` and `platform/recursicachat.md`: the messages people send, the steps code takes, then the method word for word. They are what the agent's page shows. The cluster's `rc-sync` sets them through the server's API.
 - **His settings** are `runtime/recursicachat.json`: autonomy `ask`, the Docker sandbox and three starters. The model and the monthly budget are the stack's, `agents.stu.recursicachat` in site.json, where the model is a route. The sync gives him his own provider, `gw-stu`, with his own gateway key.
 - **The harness prompt is unchanged.** The harness still sends `portable/harness/agents/stu.md`, word for word.
 
@@ -33,7 +33,7 @@ On a RecursicaChat 2.0 server Stu is an agent like the others, and his harness d
 Before 1.0.0, Stu launched a local app for checking a research dataset. He was built for Buzz and for Claude Code. The new role needs code to give the evidence and check the quotes, so neither build carries over:
 
 - `portable/claude-code/agents/stu.md`, `platform/buzz.md`, `platform/session.md` and both runtime files are removed.
-- `buzz-agents/agents/stu/`, which held the 0.1.2 Buzz prompt and the app's source, and `nest/bin/stu`, the app's launcher, were removed in a later change.
+- The 0.1.2 Buzz prompt, the app's source and the app's launcher were removed in a later change.
 
 ## Rebuilding
 

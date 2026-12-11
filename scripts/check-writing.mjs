@@ -329,28 +329,15 @@ export function files() {
       "agents",
       /^agents\/[^/]+\/(SKILL(?:\.[a-z-]+)?\.md|PORTING\.md|platform\/.+\.md|subagents\/[^/]+\/(SKILL\.md|platform\/.+\.md))$/,
     ),
-    ...handWrittenBuzzPrompts(),
     ...list("docs", /^docs\/CONTRIBUTING_[^/]+\.md$/),
     ...top,
   ];
 }
 
-/**
- * A Buzz prompt with no source under agents/ is written by hand, so it is checked directly. A
- * prompt built from agents/<name>/ follows its source.
- */
-function handWrittenBuzzPrompts() {
-  return list(
-    "buzz-agents/agents",
-    /^buzz-agents\/agents\/[^/]+\/SYSTEM_PROMPT\.md$/,
-  ).filter((f) => !fs.existsSync(path.join(ROOT, "agents", f.split("/")[2])));
-}
-
 /** Which rules "you" and the grade apply to: the knowledge and the agents, not the repo's docs. */
 const youApplies = (f) =>
   f.startsWith("skills/") ||
-  f.startsWith("agents/") ||
-  f.startsWith("buzz-agents/agents/");
+  f.startsWith("agents/");
 
 /**
  * The sentence limit covers the skills only. Agent instructions are exempt by the owner's choice.

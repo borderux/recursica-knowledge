@@ -47,7 +47,7 @@ npm run mcp:install:check                     # report, change nothing
 
 The server runs from this folder, so it stays current as long as this checkout does.
 
-Claire (Research analyst), Stu (Project librarian) and Janice (Agent auditor) are not installed this way: they work with client data, and the protection around it cannot travel in a copied file. Loki (Synthetic interview writer) runs on RecursicaChat 2.0 only. Stu, who answers questions about a project from the project's repos, runs in a harness only, and the knowledge MCP server serves his instructions. Agents running elsewhere update elsewhere — Buzz Desktop with `node buzz-agents/scripts/sync-prompts.mjs`, a RecursicaChat 2.0 server with `circlechat/rc-sync.sh`, and instructions pasted into a Claude app Project by hand.
+Claire (Research analyst) and Stu (Project librarian) are not installed this way: they work with client data, and the protection around it cannot travel in a copied file. Loki (Synthetic interview writer) runs on RecursicaChat 2.0 only. Stu, who answers questions about a project from the project's repos, runs in a harness only, and the knowledge MCP server serves his instructions. Agents running elsewhere update elsewhere — a RecursicaChat 2.0 server through the cluster's sync job, and instructions pasted into a Claude app Project by hand.
 
 ---
 
@@ -76,21 +76,13 @@ Claire (Research analyst), Stu (Project librarian) and Janice (Agent auditor) ar
 
 4. Start a new Grok session. Run `grok inspect` to see the skills, the agents and the MCP server the plugin added.
 
-In Grok the agents carry the plugin's name, so Betty is `recursica:betty` and Barb is `recursica:barb`. Update the plugin with `grok plugin update recursica`. Alan and Edie maintain this repository and run in Claude Code only. Claire, Stu and Janice work with client data and are never in the plugin, and Loki runs on RecursicaChat 2.0 only.
+In Grok the agents carry the plugin's name, so Betty is `recursica:betty` and Barb is `recursica:barb`. Update the plugin with `grok plugin update recursica`. Alan and Edie maintain this repository and run in Claude Code only. Claire and Stu work with client data and are never in the plugin, and Loki runs on RecursicaChat 2.0 only.
 
 ---
 
-## 🐝 Running the Buzz agents
+## 🧳 The agents
 
-This repository is also the durable record of the Buzz agents built around this knowledge — Claire (Research analyst), Stu (Project librarian), Janice (Agent auditor), Betty (UI designer), Barb (UI design reviewer) and Alan (Knowledge maintainer) — and of the runtime tooling they need. Nothing here is loaded when you install the design-system plugin; it is a separate stack with its own install path.
-
-| If you want to…                                | Read                                                                     |
-| ---------------------------------------------- | ------------------------------------------------------------------------ |
-| Install the agents on your own Mac             | **[buzz-agents/INSTALL.md](buzz-agents/INSTALL.md)**                     |
-| Hand them to a teammate as the community owner | [buzz-agents/ONBOARD_AN_OPERATOR.md](buzz-agents/ONBOARD_AN_OPERATOR.md) |
-| Change how the definitions are stored          | [buzz-agents/README.md](buzz-agents/README.md)                           |
-
-Requires macOS: the `buzz` CLI ships only inside Buzz Desktop, arm64 only, with no Linux or container build.
+Each agent's source is in [agents/](agents/), and [agents/NAMES.md](agents/NAMES.md) lists them with their jobs. The files built from them, ready to copy into a project, are in [portable/](portable/). Each agent's `PORTING.md` says what the agent needs and what it can't carry to another platform. The cluster that runs the agents on RecursicaChat 2.0 is Border's own, and its kit is in a private repository.
 
 ---
 

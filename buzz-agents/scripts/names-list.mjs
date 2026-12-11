@@ -15,7 +15,8 @@
  *       Checks the source and that each environment named has its own client, then:
  *         1. unless --no-secret, sets the org secret LOCAL_REDACTIONS_JSON to the list, for the named
  *            repos only (gh secret set --org; the token needs admin:org);
- *         2. unless --no-studio, runs root's copy of circlechat/kit/names-list-install.sh with sudo,
+ *         2. unless --no-studio, runs root's copy of the cluster kit's circlechat/kit/names-list-install.sh
+ *            (from the private borderux/recursica-cluster) with sudo,
  *            the source on its standard input: the Studio's file and each environment's screener list.
  *       Prints the fingerprint each copy must show. The source is read, never copied anywhere else.
  *   node buzz-agents/scripts/names-list.mjs split <source> <out folder> [<env>...]

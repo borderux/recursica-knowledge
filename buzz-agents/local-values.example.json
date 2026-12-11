@@ -1,18 +1,17 @@
 {
-  "$comment": "Copy to local-values.json (gitignored) and fill in for this installation. See placeholders.json for what each one is and where to find it. bootstrap-nest.mjs reads this file and will tell you exactly which values it still needs.",
+  "$comment": "Copy to local-values.json (gitignored) and fill in for this installation. See placeholders.json for what each one is and where to find it. The names check reads it, to keep these values out of every file and message.",
 
-  "$agentPrompts": "Used by export-agents.mjs / restore-agents.mjs when tokenizing agent prompts.",
+  "$agentPrompts": "Filled in when an agent that carries these tokens is installed.",
   "BQ_PROJECT": "",
   "KNOWLEDGE_REPO_NAME": "",
   "TRANSCRIPT_DIR": "",
 
-  "$nest": "Used by bootstrap-nest.mjs when installing the nest into ~/.buzz.",
+  "$nest": "Used by Buzz's nest, now retired. The names check still reads them.",
   "TAG_SHEET_ID": "",
   "DRIVE_FOLDER": "",
 
   "$channels": "This community's channel UUIDs. Janice's routing table needs these resolved — an unresolved token here means she posts findings to a channel named after the token.",
   "CLAIRE_CHANNEL": "",
-  "STU_CHANNEL": "",
   "IVAN_CHANNEL": "",
   "ALAN_CHANNEL": "",
   "JANICE_CHANNEL": "",

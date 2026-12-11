@@ -128,7 +128,7 @@ The participant list is `participant_ids`, holding the `participant_id` values f
 
 ## review-path
 
-The review tool is Stu.
+A person reviews the persona set outside this session.
 
 ## versioning
 

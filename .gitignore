@@ -49,6 +49,5 @@ gcp-key.json
 .reports/
 
 # A deployment's own config never belongs in the repository
-circlechat/site.json
 site.json
 kit-out/

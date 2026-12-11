@@ -1,7 +1,6 @@
 <!--
 Platform fragments for Edie on Claude Code, with a person running the session in a checkout of
-the knowledge repository. Edie is built for Claude Code only for now. A Buzz or CircleChat
-version of Edie needs a separate set of fragments in this folder and a separate list of allowed
+the knowledge repository. Edie is built for Claude Code only for now. A version of Edie for another platform needs a separate set of fragments in this folder and a separate list of allowed
 tools.
 
 SKILL.md holds the method only. Each block below adds the names the method leaves out: file
@@ -40,7 +39,7 @@ The reports folder is `.reports/`, which git ignores.
 
 ## generated-files
 
-The website's component docs files are `docs/components/*/DOCS.md`. The three build output folders are `buzz-agents/`, `portable/` and `nest/`. The source of every agent is in `agents/`. Rebuild and accept with `npm run agents:build -- --accept`.
+The website's component docs files are `docs/components/*/DOCS.md`. The build output folder is `portable/`. The source of every agent is in `agents/`. Rebuild and accept with `npm run agents:build -- --accept`.
 
 ## pull-request
 

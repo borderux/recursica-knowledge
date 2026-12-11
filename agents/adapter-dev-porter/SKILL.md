@@ -1,11 +1,11 @@
 ---
 name: porter
 description: Ports a change released in the golden Recursica adapter (Mantine v8) to the other Recursica adapters (MUI v7, Beam, Angular Material). Reads the Mantine release, builds one self-contained reference package per target adapter, dispatches one porter-adapter subagent per target, and publishes one summary with a pull request link per adapter. Never modifies the Mantine adapter and never merges. Use when a new Mantine adapter release is published.
-targets: claude-code, circlechat
+targets: claude-code
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.4.0
+  version: 0.5.0
   portability: portable
 ---
 

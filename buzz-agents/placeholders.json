@@ -2,16 +2,15 @@
   "$comment": [
     "Environment-specific values are not stored in this repository. Prompts keep a",
     "{{TOKEN}} in their place, and the value is supplied when the agent is installed",
-    "into a Buzz community.",
+    "(scripts/install-agents.mjs).",
     "",
-    "tokens     — bidirectional. export-agents.mjs swaps the local value out for the",
-    "             token; restore-agents.mjs swaps a target community's value back in.",
-    "redactions — one-way. Text that should never be stored at all, scrubbed on export",
-    "             and never reinstated. Use for anything personal or dead.",
-    "portableOnly — a token that appears only in the artifacts under portable/ and never in a",
-    "             prompt Buzz receives. No operator holds a value for one, so export-agents.mjs",
-    "             leaves it out of the \"no value for\" warning; build-agents.mjs fails if one",
-    "             ever reaches the Buzz prompt, which is what makes that exemption safe.",
+    "tokens     — a value an install fills in. Buzz's export, now retired, also swapped the",
+    "             local value back out for the token.",
+    "redactions — one-way. Text that should never be stored at all, and never reinstated.",
+    "             Use for anything personal or dead.",
+    "portableOnly — a token that appears only in the artifacts under portable/. No operator",
+    "             holds a value for one, so an install leaves it out of the \"no value for\"",
+    "             warning.",
     "",
     "deployTokens — the OTHER syntax, @SLUG@ rather than {{TOKEN}}. Expanded once by the deploy",
     "             script and never swapped back, where a {{TOKEN}} is swapped bidirectionally on",
@@ -19,9 +18,7 @@
     "             Declaring a client slug as a {{TOKEN}} would make it a substring replaced across",
     "             every prompt, which is the footgun described just below.",
     "",
-    "Most of these are on the canvas of the channel the install is being run in, which is",
-    "where to look before asking anybody for one. nest/.claude/skills/deploy-agents/SKILL.md",
-    "holds the canvas-key-to-token map and the canonical canvas layout.",
+    "On Buzz, most of these were on the canvas of the channel the install ran in.",
     "",
     "Only declared tokens belong in local-values.json. Every value in that file is treated",
     "as a substring to replace on export, so adding a short one — a client slug, a person's",
@@ -63,12 +60,6 @@
       "usedBy": ["nest"],
       "example": "00000000-0000-0000-0000-000000000000",
       "howToFind": "Canvas key `claire_channel` in the install channel. Otherwise `buzz channels list`, or the channel header in Buzz. This is Janice's routing table, not the channel the install runs in."
-    },
-    "STU_CHANNEL": {
-      "description": "UUID of the building-stu channel in this community. Janice routes findings about Stu here.",
-      "usedBy": ["nest"],
-      "example": "00000000-0000-0000-0000-000000000000",
-      "howToFind": "Canvas key `stu_channel` in the install channel. Otherwise `buzz channels list`, or the channel header in Buzz. This is Janice's routing table, not the channel the install runs in."
     },
     "IVAN_CHANNEL": {
       "description": "UUID of the building-ivan channel in this community. Janice routes findings about Ivan here.",
@@ -154,27 +145,27 @@
   "deployTokens": {
     "SLUG": {
       "description": "Short lowercase name for one client. Expanded into subagent names, MCP server names and prose.",
-      "expandedBy": "nest/bin/deploy-claire-channel.sh, once per client",
+      "expandedBy": "Buzz's per-client deploy, now retired, once per client",
       "example": "acme"
     },
     "DATASET": {
       "description": "Fully-qualified BigQuery dataset for that client, as project.dataset.",
-      "expandedBy": "nest/bin/deploy-claire-channel.sh, once per client",
+      "expandedBy": "Buzz's per-client deploy, now retired, once per client",
       "example": "acme-research-123456.research_acme"
     },
     "CHANNEL_UUID": {
       "description": "Buzz channel this client's agents answer in. Passed to the ingest tool so conversations.channel_id records which conversation a row came from.",
-      "expandedBy": "nest/bin/deploy-claire-channel.sh, once per client",
+      "expandedBy": "Buzz's per-client deploy, now retired, once per client",
       "example": "00000000-0000-0000-0000-000000000000"
     },
     "APP_REPO": {
       "description": "Folder name, under the CircleChat workspace, of the application repository Betty builds in and Barb reviews.",
-      "expandedBy": "circlechat/setup-agent.sh, from repos.app_dir in the deployment's site.json",
+      "expandedBy": "CircleChat 1.x's agent setup, now retired, from repos.app_dir in the deployment's site.json",
       "example": "your-app-repo"
     },
     "APP_REPO_GITHUB": {
       "description": "owner/name of that application repository on GitHub, for Betty's pull requests.",
-      "expandedBy": "circlechat/setup-agent.sh, from repos.app_github in the deployment's site.json",
+      "expandedBy": "CircleChat 1.x's agent setup, now retired, from repos.app_github in the deployment's site.json",
       "example": "your-org/your-app-repo"
     }
   }

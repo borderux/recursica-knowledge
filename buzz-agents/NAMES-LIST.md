@@ -75,7 +75,7 @@ Rules for every spelling:
 | The stacks repo's CI (`checks/names-check.sh`)                     | the same secret, written into its checkout of the kit                                                                      | GitHub                     |
 | The commit hooks in a clone of this repo, and the PreToolUse guard | `buzz-agents/local-redactions.json` in the clone or its main worktree, else `RECURSICA_NAMES_LIST`, else the Studio's copy | each computer that commits |
 | The stacks repo's opt-in hooks                                     | the kit clone's list, as above                                                                                             | each computer that commits |
-| `export-agents.mjs`, `sync-prompts.mjs`, `read-snippy-report.mjs`  | the clone's list, as above                                                                                                 | an operator's computer     |
+| `read-snippy-report.mjs`                                           | the clone's list, as above                                                                                                 | an operator's computer     |
 | Alan's names check (the harness's `PRIVATE_FILES`)                 | the install's copy of `/opt/recursica-private/local-redactions.json`                                                       | the Studio                 |
 | An environment's screener (the harness's `NAMES_LIST`)             | `/etc/recursica-harness/environments/<env>-names.txt`: names one a line, made into keyed digests at its install            | the Studio                 |
 
@@ -115,7 +115,7 @@ The script works in this order:
 
 1. It checks the source, and that each environment named has its own client. A problem stops it before anything changes, naming the key and the spelling's number, never the spelling.
 2. It sets the org secret for the two repos. `gh` must hold `admin:org`: `gh auth refresh -s admin:org`. With `--no-secret` it leaves the secret alone, for a secret set by hand.
-3. It runs root's copy of `circlechat/kit/names-list-install.sh` with sudo, the source on its standard input. That writes the Studio's file and the screener list of every environment named with `--environment` or already holding one, and makes the group if it is missing.
+3. It runs root's copy of the cluster kit's `circlechat/kit/names-list-install.sh` (in the private `borderux/recursica-cluster`) with sudo, the source on its standard input. That writes the Studio's file and the screener list of every environment named with `--environment` or already holding one, and makes the group if it is missing.
 4. It prints the list's fingerprint, a SHA-256 prefix of what the checks apply.
 
 Each copy prints the same fingerprint:

@@ -13,7 +13,7 @@ test("every file in an agent's folder counts as that agent's change", () => {
       "agents/designer/platform/session.md",
       "agents/reviewer/subagents/checker/SKILL.md",
       "agents/reviewer/runtime/claude-code.json",
-      "portable/circlechat/agents/designer/SOUL.md",
+      "portable/recursicachat/agents/designer/INSTRUCTIONS.md",
       "agents/README.md",
     ]),
     ["designer", "reviewer"],
