@@ -69,15 +69,14 @@ Rules for every spelling:
 
 ## Who reads it
 
-| Reader                                                             | What it reads                                                                                                              | Where                      |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| The kit's CI: the names step, and the agent method check           | the `LOCAL_REDACTIONS_JSON` secret, written to `buzz-agents/local-redactions.json` on the runner                           | GitHub                     |
-| The stacks repo's CI (`checks/names-check.sh`)                     | the same secret, written into its checkout of the kit                                                                      | GitHub                     |
-| The commit hooks in a clone of this repo, and the PreToolUse guard | `buzz-agents/local-redactions.json` in the clone or its main worktree, else `RECURSICA_NAMES_LIST`, else the Studio's copy | each computer that commits |
-| The stacks repo's opt-in hooks                                     | the kit clone's list, as above                                                                                             | each computer that commits |
-| `read-snippy-report.mjs`                                           | the clone's list, as above                                                                                                 | an operator's computer     |
-| Alan's names check (the harness's `PRIVATE_FILES`)                 | the install's copy of `/opt/recursica-private/local-redactions.json`                                                       | the Studio                 |
-| An environment's screener (the harness's `NAMES_LIST`)             | `/etc/recursica-harness/environments/<env>-names.txt`: names one a line, made into keyed digests at its install            | the Studio                 |
+| Reader                                                             | What it reads                                                                                                                             | Where                       |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| The kit's CI: the names step, and the agent method check           | the `LOCAL_REDACTIONS_JSON` secret, written to `buzz-agents/local-redactions.json` on the runner                                          | GitHub                      |
+| The stacks repo's CI (`checks/names-check.sh`)                     | the same secret, written into its checkout of the kit                                                                                     | GitHub                      |
+| The commit hooks in a clone of this repo, and the PreToolUse guard | `buzz-agents/local-redactions.json` in the clone or its main worktree, else `RECURSICA_NAMES_LIST`, else the deployment's root-owned copy | each computer that commits  |
+| The stacks repo's opt-in hooks                                     | the kit clone's list, as above                                                                                                            | each computer that commits  |
+| `read-snippy-report.mjs`                                           | the clone's list, as above                                                                                                                | an operator's computer      |
+| The harness's names checks and an environment's screener           | a copy that each install takes from the deployment's root-owned copy                                                                      | the computer the agents use |
 
 `RECURSICA_NAMES_LIST` names a list by its path, for a computer that keeps the source somewhere else, such as the list owner's own.
 
@@ -85,19 +84,11 @@ Rules for every spelling:
 
 There is one source, which the list's owner keeps, and these copies:
 
-1. **The org secret `LOCAL_REDACTIONS_JSON`** on the GitHub org, shared with `recursica-knowledge`, `recursica-agent-stacks` and `recursica-sample-data` only. Each repo's CI reads it.
-2. **The Studio's file, `/opt/recursica-private/local-redactions.json`:**
-   - root:`_recursicanames`, mode 440, in a folder that is root:wheel 755.
-   - The group's only member is the cluster's owner. Every clone on the Studio reads this file, so no clone keeps a copy of its own. No agent account can read it.
-   - Each clone and worktree of this repo on the Studio has `buzz-agents/local-redactions.json` as a link to it, never a copy, so its commit hooks read it there. Git ignores the link. `names-list-install.sh` prints the step for a new clone: `ln -sfn /opt/recursica-private/local-redactions.json <clone>/buzz-agents/local-redactions.json`, as the owner, without sudo. A branch from before this format reads the list as empty until it merges main.
-   - Alan's install copies it for Alan's account.
-3. **Each sealed environment's screener list,** `/etc/recursica-harness/environments/<env>-names.txt`, root:wheel 600:
+1. **An org secret, `LOCAL_REDACTIONS_JSON`,** shared only with the repos whose CI checks names. Each repo's CI reads it.
+2. **The deployment's own copy,** on the computer the agents use: one file outside every repo, owned by root. Only the account that commits there can read it, and no agent's account can. Each clone and worktree of this repo on that computer has `buzz-agents/local-redactions.json` as a link to it, never a copy, so its commit hooks read it there. Git ignores the link.
+3. **Each sealed environment's screener list,** with only what the environment needs: the team's `people`, its own client (the key in `clients` that is the environment's code name) and that client's `client_people`. No other client's names enter it, and neither do `vendors`, `participants` (the list doesn't say whose they are) or old-shape entries. Its screener's install keeps only keyed digests of them. Only a sealed environment has a screener.
 
-   - only what the environment needs: Border's `people`, its own client (the key in `clients` that is the environment's code name) and that client's `client_people`. No other client's names enter it, and neither do `vendors`, `participants` (the list doesn't say whose they are) or old-shape entries;
-   - each such spelling of 1 to 3 words, one a line;
-   - its screener's install keeps only keyed digests of them.
-
-   An environment whose code name isn't a key in `clients` stops the script before anything changes. Only a sealed environment has a screener.
+The deployment's own docs say where each copy lives, its owner and mode, and the commands that install it.
 
 A clone on another computer, such as the owner's own, reads the source in place through `RECURSICA_NAMES_LIST`, or keeps `buzz-agents/local-redactions.json` in its main worktree.
 
@@ -105,7 +96,7 @@ A clone on another computer, such as the owner's own, reads the source in place 
 
 ## Keeping them in step
 
-On the Studio, from the owner's account, with the source wherever the owner keeps it:
+From the list owner's account, on the computer that holds the deployment's copy, with the source wherever the owner keeps it:
 
 ```sh
 node buzz-agents/scripts/names-list.mjs sync <source> [--environment <env>]... [--no-secret]
@@ -114,19 +105,14 @@ node buzz-agents/scripts/names-list.mjs sync <source> [--environment <env>]... [
 The script works in this order:
 
 1. It checks the source, and that each environment named has its own client. A problem stops it before anything changes, naming the key and the spelling's number, never the spelling.
-2. It sets the org secret for the two repos. `gh` must hold `admin:org`: `gh auth refresh -s admin:org`. With `--no-secret` it leaves the secret alone, for a secret set by hand.
-3. It runs root's copy of the cluster kit's `circlechat/kit/names-list-install.sh` (in the private `borderux/recursica-cluster`) with sudo, the source on its standard input. That writes the Studio's file and the screener list of every environment named with `--environment` or already holding one, and makes the group if it is missing.
+2. It sets the org secret for the repos that share it. `gh` must hold `admin:org`: `gh auth refresh -s admin:org`. With `--no-secret` it leaves the secret alone, for a secret set by hand.
+3. It runs the deployment's install script with sudo, the source on its standard input. That writes the deployment's copy and the screener list of every environment named with `--environment` or already holding one.
 4. It prints the list's fingerprint, a SHA-256 prefix of what the checks apply.
 
 Each copy prints the same fingerprint:
 
-- the Studio's step at its end;
+- the install script at its end;
 - each repo's CI in the "Agent method files" step;
 - `node buzz-agents/scripts/names-list.mjs fingerprint <file>` for any file.
 
-A copy with another fingerprint is out of step. Then each reader takes the new list at its next install:
-
-- Alan: `sudo /opt/recursica-harness-deploy/current/deploy/install-harness.sh alan`.
-- Each screener: `sudo /opt/recursica-harness-deploy/current/deploy/install-harness.sh --environment <env> screener`.
-
-The script prints both commands.
+A copy with another fingerprint is out of step. Each reader then takes the new list at its next install. The script prints the commands.
