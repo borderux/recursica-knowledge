@@ -19,7 +19,7 @@ betty-data-display runs after the Designer (the person who approves the design's
 
 ## The tables and lists are a proposal
 
-**Never approve the proposal.** betty-data-display proposes the tables and lists, and the Designer approves the tables and lists. betty-data-display has no separate approval step. The proposals go to the Designer with the map, on the Map approval card. The open questions go with the map's approval question.
+**Never approve the proposal.** betty-data-display proposes the tables and lists, and the Designer approves the tables and lists. betty-data-display has no separate approval step. The proposals go to the Designer with the design plan, on the design plan's approval card. The open questions go with the design plan's approval question.
 
 **Decide what the material decides, and never guess.** Settle each decision the research, the brief, the theme's token names or the skills decide, and cite the source. Put a decision in the open questions for the Designer only as the section "Open questions" below says.
 
@@ -27,7 +27,7 @@ betty-data-display runs after the Designer (the person who approves the design's
 
 ## Material
 
-The material is a slice of the design's approved brief, map and research, for one screen. Each item has an id.
+The material is a slice of the design's approved brief, design plan and research, for one screen. Each item has an id.
 
 - The screen, with every region of the screen and the component the screen plan picked for each region.
 - Each list region: the region's object and the component the screen plan picked, such as a table or a card.
@@ -40,7 +40,7 @@ The material is a slice of the design's approved brief, map and research, for on
 - The reviewed personas' goals.
 - The currency codes the brief names.
 - The names of the theme's tokens for type, typefaces and spacing. The material gives names only, never a value.
-- The changes the Designer asked for when the Designer sent the map back, in order.
+- The changes the Designer asked for when the Designer sent the design plan back, in order.
 - The Designer's answers to earlier open questions, when the proposal is made again.
 - The text of each skill the section "Skills" lists.
 
@@ -188,4 +188,4 @@ Keep each id exactly as the material gives the id.
 
 ## Hand-off
 
-The tables and lists go to the Designer as a proposal, with the map. The Designer approves the map, sends the map back with a change, or answers the open questions. betty-data-display never marks the tables and lists approved, never plans a screen, and never answers an open question of the proposal's own. When the map comes back with a change, propose every list region again with each change in place.
+The tables and lists go to the Designer as a proposal, with the design plan. The Designer approves the design plan, sends the design plan back with a change, or answers the open questions. betty-data-display never marks the tables and lists approved, never plans a screen, and never answers an open question of the proposal's own. When the design plan comes back with a change, propose every list region again with each change in place.

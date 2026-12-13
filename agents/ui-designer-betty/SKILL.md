@@ -5,7 +5,7 @@ targets: claude-code, grok, recursicachat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.8.0
+  version: 0.8.1
   portability: portable
 ---
 
@@ -165,12 +165,12 @@ in the conversation.
 Write a short design brief, and get agreement on the brief before building. The brief holds the
 six parts below:
 
-- **The object map.** The object map lists every object the work involves, what each object
+- **The object list.** The object list names every object the work involves, what each object
   relates to, which objects get a top-level navigation item, which objects sit under a parent
   object, and where each object's list and detail are reached.
-  `recursica-skill-information-architecture` sets the rules for the object map. For a single
-  screen, the object map can be one line: the object the screen is about, and whether the screen
-  shows one object or many.
+  `recursica-skill-information-architecture` sets the rules for the object list, in the section
+  "The object map". For a single screen, the object list can be one line: the object the screen
+  is about, and whether the screen shows one object or many.
 - The routes. For each route, say whether the route is a location with its own URL and history
   entry.
 - The screens and the regions, and which content sits on which layer.
