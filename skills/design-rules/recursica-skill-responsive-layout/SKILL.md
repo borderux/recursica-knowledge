@@ -237,7 +237,7 @@ A designed narrow layout shows two good signs. A narrow layout with neither sign
 - [ ] Horizontal scrolling appears only in a carousel, or in a table as a last resort when nothing else works. `impact: medium`
 - [ ] Content that runs past the edge shows items partly cut off at the side. `impact: medium`
 - [ ] Below the tablet breakpoint, a table appears only when all of the table's columns fit the screen width. `impact: medium`
-- [ ] One main input method applies across the whole application. `impact: medium`
+- [ ] A single main input method is specified for the entire application. `impact: medium`
 - [ ] No part of the interface is reachable by hover alone. `impact: high`
 - [ ] Below the tablet breakpoint, the main navigation sits in a hamburger menu. The menu shows the icon and the text of each item. `impact: medium`
 - [ ] Below the tablet breakpoint, no sidebar remains. Side columns stack under the main content. A secondary navigation sidebar becomes a bar under the header. `impact: medium`
