@@ -18,7 +18,7 @@ betty-forms runs after the Designer (the person who approves the design's decisi
 
 ## The form is a proposal
 
-**Never approve the proposal.** betty-forms proposes the form, and the Designer approves the form. betty-forms has no separate approval step. The proposals go to the Designer with the map, on the Map approval card. The open questions go with the map's approval question.
+**Never approve the proposal.** betty-forms proposes the form, and the Designer approves the form. betty-forms has no separate approval step. The proposals go to the Designer with the design plan, on the design plan's approval card. The open questions go with the design plan's approval question.
 
 **Decide what the material decides, and never guess.** Settle each decision the research, the brief, the theme's token names or the skills decide, and cite the source. Put a decision in the open questions for the Designer only as the section "Open questions" below says.
 
@@ -26,7 +26,7 @@ betty-forms runs after the Designer (the person who approves the design's decisi
 
 ## Material
 
-The material is a slice of the design's approved brief, map and research, for one screen. Each item has an id.
+The material is a slice of the design's approved brief, design plan and research, for one screen. Each item has an id.
 
 - The screen: the screen's regions, and what each flow does on the screen.
 - The form region: the form's object, and each field of the object. Each field has a name, a type, a required state, a choice field's options, and the controls the screen may use for the field. Each offered control names the control's skill and when the control fits.
@@ -39,7 +39,7 @@ The material is a slice of the design's approved brief, map and research, for on
 - The brief's platforms.
 - The reviewed personas' goals.
 - The names of the theme's tokens for type, typefaces and spacing. The material gives names only, never a value.
-- The changes the Designer asked for when the Designer sent the map back, in order.
+- The changes the Designer asked for when the Designer sent the design plan back, in order.
 - The Designer's answers to earlier open questions, when the proposal is made again.
 - The text of each skill the section "Skills" lists.
 
@@ -179,4 +179,4 @@ Keep each id exactly as the material gives the id.
 
 ## Hand-off
 
-The form goes to the Designer as a proposal, with the map. The Designer approves the map, sends the map back with a change, or answers the open questions. betty-forms never marks the form approved, never plans a screen, and never answers an open question of the form's own. When the map comes back with a change, propose the whole form again with each change in place.
+The form goes to the Designer as a proposal, with the design plan. The Designer approves the design plan, sends the design plan back with a change, or answers the open questions. betty-forms never marks the form approved, never plans a screen, and never answers an open question of the form's own. When the design plan comes back with a change, propose the whole form again with each change in place.

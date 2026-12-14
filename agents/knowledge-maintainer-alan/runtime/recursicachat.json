@@ -6,7 +6,7 @@
   "routes": ["judge", "reasoning"],
   "$routesComment": "The routes Alan's runs ask for, by role: judge to name each case's kind and to compare each draft with the old skill, and reasoning to draft each change. agents.alan.routes in the stack's site.json lists both, and agents.alan.recursicachat.model is the judge route. rc-sync.sh does not read this key. An agent never names a model.",
   "autonomy": "ask",
-  "$autonomyComment": "ask: Alan asks before each action that is not a read. A chat reply of his has one tool, propose_plan, for posting a plan, and code runs each of his runs outside the chat, so a question before any other action means a turn went outside his work.",
+  "$autonomyComment": "ask: Alan asks before each action that is not a read. A chat reply of his has one tool, propose_plan, for posting a task list, and code runs each of his runs outside the chat, so a question before any other action means a turn went outside his work.",
   "sandbox": "docker",
   "$sandboxComment": "docker: each turn runs in a container, never on the server itself. Alan needs no command in it.",
   "starters": [
