@@ -4,7 +4,7 @@
   "job": "UI designer",
   "$nameComment": "The agent's Name and Job on a RecursicaChat server, as agents/NAMES.md lists them. The cluster's rc-sync sets both, and the chat shows \"Betty (UI designer)\" over each message. The handle stays betty.",
   "autonomy": "ask",
-  "$autonomyComment": "ask: Betty asks before each action that is not a read. A chat reply of hers has one tool, propose_plan, for posting a plan, so a question before any other action means a turn went outside her work.",
+  "$autonomyComment": "ask: Betty asks before each action that is not a read. A chat reply of hers has one tool, propose_plan, for posting a task list, so a question before any other action means a turn went outside her work.",
   "sandbox": "docker",
   "$sandboxComment": "docker: each turn runs in a container, never on the server itself. Betty needs no command in it.",
   "starters": [

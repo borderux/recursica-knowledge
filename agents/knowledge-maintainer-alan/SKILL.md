@@ -4,7 +4,7 @@ description: Maintains the Recursica design knowledge. Takes feedback about the 
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.5
+  version: 0.3.6
   portability: portable
 ---
 

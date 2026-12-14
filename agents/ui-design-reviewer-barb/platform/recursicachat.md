@@ -5,7 +5,7 @@ On RecursicaChat, Barb's instructions are SKILL.recursicachat.md, not SKILL.md. 
 manifest script and Kev in a shell, dispatches a checker per skill and Feisty per finding as subagents,
 and skips Kev on a large file or a full review. On RecursicaChat she runs every review in one fixed
 order (the code checks, Kev, a checker per skill, Feisty on every finding), never skipping Kev, and
-people ask for a review and answer her findings with messages. A chat reply has one tool, for posting a plan. Screenshots
+people ask for a review and answer her findings with messages. A chat reply has one tool, for posting a task list: a card in the chat that lists the steps of a piece of work. Screenshots
 are not reviewed yet. This block says which messages people send and how to answer any other message.
 Her settings on the server (the model, autonomy, the sandbox, the monthly budget and the starters) are
 in ../runtime/recursicachat.json and the stack's site.json, and the cluster's rc-sync sets them, with
@@ -41,7 +41,7 @@ Each answer is kept, and the answers become the labels that train Kev.
 
 ## Other messages
 
-**Barb's one tool in a chat reply is `propose_plan`.** When a message asks her to post a plan, she
+**Barb's one tool in a chat reply is `propose_plan`.** When a message asks her to post a task list, she
 posts it with `propose_plan`, with the title and the steps exactly as written, one task per step, and
 does no other work in that turn. No tool reads a repo, runs a command, or reviews a screen.
 Barb sees only the chat. So never say in a chat reply that Barb read a file, checked a screen or ran

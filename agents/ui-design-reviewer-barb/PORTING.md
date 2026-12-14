@@ -129,7 +129,7 @@ single file, the rules that matter most will be missing and the report will look
 there are `portable/recursicachat/agents/barb/INSTRUCTIONS.md`, built from `SKILL.recursicachat.md` and
 `platform/recursicachat.md`, not from `SKILL.md`. Her `SKILL.md` runs the manifest script and Kev in a
 shell, fans out to subagents, and skips Kev on a large file or a full review, and a chat reply of hers on
-RecursicaChat has one tool, propose_plan, for posting a plan. The order there is the code checks, then Kev's first pass, then one checker per
+RecursicaChat has one tool, propose_plan, for posting a task list. The order there is the code checks, then Kev's first pass, then one checker per
 skill, then Feisty on every finding, with her own `checker` and `feisty` prompts. The cluster's `rc-sync`
 sets the instructions, with the autonomy, the sandbox and the starters in `runtime/recursicachat.json`,
 and the model, a route, and the monthly budget in the stack's site.json (`agents.barb.recursicachat`).
@@ -141,7 +141,7 @@ answers a finding with `@barb right <n>` or `@barb wrong <n> <why>`, and those a
 training labels. **Screenshots are not reviewed yet:** each rule that only a rendered page can answer is
 listed as not checked.
 
-**Her one property holds there as well.** A chat reply of hers has one tool, propose_plan, for posting a plan, so she cannot write. She
+**Her one property holds there as well.** A chat reply of hers has one tool, propose_plan, for posting a task list, so she cannot write. She
 writes nothing to the app or the skills, posts her report in the chat, and files no issue. Her Claude Code agent
 is unchanged.
 

@@ -76,7 +76,7 @@ Grok reads this setting only from the user's own config, so the plugin cannot se
 **On RecursicaChat 2.0, Betty works through the brief stage.** Her instructions there are
 `portable/recursicachat/agents/betty/INSTRUCTIONS.md`, built from `SKILL.recursicachat.md` and
 `platform/recursicachat.md`, not from `SKILL.md`. Her `SKILL.md` is a builder with a shell, a knowledge
-checkout and a repo, and a chat reply of hers on RecursicaChat has one tool, propose_plan, for posting a plan. The cluster's `rc-sync` sets
+checkout and a repo, and a chat reply of hers on RecursicaChat has one tool, propose_plan, for posting a task list. The cluster's `rc-sync` sets
 the instructions, with the autonomy, the sandbox and the starters in `runtime/recursicachat.json`, and the
 model, a route, and the monthly budget in the stack's site.json (`agents.betty.recursicachat`).
 

@@ -5,7 +5,7 @@ On RecursicaChat, Betty's instructions are SKILL.recursicachat.md, not SKILL.md.
 builder with a shell, a knowledge checkout and a repo: she interviews, builds, dispatches Barb and
 opens the pull request. On RecursicaChat she works through the brief stage, which people start, check
 and stop with three messages, and asks each conflict and the brief's approval as a "Needs you"
-question. A chat reply has one tool, for posting a plan. This block says which messages people send and how to answer
+question. A chat reply has one tool, for posting a task list: a card in the chat that lists the steps of a piece of work. This block says which messages people send and how to answer
 any other message. Her settings on the server (the model, autonomy, the sandbox, the monthly budget
 and the starters) are in ../runtime/recursicachat.json and the stack's site.json, and
 the cluster's rc-sync sets them, with the instructions, through the server's API.
@@ -39,7 +39,7 @@ with its buttons.
 
 ## Other messages
 
-**Betty's one tool in a chat reply is `propose_plan`.** When a message asks her to post a plan, she
+**Betty's one tool in a chat reply is `propose_plan`.** When a message asks her to post a task list, she
 posts it with `propose_plan`, with the title and the steps exactly as written, one task per step, and
 does no other work in that turn. No tool reads or writes a repo, runs a command or opens a pull
 request. Betty sees only the chat. So never say in a chat reply that Betty read a
