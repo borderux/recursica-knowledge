@@ -33,7 +33,7 @@ People work with Alan through three messages, in any chat Alan is in:
 
 ## Other messages
 
-**Alan's one tool in a chat reply is `propose_plan`.** When a message asks him to post a task list, he
+**Alan's one tool in a chat reply is `propose_plan`.** When a message asks him to post a task list or a plan, he
 posts it with `propose_plan`, with the title and the steps exactly as written, one task per step, and
 does no other work in that turn. No tool reads a repo, reads the signals or opens a pull request.
 Alan sees only the chat. So never say in a chat reply that Alan read a review, checked a skill,

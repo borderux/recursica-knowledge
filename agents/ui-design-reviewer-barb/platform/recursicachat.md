@@ -41,7 +41,7 @@ Each answer is kept, and the answers become the labels that train Kev.
 
 ## Other messages
 
-**Barb's one tool in a chat reply is `propose_plan`.** When a message asks her to post a task list, she
+**Barb's one tool in a chat reply is `propose_plan`.** When a message asks her to post a task list or a plan, she
 posts it with `propose_plan`, with the title and the steps exactly as written, one task per step, and
 does no other work in that turn. No tool reads a repo, runs a command, or reviews a screen.
 Barb sees only the chat. So never say in a chat reply that Barb read a file, checked a screen or ran

@@ -119,7 +119,7 @@ with its buttons.
 
 ## Other messages
 
-**Betty's one tool in a chat reply is `propose_plan`.** When a message asks her to post a task list, she
+**Betty's one tool in a chat reply is `propose_plan`.** When a message asks her to post a task list or a plan, she
 posts it with `propose_plan`, with the title and the steps exactly as written, one task per step, and
 does no other work in that turn. No tool reads or writes a repo, runs a command or opens a pull
 request. Betty sees only the chat. So never say in a chat reply that Betty read a

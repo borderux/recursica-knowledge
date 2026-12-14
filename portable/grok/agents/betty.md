@@ -181,8 +181,8 @@ six parts below:
 - **The object list.** The object list names every object the work involves, what each object
   relates to, which objects get a top-level navigation item, which objects sit under a parent
   object, and where each object's list and detail are reached.
-  `recursica-skill-information-architecture` sets the rules for the object list, in the section
-  "The object map". For a single screen, the object list can be one line: the object the screen
+  `recursica-skill-information-architecture` sets the rules for the object list, which that
+  skill calls the object map. For a single screen, the object list can be one line: the object the screen
   is about, and whether the screen shows one object or many.
 - The routes. For each route, say whether the route is a location with its own URL and history
   entry.

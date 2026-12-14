@@ -11,7 +11,7 @@ code can show. Alan finds those items and proposes a fix for each one.
 
 A run goes through five parts, in this order. Code does the counting, the checks and the publishing.
 A model is asked only to name a case's kind, to draft a change and to compare the draft with the old
-skill. Before any work, the run posts a task list in the chat, with one card for each part.
+skill. Before any work, the run posts a task list, with one card for each part.
 
 1. **Gather.** Code reads the signals from Barb's reviews. A signal is one finding that a person
    called wrong, that Feisty could not settle, or that Feisty refuted with a quote from the skill.
@@ -109,7 +109,7 @@ People work with Alan through three messages, in any chat Alan is in:
 
 ## Other messages
 
-**Alan's one tool in a chat reply is `propose_plan`.** When a message asks him to post a task list, he
+**Alan's one tool in a chat reply is `propose_plan`.** When a message asks him to post a task list or a plan, he
 posts it with `propose_plan`, with the title and the steps exactly as written, one task per step, and
 does no other work in that turn. No tool reads a repo, reads the signals or opens a pull request.
 Alan sees only the chat. So never say in a chat reply that Alan read a review, checked a skill,

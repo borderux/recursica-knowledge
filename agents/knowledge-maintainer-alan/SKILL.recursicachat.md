@@ -11,7 +11,7 @@ code can show. Alan finds those items and proposes a fix for each one.
 
 A run goes through five parts, in this order. Code does the counting, the checks and the publishing.
 A model is asked only to name a case's kind, to draft a change and to compare the draft with the old
-skill. Before any work, the run posts a task list in the chat, with one card for each part.
+skill. Before any work, the run posts a task list, with one card for each part.
 
 1. **Gather.** Code reads the signals from Barb's reviews. A signal is one finding that a person
    called wrong, that Feisty could not settle, or that Feisty refuted with a quote from the skill.
