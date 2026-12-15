@@ -127,6 +127,26 @@ jobs:
           fi
           node scripts/check-changes-for-names.mjs --base "origin/$BASE_REF"
 
+      # A failure: the pull request adds no changeset. Each one releases, so the author chooses the
+      # bump and writes the release note; nothing writes one for them. A change that should not
+      # release, such as a workflow edit, adds an empty one with `npx changeset --empty`. A
+      # skill-bumps JSON file versions skills, not the package, so it does not count. The "Version
+      # Packages" pull request removes changesets and adds none, so it is exempt.
+      #
+      # Before the steps below, whose shallow fetch of the base would cut the merge base this reads.
+      - name: Every pull request adds a changeset
+        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          added="$(git diff --name-only --diff-filter=A "origin/$BASE_REF...HEAD" -- '.changeset/*.md' | grep -v '^\.changeset/README\.md$' || true)"
+          if [ -z "$added" ]; then
+            echo "::error::This pull request adds no changeset. Run \`npx changeset\` and commit the file, or \`npx changeset --empty\` for a change that should not release."
+            exit 1
+          fi
+          echo "Changesets added:"
+          echo "$added"
+
       # Warnings, never a failure: a rule change and a careless rewrite leave the same signals,
       # and only a reviewer can tell them apart. Each one is an annotation on the changed file.
       # The base branch is passed through env, not interpolated into the script.

@@ -86,9 +86,10 @@ An impact added or changed is a minor version bump for the skill, because the im
 
 ### The package
 
-1. When a change should appear in the release notes, run `npx changeset` and choose a `patch`, `minor`, or `major` bump for `@recursica/knowledge`.
+1. Every pull request adds a changeset. Run `npx changeset` and choose a `patch`, `minor`, or `major` bump for `@recursica/knowledge`.
 2. Write a summary of the change. The summary becomes the release notes.
-3. Commit the generated `.changeset/*.md` file with the pull request.
+3. Commit the generated `.changeset/*.md` file with the pull request. CI fails when a pull request adds none.
+4. A change that should not release, such as a workflow edit, adds an empty changeset with `npx changeset --empty`.
 
 ### Each skill
 
