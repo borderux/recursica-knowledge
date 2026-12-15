@@ -4,7 +4,7 @@ description: House rules for undo — when an action gets an undo instead of a c
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Undo
