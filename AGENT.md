@@ -486,6 +486,15 @@ error rather than a guess. Run `skills:manifest:check` after an adapter upgrade.
 `agents/<name>/PORTING.md` says what one needs and what it cannot carry — above all that
 **a prompt does not carry a data fence**.
 
+## 🪞 Copying this repository
+
+A copy on another GitHub organization or server runs every workflow here. `release.yml`,
+`release-reminder.yml`, `commit-emails.yml` and the changeset and skill version steps in
+`checks.yml` run only in `borderux/recursica-knowledge`, or in a copy that sets the
+`RECURSICA_RELEASES` or `RECURSICA_COMMIT_EMAILS` repository variable to `true`. Keep that guard
+on each of those workflows. [docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says
+how to make a copy, which variable turns on which workflow, and how to merge upstream changes.
+
 ## 📖 Project Overview
 
 For detailed information on what this project is, what it does, and how it is structured, please read **[README.md](README.md)**.

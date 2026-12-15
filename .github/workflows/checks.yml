@@ -134,9 +134,14 @@ jobs:
       # versions skills, not the package, so it does not count. The "Version Packages" pull request
       # removes changesets and adds none, so it is exempt. See scripts/check-changesets.mjs.
       #
+      #
+      # Only in this repository, or in a copy that sets the RECURSICA_RELEASES variable to true,
+      # because a copy that never releases has no use for a changeset. See
+      # docs/COPYING_THE_REPOSITORY.md.
+      #
       # Before the steps below, whose shallow fetch of the base would cut the merge base this reads.
       - name: Every pull request adds a changeset that releases
-        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
+        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main' && (github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true')
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/check-changesets.mjs --base "origin/$BASE_REF"
@@ -154,8 +159,12 @@ jobs:
 
       # A failure: a skill changed with no version bump recorded. `npm run skills:versions` writes
       # the bumps, a person checks them, and the release applies them to each skill's frontmatter.
+      #
+      # Only in this repository, or in a copy that sets the RECURSICA_RELEASES variable to true. A
+      # copy never releases, and a merge of upstream changes that includes a "Version Packages"
+      # commit removes the skill-bumps files this step reads.
       - name: Every changed skill has a version bump
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && (github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true')
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |

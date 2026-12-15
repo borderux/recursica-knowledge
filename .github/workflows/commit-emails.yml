@@ -24,6 +24,10 @@ concurrency:
 jobs:
   commit-emails:
     name: Commit email addresses
+    # The check protects addresses that a public repository publishes. A private copy publishes
+    # none, and the copy's authors use work addresses. A copy sets the RECURSICA_COMMIT_EMAILS
+    # variable to true to run the check. See docs/COPYING_THE_REPOSITORY.md.
+    if: github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_COMMIT_EMAILS == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -17,6 +17,10 @@ on:
 jobs:
   release:
     name: Release
+    # Only this repository publishes @recursica/knowledge. A copy sets the RECURSICA_RELEASES
+    # variable to true to release under a package name of its own. See
+    # docs/COPYING_THE_REPOSITORY.md.
+    if: github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write # To create releases and tags

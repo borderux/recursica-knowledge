@@ -20,6 +20,9 @@ permissions:
 jobs:
   remind:
     name: Remind to merge Version Packages
+    # Only this repository has the reviewers team and the releases. A copy sets the
+    # RECURSICA_RELEASES variable to true to run the reminder. See docs/COPYING_THE_REPOSITORY.md.
+    if: github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Comment on the open Version Packages pull request
