@@ -8,6 +8,18 @@ Please refer to the appropriate guide depending on what you would like to contri
 - **[Contributing Skills](docs/CONTRIBUTING_SKILL.md)**: Guidelines for creating, extending, and versioning modular Claude Agent Skills in the `skills/` directory.
 - **[Writing guide](WRITING.md)**: How every skill, agent instruction, doc, commit and pull request is written. Read it before writing anything here.
 
+## 🛠️ Before your first commit
+
+This repository is public, and a pushed commit keeps its email addresses for good, even after a rewrite.
+
+1. Run `npm install`. It installs the commit hooks, which check each commit before it is made.
+2. Set this repository's email address to your GitHub no-reply address. Find it at https://github.com/settings/emails, under "Keep my email addresses private":
+   ```bash
+   git config user.email <id>+<login>@users.noreply.github.com
+   ```
+   The commit hooks refuse a commit with any other address and print this command with your address filled in. CI refuses one too, but only after the push.
+3. On the same GitHub page, turn on "Keep my email addresses private" and "Block command line pushes that expose my email". GitHub then refuses such a push even from a machine without the hooks.
+
 ## 👀 Review
 
 **The team `@borderux/recursica-knowledge-reviewers` reviews each pull request that changes `skills/` or `.changeset/`.** `.github/CODEOWNERS` names the team, so GitHub asks the team for a review when the pull request opens.

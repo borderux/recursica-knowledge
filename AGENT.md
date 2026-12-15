@@ -150,9 +150,11 @@ already publishes, and 555 numbers are allowed. A real person's work address is 
 and each `Signed-off-by` and `Co-authored-by` line must be a GitHub no-reply address
 (`users.noreply.github.com`), `noreply@github.com` or `noreply@anthropic.com`.
 `.github/workflows/commit-emails.yml` runs `scripts/check-commit-emails.mjs` on every pull request,
-and the failure names the commit and the line, never the address. Set `git config user.email` to the
-GitHub no-reply address before the first commit: a rewrite after a push leaves the old commit
-fetchable by its id.
+and the failure names the commit and the line, never the address. That check runs after the push,
+so `.husky/pre-commit` and `.husky/commit-msg` run the same script first and refuse the commit. Each
+prints the `git config user.email` command to fix it, with the person's own no-reply address when the
+GitHub CLI is signed in. Set `git config user.email` to the GitHub no-reply address before the first
+commit: a rewrite after a push leaves the old commit fetchable by its id.
 
 **CI checks client names only if the `LOCAL_REDACTIONS_JSON` secret holds a copy of
 `local-redactions.json`.** It is an org secret, shared with this repo, the stacks repo and the

@@ -7,3 +7,7 @@
 # everywhere else, a comment is prose and is read. Do not drop this flag, and do not add it
 # to any other caller.
 node buzz-agents/scripts/check-text-for-names.mjs --commit-msg "$1"
+
+# The Signed-off-by and Co-authored-by addresses in the message, for the same reason the
+# pre-commit hook checks the author: CI sees them only after the push.
+node scripts/check-commit-emails.mjs --message "$1" || exit 1

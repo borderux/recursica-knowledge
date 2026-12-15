@@ -92,3 +92,59 @@ test("the script exits 1 on a range git cannot read", () => {
   assert.equal(r.run("0000000000000000000000000000000000000000", head).status, 1);
   assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: "utf8" }).status, 1);
 });
+
+// The hook forms. The GitHub CLI gets an empty config and no token, so the fix line falls back to
+// the placeholder on every machine and nothing reaches GitHub.
+function hook(args, env = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "commit-emails-hook-"));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  const result = spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GH_CONFIG_DIR: dir,
+      GH_TOKEN: "",
+      GITHUB_TOKEN: "",
+      GIT_AUTHOR_NAME: "Someone",
+      GIT_COMMITTER_NAME: "Someone",
+      ...env,
+    },
+  });
+  fs.rmSync(dir, { recursive: true, force: true });
+  return result;
+}
+
+test("--identity passes a no-reply author and committer, and refuses a personal one before the commit exists", () => {
+  const ok = hook(["--identity"], { GIT_AUTHOR_EMAIL: NOREPLY, GIT_COMMITTER_EMAIL: "noreply@github.com" });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  const bad = hook(["--identity"], { GIT_AUTHOR_EMAIL: PERSONAL, GIT_COMMITTER_EMAIL: PERSONAL });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stdout, /^ {2}author$/m);
+  assert.match(bad.stdout, /^ {2}committer$/m);
+  assert.match(bad.stdout, /Nothing was committed/);
+  assert.match(bad.stdout, /git config user\.email <id>\+<login>@users\.noreply\.github\.com/);
+  assert.doesNotMatch(bad.stdout + bad.stderr, /example\.com/, "the output never shows the address");
+  const committerOnly = hook(["--identity"], { GIT_AUTHOR_EMAIL: NOREPLY, GIT_COMMITTER_EMAIL: PERSONAL });
+  assert.equal(committerOnly.status, 2);
+  assert.doesNotMatch(committerOnly.stdout, /^ {2}author$/m);
+});
+
+test("--message refuses a personal address in a trailer and passes the rest of the message", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "commit-emails-msg-"));
+  const file = path.join(dir, "COMMIT_EDITMSG");
+  try {
+    fs.writeFileSync(file, `Subject\n\nWrite to ${PERSONAL}.\n\nCo-authored-by: Model <noreply@anthropic.com>\nSigned-off-by: Someone <${NOREPLY}>\n`);
+    assert.equal(hook(["--message", file]).status, 0);
+    fs.writeFileSync(file, `Subject\n\nCo-authored-by: Someone <${PERSONAL}>\nSigned-off-by: Someone <${NOREPLY}>\n`);
+    const bad = hook(["--message", file]);
+    assert.equal(bad.status, 2);
+    assert.match(bad.stdout, /message line 3, Co-authored-by/);
+    assert.doesNotMatch(bad.stdout + bad.stderr, /example\.com/, "the output never shows the address");
+    assert.equal(hook(["--message"]).status, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

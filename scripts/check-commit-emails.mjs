@@ -17,6 +17,15 @@
  *   - noreply@anthropic.com, the model's Co-authored-by address.
  *
  *   node scripts/check-commit-emails.mjs <base> <head>   every commit in <base>..<head>
+ *   node scripts/check-commit-emails.mjs --identity      the author and committer the next commit
+ *                                                       gets, from git config (.husky/pre-commit)
+ *   node scripts/check-commit-emails.mjs --message <f>   the trailers in a commit message file
+ *                                                       (.husky/commit-msg)
+ *
+ * CI runs the first form, but only after a push, when the address is already public and stays
+ * fetchable. The two hook forms stop the commit before it exists, which is the only point where
+ * nothing has to be rewritten. With --identity, an `--amend` that keeps its author is judged by
+ * the configured address, not the original author: the commit-range form catches that one.
  *
  * A failure names the commit and the line, never the address: the log of a public repository's
  * check is public too.
@@ -25,6 +34,7 @@
  */
 
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const ALLOWED = [
@@ -51,15 +61,84 @@ export function problems(commit) {
   const short = commit.sha.slice(0, 7);
   if (!allowed(commit.author)) out.push(`${short}: author`);
   if (!allowed(commit.committer)) out.push(`${short}: committer`);
-  commit.message.split("\n").forEach((line, i) => {
+  for (const p of trailerProblems(commit.message)) out.push(`${short}: ${p}`);
+  return out;
+}
+
+/** The Signed-off-by and Co-authored-by lines in `message` that name an address not allowed. */
+export function trailerProblems(message) {
+  const out = [];
+  message.split("\n").forEach((line, i) => {
     const m = line.match(TRAILER);
     if (!m) return;
     const key = m[1].toLowerCase() === "signed-off-by" ? "Signed-off-by" : "Co-authored-by";
     if ((m[2].match(EMAIL) ?? []).some((e) => !allowed(e))) {
-      out.push(`${short}: message line ${i + 1}, ${key}`);
+      out.push(`message line ${i + 1}, ${key}`);
     }
   });
   return out;
+}
+
+/** The address in one of git's identities, such as `git var GIT_AUTHOR_IDENT`: "Name <email> 123 +0000". */
+export function identEmail(ident) {
+  return ident.match(/<([^>]*)>/)?.[1] ?? "";
+}
+
+/**
+ * The author and committer the next commit gets, as places that are not allowed. Each identity's
+ * address comes from git config, or from GIT_AUTHOR_EMAIL and GIT_COMMITTER_EMAIL when set.
+ */
+export function identityProblems(cwd = process.cwd()) {
+  const out = [];
+  for (const [place, name] of [["author", "GIT_AUTHOR_IDENT"], ["committer", "GIT_COMMITTER_IDENT"]]) {
+    let ident = "";
+    try {
+      ident = execFileSync("git", ["var", name], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      // No address configured at all: git refuses the commit itself and says why.
+      continue;
+    }
+    if (!allowed(identEmail(ident))) out.push(place);
+  }
+  return out;
+}
+
+/** The person's own no-reply address, from the GitHub CLI when it is signed in, else "". */
+function ownNoReply() {
+  try {
+    return execFileSync("gh", ["api", "user", "--jq", '"\\(.id)+\\(.login)@users.noreply.github.com"'], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+const ALLOWED_TEXT =
+  "a GitHub no-reply address, GitHub's own noreply@github.com or support@github.com, or noreply@anthropic.com";
+
+/** Refuse a commit before it exists, and say exactly how to fix it. */
+function refuseCommit(found, fix) {
+  console.log(`✗ This commit would publish an email address that is not ${ALLOWED_TEXT}:`);
+  for (const p of found) console.log(`  ${p}`);
+  console.log("Nothing was committed. A pushed commit keeps its addresses for good, even after a rewrite.");
+  console.log(fix);
+  process.exit(2);
+}
+
+function configFix() {
+  const own = ownNoReply();
+  const address = own || "<id>+<login>@users.noreply.github.com";
+  const lines = [
+    "Set this repository's address to your GitHub no-reply address, then commit again:",
+    `  git config user.email ${address}`,
+  ];
+  if (!own) {
+    lines.push("Your no-reply address is at https://github.com/settings/emails, under \"Keep my email addresses private\".");
+  }
+  return lines.join("\n");
 }
 
 /** Every commit in <base>..<head>, merges included, oldest first. */
@@ -79,7 +158,24 @@ export function commits(base, head, cwd = process.cwd()) {
     });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "--identity") {
+  const found = identityProblems();
+  if (found.length) refuseCommit(found, configFix());
+} else if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "--message") {
+  const file = process.argv[3];
+  if (!file) {
+    console.error("usage: check-commit-emails.mjs --message <commit message file>");
+    process.exit(1);
+  }
+  const found = trailerProblems(fs.readFileSync(file, "utf8"));
+  if (found.length) {
+    refuseCommit(
+      found,
+      "Give each line named above a no-reply address. For your own, use the address in git config user.email once it is a no-reply address.\n" +
+        configFix(),
+    );
+  }
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [base, head] = process.argv.slice(2);
   if (!base || !head) {
     console.error("usage: check-commit-emails.mjs <base> <head>");

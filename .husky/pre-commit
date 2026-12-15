@@ -18,3 +18,8 @@ fi
 # the file is where a pasted report, a quoted participant or a mock-data table lands. Blocking,
 # and like commit-msg it needs nothing installed. See scripts/check-changes-for-names.mjs.
 node scripts/check-changes-for-names.mjs --staged || exit 1
+
+# The author and committer addresses the commit is about to get. CI checks them too, but only
+# after a push, and a pushed address stays fetchable by the commit's id after any rewrite. Blocking,
+# and like the name checks it needs nothing installed. See scripts/check-commit-emails.mjs.
+node scripts/check-commit-emails.mjs --identity || exit 1
