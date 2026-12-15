@@ -1,7 +1,0 @@
-{
-  "$note": "Each changed skill and the version bump it gets at the next release. Alan chose each bump from the change; change any bump that is wrong.",
-  "recursica-skill-responsive-layout": {
-    "bump": "patch",
-    "why": "wording only"
-  }
-}

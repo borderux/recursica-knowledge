@@ -4,7 +4,7 @@ description: House rules for an application's structure — objects and how obje
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Information architecture
