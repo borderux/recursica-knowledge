@@ -847,7 +847,7 @@ test("porter-release is built for the harness only, and its prompt states the re
   assert.match(text, /Score the entry's text, never the entry's heading\./);
   assert.match(text, /Never judge whether the release is safe from attack\./);
   assert.ok(
-    text.includes('{ "entries": [ { "id": "e3", "plain": "...", "kind": "breaks", "breaks": 0.8, "quote": "..." } ] }'),
+    text.includes('{ "entries": [ { "id": "e3", "plain": "...", "kind": "breaks", "quote": "...", "breaks": 0.8 } ] }'),
     "the reply's shape, as code parses it",
   );
   for (const field of ["entries", "id", "plain", "kind", "breaks", "quote"]) assert.match(text, new RegExp(`^- \`${field}\`: `, "m"), field);
