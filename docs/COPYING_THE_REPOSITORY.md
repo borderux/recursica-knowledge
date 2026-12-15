@@ -1,6 +1,6 @@
 # Copying this repository
 
-This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A copy turns those workflows off once, in `.github/WORKFLOW_CONFIG.json`, and keeps every workflow file unchanged, so the copy merges upstream changes without conflicts.
+This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A copy turns those workflows off once, in `.github/CONFIG.json`, and keeps every workflow file unchanged, so the copy merges upstream changes without conflicts.
 
 ## Fork or copy
 
@@ -30,13 +30,13 @@ This guide is for a team that keeps its own copy of this repository on another G
 
 ## Turn off the workflows only this repository needs
 
-Set the switches in `.github/WORKFLOW_CONFIG.json` once, when the copy is made, and commit the file. `.github/WORKFLOW_CONFIG.schema.json` says what each switch runs and what to set the switch to in a copy.
+Set the switches in `.github/CONFIG.json` once, when the copy is made, and commit the file. `.github/CONFIG.schema.json` says what each switch runs and what to set the switch to in a copy.
 
 **A switch does not get a workflow past an action policy.** A server that allows only some actions rejects a workflow that names a blocked action, even in a job that a switch turns off. The run fails at once with "not allowed". On such a server, delete `release.yml`, which names `changesets/action`, and keep the deletion on each merge from upstream, as "Merge upstream changes" describes below.
 
 ## Set the runner label
 
-Every job runs on the label in the `WORKFLOW_RUNS_ON` repository variable, and on `ubuntu-latest` when the variable is unset. A copy whose runners lack the `ubuntu-latest` label sets the variable once, under **Settings > Secrets and variables > Actions > Variables**. The runner label is a variable and not a switch in `.github/WORKFLOW_CONFIG.json`, because a job cannot read a file before the job has a runner.
+Every job runs on the label in the `WORKFLOW_RUNS_ON` repository variable, and on `ubuntu-latest` when the variable is unset. A copy whose runners lack the `ubuntu-latest` label sets the variable once, under **Settings > Secrets and variables > Actions > Variables**. The runner label is a variable and not a switch in `.github/CONFIG.json`, because a job cannot read a file before the job has a runner.
 
 ## What the copy's server needs
 

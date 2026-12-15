@@ -35,13 +35,13 @@ jobs:
           persist-credentials: false
 
       # A private copy of this repository turns the check off. See the "commitEmails" switch in
-      # .github/WORKFLOW_CONFIG.schema.json. The base branch's config decides, so a pull request
+      # .github/CONFIG.schema.json. The base branch's config decides, so a pull request
       # cannot turn off the check that judges it.
       - name: Read the commitEmails switch
         id: switch
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/workflow-config.mjs commitEmails --base "$BASE_SHA"
+        run: .github/read-config.sh commitEmails "$BASE_SHA"
 
       # The base branch's copy of the check runs, so a pull request cannot change the check that
       # judges it. The pull request that adds the check runs its own copy, since the base has none.

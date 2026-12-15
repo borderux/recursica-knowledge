@@ -16,7 +16,7 @@ on:
 
 jobs:
   # A copy of this repository must never publish @recursica/knowledge. See the "release" switch
-  # in .github/WORKFLOW_CONFIG.schema.json.
+  # in .github/CONFIG.schema.json.
   switch:
     name: Read the release switch
     # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
@@ -28,11 +28,10 @@ jobs:
       on: ${{ steps.switch.outputs.on }}
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
         with:
-          node-version: "24"
+          sparse-checkout: .github
       - id: switch
-        run: node scripts/workflow-config.mjs release
+        run: .github/read-config.sh release
 
   release:
     name: Release

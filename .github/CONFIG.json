@@ -1,5 +1,5 @@
 {
-  "$schema": "./WORKFLOW_CONFIG.schema.json",
+  "$schema": "./CONFIG.schema.json",
   "release": true,
   "releaseReminder": true,
   "releaseChecks": true,

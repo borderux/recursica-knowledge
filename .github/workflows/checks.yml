@@ -52,13 +52,13 @@ jobs:
 
       # The changeset and skill version steps below expect a release, so a copy of this repository
       # that never releases turns them off. See the "releaseChecks" switch in
-      # .github/WORKFLOW_CONFIG.schema.json. On a pull request the base branch's config decides,
+      # .github/CONFIG.schema.json. On a pull request the base branch's config decides,
       # so a pull request cannot turn off a check that judges it.
       - name: Read the releaseChecks switch
         id: switch
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/workflow-config.mjs releaseChecks --base "$BASE_SHA"
+        run: .github/read-config.sh releaseChecks "$BASE_SHA"
 
       - run: npm ci
 

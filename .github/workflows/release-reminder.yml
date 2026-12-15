@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   # The reminder mentions this repository's reviewers team. See the "releaseReminder" switch in
-  # .github/WORKFLOW_CONFIG.schema.json.
+  # .github/CONFIG.schema.json.
   switch:
     name: Read the releaseReminder switch
     # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
@@ -31,11 +31,10 @@ jobs:
       on: ${{ steps.switch.outputs.on }}
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
         with:
-          node-version: "24"
+          sparse-checkout: .github
       - id: switch
-        run: node scripts/workflow-config.mjs releaseReminder
+        run: .github/read-config.sh releaseReminder
 
   remind:
     name: Remind to merge Version Packages
