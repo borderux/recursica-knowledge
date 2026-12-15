@@ -58,8 +58,13 @@ jobs:
       #
       # Discovery also means a new test file is picked up by having been written, with no
       # second list to remember.
+      #
+      # A test must leave no file behind: release.yml runs the tests too, and the Changesets action
+      # commits whatever it finds.
       - name: Tests
-        run: node --test
+        run: |
+          node --test
+          test -z "$(git status --porcelain)"
 
       # The artifacts under portable/ are generated. This asserts they are
       # what their sources compose to, which is the only thing that catches a change reverted
