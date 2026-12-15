@@ -18,11 +18,23 @@
     "mcp__recursica-knowledge__list_skills",
     "mcp__recursica-knowledge__component_api"
   ],
-  "$toolsComment": "Betty reads a repository, writes application source and markdown, and runs npm and git. `Task` is how she dispatches Barb, and it is the only thing she uses Task for.",
+  "$toolsComment": "Betty reads a repository, writes application source and markdown, and runs npm and git. `Task` is how she dispatches subagents: her twelve specialists, which plan the design before she builds, and Barb, who reviews what she built. She uses Task for nothing else.",
   "subagents": [
-    "barb"
+    "barb",
+    "betty-accessibility",
+    "betty-copy",
+    "betty-data-display",
+    "betty-dialogs",
+    "betty-flows",
+    "betty-forms",
+    "betty-frame",
+    "betty-mock-data",
+    "betty-objects",
+    "betty-responsive",
+    "betty-screens",
+    "betty-states"
   ],
-  "$subagentsComment": "Barb reviews what Betty built against the design system's own rules. She brings `checker` and `feisty` with her \u2014 all three files have to be installed, because Barb without the fan-out can only skim a ~220k-token corpus. Betty dispatches Barb; she never dispatches checker or feisty herself. The builder deciding which skills to check is exactly the judgment Barb exists to take away from her.",
+  "$subagentsComment": "Betty dispatches her twelve specialists in the order her platform/session.md gives, from betty-objects to betty-mock-data. Each specialist proposes one part of the design plan, and the user approves each part in the session. Each specialist holds Read alone: a specialist reads the skills from the knowledge checkout, and never writes a file, runs a command or dispatches an agent. Barb reviews what Betty built against the design system's own rules. She brings `checker` and `feisty` with her \u2014 all three files have to be installed, because Barb without the fan-out can only skim a ~220k-token corpus. Betty dispatches Barb; she never dispatches checker or feisty herself. The builder deciding which skills to check is exactly the judgment Barb exists to take away from her. `npm run agents:install` installs Betty and all fifteen subagents.",
   "$notGrantedComment": "Betty is given no BigQuery and no Drive access, and that absence is the design rather than an oversight. Research reaches her through Claire, who holds the client's data fence; granting Betty her own credentials would put one identity inside every client's data at once. She is also not given a way to make Barb's report go away \u2014 Barb has no write tools, and Betty must not be allowed to edit the knowledge repository. A builder that can soften the rule it broke is the failure this pairing exists to catch.",
   "$routeComment": "reasoning because the expensive judgment is not writing the JSX — it is noticing that two stakeholders asked for incompatible things, or that a requirement collides with a house rule, and stopping. A weaker model resolves those silently, which is the one behaviour this prompt spends the most words forbidding. An agent never names a model: the route names a role, and the stack's site.json maps it to a model. The Claude Code artifact says `model: inherit`, so a session's own model decides there.",
   "$mcpComment": "These tools come from the Recursica knowledge MCP server, tools/knowledge-mcp/server.mjs in this repository, registered as `recursica-knowledge`. `npm run mcp:install` registers it, and `npm run agents:install` runs that too. component_api reads the adapter that a given project installs and returns its real prop types, so the adapter's names for the design-system names the skills use. The skill tools serve the skills from the same checkout, as whole families. Without the server the agent reads the installed adapter's API itself."

@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
@@ -9,7 +9,7 @@ Propose each of one design's screens: the screen's regions, and the component in
 
 betty-screens runs in the design plan stage after the flows and after the Designer approves the frame. The Designer (the person who approves the design's decisions) approves the screens before the next step builds on the screens.
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+<!-- platform:scaffold -->
 
 ## The proposal
 

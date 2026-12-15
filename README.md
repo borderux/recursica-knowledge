@@ -10,19 +10,19 @@ For detailed step-by-step setup guides (using the npm package or the Claude plug
 
 ## 🤖 Using the design agents in Claude Code
 
-Betty (UI designer), Barb (UI design reviewer) with her helpers Checker (Skill checker) and Feisty (Finding challenger), Alan (Knowledge maintainer) and Edie (Writing editor) with her helper Comparer can be installed for every project on your machine. Edie runs in Claude Code only. [agents/NAMES.md](agents/NAMES.md) lists every agent's name and job and what each one does. You need Node 20 or newer; nothing else to install.
+Betty (UI designer), Barb (UI design reviewer) with her helpers Checker (Skill checker) and Feisty (Finding challenger), Alan (Knowledge maintainer) and Edie (Writing editor) with her helper Comparer can be installed for every project on your machine. Betty comes with her twelve specialists. Edie runs in Claude Code only. [agents/NAMES.md](agents/NAMES.md) lists every agent's name and job and what each one does. You need Node 20 or newer; nothing else to install.
 
 **One-time setup**
 
 1. Clone this repository into the folder where you keep your code. Betty looks for the rules, and for the projects she builds in, next to this folder.
-2. Delete any agent files you copied in by hand — `betty.md`, `barb.md`, `checker.md`, `feisty.md`, `alan.md`, `edie.md`, `comparer.md` — from `~/.claude/agents` and from any project's `.claude/agents` folder. The installer never overwrites a file it did not write, and a project's own copy overrides the shared one.
+2. Delete any agent files you copied in by hand — `betty.md`, `betty-*.md`, `barb.md`, `checker.md`, `feisty.md`, `alan.md`, `edie.md`, `comparer.md` — from `~/.claude/agents` and from any project's `.claude/agents` folder. The installer never overwrites a file it did not write, and a project's own copy overrides the shared one.
 3. In this folder, run:
 
    ```bash
    npm run agents:install
    ```
 
-   You should see seven ✓ lines for the agents and one for the Recursica knowledge MCP server. If one says "a copy this script did not write", delete that file and run it again.
+   You should see nineteen ✓ lines for the agents and one for the Recursica knowledge MCP server. Twelve of the agents are Betty's specialists, such as `betty-frame` for the app's shell. Betty dispatches each specialist to plan one part of the design before she builds, and nobody else dispatches them. If one says "a copy this script did not write", delete that file and run it again.
 
    The installer also registers the Recursica knowledge MCP server in Claude Code for every project. The server runs from this folder and serves the skills in it. Betty and Barb use it to look up the adapter's name for each design-system name, and Betty uses it to load skills. Add `--no-mcp` to skip it. It also removes the retired `@recursica/mcp` server if it finds one.
 

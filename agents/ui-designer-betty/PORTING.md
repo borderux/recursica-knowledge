@@ -3,8 +3,8 @@
 Name: **Betty**, job: **UI designer**, shown as Betty (UI designer). The handle stays `betty`. [NAMES.md](../NAMES.md) lists every agent's name and job.
 
 Betty is portable for the same reason Barb and Alan are: **she needs no client data and no data fence.**
-She reads two repositories, runs `npm` and `git`, dispatches one subagent, and opens a pull
-request. That is the whole surface.
+She reads two repositories, runs `npm` and `git`, dispatches her twelve specialists and Barb, and
+opens a pull request, and does nothing more.
 
 ## The absence that makes her portable
 
@@ -25,6 +25,7 @@ grant to save a message.
 | --- | --- |
 | `portable/claude-code/agents/betty.md` | Claude Code — drop into `.claude/agents/` |
 | `portable/claude-code/agents/{barb,checker,feisty}.md` | Barb, who reviews what Betty builds — same directory, all three |
+| `portable/claude-code/agents/betty-*.md` | Her twelve specialists for Claude Code, in the same directory. Betty dispatches each one with Task to propose one part of the design plan, in the order `platform/session.md` gives. Each one holds `Read` alone and reads the skills from the knowledge checkout. |
 | `agents/ui-designer-betty/runtime/claude-code.json` | model, tool allowlist, and why each absence is deliberate |
 | `portable/recursicachat/agents/betty/INSTRUCTIONS.md` | RecursicaChat 2.0: see below |
 | `agents/ui-designer-betty/runtime/recursicachat.json` | her autonomy, sandbox and starters on RecursicaChat 2.0 |
@@ -44,6 +45,8 @@ from the installed package instead.
 
 The old `@recursica/mcp` package is retired. That package kept a separate copy of the knowledge,
 which drifted from the skills. The package also recognized only the Mantine and MUI adapters.
+
+**Her twelve specialists are required on Claude Code.** Betty makes the design plan with the twelve specialists before she builds. Installing Betty without the twelve `betty-*.md` files leaves her with a design plan she cannot make. `npm run agents:install` installs all twelve with her.
 
 **Barb is required.** Betty's review tiers assume she exists. Installing Betty
 without `barb`, `checker` and `feisty` leaves her with a prompt that describes a review she

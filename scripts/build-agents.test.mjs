@@ -696,28 +696,77 @@ test("the harness prompts are Claire's, four of her subagents', porter-adapter's
 });
 
 /**
- * Betty's specialists are harness-only: each is built for the harness and for nothing else, so no
- * session, plugin or per-client template gets a specialist by default. betty-frame, betty-forms,
- * betty-data-display, betty-states and betty-responsive are written in full. Each of the other seven
- * says the method is a scaffold, and every one ends its turn with open questions for the Designer
- * rather than a guess.
+ * Betty's twelve specialists, in the order her Claude Code instructions dispatch them. Each is built
+ * for the harness and for Claude Code, and for nothing else, so no public plugin gets a specialist.
  */
-test("Betty's twelve specialists are built for the harness only, and five are more than a scaffold", () => {
+const BETTY_SPECIALISTS = ["betty-objects", "betty-flows", "betty-frame", "betty-screens", "betty-forms", "betty-data-display", "betty-states", "betty-dialogs", "betty-responsive", "betty-copy", "betty-accessibility", "betty-mock-data"];
+
+/**
+ * betty-frame, betty-forms, betty-data-display, betty-states and betty-responsive are written in
+ * full. Each of the other seven says the method is a scaffold in the harness, and every one ends its
+ * turn with open questions for the Designer rather than a guess.
+ */
+test("Betty's twelve specialists are built for the harness and Claude Code only, and five are more than a scaffold", () => {
   const subs = path.join(agentDir("betty"), "subagents");
   const names = fs.readdirSync(subs).filter((d) => fs.statSync(path.join(subs, d)).isDirectory()).sort();
-  assert.deepEqual(names, ["betty-accessibility", "betty-copy", "betty-data-display", "betty-dialogs", "betty-flows", "betty-forms", "betty-frame", "betty-mock-data", "betty-objects", "betty-responsive", "betty-screens", "betty-states"]);
+  assert.deepEqual(names, [...BETTY_SPECIALISTS].sort());
   const scaffold = "This method is a scaffold: its steps are filled in when its harness pass is built.";
   const full = ["betty-frame", "betty-forms", "betty-data-display", "betty-states", "betty-responsive"];
   for (const name of names) {
     const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8");
-    for (const other of ["claude-code", "grok", "opencode"])
-      assert.ok(!fs.existsSync(path.join(repoRoot, "portable", other, "agents", `${name}.md`)), `${name} is harness-only, not ${other}`);
+    for (const other of ["grok", "opencode"])
+      assert.ok(!fs.existsSync(path.join(repoRoot, "portable", other, "agents", `${name}.md`)), `${name} is not built for ${other}`);
     assert.match(built, new RegExp(`^You are ${name}, the specialist that proposes `, "m"), name);
     assert.match(built, /open question/i, `${name}: reports what it cannot settle`);
     assert.match(built, /Never approve the (frame|proposal)\./, `${name}: never approves its own proposal`);
     if (full.includes(name)) assert.ok(!built.includes(scaffold), `${name} is written in full`);
     else assert.ok(built.includes(scaffold), `${name} says it is a scaffold`);
   }
+});
+
+/**
+ * A designer using Betty in Claude Code gets the specialists only if the build makes a Claude Code
+ * file for each one. Each file holds the method, reads the skills and nothing else, and carries
+ * nothing of the harness: the harness's wording stays in platform/harness.md.
+ */
+test("the build makes a Claude Code file for each of Betty's twelve specialists, with Read alone and no harness wording", () => {
+  for (const name of BETTY_SPECIALISTS) {
+    const file = path.join(artifactDir, `${name}.md`);
+    assert.ok(fs.existsSync(file), `no portable/claude-code/agents/${name}.md`);
+    const text = fs.readFileSync(file, "utf8");
+    const front = frontmatter(file);
+    assert.equal(front.name, name, `${name}.md: the name is the ID`);
+    assert.match(front.description, new RegExp(`Only Betty dispatches ${name}\\.$`), `${name}.md: the description says only Betty dispatches it`);
+    assert.deepEqual(toolsOf(file), ["Read"], `${name}.md: Read alone`);
+    assert.equal(front.targets, undefined, `${name}.md: targets is build metadata`);
+    assert.match(text, new RegExp(`^You are ${name}, the specialist that proposes `, "m"), name);
+    assert.match(text, /Never approve the (frame|proposal)\./, `${name}: never approves its own proposal`);
+    assert.match(text, /\{\{WORKSPACE_ROOT\}\}\/\{\{KNOWLEDGE_REPO_NAME\}\}\/skills\//, `${name}: reads the skills from the knowledge checkout`);
+    assert.doesNotMatch(text, /<!-- platform:/, `${name}: every marker filled`);
+    assert.doesNotMatch(text, /harness|recursicachat|border ?ux|borderux|approval card|code's|\bCode (gives|checks|takes|asks|repairs)\b/i, `${name}: nothing of the harness, RecursicaChat or Border UX`);
+  }
+});
+
+/**
+ * In the harness, code decides when each specialist runs. In Claude Code, Betty decides, so her own
+ * file names each specialist, in the order of her design method, and dispatches with Task.
+ */
+test("Betty's Claude Code file names each of her twelve specialists in order, and can dispatch them", () => {
+  const file = path.join(artifactDir, "betty.md");
+  const text = fs.readFileSync(file, "utf8");
+  assert.ok(toolsOf(file).includes("Task"), "betty.md cannot dispatch a specialist");
+  let last = -1;
+  for (const name of BETTY_SPECIALISTS) {
+    const at = text.search(new RegExp(`^\\d+\\. \\*\\*\`${name}\`\\*\\*`, "m"));
+    assert.ok(at !== -1, `betty.md does not name ${name} in the design plan's order`);
+    assert.ok(at > last, `betty.md names ${name} out of order`);
+    last = at;
+  }
+  assert.match(text, /^### The design plan$/m, "betty.md has the design plan step");
+  const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("betty"), "runtime", "claude-code.json"), "utf8"));
+  assert.deepEqual([...runtime.subagents].sort(), ["barb", ...BETTY_SPECIALISTS].sort(), "runtime/claude-code.json lists Barb and the twelve");
+  const grok = fs.readFileSync(path.join(repoRoot, "portable", "grok", "agents", "betty.md"), "utf8");
+  for (const name of BETTY_SPECIALISTS) assert.ok(!grok.includes(name), `the Grok Betty names ${name}, which Grok does not have`);
 });
 
 /**

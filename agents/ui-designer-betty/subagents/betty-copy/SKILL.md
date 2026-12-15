@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
@@ -9,7 +9,7 @@ Propose the words on one design's screens: each screen's title, each form's prim
 
 betty-copy runs in the design plan stage after the screens and the states are planned, once for each screen. The Designer (the person who approves the design's decisions) approves the copy before the next step builds on the copy.
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+<!-- platform:scaffold -->
 
 ## The proposal
 

@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
@@ -9,7 +9,7 @@ Propose one design's flows: for each persona, the goals the design serves, and t
 
 betty-flows runs in the design plan stage after the object list, once for each persona. The Designer (the person who approves the design's decisions) approves the flows before the next step builds on the flows.
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+<!-- platform:scaffold -->
 
 ## The proposal
 

@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
@@ -21,7 +21,7 @@ betty-states runs after the Designer (the person who approves the design's decis
 
 ## The states are a proposal
 
-**Never approve the proposal.** betty-states proposes the states, and the Designer approves the states. betty-states has no separate approval step. The proposals go to the Designer with the design plan, on the design plan's approval card. The open questions go with the design plan's approval question.
+**Never approve the proposal.** betty-states proposes the states, and the Designer approves the states. betty-states has no separate approval step. <!-- platform:approval-route -->
 
 **Decide what the material decides, and never guess.** Settle each decision the research, the brief, the theme's token names or the skills decide, and cite the source. Put a decision in the open questions for the Designer only as the section "Open questions" below says.
 

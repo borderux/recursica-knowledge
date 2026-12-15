@@ -340,7 +340,7 @@ version, an agent's version is raised by hand, because nothing releases agents.
 does.** RecursicaChat 2.0 has the cluster's `rc-sync`, and Claude Code has this — run it after pulling a change to an agent:
 
 ```bash
-npm run agents:install         # Betty, Barb, her checkers, Alan, and Edie with her comparer into ~/.claude/agents
+npm run agents:install         # Betty with her twelve specialists, Barb with her checkers, Alan, and Edie with her comparer into ~/.claude/agents
 npm run agents:install:check   # report what is out of date; change nothing
 npm run mcp:install            # the knowledge MCP server alone, for anyone not installing the agents
 ```
@@ -436,7 +436,7 @@ Claire's claude-code prompts, which name the client data's stores and tools.
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
 a subagent's front matter _is_ the artifact, so a build instruction has no business in the file a
 runtime reads. Claire's subagents build for Claude Code and the
-harness; Barb's checkers build for Claude Code and Grok.
+harness; Barb's checkers build for Claude Code and Grok; Betty's twelve specialists build for Claude Code and the harness.
 
 **Barb (UI design reviewer) is the one agent here that touches no client data.** She
 reads `skills/` and an application and reports which rules the screens violate, with a file and line
