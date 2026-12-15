@@ -19,6 +19,7 @@ Please refer to the appropriate guide depending on what you would like to contri
 If you are proposing general changes to the repository or want to publish/release new package versions:
 
 - We use **Changesets** to manage version numbers and release changelogs.
+- Every merge to `main` releases. A pull request with no changeset releases as a patch, with the pull request's title as the release note.
 - To create a changeset for the entire repository (`@recursica/knowledge` root package) or individual skills, run:
   ```bash
   npx changeset

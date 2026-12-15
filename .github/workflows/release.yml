@@ -1,10 +1,21 @@
-# Unified Release Workflow for @recursica/knowledge
+# Release workflow for @recursica/knowledge
 #
-# This workflow handles releases for the recursica-knowledge package using Changesets.
-# When a pull request created by Changesets is merged into main:
-# - It automatically bumps the version number in package.json.
-# - It publishes the package to npmjs.org.
-# - It creates a GitHub release and git tags.
+# Every merge to main releases, in two runs of this workflow:
+#
+# 1. The merge's own run. A merge with no changeset gets a patch with its pull request's title
+#    (scripts/changeset-for-each-merge.mjs). Changesets opens the "Version Packages" pull request,
+#    which raises the version in package.json, each changed skill's version and CHANGELOG.md. The
+#    second job merges it.
+# 2. That merge's run. No changeset is left, so it publishes to npmjs.org and creates the tag and
+#    the GitHub release.
+#
+# The merge uses a GitHub App, because main's rules let only an admin or the App merge, and because
+# GitHub starts no run for a merge made with the workflow's own token. The App's private key is in
+# the `release` environment, which only main's runs can use. The job that holds it installs nothing
+# and checks nothing out.
+#
+# To stop the automatic merge, delete the repository variable RELEASE_APP_CLIENT_ID. "Version
+# Packages" then waits for a person to merge it.
 
 name: Release
 
@@ -14,14 +25,25 @@ on:
     branches:
       - main
 
+permissions: {}
+
+# One run at a time. When several merges wait, only the newest runs, and its release has them all.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Release
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write # To create releases and tags
       pull-requests: write # To create pull requests
       id-token: write # Required for NPM OIDC Trusted Publishing (Provenance)
+    outputs:
+      pull-request: ${{ steps.changesets.outputs.pullRequestNumber }}
+      head: ${{ steps.head.outputs.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -38,6 +60,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # No person looks at a release before it publishes, so the tests run here too. They must leave
+      # no file behind: the Changesets action commits whatever it finds.
+      - name: Tests
+        run: |
+          node --test
+          test -z "$(git status --porcelain)"
+
+      - name: A changeset for each merge without one
+        run: node scripts/changeset-for-each-merge.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Create Release Pull Request or Publish to GitHub Releases
         id: changesets
         uses: changesets/action@v1
@@ -48,3 +82,54 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
+
+      # The commit the action just pushed to the pull request: the only one the next job merges.
+      - name: The pull request's commit
+        id: head
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  merge:
+    name: Merge Version Packages
+    needs: release
+    if: needs.release.outputs.pull-request != '' && vars.RELEASE_APP_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    environment: release
+    permissions: {}
+    steps:
+      - name: The App's token, for this repository alone
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Merge it
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ needs.release.outputs.pull-request }}
+          HEAD: ${{ needs.release.outputs.head }}
+        run: |
+          set -euo pipefail
+          pr="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          from="$(gh api "$pr" --jq '"\(.user.login) \(.head.repo.full_name) \(.head.ref) \(.base.ref)"')"
+          if [ "$from" != "github-actions[bot] $GITHUB_REPOSITORY changeset-release/main main" ]; then
+            echo "::error::#$PR isn't the Version Packages pull request: $from"
+            exit 1
+          fi
+          # GitHub works out whether a new pull request can merge for a few seconds, and refuses until then.
+          for try in 1 2 3 4 5 6; do
+            # a newer merge has its own run, which releases this one too
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+              echo "::notice::main has a newer merge, and its run releases this one too."
+              exit 0
+            fi
+            if gh api -X PUT "$pr/merge" -f merge_method=squash -f sha="$HEAD" --jq .message; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::#$PR didn't merge. Merge it by hand, or run this workflow again."
+          exit 1
