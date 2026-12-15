@@ -15,12 +15,27 @@ on:
       - main
 
 jobs:
+  # A copy of this repository must never publish @recursica/knowledge, so a copy turns "release"
+  # off in .github/workflow-switches.json. See docs/COPYING_THE_REPOSITORY.md.
+  switch:
+    name: Read the release switch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      on: ${{ steps.read.outputs.on }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/workflow-switches.json
+          sparse-checkout-cone-mode: false
+      - id: read
+        run: echo "on=$(jq -r '.release' .github/workflow-switches.json)" >> "$GITHUB_OUTPUT"
+
   release:
     name: Release
-    # Only this repository publishes @recursica/knowledge. A copy sets the RECURSICA_RELEASES
-    # variable to true to release under a package name of its own. See
-    # docs/COPYING_THE_REPOSITORY.md.
-    if: github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true'
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write # To create releases and tags

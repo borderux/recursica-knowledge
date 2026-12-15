@@ -18,11 +18,27 @@ permissions:
   pull-requests: write # To comment on the pull request
 
 jobs:
+  # The reminder mentions this repository's reviewers team, so a copy turns "releaseReminder" off
+  # in .github/workflow-switches.json. See docs/COPYING_THE_REPOSITORY.md.
+  switch:
+    name: Read the reminder switch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      on: ${{ steps.read.outputs.on }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/workflow-switches.json
+          sparse-checkout-cone-mode: false
+      - id: read
+        run: echo "on=$(jq -r '.releaseReminder' .github/workflow-switches.json)" >> "$GITHUB_OUTPUT"
+
   remind:
     name: Remind to merge Version Packages
-    # Only this repository has the reviewers team and the releases. A copy sets the
-    # RECURSICA_RELEASES variable to true to run the reminder. See docs/COPYING_THE_REPOSITORY.md.
-    if: github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true'
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Comment on the open Version Packages pull request

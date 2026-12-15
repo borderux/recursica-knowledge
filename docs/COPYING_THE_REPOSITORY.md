@@ -1,6 +1,6 @@
 # Copying this repository
 
-This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A guard on each of those workflows turns the workflow off in a copy, so the copy keeps every file unchanged and merges upstream changes without conflicts.
+This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A copy turns those workflows off once, in one settings file, and keeps every workflow file unchanged, so the copy merges upstream changes without conflicts.
 
 ## Fork or copy
 
@@ -28,20 +28,24 @@ This guide is for a team that keeps its own copy of this repository on another G
    git config rerere.enabled true
    ```
 
-## Turn upstream-only workflows back on
+## Turn off the workflows only this repository needs
 
-Each upstream-only workflow runs only when the repository is `borderux/recursica-knowledge` or when a repository variable is `true`. Set a variable in the copy's settings, under **Secrets and variables > Actions > Variables**.
+`.github/workflow-switches.json` turns each upstream-only workflow on or off. Every switch is `true` in this repository. Set the switches once, when the copy is made, and commit the file. Upstream never changes the switches, so a merge from upstream does not conflict on the file.
 
-| Variable                  | Set to `true` to run                                                                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RECURSICA_RELEASES`      | `release.yml`, `release-reminder.yml`, and the steps "Every pull request adds a changeset that releases" and "Every changed skill has a version bump" in `checks.yml` |
-| `RECURSICA_COMMIT_EMAILS` | `commit-emails.yml`                                                                                                                                                   |
+| Switch            | What the switch runs                                                                                                       | In a copy                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `release`         | `release.yml`, which publishes the package to npm                                                                          | `false`                                           |
+| `releaseReminder` | `release-reminder.yml`, which mentions the upstream reviewers team                                                         | `false`                                           |
+| `releaseChecks`   | the steps "Every pull request adds a changeset that releases" and "Every changed skill has a version bump" in `checks.yml` | `false`                                           |
+| `commitEmails`    | `commit-emails.yml`, which allows only no-reply addresses in commits                                                       | `false` in a private copy, `true` in a public one |
 
-Leave `RECURSICA_RELEASES` unset unless the copy publishes under a package name of its own. `release.yml` publishes the package named in `package.json`, and a copy must never publish `@recursica/knowledge`. `release-reminder.yml` mentions the upstream reviewers team, so a copy that turns the reminder on changes the team in the reminder's comment.
+**A copy must never publish `@recursica/knowledge`.** `release.yml` publishes the package named in `package.json`. A copy that releases under a name of its own renames the package, changes the team in `release-reminder.yml`, and turns on all three release switches.
 
-Leave `RECURSICA_COMMIT_EMAILS` unset in a private copy. The check protects the email addresses that a public repository publishes, and the authors of a private copy use work addresses.
+**The commit email check protects addresses that a public repository publishes.** A private copy publishes none, and the authors of a private copy use work addresses.
 
-**A guard does not get a workflow past an action policy.** A server that allows only some actions rejects a workflow that names a blocked action, even in a job whose guard is false. The run fails at once with "not allowed". On such a server, delete `release.yml`, which names `changesets/action`, and keep the deletion on each merge from upstream, as "Merge upstream changes" describes below.
+**The switches come from the base branch on a pull request**, so a pull request cannot turn off a check that judges the pull request. A change to a switch takes effect after the change merges.
+
+**A switch does not get a workflow past an action policy.** A server that allows only some actions rejects a workflow that names a blocked action, even in a job that a switch turns off. The run fails at once with "not allowed". On such a server, delete `release.yml`, which names `changesets/action`, and keep the deletion on each merge from upstream, as "Merge upstream changes" describes below.
 
 ## What the copy's server needs
 

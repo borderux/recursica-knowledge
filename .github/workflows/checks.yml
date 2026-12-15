@@ -43,6 +43,21 @@ jobs:
           # message in the pull request, so it needs the history, not one commit.
           fetch-depth: 0
 
+      # The changeset and skill version steps below expect a release, and a copy of this
+      # repository that never releases turns "releaseChecks" off in .github/workflow-switches.json.
+      # See docs/COPYING_THE_REPOSITORY.md.
+      #
+      # The base branch's copy of the switch decides, so a pull request cannot turn off a check
+      # that judges it. A push to main, or the pull request that adds the switch, reads its own copy.
+      - name: Read the release checks switch
+        id: switch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          file=.github/workflow-switches.json
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:$file" 2>/dev/null; then git show "$BASE_SHA:$file"; else cat "$file"; fi \
+            | jq -r '"on=\(.releaseChecks)"' >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -134,14 +149,12 @@ jobs:
       # versions skills, not the package, so it does not count. The "Version Packages" pull request
       # removes changesets and adds none, so it is exempt. See scripts/check-changesets.mjs.
       #
-      #
-      # Only in this repository, or in a copy that sets the RECURSICA_RELEASES variable to true,
-      # because a copy that never releases has no use for a changeset. See
-      # docs/COPYING_THE_REPOSITORY.md.
+      # Off in a copy that turns "releaseChecks" off, because a copy that never releases has no use
+      # for a changeset.
       #
       # Before the steps below, whose shallow fetch of the base would cut the merge base this reads.
       - name: Every pull request adds a changeset that releases
-        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main' && (github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true')
+        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main' && steps.switch.outputs.on == 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/check-changesets.mjs --base "origin/$BASE_REF"
@@ -160,11 +173,10 @@ jobs:
       # A failure: a skill changed with no version bump recorded. `npm run skills:versions` writes
       # the bumps, a person checks them, and the release applies them to each skill's frontmatter.
       #
-      # Only in this repository, or in a copy that sets the RECURSICA_RELEASES variable to true. A
-      # copy never releases, and a merge of upstream changes that includes a "Version Packages"
+      # Off in a copy that turns "releaseChecks" off. A copy never releases, and a merge of upstream changes that includes a "Version Packages"
       # commit removes the skill-bumps files this step reads.
       - name: Every changed skill has a version bump
-        if: github.event_name == 'pull_request' && (github.repository == 'borderux/recursica-knowledge' || vars.RECURSICA_RELEASES == 'true')
+        if: github.event_name == 'pull_request' && steps.switch.outputs.on == 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |

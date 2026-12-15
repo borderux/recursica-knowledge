@@ -488,12 +488,12 @@ error rather than a guess. Run `skills:manifest:check` after an adapter upgrade.
 
 ## 🪞 Copying this repository
 
-A copy on another GitHub organization or server runs every workflow here. `release.yml`,
-`release-reminder.yml`, `commit-emails.yml` and the changeset and skill version steps in
-`checks.yml` run only in `borderux/recursica-knowledge`, or in a copy that sets the
-`RECURSICA_RELEASES` or `RECURSICA_COMMIT_EMAILS` repository variable to `true`. Keep that guard
-on each of those workflows. [docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says
-how to make a copy, which variable turns on which workflow, and how to merge upstream changes.
+A copy on another GitHub organization or server runs every workflow here.
+`.github/workflow-switches.json` turns off the workflows only this repository needs: the release,
+the release reminder, the changeset and skill version checks, and the commit email check. Every
+switch is `true` here, and a copy sets the switches once. Keep each upstream-only workflow behind its
+switch. [docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says how to make a copy,
+which switch runs which workflow, and how to merge upstream changes.
 
 ## 📖 Project Overview
 
