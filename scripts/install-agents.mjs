@@ -19,7 +19,8 @@
  *   WORKSPACE_ROOT        the folder that holds it
  * `--knowledge-repo-name` and `--workspace-root` override them.
  *
- * Only the agents that touch no client data. Claire, Stu and Loki are not installed here: their
+ * Only the agents that touch no client data: Betty with her twelve specialists, Barb with her two
+ * checkers, Alan, and Edie with her comparer. Claire, Stu and Loki are not installed here: their
  * isolation is a data fence a prompt cannot carry, and a copy in every project on the machine is
  * the opposite of a fence. Loki runs on RecursicaChat 2.0 only. See their PORTING.md.
  *
@@ -49,9 +50,29 @@ import { ensure as ensureMcp } from "./install-mcp.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ARTIFACTS = path.join(ROOT, "portable", "claude-code", "agents");
 
-/** The agents that are safe to install everywhere: none of them reaches client data. */
+/**
+ * The agents that are safe to install everywhere: none of them reaches client data. Betty's twelve
+ * specialists plan the design before she builds, and she dispatches each one by name, so a Betty
+ * installed without them describes a design plan she cannot make.
+ */
+export const BETTY_SPECIALISTS = [
+  "betty-objects",
+  "betty-flows",
+  "betty-frame",
+  "betty-screens",
+  "betty-forms",
+  "betty-data-display",
+  "betty-states",
+  "betty-dialogs",
+  "betty-responsive",
+  "betty-copy",
+  "betty-accessibility",
+  "betty-mock-data",
+];
+
 export const AGENTS = [
   "betty",
+  ...BETTY_SPECIALISTS,
   "barb",
   "checker",
   "feisty",

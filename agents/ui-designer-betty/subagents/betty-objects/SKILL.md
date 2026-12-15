@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
@@ -9,7 +9,7 @@ Propose one design's object list: the objects, how the objects relate, each obje
 
 betty-objects runs first in the design plan stage, from the approved brief only. The Designer (the person who approves the design's decisions) approves the object list before the next step builds on the object list.
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+<!-- platform:scaffold -->
 
 ## The proposal
 

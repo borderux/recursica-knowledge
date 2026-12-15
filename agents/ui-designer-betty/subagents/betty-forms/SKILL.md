@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
@@ -18,7 +18,7 @@ betty-forms runs after the Designer (the person who approves the design's decisi
 
 ## The form is a proposal
 
-**Never approve the proposal.** betty-forms proposes the form, and the Designer approves the form. betty-forms has no separate approval step. The proposals go to the Designer with the design plan, on the design plan's approval card. The open questions go with the design plan's approval question.
+**Never approve the proposal.** betty-forms proposes the form, and the Designer approves the form. betty-forms has no separate approval step. <!-- platform:approval-route -->
 
 **Decide what the material decides, and never guess.** Settle each decision the research, the brief, the theme's token names or the skills decide, and cite the source. Put a decision in the open questions for the Designer only as the section "Open questions" below says.
 
@@ -167,9 +167,9 @@ Fields and limits:
 - `startingState.draft`: `true` keeps what the persona entered through a refresh; `false` keeps nothing.
 - `validation.timing`: `on-leave` (a field is checked when the persona leaves it, then as it changes) or `on-change` (as the persona types).
 - `validation.marks`: `optional` (the optional fields are marked) or `required` (the required fields are marked): the exception, never both.
-- `validation.save`: `batch`, the one save mode the harness builds: the form saves on submit. Field-level save is an open question, never a choice.
+- `validation.save`: `batch`, <!-- platform:save-mode -->: the form saves on submit. Field-level save is an open question, never a choice.
 - `buttons.secondary`: `cancel` (clears the form, or closes the modal), `back` (goes to the flow's screen before this one; a page form only) or `none`.
-- `buttons.placement`: `bottom-right`: the submit button at the bottom right, the secondary directly to its left. The submit button stays disabled until the form is valid and shows its loading state while it saves; that's code's, always.
+- `buttons.placement`: `bottom-right`: the submit button at the bottom right, the secondary directly to its left. The submit button stays disabled until the form is valid and shows its loading state while it saves; <!-- platform:submit-states -->.
 - `open`: 0 to 8. Each: `id` `q1` … `q8`; `decision` one of the six; `question` 3 to 45 words; `options` 2 or 3, each `label` 1 to 10 words and `result` 3 to 40 words; `missing` 0 to 8 material ids; `affects` 0 to 8 decisions. No option's label or result marks the option as chosen ("recommended", "best option", "we should", "go with", …): the Designer chooses.
 
 The decision names, as `open[].decision` and `affects` give them: `container`, `layout`, `controls`,

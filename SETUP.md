@@ -36,6 +36,16 @@ npm run mcp:install
 
 That registers the server for every project. Run it again after moving the clone. The old `@recursica/mcp` server is retired; the command removes it if it is registered.
 
+### 4. Install the design agents
+
+The plugin holds no agents. The design agents come from the same clone. The design agents include Betty (UI designer) with her twelve specialists, and Barb (UI design reviewer). In the clone, run:
+
+```bash
+npm run agents:install
+```
+
+The command installs the agents for every project and registers the knowledge MCP server too. Run `git pull` and the command again whenever the agents change. [README.md](README.md) has the details.
+
 ---
 
 ## 📦 Option 2: Install via NPM (Workspace Package)
