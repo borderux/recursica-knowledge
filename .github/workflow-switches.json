@@ -1,7 +1,0 @@
-{
-  "about": "Turns workflows that only this repository needs on or off. A copy of the repository sets these once. See docs/COPYING_THE_REPOSITORY.md.",
-  "release": true,
-  "releaseReminder": true,
-  "releaseChecks": true,
-  "commitEmails": true
-}

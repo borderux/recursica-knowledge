@@ -18,28 +18,30 @@ permissions:
   pull-requests: write # To comment on the pull request
 
 jobs:
-  # The reminder mentions this repository's reviewers team, so a copy turns "releaseReminder" off
-  # in .github/workflow-switches.json. See docs/COPYING_THE_REPOSITORY.md.
+  # The reminder mentions this repository's reviewers team. See the "releaseReminder" switch in
+  # .github/WORKFLOW_CONFIG.schema.json.
   switch:
-    name: Read the reminder switch
-    runs-on: ubuntu-latest
+    name: Read the releaseReminder switch
+    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
+    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
     permissions:
       contents: read
     outputs:
-      on: ${{ steps.read.outputs.on }}
+      on: ${{ steps.switch.outputs.on }}
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          sparse-checkout: .github/workflow-switches.json
-          sparse-checkout-cone-mode: false
-      - id: read
-        run: echo "on=$(jq -r '.releaseReminder' .github/workflow-switches.json)" >> "$GITHUB_OUTPUT"
+          node-version: "24"
+      - id: switch
+        run: node scripts/workflow-config.mjs releaseReminder
 
   remind:
     name: Remind to merge Version Packages
     needs: switch
     if: needs.switch.outputs.on == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - name: Comment on the open Version Packages pull request
         env:

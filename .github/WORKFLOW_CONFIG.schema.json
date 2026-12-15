@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Workflow config",
+  "description": "Turns on or off each workflow that only borderux/recursica-knowledge needs. Every switch is true in that repository. A copy of the repository sets the switches once, when the copy is made, and upstream never changes them, so a merge from upstream does not conflict on the file. Each workflow reads its switch with scripts/workflow-config.mjs, which checks the file against this schema and fails the run when the file does not fit. On a pull request the base branch's file decides, so a pull request cannot turn off a check that judges the pull request. The runner label is not set here: a job cannot read a file before the job has a runner, so the label comes from the WORKFLOW_RUNS_ON repository variable, and ubuntu-latest when the variable is unset.",
+  "type": "object",
+  "required": ["release", "releaseReminder", "releaseChecks", "commitEmails"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "The path to this schema, for editors.",
+      "type": "string"
+    },
+    "release": {
+      "description": "Runs release.yml, which publishes the package named in package.json to npm and opens the Version Packages pull request. false in a copy: a copy must never publish @recursica/knowledge. A copy that releases under a package name of its own renames the package first.",
+      "type": "boolean"
+    },
+    "releaseReminder": {
+      "description": "Runs release-reminder.yml, which comments on an open Version Packages pull request each weekday and mentions the upstream reviewers team. false in a copy, unless the copy releases and changes the team in the comment.",
+      "type": "boolean"
+    },
+    "releaseChecks": {
+      "description": "Runs the steps 'Every pull request adds a changeset that releases' and 'Every changed skill has a version bump' in checks.yml. Both expect a release. false in a copy that does not release. A merge of upstream changes that includes a Version Packages commit also removes the skill-bumps files the skill version step reads.",
+      "type": "boolean"
+    },
+    "commitEmails": {
+      "description": "Runs commit-emails.yml, which fails a pull request whose commits name an email address other than a GitHub no-reply address. The check protects addresses that a public repository publishes. false in a private copy, whose authors use work addresses. true in a public copy.",
+      "type": "boolean"
+    }
+  }
+}

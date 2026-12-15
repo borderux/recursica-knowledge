@@ -35,7 +35,9 @@ concurrency:
 jobs:
   checks:
     name: Tests and agent build
-    runs-on: ubuntu-latest
+    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
+    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,25 +45,20 @@ jobs:
           # message in the pull request, so it needs the history, not one commit.
           fetch-depth: 0
 
-      # The changeset and skill version steps below expect a release, and a copy of this
-      # repository that never releases turns "releaseChecks" off in .github/workflow-switches.json.
-      # See docs/COPYING_THE_REPOSITORY.md.
-      #
-      # The base branch's copy of the switch decides, so a pull request cannot turn off a check
-      # that judges it. A push to main, or the pull request that adds the switch, reads its own copy.
-      - name: Read the release checks switch
-        id: switch
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          file=.github/workflow-switches.json
-          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:$file" 2>/dev/null; then git show "$BASE_SHA:$file"; else cat "$file"; fi \
-            | jq -r '"on=\(.releaseChecks)"' >> "$GITHUB_OUTPUT"
-
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
+
+      # The changeset and skill version steps below expect a release, so a copy of this repository
+      # that never releases turns them off. See the "releaseChecks" switch in
+      # .github/WORKFLOW_CONFIG.schema.json. On a pull request the base branch's config decides,
+      # so a pull request cannot turn off a check that judges it.
+      - name: Read the releaseChecks switch
+        id: switch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/workflow-config.mjs releaseChecks --base "$BASE_SHA"
 
       - run: npm ci
 

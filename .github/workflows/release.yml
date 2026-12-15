@@ -15,28 +15,30 @@ on:
       - main
 
 jobs:
-  # A copy of this repository must never publish @recursica/knowledge, so a copy turns "release"
-  # off in .github/workflow-switches.json. See docs/COPYING_THE_REPOSITORY.md.
+  # A copy of this repository must never publish @recursica/knowledge. See the "release" switch
+  # in .github/WORKFLOW_CONFIG.schema.json.
   switch:
     name: Read the release switch
-    runs-on: ubuntu-latest
+    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
+    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
     permissions:
       contents: read
     outputs:
-      on: ${{ steps.read.outputs.on }}
+      on: ${{ steps.switch.outputs.on }}
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          sparse-checkout: .github/workflow-switches.json
-          sparse-checkout-cone-mode: false
-      - id: read
-        run: echo "on=$(jq -r '.release' .github/workflow-switches.json)" >> "$GITHUB_OUTPUT"
+          node-version: "24"
+      - id: switch
+        run: node scripts/workflow-config.mjs release
 
   release:
     name: Release
     needs: switch
     if: needs.switch.outputs.on == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
     permissions:
       contents: write # To create releases and tags
       pull-requests: write # To create pull requests

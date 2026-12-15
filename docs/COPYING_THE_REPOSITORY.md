@@ -1,6 +1,6 @@
 # Copying this repository
 
-This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A copy turns those workflows off once, in one settings file, and keeps every workflow file unchanged, so the copy merges upstream changes without conflicts.
+This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A copy turns those workflows off once, in `.github/WORKFLOW_CONFIG.json`, and keeps every workflow file unchanged, so the copy merges upstream changes without conflicts.
 
 ## Fork or copy
 
@@ -30,29 +30,18 @@ This guide is for a team that keeps its own copy of this repository on another G
 
 ## Turn off the workflows only this repository needs
 
-`.github/workflow-switches.json` turns each upstream-only workflow on or off. Every switch is `true` in this repository. Set the switches once, when the copy is made, and commit the file. Upstream never changes the switches, so a merge from upstream does not conflict on the file.
-
-| Switch            | What the switch runs                                                                                                       | In a copy                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `release`         | `release.yml`, which publishes the package to npm                                                                          | `false`                                           |
-| `releaseReminder` | `release-reminder.yml`, which mentions the upstream reviewers team                                                         | `false`                                           |
-| `releaseChecks`   | the steps "Every pull request adds a changeset that releases" and "Every changed skill has a version bump" in `checks.yml` | `false`                                           |
-| `commitEmails`    | `commit-emails.yml`, which allows only no-reply addresses in commits                                                       | `false` in a private copy, `true` in a public one |
-
-**A copy must never publish `@recursica/knowledge`.** `release.yml` publishes the package named in `package.json`. A copy that releases under a name of its own renames the package, changes the team in `release-reminder.yml`, and turns on all three release switches.
-
-**The commit email check protects addresses that a public repository publishes.** A private copy publishes none, and the authors of a private copy use work addresses.
-
-**The switches come from the base branch on a pull request**, so a pull request cannot turn off a check that judges the pull request. A change to a switch takes effect after the change merges.
+Set the switches in `.github/WORKFLOW_CONFIG.json` once, when the copy is made, and commit the file. `.github/WORKFLOW_CONFIG.schema.json` says what each switch runs and what to set the switch to in a copy.
 
 **A switch does not get a workflow past an action policy.** A server that allows only some actions rejects a workflow that names a blocked action, even in a job that a switch turns off. The run fails at once with "not allowed". On such a server, delete `release.yml`, which names `changesets/action`, and keep the deletion on each merge from upstream, as "Merge upstream changes" describes below.
 
+## Set the runner label
+
+Every job runs on the label in the `WORKFLOW_RUNS_ON` repository variable, and on `ubuntu-latest` when the variable is unset. A copy whose runners lack the `ubuntu-latest` label sets the variable once, under **Settings > Secrets and variables > Actions > Variables**. The runner label is a variable and not a switch in `.github/WORKFLOW_CONFIG.json`, because a job cannot read a file before the job has a runner.
+
 ## What the copy's server needs
 
-The other workflows run in every copy. They need:
-
-- a runner with the `ubuntu-latest` label
-- the actions the workflows name: `actions/checkout` and `actions/setup-node`
+- a runner with the label that `WORKFLOW_RUNS_ON` names, or `ubuntu-latest`
+- the actions the workflows name: `actions/checkout`, `actions/setup-node`, and `changesets/action` in `release.yml`
 - network access to download Node.js and npm packages
 
 ## CODEOWNERS and secrets

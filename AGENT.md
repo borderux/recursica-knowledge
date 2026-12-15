@@ -489,11 +489,12 @@ error rather than a guess. Run `skills:manifest:check` after an adapter upgrade.
 ## 🪞 Copying this repository
 
 A copy on another GitHub organization or server runs every workflow here.
-`.github/workflow-switches.json` turns off the workflows only this repository needs: the release,
-the release reminder, the changeset and skill version checks, and the commit email check. Every
-switch is `true` here, and a copy sets the switches once. Keep each upstream-only workflow behind its
-switch. [docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says how to make a copy,
-which switch runs which workflow, and how to merge upstream changes.
+`.github/WORKFLOW_CONFIG.json` turns off the workflows only this repository needs, and
+`.github/WORKFLOW_CONFIG.schema.json` says what each switch runs. Every switch is `true` here. A
+workflow reads its switch with `node scripts/workflow-config.mjs <switch>`, and every job runs on
+`${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}`. Keep both in a new or changed workflow.
+[docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says how to make a copy and how
+to merge upstream changes.
 
 ## 📖 Project Overview
 

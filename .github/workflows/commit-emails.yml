@@ -24,7 +24,9 @@ concurrency:
 jobs:
   commit-emails:
     name: Commit email addresses
-    runs-on: ubuntu-latest
+    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
+    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,20 +34,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The check protects addresses that a public repository publishes. A private copy publishes
-      # none, and the copy's authors use work addresses, so a private copy turns "commitEmails" off
-      # in .github/workflow-switches.json. See docs/COPYING_THE_REPOSITORY.md.
-      #
-      # The base branch's copy of the switch decides, so a pull request cannot turn off the check
-      # that judges it. The pull request that adds the switch reads its own copy.
-      - name: Read the commit email switch
+      # A private copy of this repository turns the check off. See the "commitEmails" switch in
+      # .github/WORKFLOW_CONFIG.schema.json. The base branch's config decides, so a pull request
+      # cannot turn off the check that judges it.
+      - name: Read the commitEmails switch
         id: switch
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          file=.github/workflow-switches.json
-          if git cat-file -e "$BASE_SHA:$file" 2>/dev/null; then git show "$BASE_SHA:$file"; else cat "$file"; fi \
-            | jq -r '"on=\(.commitEmails)"' >> "$GITHUB_OUTPUT"
+        run: node scripts/workflow-config.mjs commitEmails --base "$BASE_SHA"
 
       # The base branch's copy of the check runs, so a pull request cannot change the check that
       # judges it. The pull request that adds the check runs its own copy, since the base has none.
