@@ -88,7 +88,7 @@ An impact added or changed is a minor version bump for the skill, because the im
 
 1. Every pull request adds a changeset. Run `npx changeset` and choose a `patch`, `minor`, or `major` bump for `@recursica/knowledge`.
 2. Write a summary of the change. The summary becomes the release notes.
-3. Commit the generated `.changeset/*.md` file with the pull request. CI fails when a pull request adds none.
+3. Commit the generated `.changeset/*.md` file with the pull request. CI fails when a pull request adds none. Only a pull request that Dependabot opened, with no commit from a person, needs none.
 4. Never use `npx changeset --empty`. Every pull request releases, and CI fails a changeset that names no package or says nothing about the change. The package publishes `scripts/`, `docs/` and the top-level guides, so a change that looks like tooling usually ships too.
 
 ### Each skill

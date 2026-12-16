@@ -45,7 +45,7 @@ test("only .changeset/*.md files other than the README are changesets", () => {
 });
 
 // The script against a real repository: a base commit, then a branch that adds the given files.
-function run(files) {
+function run(files, { openedBy, authors = ["a@example.com"] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-changesets-"));
   try {
     const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "A", GIT_AUTHOR_EMAIL: "a@example.com", GIT_COMMITTER_NAME: "A", GIT_COMMITTER_EMAIL: "a@example.com" };
@@ -62,8 +62,10 @@ function run(files) {
     fs.writeFileSync(path.join(dir, "change.txt"), "a change\n");
     for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
     git("add", "-A");
-    git("commit", "-q", "-m", "work");
-    return spawnSync(process.execPath, ["scripts/check-changesets.mjs", "--base", "main"], { cwd: dir, encoding: "utf8" });
+    git("commit", "-q", "-m", "work", "--author", `A <${authors[0]}>`);
+    for (const email of authors.slice(1)) git("commit", "-q", "--allow-empty", "-m", "more", "--author", `A <${email}>`);
+    const opener = openedBy ? ["--opened-by", openedBy] : [];
+    return spawnSync(process.execPath, ["scripts/check-changesets.mjs", "--base", "main", ...opener], { cwd: dir, encoding: "utf8" });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -84,4 +86,21 @@ test("the script passes a pull request with a real changeset and fails one with 
   assert.match(empty.stdout, /--empty` is not allowed/);
 
   assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: "utf8" }).status, 1);
+});
+
+test("a pull request with no changeset passes only when Dependabot opened it and wrote every commit", () => {
+  const bot = "49699333+dependabot[bot]@users.noreply.github.com";
+  const ok = run({}, { openedBy: "dependabot[bot]", authors: [bot] });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /needs no changeset/);
+
+  // A person's commit on Dependabot's branch, a person's pull request with Dependabot's commits, a
+  // login that only looks like the bot's, and no opener at all: the rule applies to each.
+  assert.equal(run({}, { openedBy: "dependabot[bot]", authors: [bot, "a@example.com"] }).status, 2);
+  assert.equal(run({}, { openedBy: "someone", authors: [bot] }).status, 2);
+  assert.equal(run({}, { openedBy: "dependabot", authors: [bot] }).status, 2);
+  assert.equal(run({}, { authors: [bot] }).status, 2);
+
+  // A changeset that Dependabot's pull request does add is still checked.
+  assert.equal(run({ ".changeset/empty.md": "---\n---\n" }, { openedBy: "dependabot[bot]", authors: [bot] }).status, 2);
 });
