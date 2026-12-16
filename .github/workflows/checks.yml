@@ -62,6 +62,11 @@ jobs:
 
       - run: npm ci
 
+      # Kev's own packages: its engine test (tools/quick-qa-analyst-kev/src/engine.test.mjs) sends
+      # requests through the real SDK, so an SDK update that changes them fails here.
+      - name: Kev's packages
+        run: npm ci --ignore-scripts --prefix tools/quick-qa-analyst-kev
+
       # Bare `node --test`, not the glob list in package.json's `test` script.
       #
       # Node discovers every *.test.mjs in the tree and skips node_modules — verified with a
