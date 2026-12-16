@@ -1,5 +1,12 @@
 # @recursica/knowledge
 
+## 0.13.1
+
+### Patch Changes
+
+- 90d1d36: Every pull request now adds a changeset that names the package with a bump and says what changed. CI fails a pull request with none or with an empty one. A daily workflow reminds the reviewers to merge an open Version Packages pull request.
+- 70f64dc: A copy of the repository on another organization or server can turn off the release, the release reminder, the skill version check, and the commit email check in `.github/CONFIG.json`, which `.github/CONFIG.schema.json` documents. Every switch is on in this repository. Every job runs on the label in the `WORKFLOW_RUNS_ON` repository variable, which has no default, so a repository that has not set the variable fails at once instead of waiting for a runner. `docs/COPYING_THE_REPOSITORY.md` explains how to make and maintain a copy.
+
 ## 0.13.0
 
 ### Minor Changes
