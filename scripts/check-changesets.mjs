@@ -20,7 +20,14 @@
  * `.changeset/README.md` and the `skill-bumps-*.json` files are not changesets: the JSON files
  * version skills, not the package.
  *
- *   node scripts/check-changesets.mjs --base <ref>   the changesets added in <ref>...HEAD
+ * Dependabot writes no changeset, and its pull requests change only development packages and
+ * workflow actions, which the package does not publish. So a pull request passes without one when
+ * Dependabot opened it and Dependabot wrote every commit in it. GitHub sets the opener's login, and
+ * no person can register a login that ends in `[bot]`. A branch name proves nothing, so the check
+ * never reads it. Once a person adds a commit, the rule applies again.
+ *
+ *   node scripts/check-changesets.mjs --base <ref> [--opened-by <login>]
+ *       the changesets added in <ref>...HEAD. <login> is the pull request's opener, from GitHub.
  *
  * Exit: 0 clean, 2 no changeset or a changeset that is not allowed, 1 usage or git failure.
  */
@@ -32,6 +39,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUMPS = new Set(["patch", "minor", "major"]);
+const DEPENDABOT = "dependabot[bot]";
+const DEPENDABOT_EMAIL = "49699333+dependabot[bot]@users.noreply.github.com";
 const ENTRY = /^\s*(["']?)([^"':\s][^"':]*)\1\s*:\s*(\S+)\s*$/;
 
 /** True for a path under .changeset/ that is a changeset. */
@@ -73,20 +82,38 @@ export function addedChangesets(base, cwd = ROOT) {
   return out.split("\n").filter(isChangeset);
 }
 
+/**
+ * True when Dependabot opened the pull request and wrote every commit in <base>..HEAD. Merge commits
+ * are left out: "Update branch" makes one, and so does GitHub for the commit CI checks out.
+ */
+export function isDependabotOnly(base, openedBy, cwd = ROOT) {
+  if (openedBy !== DEPENDABOT) return false;
+  const out = execFileSync("git", ["log", "--no-merges", "--format=%ae", `${base}..HEAD`], { cwd, encoding: "utf8" });
+  const authors = out.split("\n").filter(Boolean);
+  return authors.length > 0 && authors.every((email) => email === DEPENDABOT_EMAIL);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const base = args[0] === "--base" ? args[1] : undefined;
+  const openedBy = args[2] === "--opened-by" ? args[3] : undefined;
   if (!base) {
-    console.error("usage: check-changesets.mjs --base <ref>");
+    console.error("usage: check-changesets.mjs --base <ref> [--opened-by <login>]");
     process.exit(1);
   }
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).name;
   let files;
+  let dependabotOnly;
   try {
     files = addedChangesets(base);
+    dependabotOnly = isDependabotOnly(base, openedBy);
   } catch (e) {
     console.error(`git could not compare with ${base}: ${e.message}`);
     process.exit(1);
+  }
+  if (files.length === 0 && dependabotOnly) {
+    console.log("✓ Dependabot opened this pull request and wrote every commit in it, so it needs no changeset.");
+    process.exit(0);
   }
   if (files.length === 0) {
     console.log("✗ This pull request adds no changeset.");
