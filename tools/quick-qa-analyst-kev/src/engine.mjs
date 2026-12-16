@@ -42,9 +42,12 @@ function mockClient() {
 }
 
 // The engines, best first, each with the key and the model. failover.mjs picks the engine.
+// compression: false, because SDK 0.7 and later compress a request of 1 KiB or more with zstd.
+// Kev-engine can't read a compressed request, and the gateway in front of it passes a body on without
+// the header that says it is compressed.
 const engines = (urls) => failover(urls.map((u) => ({
   url: u,
-  c: new TypeSafeClient({ baseURL: u, apiKey: config.engineKey, defaultModel: config.model, timeout: config.timeoutMs }),
+  c: new TypeSafeClient({ baseURL: u, apiKey: config.engineKey, defaultModel: config.model, timeout: config.timeoutMs, compression: false }),
 })));
 
 export function createEngine() {
