@@ -36,11 +36,11 @@ Set the switches in `.github/CONFIG.json` once, when the copy is made, and commi
 
 ## Set the runner label
 
-Every job runs on the label in the `WORKFLOW_RUNS_ON` repository variable, and on `ubuntu-latest` when the variable is unset. A copy whose runners lack the `ubuntu-latest` label sets the variable once, under **Settings > Secrets and variables > Actions > Variables**. The runner label is a variable and not a switch in `.github/CONFIG.json`, because a job cannot read a file before the job has a runner.
+Every job runs on the label in the `WORKFLOW_RUNS_ON` repository variable, which has no default. Set the variable once, under **Settings > Secrets and variables > Actions > Variables**, to the label of the copy's runners. This repository sets the variable to `ubuntu-latest`. With the variable unset, `runs-on` is empty and every run fails on the `runs-on` line, instead of waiting in the queue for a runner that never comes. The runner label is a variable and not a switch in `.github/CONFIG.json`, because a job cannot read a file before the job has a runner.
 
 ## What the copy's server needs
 
-- a runner with the label that `WORKFLOW_RUNS_ON` names, or `ubuntu-latest`
+- a runner with the label that `WORKFLOW_RUNS_ON` names
 - the actions the workflows name: `actions/checkout`, `actions/setup-node`, and `changesets/action` in `release.yml`
 - network access to download Node.js and npm packages
 

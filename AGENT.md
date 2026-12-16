@@ -492,7 +492,7 @@ A copy on another GitHub organization or server runs every workflow here.
 `.github/CONFIG.json` turns off the workflows only this repository needs, and
 `.github/CONFIG.schema.json` says what each switch runs. Every switch is `true` here. A
 workflow reads its switch with `.github/read-config.sh <switch>`, and every job runs on
-`${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}`. Keep both in a new or changed workflow.
+`${{ vars.WORKFLOW_RUNS_ON }}`, with no default. Keep both in a new or changed workflow.
 [docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says how to make a copy and how
 to sync with upstream.
 

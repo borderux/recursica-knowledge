@@ -19,9 +19,10 @@ jobs:
   # in .github/CONFIG.schema.json.
   switch:
     name: Read the release switch
-    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
-    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
-    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     permissions:
       contents: read
     outputs:
@@ -37,7 +38,7 @@ jobs:
     name: Release
     needs: switch
     if: needs.switch.outputs.on == 'true'
-    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     permissions:
       contents: write # To create releases and tags
       pull-requests: write # To create pull requests

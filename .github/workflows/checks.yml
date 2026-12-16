@@ -35,9 +35,10 @@ concurrency:
 jobs:
   checks:
     name: Tests and agent build
-    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
-    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
-    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     steps:
       - uses: actions/checkout@v4
         with:

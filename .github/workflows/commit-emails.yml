@@ -24,9 +24,10 @@ concurrency:
 jobs:
   commit-emails:
     name: Commit email addresses
-    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
-    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
-    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

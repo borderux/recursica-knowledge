@@ -22,9 +22,10 @@ jobs:
   # .github/CONFIG.schema.json.
   switch:
     name: Read the releaseReminder switch
-    # A copy whose runners lack the ubuntu-latest label names its label in the WORKFLOW_RUNS_ON
-    # repository variable. See docs/COPYING_THE_REPOSITORY.md.
-    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     permissions:
       contents: read
     outputs:
@@ -40,7 +41,7 @@ jobs:
     name: Remind to merge Version Packages
     needs: switch
     if: needs.switch.outputs.on == 'true'
-    runs-on: ${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     steps:
       - name: Comment on the open Version Packages pull request
         env:
