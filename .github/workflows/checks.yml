@@ -35,6 +35,14 @@ concurrency:
 jobs:
   checks:
     name: Tests and agent build
+    # Not on the "Version Packages" pull request. release.yml writes it with `changeset version`, which
+    # only removes changesets and writes versions and changelogs, so there is nothing here to check.
+    # The repository test keeps a fork's branch of the same name from skipping the checks. A skipped
+    # job counts as passing, so a required check does not hold the pull request open.
+    if: >-
+      !(github.event_name == 'pull_request'
+        && github.head_ref == 'changeset-release/main'
+        && github.event.pull_request.head.repo.full_name == github.repository)
     # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
     # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
     # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
@@ -144,13 +152,13 @@ jobs:
       # major and says what changed. An empty one, as `npx changeset --empty` writes, fails: the
       # change would ship in someone else's release with no changelog line. A skill-bumps JSON file
       # versions skills, not the package, so it does not count. The "Version Packages" pull request
-      # removes changesets and adds none, so it is exempt. See scripts/check-changesets.mjs.
+      # skips this whole job, above. See scripts/check-changesets.mjs.
       #
       # Runs in a copy of this repository too, where changesets record the copy's own changes.
       #
       # Before the steps below, whose shallow fetch of the base would cut the merge base this reads.
       - name: Every pull request adds a changeset that releases
-        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
+        if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/check-changesets.mjs --base "origin/$BASE_REF"

@@ -24,6 +24,14 @@ concurrency:
 jobs:
   commit-emails:
     name: Commit email addresses
+    # Not on the "Version Packages" pull request. release.yml writes it with `changeset version`, which
+    # only removes changesets and writes versions and changelogs, so there is nothing here to check.
+    # The repository test keeps a fork's branch of the same name from skipping the checks. A skipped
+    # job counts as passing, so a required check does not hold the pull request open.
+    if: >-
+      !(github.event_name == 'pull_request'
+        && github.head_ref == 'changeset-release/main'
+        && github.event.pull_request.head.repo.full_name == github.repository)
     # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
     # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
     # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
