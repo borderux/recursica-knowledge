@@ -40,13 +40,13 @@ jobs:
     # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
     runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The name check below compares with the base branch and reads every commit
           # message in the pull request, so it needs the history, not one commit.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm
