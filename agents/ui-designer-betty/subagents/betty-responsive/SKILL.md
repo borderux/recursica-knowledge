@@ -135,10 +135,10 @@ One JSON value, nothing else:
 ```json
 {
   "breakpoints": { "choice": "<the choice>", "cites": [{ "skill": "<skill>", "section": "<section heading>" }], "uses": ["<material id>"], "dependsOn": ["<open question id>"], "phoneBelow": "sm" },
-  "regions": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "regions": [{ "region": "<a region id from regions>", "phone": "show" }] },
-  "tables": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "tables": [{ "region": "<a region id from tables>", "phone": "stacked-list", "fields": ["<column>"] }] },
-  "panels": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "modal": "full-screen", "panel": "full-screen" },
-  "touch": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "gap": "spacing/rec-md" },
+  "regions": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "regions": [{ "region": "<a region id from regions>", "phone": "show" }] },
+  "tables": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "tables": [{ "region": "<a region id from tables>", "phone": "stacked-list", "fields": ["<column>"] }] },
+  "panels": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "modal": "full-screen", "panel": "full-screen" },
+  "touch": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "gap": "spacing/rec-md" },
   "open": [{ "id": "q1", "decision": "<a decision's name>", "question": "<the question>", "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["<later decision>"] }]
 }
 ```

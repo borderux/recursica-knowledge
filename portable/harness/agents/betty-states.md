@@ -154,13 +154,13 @@ One JSON value, nothing else:
 {
   "which":      { "choice": "<the choice>", "cites": [{ "skill": "<skill>", "section": "<section heading>" }], "uses": ["<material id>"], "dependsOn": ["<open question id>"],
                   "states": ["<a candidate id>"] },
-  "shows":      { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "shows":      { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "states": [{ "state": "<a chosen state's id, not loading or permission>", "show": "message", "variant": null, "action": { "label": "<1 to 4 words>", "to": "<a next screen id, or retry>" } }] },
-  "loading":    { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "loading":    { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "look": "loader" },
-  "permission": { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "permission": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "sees": "message", "action": { "label": "<1 to 4 words>", "to": "<a next screen id>" } },
-  "announced":  { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "announced":  { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "states": [{ "state": "<a chosen state's id, not loading>", "priority": "polite" }] },
   "open": [{ "id": "q1", "decision": "<a decision's name>", "question": "<the question>", "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["<later decision>"] }]
 }

@@ -152,17 +152,17 @@ One JSON value, and nothing else. Each decision has the same four base fields, t
 
 ```json
 {
-  "container":     { "choice": "…", "cites": [{ "skill": "…", "section": "…" }], "uses": ["…"], "dependsOn": ["q1"],
+  "container":     { "choice": "<the choice>", "cites": [{ "skill": "…", "section": "…" }], "uses": ["…"], "dependsOn": ["q1"],
                      "kind": "page" },
-  "layout":        { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "layout":        { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "labels": "beside", "order": ["<field name>", "…"] },
-  "controls":      { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "controls":      { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "fields": [{ "field": "<field name>", "control": "<a component the field offers>" }] },
-  "startingState": { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "startingState": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "mode": "new", "prefill": [{ "field": "<field name>", "value": "today" }], "draft": true },
-  "validation":    { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "validation":    { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "timing": "on-leave", "marks": "optional", "save": "batch" },
-  "buttons":       { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "buttons":       { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "secondary": "cancel", "placement": "bottom-right" },
   "open": [{ "id": "q1", "decision": "container", "question": "…",
              "options": [{ "label": "…", "result": "…" }], "missing": ["<material id>"], "affects": ["buttons"] }]

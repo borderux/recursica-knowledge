@@ -163,12 +163,12 @@ One JSON value, nothing else:
     {
       "region": "<a list region's id, from lists>",
       "tableOrList": { "choice": "<the choice>", "cites": [{ "skill": "<skill>", "section": "<section heading>" }], "uses": ["<material id>"], "dependsOn": ["<open question id>"], "display": "table" },
-      "columns": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "columns": ["<field name>"], "sortBy": "<field name>", "direction": "asc" },
-      "badges": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "badge": { "field": "<choice field>", "variants": [{ "value": "<option>", "variant": "success" }] } },
-      "formats": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "formats": [{ "field": "<field name>", "format": "date", "currency": null }] },
-      "filters": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "filters": [{ "field": "<field name>", "control": "search" }] },
-      "paging": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "paging": "pages", "pageSize": 25 },
-      "actions": { "choice": "…", "cites": […], "uses": […], "dependsOn": […], "actions": [{ "label": "<1 to 4 words>", "screen": "<a next screen id>" }] }
+      "columns": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "columns": ["<field name>"], "sortBy": "<field name>", "direction": "asc" },
+      "badges": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "badge": { "field": "<choice field>", "variants": [{ "value": "<option>", "variant": "success" }] } },
+      "formats": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "formats": [{ "field": "<field name>", "format": "date", "currency": null }] },
+      "filters": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "filters": [{ "field": "<field name>", "control": "search" }] },
+      "paging": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "paging": "pages", "pageSize": 25 },
+      "actions": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "actions": [{ "label": "<1 to 4 words>", "screen": "<a next screen id>" }] }
     }
   ],
   "open": [{ "id": "q1", "decision": "<a decision's name>", "question": "<the question>", "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["<later decision>"] }]
