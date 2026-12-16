@@ -15,9 +15,30 @@ on:
       - main
 
 jobs:
+  # A copy of this repository must never publish @recursica/knowledge. See the "release" switch
+  # in .github/CONFIG.schema.json.
+  switch:
+    name: Read the release switch
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
+    permissions:
+      contents: read
+    outputs:
+      on: ${{ steps.switch.outputs.on }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+      - id: switch
+        run: .github/read-config.sh release
+
   release:
     name: Release
-    runs-on: ubuntu-latest
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     permissions:
       contents: write # To create releases and tags
       pull-requests: write # To create pull requests

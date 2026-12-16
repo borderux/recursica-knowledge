@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Workflow config",
+  "description": "Turns on or off each workflow that only borderux/recursica-knowledge needs. Every switch is true in that repository. A copy of the repository sets the switches once, when the copy is made, and upstream never changes them, so a merge from upstream does not conflict on the file. Each workflow reads its switch with .github/read-config.sh, which fails the run when the file does not set the switch to true or false. This schema documents the switches, and nothing validates the file against the schema. On a pull request the base branch's file decides, so a pull request cannot turn off a check that judges the pull request. The runner label is not set here: a job cannot read a file before the job has a runner, so the label comes from the WORKFLOW_RUNS_ON repository variable, which has no default.",
+  "type": "object",
+  "required": ["release", "releaseReminder", "skillVersions", "commitEmails"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "The path to this schema, for editors.",
+      "type": "string"
+    },
+    "release": {
+      "description": "Runs release.yml, which publishes @recursica/knowledge to npm and opens the Version Packages pull request. false in a copy: a copy must never publish @recursica/knowledge.",
+      "type": "boolean"
+    },
+    "releaseReminder": {
+      "description": "Runs release-reminder.yml, which comments on an open Version Packages pull request each weekday and mentions the upstream reviewers team. false in a copy.",
+      "type": "boolean"
+    },
+    "skillVersions": {
+      "description": "Runs the step 'Every changed skill has a version bump' in checks.yml. Skill versions belong to borderux/recursica-knowledge, whose release writes them, and a merge of an upstream release removes the skill-bumps files the step reads. false in a copy. The step 'Every pull request adds a changeset that releases' has no switch: a copy records its own changes in changesets too.",
+      "type": "boolean"
+    },
+    "commitEmails": {
+      "description": "Runs commit-emails.yml, which fails a pull request whose commits name an email address other than a GitHub no-reply address. The check protects addresses that a public repository publishes. false in a private copy, whose authors use work addresses. true in a public copy.",
+      "type": "boolean"
+    }
+  }
+}

@@ -35,7 +35,10 @@ concurrency:
 jobs:
   checks:
     name: Tests and agent build
-    runs-on: ubuntu-latest
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +50,15 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+
+      # A copy of this repository turns the skill version step below off. See the "skillVersions"
+      # switch in .github/CONFIG.schema.json. On a pull request the base branch's config decides,
+      # so a pull request cannot turn off a check that judges it.
+      - name: Read the skillVersions switch
+        id: switch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .github/read-config.sh skillVersions "$BASE_SHA"
 
       - run: npm ci
 
@@ -134,6 +146,8 @@ jobs:
       # versions skills, not the package, so it does not count. The "Version Packages" pull request
       # removes changesets and adds none, so it is exempt. See scripts/check-changesets.mjs.
       #
+      # Runs in a copy of this repository too, where changesets record the copy's own changes.
+      #
       # Before the steps below, whose shallow fetch of the base would cut the merge base this reads.
       - name: Every pull request adds a changeset that releases
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
@@ -154,8 +168,11 @@ jobs:
 
       # A failure: a skill changed with no version bump recorded. `npm run skills:versions` writes
       # the bumps, a person checks them, and the release applies them to each skill's frontmatter.
+      #
+      # Off in a copy that turns "skillVersions" off. Skill versions belong to this repository, and a
+      # merge of an upstream release removes the skill-bumps files this step reads.
       - name: Every changed skill has a version bump
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.switch.outputs.on == 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
