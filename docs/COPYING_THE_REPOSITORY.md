@@ -1,6 +1,6 @@
 # Copying this repository
 
-This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A copy turns those workflows off once, in `.github/CONFIG.json`, and keeps every workflow file unchanged, so the copy merges upstream changes without conflicts.
+This guide is for a team that keeps its own copy of this repository on another GitHub organization or on a GitHub Enterprise Server. The copy runs the workflows in `.github/workflows/`, and some of those workflows only make sense in `borderux/recursica-knowledge`. A copy turns those workflows off once, in `.github/CONFIG.json`, and keeps every workflow file unchanged, so a sync with upstream does not conflict on those files.
 
 ## Fork or copy
 
@@ -32,7 +32,7 @@ This guide is for a team that keeps its own copy of this repository on another G
 
 Set the switches in `.github/CONFIG.json` once, when the copy is made, and commit the file. `.github/CONFIG.schema.json` says what each switch runs and what to set the switch to in a copy.
 
-**A switch does not get a workflow past an action policy.** A server that allows only some actions rejects a workflow that names a blocked action, even in a job that a switch turns off. The run fails at once with "not allowed". On such a server, delete `release.yml`, which names `changesets/action`, and keep the deletion on each merge from upstream, as "Merge upstream changes" describes below.
+**A switch does not get a workflow past an action policy.** A server that allows only some actions rejects a workflow that names a blocked action, even in a job that a switch turns off. The run fails at once with "not allowed". On such a server, delete `release.yml`, which names `changesets/action`, and keep the deletion on each merge from upstream, as "Sync with upstream" describes below.
 
 ## Set the runner label
 
@@ -50,17 +50,27 @@ Every job runs on the label in the `WORKFLOW_RUNS_ON` repository variable, and o
 
 **The `LOCAL_REDACTIONS_JSON` secret holds the client and participant names** that the name checks in `checks.yml` read. Without the secret, the email, phone and structural rules still run, and the log says the name rules did not. [buzz-agents/NAMES-LIST.md](../buzz-agents/NAMES-LIST.md) says what goes in the list.
 
-## Merge upstream changes
+## Sync with upstream
+
+A copy syncs with an upstream release, never with upstream's `main`. A release tag, such as `@recursica/knowledge@0.13.0`, holds no pending changesets, because the "Version Packages" pull request consumes every pending changeset in the commit that gets the tag. So `.changeset/` in a copy holds only the copy's own changesets.
+
+**The copy's `CHANGELOG.md` and the copy's `version` in `package.json` belong to the copy.** The copy keeps both on every sync, so the copy's version and changelog drift from upstream's and stay independent. The sync itself is one entry in the copy's changelog.
 
 ```bash
-git fetch upstream
-git merge upstream/main
+git fetch upstream --tags
+git switch -c sync-upstream-0.13.0
+git merge "@recursica/knowledge@0.13.0"
 ```
 
-- **Merge with a merge commit, and never squash.** A squash loses the upstream commits, and the next merge conflicts on every line the squash touched.
-- **Keep a deletion with `git rm`.** When the copy deleted a file, such as `release.yml`, and upstream changed the file, git reports a modify/delete conflict. Run `git rm <file>` to keep the file deleted.
-- **Rebuild `portable/` after the merge** with `npm run agents:build`. The files under `portable/` are build outputs, so resolve a conflict in `portable/` by rebuilding, never by picking a side.
-- **Expect the pre-commit hook to reformat merged files.** The hook runs prettier on the staged files, so the merge commit can include formatting changes.
+1. **Keep the copy's changelog and version.** Run `git checkout --ours CHANGELOG.md`. In `package.json`, keep the copy's `version` line and take upstream's other changes.
+2. **Rebuild `portable/`** with `npm run agents:build`. The files under `portable/` are build outputs, so resolve a conflict in `portable/` by rebuilding, never by picking a side.
+3. **Keep a deletion with `git rm`.** When the copy deleted a file, such as `release.yml`, and upstream changed the file, git reports a modify/delete conflict. Run `git rm <file>` to keep the file deleted.
+4. **Commit the merge with a merge commit, and never squash.** A squash loses the upstream commits, and the next sync conflicts on every line the squash touched. Expect the pre-commit hook's prettier run to reformat merged files.
+5. **Add a changeset** with `npx changeset` that names the release, such as "Synced with upstream `@recursica/knowledge` 0.13.0." Open a pull request in the copy.
+
+**Version the copy with `npx changeset version`**, on a branch, in a pull request, whenever the copy wants a version. Never run `npm run version` in a copy: that script also writes upstream's skill versions into each skill's frontmatter, which conflicts with every upstream release.
+
+**Take one upstream fix before a release** with `git cherry-pick <commit>`. Delete any changeset the commit adds, so the copy's changelog does not repeat the entry when the release arrives. Add the copy's own changeset that names the fix.
 
 ## Send a change back to upstream
 

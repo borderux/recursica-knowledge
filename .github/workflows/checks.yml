@@ -50,15 +50,14 @@ jobs:
           node-version: "24"
           cache: npm
 
-      # The changeset and skill version steps below expect a release, so a copy of this repository
-      # that never releases turns them off. See the "releaseChecks" switch in
-      # .github/CONFIG.schema.json. On a pull request the base branch's config decides,
+      # A copy of this repository turns the skill version step below off. See the "skillVersions"
+      # switch in .github/CONFIG.schema.json. On a pull request the base branch's config decides,
       # so a pull request cannot turn off a check that judges it.
-      - name: Read the releaseChecks switch
+      - name: Read the skillVersions switch
         id: switch
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: .github/read-config.sh releaseChecks "$BASE_SHA"
+        run: .github/read-config.sh skillVersions "$BASE_SHA"
 
       - run: npm ci
 
@@ -146,12 +145,11 @@ jobs:
       # versions skills, not the package, so it does not count. The "Version Packages" pull request
       # removes changesets and adds none, so it is exempt. See scripts/check-changesets.mjs.
       #
-      # Off in a copy that turns "releaseChecks" off, because a copy that never releases has no use
-      # for a changeset.
+      # Runs in a copy of this repository too, where changesets record the copy's own changes.
       #
       # Before the steps below, whose shallow fetch of the base would cut the merge base this reads.
       - name: Every pull request adds a changeset that releases
-        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main' && steps.switch.outputs.on == 'true'
+        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/check-changesets.mjs --base "origin/$BASE_REF"
@@ -170,8 +168,8 @@ jobs:
       # A failure: a skill changed with no version bump recorded. `npm run skills:versions` writes
       # the bumps, a person checks them, and the release applies them to each skill's frontmatter.
       #
-      # Off in a copy that turns "releaseChecks" off. A copy never releases, and a merge of upstream changes that includes a "Version Packages"
-      # commit removes the skill-bumps files this step reads.
+      # Off in a copy that turns "skillVersions" off. Skill versions belong to this repository, and a
+      # merge of an upstream release removes the skill-bumps files this step reads.
       - name: Every changed skill has a version bump
         if: github.event_name == 'pull_request' && steps.switch.outputs.on == 'true'
         env:

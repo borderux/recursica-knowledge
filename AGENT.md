@@ -494,7 +494,7 @@ A copy on another GitHub organization or server runs every workflow here.
 workflow reads its switch with `.github/read-config.sh <switch>`, and every job runs on
 `${{ vars.WORKFLOW_RUNS_ON || 'ubuntu-latest' }}`. Keep both in a new or changed workflow.
 [docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says how to make a copy and how
-to merge upstream changes.
+to sync with upstream.
 
 ## 📖 Project Overview
 

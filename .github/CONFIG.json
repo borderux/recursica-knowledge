@@ -2,6 +2,6 @@
   "$schema": "./CONFIG.schema.json",
   "release": true,
   "releaseReminder": true,
-  "releaseChecks": true,
+  "skillVersions": true,
   "commitEmails": true
 }
