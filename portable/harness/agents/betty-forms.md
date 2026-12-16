@@ -152,10 +152,10 @@ One JSON value, and nothing else. Each decision has the same four base fields, t
 
 ```json
 {
-  "container":     { "choice": "<the choice>", "cites": [{ "skill": "…", "section": "…" }], "uses": ["…"], "dependsOn": ["q1"],
+  "container":     { "choice": "<the choice>", "cites": [{ "skill": "<skill>", "section": "<section heading>" }], "uses": ["<material id>"], "dependsOn": ["q1"],
                      "kind": "page" },
   "layout":        { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
-                     "labels": "beside", "order": ["<field name>", "…"] },
+                     "labels": "beside", "order": ["<field name>", "<the next field's name>"] },
   "controls":      { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "fields": [{ "field": "<field name>", "control": "<a component the field offers>" }] },
   "startingState": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
@@ -164,8 +164,8 @@ One JSON value, and nothing else. Each decision has the same four base fields, t
                      "timing": "on-leave", "marks": "optional", "save": "batch" },
   "buttons":       { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "secondary": "cancel", "placement": "bottom-right" },
-  "open": [{ "id": "q1", "decision": "container", "question": "…",
-             "options": [{ "label": "…", "result": "…" }], "missing": ["<material id>"], "affects": ["buttons"] }]
+  "open": [{ "id": "q1", "decision": "container", "question": "<the question>",
+             "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["buttons"] }]
 }
 ```
 
