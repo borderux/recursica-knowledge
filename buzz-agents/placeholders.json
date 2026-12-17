@@ -26,13 +26,13 @@
   ],
   "tokens": {
     "BQ_PROJECT": {
-      "description": "Google Cloud project holding the BigQuery datasets Claire reads.",
+      "description": "Google Cloud project holding the BigQuery datasets the research analyst reads.",
       "usedBy": ["claire"],
       "example": "acme-research-123456",
       "howToFind": "Canvas key `bq_project` in the install channel. Otherwise: Google Cloud console → project picker → the project ID (not the display name)."
     },
     "KNOWLEDGE_REPO_NAME": {
-      "description": "Bare name of the design-knowledge repository. Builder agents read skills from it and must never edit it; Alan proposes changes to it through pull requests from a separate checkout.",
+      "description": "Bare name of the design-knowledge repository. Builder agents read skills from it and must never edit it; the knowledge maintainer proposes changes to it through pull requests from a separate checkout.",
       "usedBy": ["alan", "betty"],
       "example": "design-knowledge",
       "howToFind": "Canvas key `knowledge_repo` in the install channel. The repository holding the design-rule skills."
@@ -56,7 +56,7 @@
       "howToFind": "Canvas key `drive_folder` in the install channel. Otherwise: open the client folder in Drive; it is the part of the URL after /folders/."
     },
     "CLAIRE_CHANNEL": {
-      "description": "UUID of the building-claire channel in this community. Janice routes findings about Claire here.",
+      "description": "UUID of the building-claire channel in this community. Janice routes findings about the research analyst here.",
       "usedBy": ["nest"],
       "example": "00000000-0000-0000-0000-000000000000",
       "howToFind": "Canvas key `claire_channel` in the install channel. Otherwise `buzz channels list`, or the channel header in Buzz. This is Janice's routing table, not the channel the install runs in."
@@ -68,7 +68,7 @@
       "howToFind": "Canvas key `ivan_channel` in the install channel. Otherwise `buzz channels list`, or the channel header in Buzz. This is Janice's routing table, not the channel the install runs in."
     },
     "ALAN_CHANNEL": {
-      "description": "UUID of the building-alan channel in this community. Janice routes findings about Alan here.",
+      "description": "UUID of the building-alan channel in this community. Janice routes findings about the knowledge maintainer here.",
       "usedBy": ["nest"],
       "example": "00000000-0000-0000-0000-000000000000",
       "howToFind": "Canvas key `alan_channel` in the install channel. Otherwise `buzz channels list`, or the channel header in Buzz. This is Janice's routing table, not the channel the install runs in."
@@ -80,7 +80,7 @@
       "howToFind": "Canvas key `janice_channel` in the install channel. Otherwise `buzz channels list`, or the channel header in Buzz. This is Janice's routing table, not the channel the install runs in."
     },
     "JANICE_PUBKEY": {
-      "description": "Hex pubkey of the Janice instance on this machine, used by the wake hook to address her. One per operator, not one per community.",
+      "description": "Hex pubkey of the Janice instance on this machine, used by the wake hook to address it. One per operator, not one per community.",
       "usedBy": ["nest"],
       "example": "0000000000000000000000000000000000000000000000000000000000000000",
       "howToFind": "Not on the canvas: each operator runs their own Janice, so this is per-machine, not per-community, and it does not exist until that Janice's draft has been saved. Then: buzz channels members --channel <janice-channel-uuid>, or the agent's profile in Buzz Desktop. Bootstrap therefore runs twice; it is idempotent."
@@ -159,12 +159,12 @@
       "example": "00000000-0000-0000-0000-000000000000"
     },
     "APP_REPO": {
-      "description": "Folder name, under the CircleChat workspace, of the application repository Betty builds in and Barb reviews.",
+      "description": "Folder name, under the CircleChat workspace, of the application repository the UI designer builds in and the UI design reviewer reviews.",
       "expandedBy": "CircleChat 1.x's agent setup, now retired, from repos.app_dir in the deployment's site.json",
       "example": "your-app-repo"
     },
     "APP_REPO_GITHUB": {
-      "description": "owner/name of that application repository on GitHub, for Betty's pull requests.",
+      "description": "owner/name of that application repository on GitHub, for the UI designer's pull requests.",
       "expandedBy": "CircleChat 1.x's agent setup, now retired, from repos.app_github in the deployment's site.json",
       "example": "your-org/your-app-repo"
     }

@@ -5,8 +5,8 @@ import { HOLD_MIN, scoreKev, UNSURE_CREDIT } from "./score.mjs";
 const item = (item, status, where = null, p = 0.5) => ({ item, status, where, p });
 const finding = (skill, checklistItem, line = 10) => ({ skill, checklistItem, file: "src/routes/Users.jsx", line });
 
-// One screen: four Barb findings, each meeting a different Kev verdict, plus one lead Barb
-// refuted and one item Kev could not check.
+// One screen: four UI design reviewer findings, each meeting a different QA decision model verdict, plus one lead the UI design reviewer
+// refuted and one item the QA decision model could not check.
 const kev = {
   skills: [
     { slug: "recursica-skill-button", items: [
@@ -38,7 +38,7 @@ test("catch gives a lead full credit, an unsure item partial credit, and the res
   assert.equal(r.counts.unmatched, 1, "a checklist text from another version is not scored");
 });
 
-test("hold counts a clear and a skipped skill against Kev and leaves not-checkable out", () => {
+test("hold counts a clear and a skipped skill against the QA decision model and leaves not-checkable out", () => {
   const r = scoreKev(kev, barb);
   // four held-or-not findings: lead 1, unsure 1, clear 0, skipped 0
   assert.equal(r.scores.hold, 2 / 4);
@@ -49,7 +49,7 @@ test("hold counts a clear and a skipped skill against Kev and leaves not-checkab
   );
 });
 
-test("quiet is the share of Kev's leads that Barb confirmed", () => {
+test("quiet is the share of the QA decision model's leads that the UI design reviewer confirmed", () => {
   const r = scoreKev(kev, barb);
   assert.equal(r.scores.quiet, 1 / 2);
   assert.equal(r.counts.leads, 2);
@@ -57,13 +57,13 @@ test("quiet is the share of Kev's leads that Barb confirmed", () => {
   assert.deepEqual(r.leads.filter((l) => !l.confirmed).map((l) => l.it.item), ["A disabled button says why."]);
 });
 
-test("a cited range counts as located only when the range holds Barb's line", () => {
+test("a cited range counts as located only when the range holds the UI design reviewer's line", () => {
   const r = scoreKev(kev, barb);
   // the lead's range 1-40 holds line 12; the unsure item's range 41-80 misses line 200
   assert.equal(r.counts.located, 1);
 });
 
-test("Kev is safe only when every finding Kev could check was held", () => {
+test("the QA decision model is safe only when every finding the QA decision model could check was held", () => {
   const held = barb.slice(0, 2);
   const r = scoreKev(kev, held);
   assert.equal(r.scores.hold, 1);
