@@ -152,7 +152,7 @@ One JSON value, and nothing else. Each decision has the same four base fields, t
 
 ```json
 {
-  "container":     { "choice": "<the choice>", "cites": [{ "skill": "<skill>", "section": "<section heading>" }], "uses": ["<material id>"], "dependsOn": ["q1"],
+  "container":     { "choice": "<the choice>", "cites": [{ "skill": "<skill>", "section": "<section heading>" }], "uses": ["<material id>"], "dependsOn": ["<open question id>"],
                      "kind": "page" },
   "layout":        { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "labels": "beside", "order": ["<field name>", "<the next field's name>"] },
@@ -171,7 +171,7 @@ One JSON value, and nothing else. Each decision has the same four base fields, t
 
 Fields and limits:
 
-- Base, on every decision: `choice` 1 to 40 words; `cites` 1 to 4, each `skill` one of the six skills and `section` a heading of that skill (1 to 12 words); `uses` 0 to 12 material ids; `dependsOn` 0 to 4 open-question ids (`q1` … `q8`).
+- Base, on every decision: `choice` 1 to 40 words; `cites` 1 to 4, each `skill` one of the six skills and `section` a heading of that skill (1 to 12 words); `uses` 0 to 12 material ids; `dependsOn` 0 to 4 of `q1` … `q8`, each one asked in `open`, and `[]` when the decision depends on no open question.
 - `container.kind`: one of the material's `containers` (`page`, `modal`; `panel` only when offered).
 - `layout.labels`: `beside` (the label left of the field, on its row, right-aligned) or `above` (stacked, the fallback). One placement for the whole form.
 - `layout.order`: every field's name, each once, in the order the form shows them, top to bottom (1 to 24).
