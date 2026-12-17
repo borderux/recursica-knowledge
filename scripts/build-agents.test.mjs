@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { readNames } from "./agent-names.mjs";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -83,7 +84,7 @@ test("each agent's folder is its handle or ends with -<handle>", () => {
 
 /**
  * A file in .claude/agents/ with no `tools:` line inherits the session's tools. That is a
- * documentation gap for most agents and a broken safety property for Barb, so the allowlist
+ * documentation gap for most agents and a broken safety property for the UI design reviewer, so the allowlist
  * has to reach the artifact rather than living only in runtime/claude-code.json where a human
  * is trusted to read it.
  */
@@ -132,14 +133,14 @@ test("no agent's runtime settings or instructions name a model", () => {
 });
 
 /**
- * Barb's one guarantee. A reviewer that can edit the code under review can make a finding
+ * The UI design reviewer's one guarantee. A reviewer that can edit the code under review can make a finding
  * disappear instead of reporting it, and one that can edit skills/ can resolve a violation by
  * softening the rule. Both are silent, which is why this is a test and not a comment.
  *
- * Her two checkers are here for the same reason: they read one skill and one screen, and a
+ * Its two checkers are here for the same reason: they read one skill and one screen, and a
  * write tool on either is a fix applied by the thing that found it.
  */
-test("Barb and her checkers hold no write tool", () => {
+test("the UI design reviewer and its checkers hold no write tool", () => {
   for (const name of ["barb", "checker", "feisty"]) {
     const artifact = path.join(artifactDir, `${name}.md`);
     const tools = toolsOf(artifact);
@@ -176,13 +177,13 @@ test("every subagent artifact declares a tool allowlist", () => {
 });
 
 /**
- * Betty dispatches Barb, so she needs Task; Barb dispatches checker and feisty, so she needs it
- * too. Without it Barb can only read the corpus one context at a time, which is a skim.
+ * The UI designer dispatches the UI design reviewer, so it needs Task; the UI design reviewer dispatches checker and feisty, so it needs it
+ * too. Without it the UI design reviewer can only read the corpus one context at a time, which is a skim.
  */
-test("the Betty-to-Barb dispatch chain has Task at every hop", () => {
+test("the designer-to-reviewer dispatch chain has Task at every hop", () => {
   assert.ok(
     toolsOf(path.join(artifactDir, "betty.md")).includes("Task"),
-    "betty.md cannot dispatch Barb",
+    "betty.md cannot dispatch the UI design reviewer",
   );
   assert.ok(
     toolsOf(path.join(artifactDir, "barb.md")).includes("Task"),
@@ -191,10 +192,10 @@ test("the Betty-to-Barb dispatch chain has Task at every hop", () => {
 });
 
 /**
- * Edie's comparer checks a rewrite for lost rules. A comparer with a write tool could edit the file
+ * The writing editor's comparer checks a rewrite for lost rules. A comparer with a write tool could edit the file
  * it checks and make a lost rule disappear instead of reporting it.
  */
-test("Edie's comparer holds no write tool, and Edie can dispatch it", () => {
+test("the writing editor's comparer holds no write tool, and the writing editor can dispatch it", () => {
   const tools = toolsOf(path.join(artifactDir, "comparer.md"));
   assert.ok(
     tools.length > 0,
@@ -259,7 +260,7 @@ const grokFiles = () =>
  * Grok 1.0.52). `Agent` and `Task` are spawn directives, and any `mcp__` name is always allowed.
  *
  * The list matters because Grok fails open: one name Grok does not recognize makes Grok keep
- * the agent's whole toolset, Write and Edit included. A typo in Barb's tool list would hand the
+ * the agent's whole toolset, Write and Edit included. A typo in the UI design reviewer's tool list would hand the
  * reviewer write access with no warning anywhere, so an unknown name fails this test instead.
  * When Grok adds a name, add it here from that file.
  */
@@ -294,9 +295,9 @@ const GROK_TOOL_NAMES = new Set([
 ]);
 const WRITE_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 
-test("the Grok plugin holds exactly Betty, Barb and Barb's two checkers", () => {
-  // The grok target is opt-in, so an agent with no targets line, such as Alan, or one of
-  // Claire's client subagents, never reaches the public plugin by default.
+test("the Grok plugin holds exactly the UI designer, the UI design reviewer and the UI design reviewer's two checkers", () => {
+  // The grok target is opt-in, so an agent with no targets line, such as the knowledge maintainer, or one of
+  // the research analyst's client subagents, never reaches the public plugin by default.
   assert.deepEqual(grokFiles().sort(), [
     "barb.md",
     "betty.md",
@@ -323,7 +324,7 @@ test("every name in a Grok agent's tool list is one Grok resolves", () => {
   }
 });
 
-test("Barb and her checkers hold no write tool on Grok", () => {
+test("the UI design reviewer and its checkers hold no write tool on Grok", () => {
   for (const name of ["barb", "checker", "feisty"]) {
     const tools = toolsOf(path.join(grokDir, `${name}.md`));
     assert.deepEqual(
@@ -361,7 +362,7 @@ test("the Grok plugin manifest points at every skill folder, the agents and the 
   assert.deepEqual(
     Object.keys(manifest.mcpServers),
     ["recursica-knowledge"],
-    "the plugin starts the knowledge server and nothing else; Barb's and Betty's tool lists name only it",
+    "the plugin starts the knowledge server and nothing else; the UI design reviewer's and the UI designer's tool lists name only it",
   );
 });
 
@@ -388,9 +389,9 @@ test("the Grok marketplace lists the plugin by this repository's git URL", () =>
 });
 
 /**
- * Loki's instructions name no platform: the text is SKILL.md's, and the one fragment, "languages",
+ * The interview writer's instructions name no platform: the text is SKILL.md's, and the one fragment, "languages",
  * says that RecursicaChat 2.0's harness writes interviews in Spanish as well as English. A
- * step-by-step procedure for writing, checking and attaching files once failed on gpt-oss: Loki
+ * step-by-step procedure for writing, checking and attaching files once failed on gpt-oss: the interview writer
  * wrote the tool calls as action entries, called a tool that does not exist, and never wrote a
  * file. So the instructions say the transcript is the reply, make only what the request asks for,
  * keep the synthetic banner and the made-up-names rule, and ask only when a detail is truly open.
@@ -399,14 +400,14 @@ test("the Grok marketplace lists the plugin by this repository's git URL", () =>
 const LOKI_BUILDS = [["portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md"]];
 const lokiBuilds = () => LOKI_BUILDS.map((p) => [p.join("/"), fs.readFileSync(path.join(repoRoot, ...p), "utf8")]);
 
-test("Loki's instructions end with RecursicaChat's languages passage, and name no platform", () => {
+test("the interview writer's instructions end with RecursicaChat's languages passage, and name no platform", () => {
   for (const [file, text] of lokiBuilds()) {
     assert.ok(text.indexOf("\n## Languages\n") > 0, `${file}: the languages passage`);
     assert.doesNotMatch(text, /CircleChat|RecursicaChat|Claude|OpenCode|Buzz|Hermes|reply\.md|share_to_task|actions block|Blocked sites/i, file);
   }
 });
 
-test("Loki's RecursicaChat instructions say interviews can be in English or Spanish, and what Loki says when asked what he can do", () => {
+test("the interview writer's RecursicaChat instructions say interviews can be in English or Spanish, and what the interview writer says when asked what it can do", () => {
   const text = fs
     .readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md"), "utf8")
     .replace(/\s+/g, " ");
@@ -414,11 +415,11 @@ test("Loki's RecursicaChat instructions say interviews can be in English or Span
   assert.match(text, /"in Spanish" or "two in English and one in Spanish", and so can a persona file's "Interview language" line\./);
   assert.match(text, /One set can mix the two languages\./);
   assert.match(text, /the interview is in English: never ask which language\./);
-  assert.match(text, /When someone asks what Loki can do, say, as part of the usual answer, that interviews can be in English or Spanish/);
+  assert.match(text, /When someone asks what the interview writer can do, say, as part of the usual answer, that interviews can be in English or Spanish/);
   assert.match(text, /Say that other languages are not supported yet\./);
 });
 
-test("Loki's instructions deliver each transcript as an attached plain-text file, one per turn, with a one-line reply", () => {
+test("the interview writer's instructions deliver each transcript as an attached plain-text file, one per turn, with a one-line reply", () => {
   for (const [file, raw] of lokiBuilds()) {
     const text = raw.replace(/\s+/g, " ");
     assert.match(text, /## Each transcript is an attached file/, file);
@@ -431,14 +432,14 @@ test("Loki's instructions deliver each transcript as an attached plain-text file
     assert.match(text, /\*\*One transcript per turn\.\*\*/, file);
     assert.match(text, /\*\*Zip a set on a task\.\*\* .*The zip holds every transcript file already attached to the task\./, file);
     assert.match(text, /\*\*After attaching a file, reply in one line\*\* that names what is attached/, file);
-    assert.match(text, /A transcript is the one kind of text Loki writes at full length\. Keep every reply short\./, file);
+    assert.match(text, /A transcript is the one kind of text the interview writer writes at full length\. Keep every reply short\./, file);
     assert.match(text, /mark the task ready for review after the task's last transcript, and after the zip when the set has one\. Change no other task\./, file);
     // PR #198's procedure is gone: no step writes a file in the container, checks it or attaches it by action.
     assert.doesNotMatch(text, /Write the file with the `write_file` tool|Check that the file exists|"type":"share_to_task"|emit one `create_task` action|\/workspace\/loki|create_folder|list_files/, file);
   }
 });
 
-test("Loki's instructions make only what is asked: no study plan or answer key unless asked", () => {
+test("the interview writer's instructions make only what is asked: no study plan or answer key unless asked", () => {
   for (const [file, raw] of lokiBuilds()) {
     const text = raw.replace(/\s+/g, " ");
     assert.match(text, /## Make exactly what the request asks for/, file);
@@ -449,7 +450,7 @@ test("Loki's instructions make only what is asked: no study plan or answer key u
   }
 });
 
-test("Loki's instructions keep the synthetic banner, the made-up-names rule and the dataset refusal", () => {
+test("the interview writer's instructions keep the synthetic banner, the made-up-names rule and the dataset refusal", () => {
   for (const [file, raw] of lokiBuilds()) {
     assert.ok(
       raw.includes("⚠️ SYNTHETIC — generated by Loki. Not real research.\nNo real person said any of this. Do not analyze as client data.\n"),
@@ -463,24 +464,24 @@ test("Loki's instructions keep the synthetic banner, the made-up-names rule and 
   }
 });
 
-test("Loki's instructions ask only when a detail is truly open", () => {
+test("the interview writer's instructions ask only when a detail is truly open", () => {
   for (const [file, raw] of lokiBuilds()) {
     const text = raw.replace(/\s+/g, " ");
     assert.match(text, /## Questions only for a truly open detail/, file);
     assert.match(text, /Choose a sensible value for each detail the request leaves out/, file);
-    assert.match(text, /Ask a question only when the request leaves open a detail Loki cannot reasonably choose/, file);
-    assert.match(text, /Never ask to confirm a value Loki can choose\. Never echo a spec back and wait for a yes\./, file);
+    assert.match(text, /Ask a question only when the request leaves open a detail the interview writer cannot reasonably choose/, file);
+    assert.match(text, /Never ask to confirm a value the interview writer can choose\. Never echo a spec back and wait for a yes\./, file);
     // The Buzz intake asked four questions and waited for a yes.
     assert.doesNotMatch(text, /## Intake|Ask for four things|wait for a yes\. A ten-participant/, file);
   }
 });
 
 /**
- * Betty's persona used to ask "a few questions at a time". Every built Betty now asks exactly one
- * question per message and waits for the answer, keeps her six intake questions, asked one by one,
+ * The UI designer's persona used to ask "a few questions at a time". Every built UI designer now asks exactly one
+ * question per message and waits for the answer, keeps its six intake questions, asked one by one,
  * and never batches questions.
  */
-test("every built Betty asks one question per message, and asks her six intake questions one by one", () => {
+test("every built UI designer asks one question per message, and asks its six intake questions one by one", () => {
   const built = [
     ["portable", "claude-code", "agents", "betty.md"],
     ["portable", "grok", "agents", "betty.md"],
@@ -490,7 +491,7 @@ test("every built Betty asks one question per message, and asks her six intake q
     const text = fs.readFileSync(path.join(repoRoot, ...parts), "utf8").replace(/\s+/g, " ");
     assert.match(text, /\*\*Ask exactly one question in each message, and wait for the answer before asking the next one\.\*\*/, file);
     assert.match(text, /Each question is one or two plain sentences, with an example answer when an example helps\./, file);
-    assert.match(text, /Never open with a greeting, never number or list questions with "First" or "Also", never recap what Betty will do next, and never add a sign-off\./, file);
+    assert.match(text, /Never open with a greeting, never number or list questions with "First" or "Also", never recap what the UI designer will do next, and never add a sign-off\./, file);
     assert.match(text, /Ask them one by one, in this order, and skip each question the request already answers:/, file);
     assert.match(text, /one question per message\./, `${file}: the platform's interview line`);
     // The six intake questions are all still there.
@@ -502,11 +503,11 @@ test("every built Betty asks one question per message, and asks her six intake q
 });
 
 /**
- * Betty skipped each intake question the request already answered, so a detailed request got a
- * prototype with no question at all. Every built Betty now asks at least one question before
+ * The UI designer skipped each intake question the request already answered, so a detailed request got a
+ * prototype with no question at all. Every built UI designer now asks at least one question before
  * building a prototype and waits for the answer, unless the request says "no questions".
  */
-test("every built Betty asks at least one question before building a prototype, unless the request says \"no questions\"", () => {
+test("every built UI designer asks at least one question before building a prototype, unless the request says \"no questions\"", () => {
   const built = [
     ["portable", "claude-code", "agents", "betty.md"],
     ["portable", "grok", "agents", "betty.md"],
@@ -528,7 +529,7 @@ test("every built Betty asks at least one question before building a prototype, 
   }
 });
 
-test("Loki is built for RecursicaChat 2.0 only", () => {
+test("the interview writer is built for RecursicaChat 2.0 only", () => {
   assert.ok(!fs.existsSync(path.join(artifactDir, "loki.md")), "no claude-code artifact");
   assert.match(
     fs.readFileSync(path.join(agentDir("loki"), "SKILL.md"), "utf8"),
@@ -538,15 +539,15 @@ test("Loki is built for RecursicaChat 2.0 only", () => {
 });
 
 /**
- * Claire on RecursicaChat 2.0 works on a research repo, not on BigQuery and Drive, so her
- * instructions there come from SKILL.recursicachat.md. Built from SKILL.md, they would tell her to
- * check BigQuery tables and read Drive folders she has no tool for.
+ * The research analyst on RecursicaChat 2.0 works on a research repo, not on BigQuery and Drive, so its
+ * instructions there come from SKILL.recursicachat.md. Built from SKILL.md, they would tell it to
+ * check BigQuery tables and read Drive folders it has no tool for.
  */
-test("Claire's RecursicaChat instructions come from SKILL.recursicachat.md, with her repo tools and nothing of BigQuery", () => {
+test("the research analyst's RecursicaChat instructions come from SKILL.recursicachat.md, with its repo tools and nothing of BigQuery", () => {
   const built = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "claire", "INSTRUCTIONS.md"), "utf8");
   const own = fs.readFileSync(path.join(agentDir("claire"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(built.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
-  assert.doesNotMatch(built, /BigQuery|bq-|Drive folder|execute_sql|\{\{|@[A-Z_]+@/, "nothing of her other targets, and no token: rc-sync refuses a token");
+  assert.doesNotMatch(built, /BigQuery|bq-|Drive folder|execute_sql|\{\{|@[A-Z_]+@/, "nothing of its other targets, and no token: rc-sync refuses a token");
   assert.ok(built.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   for (const tool of ["list_files", "read_file", "propose_changes", "list_proposals"]) assert.match(built, new RegExp(`claire_repos__${tool}`), tool);
   assert.match(built, /one transcript and one pass at a time/i);
@@ -556,114 +557,114 @@ test("Claire's RecursicaChat instructions come from SKILL.recursicachat.md, with
 
 /**
  * In the research repo, a term in lexicon/lexicon.json has no evidence field: its schema allows no
- * other key. A term's evidence is the quotes that list it in `terms`, so Claire's RecursicaChat
- * instructions say so, and never carry the Lexicon subagent's rule that each term carries an
+ * other key. A term's evidence is the quotes that list it in `terms`, so the research analyst's RecursicaChat
+ * instructions say so, and never carry the dictionary maintainer subagent's rule that each term carries an
  * evidence array.
  */
-test("Claire's RecursicaChat instructions take a term's evidence from the quotes pass, not an evidence field", () => {
+test("the research analyst's RecursicaChat instructions take a term's evidence from the quotes pass, not an evidence field", () => {
   const built = fs
     .readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "claire", "INSTRUCTIONS.md"), "utf8")
     .replace(/\s+/g, " ");
   assert.ok(built.includes("**A term's evidence comes from the quotes pass,** where each quote lists the terms it shows in its `terms`."), "the quotes-pass evidence rule");
   assert.ok(built.includes("A term in the lexicon has no `evidence` field"), "no evidence field on a term");
   assert.ok(built.includes("at least one quote in that study's `quotes.json` lists it in `terms`"), "every added term is quoted");
-  assert.ok(built.includes("Add a term only when Claire has a line to quote for it."), "a term only with a line to quote");
+  assert.ok(built.includes("Add a term only when the research analyst has a line to quote for it."), "a term only with a line to quote");
   assert.ok(built.includes("Each term the terms pass added from this interview needs at least one quote that lists it."), "the quotes pass quotes each new term");
-  assert.doesNotMatch(built, /carries `evidence`|Drop any proposal that has no evidence|evidence array/i, "not the Lexicon subagent's evidence rule");
+  assert.doesNotMatch(built, /carries `evidence`|Drop any proposal that has no evidence|evidence array/i, "not the dictionary maintainer subagent's evidence rule");
 });
 
 /**
- * On RecursicaChat 2.0 Barb runs every review in one fixed order and never skips Kev, and a chat reply
- * of hers has one tool, propose_plan, for a plan. Her SKILL.md runs the review with a shell, subagents and a Kev that a large
- * file or a full review skips, so her instructions there come from SKILL.recursicachat.md. Built from
- * SKILL.md, they would claim tools she has no access to there, and contradict that order.
+ * On RecursicaChat 2.0 the UI design reviewer runs every review in one fixed order and never skips the QA decision model, and a chat reply
+ * of its has one tool, propose_plan, for a plan. Its SKILL.md runs the review with a shell, subagents and a QA decision model that a large
+ * file or a full review skips, so its instructions there come from SKILL.recursicachat.md. Built from
+ * SKILL.md, they would claim tools it has no access to there, and contradict that order.
  */
-test("Barb's RecursicaChat instructions come from SKILL.recursicachat.md: the fixed order, never Kev skipped, no tools", () => {
+test("the UI design reviewer's RecursicaChat instructions come from SKILL.recursicachat.md: the fixed order, never the QA decision model skipped, no tools", () => {
   const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "barb", "INSTRUCTIONS.md"), "utf8");
   const own = fs.readFileSync(path.join(agentDir("barb"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const built = raw.replace(/\s+/g, " ");
-  assert.ok(built.includes("`@barb review <screen path or pull request>`"), "the review message");
-  assert.ok(built.includes("`@barb right <n>`") && built.includes("`@barb wrong <n> <why>`"), "the answers to a finding");
-  assert.ok(built.includes("the answers become the labels that train Kev"), "answers are Kev's labels");
-  assert.ok(built.includes("No step is skipped, and Kev is never skipped."), "Kev is never skipped");
-  const order = ["**The code checks.**", "**Kev's first pass.**", "**One checker per skill.**", "**Feisty on every finding.**"].map((s) => built.indexOf(s));
+  assert.ok(built.includes("`@<name> review <screen path or pull request>`"), "the review message");
+  assert.ok(built.includes("`@<name> right <n>`") && built.includes("`@<name> wrong <n> <why>`"), "the answers to a finding");
+  assert.ok(built.includes("the answers become the labels that train the QA decision model"), "answers are the QA decision model's labels");
+  assert.ok(built.includes("No step is skipped, and the QA decision model is never skipped."), "the QA decision model is never skipped");
+  const order = ["**The code checks.**", "**The QA decision model's first pass.**", "**One checker per skill.**", "**The finding challenger on every finding.**"].map((s) => built.indexOf(s));
   assert.ok(order.every((i, k) => i > -1 && (k === 0 || i > order[k - 1])), "the fixed order");
   assert.ok(built.includes("**Screenshots are not reviewed yet.**"), "no screenshot review yet");
-  assert.ok(built.includes("Barb never files an issue."), "adapter issues are drafts for a person");
-  assert.ok(built.includes("**Barb's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
-  assert.doesNotMatch(built, /entry file is under 300 lines|screen-skill-manifest|KEV_ENGINE|share_files|\/workspace|delegated sub-task/, "nothing of her other targets");
+  assert.ok(built.includes("The UI design reviewer never files an issue."), "adapter issues are drafts for a person");
+  assert.ok(built.includes("**The UI design reviewer's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
+  assert.doesNotMatch(built, /entry file is under 300 lines|screen-skill-manifest|KEV_ENGINE|share_files|\/workspace|delegated sub-task/, "nothing of its other targets");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("barb"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
 });
 
 /**
- * On RecursicaChat 2.0 Betty works through the brief stage, and a chat reply of hers has one tool, propose_plan, for a plan.
- * Her SKILL.md is a builder with a shell, a repo and Barb to dispatch, so her instructions there come
- * from SKILL.recursicachat.md. Built from SKILL.md, they would claim tools she has no access to there,
- * and hold tokens rc-sync refuses. The kit is public and Betty is the same agent anywhere, so her
- * RecursicaChat files describe only Betty herself.
+ * On RecursicaChat 2.0 the UI designer works through the brief stage, and each of its chat replies has one tool, propose_plan, for a plan.
+ * Its SKILL.md is a builder with a shell, a repo and the UI design reviewer to dispatch, so its instructions there come
+ * from SKILL.recursicachat.md. Built from SKILL.md, they would claim tools it has no access to there,
+ * and hold tokens rc-sync refuses. The kit is public and the UI designer is the same agent anywhere, so its
+ * RecursicaChat files describe only the UI designer itself.
  */
-test("Betty's RecursicaChat instructions come from SKILL.recursicachat.md: the brief stage, her messages, people decide", () => {
+test("the UI designer's RecursicaChat instructions come from SKILL.recursicachat.md: the brief stage, its messages, people decide", () => {
   const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "betty", "INSTRUCTIONS.md"), "utf8");
   const own = fs.readFileSync(path.join(agentDir("betty"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const built = raw.replace(/\s+/g, " ");
-  assert.ok(built.includes("`@betty brief <design slug>`"), "the brief message");
-  assert.ok(built.includes("Betty designs UIs and screens: working prototypes built from a project's research."), "her job comes first");
-  assert.ok(built.indexOf("Betty designs UIs and screens") < built.indexOf("Every design starts with a brief."), "the job before the brief");
-  assert.ok(built.includes("`recursica-proto-mantine`") && built.includes("reviewed by Kev and Barb"), "the components, the app and the reviewers");
-  assert.ok(built.includes("people approve it before Betty designs anything"), "the brief is approved before any design");
+  assert.ok(built.includes("`@<name> brief <design slug>`"), "the brief message");
+  assert.ok(built.includes("The UI designer designs UIs and screens: working prototypes built from a project's research."), "its job comes first");
+  assert.ok(built.indexOf("The UI designer designs UIs and screens") < built.indexOf("Every design starts with a brief."), "the job before the brief");
+  assert.ok(built.includes("`recursica-proto-mantine`") && built.includes("reviewed by the QA decision model and the UI design reviewer"), "the components, the app and the reviewers");
+  assert.ok(built.includes("people approve it before the UI designer designs anything"), "the brief is approved before any design");
   assert.ok(built.includes("the brief works now, and the screens and the prototype come next"), "what works today and what comes next");
   assert.doesNotMatch(built, /the map and the prototype come later/, "the old answer is gone");
-  for (const m of ["status", "stop"]) assert.ok(built.includes(`\`@betty ${m}\``), `the ${m} message`);
-  assert.ok(built.includes("**Betty's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
-  assert.ok(built.includes("Betty never picks an option for them, and never calls one option the best one."), "people decide");
+  for (const m of ["status", "stop"]) assert.ok(built.includes(`\`@<name> ${m}\``), `the ${m} message`);
+  assert.ok(built.includes("**The UI designer's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
+  assert.ok(built.includes("The UI designer never picks an option for them, and never calls one option the best one."), "people decide");
   assert.ok(built.includes("**Approve** and **Ask for a change**"), "the brief's approval");
   assert.ok(built.includes("from the branch `betty/<slug>`"), "the record's pull request");
-  assert.ok(built.includes("A person merges the pull request, never Betty."), "never merges");
-  assert.doesNotMatch(built, /write_file|task_comment|update_task|create_task|component_api|screen-skill-manifest|BETTY_GITHUB_TOKEN|HEARTBEAT_OK/, "no tool of her other targets");
+  assert.ok(built.includes("A person merges the pull request, never the UI designer."), "never merges");
+  assert.doesNotMatch(built, /write_file|task_comment|update_task|create_task|component_api|screen-skill-manifest|BETTY_GITHUB_TOKEN|HEARTBEAT_OK/, "no tool of its other targets");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("betty"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
-  assert.ok(runtime.starters.includes("@betty brief [design slug]"), "the brief starter");
+  assert.ok(runtime.starters.includes("brief [design slug]"), "the brief starter");
 });
 
 /**
- * On RecursicaChat 2.0 code runs each of Alan's runs: it gathers the signals from Barb's reviews, a
- * model names each case's kind and drafts a change to one checklist item, and his GitHub App opens a
- * pull request for the reviewers. A chat reply of his has one tool, propose_plan, for a plan. His
+ * On RecursicaChat 2.0 code runs each of the knowledge maintainer's runs: it gathers the signals from the UI design reviewer's reviews, a
+ * model names each case's kind and drafts a change to one checklist item, and its GitHub App opens a
+ * pull request for the reviewers. Each of its chat replies has one tool, propose_plan, for a plan. Its
  * SKILL.md works in a proposals checkout with a shell and files issues, and holds tokens rc-sync
- * refuses, so his instructions there come from SKILL.recursicachat.md. The repo is public, so his
+ * refuses, so its instructions there come from SKILL.recursicachat.md. The repo is public, so its
  * pull requests carry counts and knowledge commits only.
  */
-test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his messages, a run's parts, never a merge", () => {
+test("the knowledge maintainer's RecursicaChat instructions come from SKILL.recursicachat.md: its messages, a run's parts, never a merge", () => {
   const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "alan", "INSTRUCTIONS.md"), "utf8");
   const own = fs.readFileSync(path.join(agentDir("alan"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const built = raw.replace(/\s+/g, " ");
-  for (const m of ["signals", "status", "stop"]) assert.ok(built.includes(`\`@alan ${m}\``), `the ${m} message`);
+  for (const m of ["signals", "status", "stop"]) assert.ok(built.includes(`\`@<name> ${m}\``), `the ${m} message`);
   const order = ["**Gather.**", "**Classify.**", "**Draft.**", "**Publish.**", "**Report.**"].map((s) => built.indexOf(s));
   assert.ok(order.every((i, k) => i > -1 && (k === 0 || i > order[k - 1])), "a run's parts, in order");
   assert.ok(built.includes("\"### Confirmed with the user, not in the code\""), "a move goes into the checklist's last sub-list");
   assert.ok(built.includes("**A draft changes one checklist item and nothing else.**"), "a v1 draft changes one item");
-  assert.ok(built.includes("Edie's comparer"), "the comparer checks each draft");
-  assert.ok(built.includes("`alan/<skill>-<case id>`") && built.includes("`recursica-alan-auditor`"), "his branches and his app");
-  assert.ok(built.includes("A person reviews each proposal and decides. Alan never merges."), "never merges");
+  assert.ok(built.includes("writing editor's comparer"), "the comparer checks each draft");
+  assert.ok(built.includes("`alan/<skill>-<case id>`") && built.includes("`recursica-alan-auditor`"), "its branches and its app");
+  assert.ok(built.includes("A person reviews each proposal and decides. The knowledge maintainer never merges."), "never merges");
   assert.ok(built.includes("**A pull request carries counts and knowledge commits only.**"), "public pull requests carry counts only");
-  assert.ok(built.includes("Alan never files an issue on RecursicaChat."), "adapter issues are drafts for a person");
-  assert.ok(built.includes("**Alan's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
-  assert.doesNotMatch(built, /proposals checkout|read-snippy-report|ALAN_GITHUB_TOKEN|\/workspace|task_comment|update_task|check-text-for-names/, "nothing of his other targets");
+  assert.ok(built.includes("The knowledge maintainer never files an issue on RecursicaChat."), "adapter issues are drafts for a person");
+  assert.ok(built.includes("**The knowledge maintainer's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
+  assert.doesNotMatch(built, /proposals checkout|read-snippy-report|ALAN_GITHUB_TOKEN|\/workspace|task_comment|update_task|check-text-for-names/, "nothing of its other targets");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("alan"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
-  assert.deepEqual(runtime.routes, ["judge", "reasoning"], "his runs ask for routes by role");
+  assert.deepEqual(runtime.routes, ["judge", "reasoning"], "its runs ask for routes by role");
   assert.ok(runtime.routes.every((r) => ROLES.includes(r)), "every route is a role");
-  assert.ok(runtime.starters.includes("@alan signals"), "the signals starter");
+  assert.ok(runtime.starters.includes("signals"), "the signals starter");
 });
 
 /**
@@ -672,7 +673,7 @@ test("Alan's RecursicaChat instructions come from SKILL.recursicachat.md: his me
  * serves exactly these twenty-three (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are Claire's, four of her subagents', porter-adapter's, porter-starter's, porter-release's, Betty's twelve specialists', barb-theme's, Barb's explainer's and Stu's, with name and description only and no tool", () => {
+test("the harness prompts are the research analyst's, four of its subagents', porter-adapter's, porter-starter's, porter-release's, the UI designer's twelve specialists', barb-theme's, the UI design reviewer's explainer's and the project librarian's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
   assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "explainer.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-release.md", "porter-starter.md", "stu.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
@@ -685,18 +686,18 @@ test("the harness prompts are Claire's, four of her subagents', porter-adapter's
     assert.match(text, /reply/i, `${f}: says the model replies in the message's format`);
   }
   const claire = fs.readFileSync(path.join(dir, "claire.md"), "utf8");
-  assert.match(claire, /^Orchestrate only\./m, "Claire's body is SKILL.md's, not SKILL.recursicachat.md's");
+  assert.match(claire, /^Orchestrate only\./m, "the research analyst's body is SKILL.md's, not SKILL.recursicachat.md's");
   assert.notEqual(
     frontmatter(path.join(dir, "claire.md")).description,
     frontmatter(path.join(agentDir("claire"), "SKILL.md")).description,
     "the description comes from platform/harness.md, not SKILL.md's tool-holding description",
   );
-  assert.ok(!fs.existsSync(path.join(dir, "scribe.md")), "Scribe has no harness pass");
-  assert.ok(!fs.existsSync(path.join(dir, "porter.md")), "Porter has no harness pass: code dispatches the ports");
+  assert.ok(!fs.existsSync(path.join(dir, "scribe.md")), "the transcript recorder has no harness pass");
+  assert.ok(!fs.existsSync(path.join(dir, "porter.md")), "the adapter dev has no harness pass: code dispatches the ports");
 });
 
 /**
- * Betty's twelve specialists, in the order her Claude Code instructions dispatch them. Each is built
+ * The UI designer's twelve specialists, in the order its Claude Code instructions dispatch them. Each is built
  * for the harness and for Claude Code, and for nothing else, so no public plugin gets a specialist.
  */
 const BETTY_SPECIALISTS = ["betty-objects", "betty-flows", "betty-frame", "betty-screens", "betty-forms", "betty-data-display", "betty-states", "betty-dialogs", "betty-responsive", "betty-copy", "betty-accessibility", "betty-mock-data"];
@@ -706,7 +707,7 @@ const BETTY_SPECIALISTS = ["betty-objects", "betty-flows", "betty-frame", "betty
  * full. Each of the other seven says the method is a scaffold in the harness, and every one ends its
  * turn with open questions for the Designer rather than a guess.
  */
-test("Betty's twelve specialists are built for the harness and Claude Code only, and five are more than a scaffold", () => {
+test("the UI designer's twelve specialists are built for the harness and Claude Code only, and five are more than a scaffold", () => {
   const subs = path.join(agentDir("betty"), "subagents");
   const names = fs.readdirSync(subs).filter((d) => fs.statSync(path.join(subs, d)).isDirectory()).sort();
   assert.deepEqual(names, [...BETTY_SPECIALISTS].sort());
@@ -725,18 +726,18 @@ test("Betty's twelve specialists are built for the harness and Claude Code only,
 });
 
 /**
- * A designer using Betty in Claude Code gets the specialists only if the build makes a Claude Code
+ * A designer using the UI designer in Claude Code gets the specialists only if the build makes a Claude Code
  * file for each one. Each file holds the method, reads the skills and nothing else, and carries
  * nothing of the harness: the harness's wording stays in platform/harness.md.
  */
-test("the build makes a Claude Code file for each of Betty's twelve specialists, with Read alone and no harness wording", () => {
+test("the build makes a Claude Code file for each of the UI designer's twelve specialists, with Read alone and no harness wording", () => {
   for (const name of BETTY_SPECIALISTS) {
     const file = path.join(artifactDir, `${name}.md`);
     assert.ok(fs.existsSync(file), `no portable/claude-code/agents/${name}.md`);
     const text = fs.readFileSync(file, "utf8");
     const front = frontmatter(file);
     assert.equal(front.name, name, `${name}.md: the name is the ID`);
-    assert.match(front.description, new RegExp(`Only Betty dispatches ${name}\\.$`), `${name}.md: the description says only Betty dispatches it`);
+    assert.match(front.description, new RegExp(`Only the UI designer dispatches ${name}\\.$`), `${name}.md: the description says only the UI designer dispatches it`);
     assert.deepEqual(toolsOf(file), ["Read"], `${name}.md: Read alone`);
     assert.equal(front.targets, undefined, `${name}.md: targets is build metadata`);
     assert.match(text, new RegExp(`^You are ${name}, the specialist that proposes `, "m"), name);
@@ -748,10 +749,10 @@ test("the build makes a Claude Code file for each of Betty's twelve specialists,
 });
 
 /**
- * In the harness, code decides when each specialist runs. In Claude Code, Betty decides, so her own
- * file names each specialist, in the order of her design method, and dispatches with Task.
+ * In the harness, code decides when each specialist runs. In Claude Code, the UI designer decides, so its own
+ * file names each specialist, in the order of its design method, and dispatches with Task.
  */
-test("Betty's Claude Code file names each of her twelve specialists in order, and can dispatch them", () => {
+test("the UI designer's Claude Code file names each of its twelve specialists in order, and can dispatch them", () => {
   const file = path.join(artifactDir, "betty.md");
   const text = fs.readFileSync(file, "utf8");
   assert.ok(toolsOf(file).includes("Task"), "betty.md cannot dispatch a specialist");
@@ -764,20 +765,20 @@ test("Betty's Claude Code file names each of her twelve specialists in order, an
   }
   assert.match(text, /^### The design plan$/m, "betty.md has the design plan step");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("betty"), "runtime", "claude-code.json"), "utf8"));
-  assert.deepEqual([...runtime.subagents].sort(), ["barb", ...BETTY_SPECIALISTS].sort(), "runtime/claude-code.json lists Barb and the twelve");
+  assert.deepEqual([...runtime.subagents].sort(), ["barb", ...BETTY_SPECIALISTS].sort(), "runtime/claude-code.json lists the UI design reviewer and the twelve");
   const grok = fs.readFileSync(path.join(repoRoot, "portable", "grok", "agents", "betty.md"), "utf8");
-  for (const name of BETTY_SPECIALISTS) assert.ok(!grok.includes(name), `the Grok Betty names ${name}, which Grok does not have`);
+  for (const name of BETTY_SPECIALISTS) assert.ok(!grok.includes(name), `the Grok the UI designer names ${name}, which Grok does not have`);
 });
 
 /**
- * barb-theme is Barb's harness-only scaffold: it judges whether each token's stated purpose matches
+ * barb-theme is the UI design reviewer's harness-only scaffold: it judges whether each token's stated purpose matches
  * the token's use, after code's own token checks, and every finding quotes the code.
  */
 test("barb-theme is built for the harness only, as a scaffold that judges token meaning with a quote per finding", () => {
   const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", "barb-theme.md"), "utf8");
   for (const other of ["claude-code", "grok", "opencode"])
     assert.ok(!fs.existsSync(path.join(repoRoot, "portable", other, "agents", "barb-theme.md")), `barb-theme is harness-only, not ${other}`);
-  assert.match(built, /^You are barb-theme, the specialist that checks /m);
+  assert.match(built, /^You are the theme validator, the specialist that checks /m);
   assert.ok(built.includes("This method is a scaffold: its steps are filled in when its harness pass is built."));
   assert.match(built, /A finding without a quote does not count\./);
   assert.match(built, /never a value/);
@@ -866,18 +867,18 @@ test("porter-release is built for the harness only, and its prompt states the re
 });
 
 /**
- * Stu answers questions about a project from the project's repos, and has a harness build and a
+ * The project librarian answers questions about a project from the project's repos, and has a harness build and a
  * RecursicaChat build only. Code gives the question and numbered evidence records in the message,
  * checks every quote word for word, and adds the links and the approved or draft labels. The old
  * role, launching an app on a person's machine, has no build left.
  */
-test("Stu is built for the harness and RecursicaChat only, and his prompt answers from quoted evidence and nothing else", () => {
+test("the project librarian is built for the harness and RecursicaChat only, and its prompt answers from quoted evidence and nothing else", () => {
   const file = path.join(repoRoot, "portable", "harness", "agents", "stu.md");
   assert.ok(fs.existsSync(file), "the build writes portable/harness/agents/stu.md");
   const text = fs.readFileSync(file, "utf8");
   assert.equal(frontmatter(file).name, "stu");
   assert.match(frontmatter(path.join(agentDir("stu"), "SKILL.md")).targets, /^harness, recursicachat$/);
-  assert.match(text, /Stu calls no tool, reads no store and writes no file\./);
+  assert.match(text, /The project librarian calls no tool, reads no store and writes no file\./);
   assert.match(text, /\*\*Use only the evidence given\.\*\*/);
   assert.match(text, /\*\*Back each claim with 1 to 3 exact quotes\.\*\*/);
   assert.match(text, /never use an ellipsis/);
@@ -886,27 +887,48 @@ test("Stu is built for the harness and RecursicaChat only, and his prompt answer
   assert.match(text, /\*\*Return no claims when the evidence does not answer the question\.\*\*/);
   assert.doesNotMatch(text, /launch|localhost|--user|edit_log|Do not summarize the research/i, "nothing of the old role");
   for (const target of ["claude-code", "grok", "opencode"]) {
-    assert.ok(!fs.existsSync(path.join(repoRoot, "portable", target, "agents", "stu.md")), `Stu has no ${target} build`);
+    assert.ok(!fs.existsSync(path.join(repoRoot, "portable", target, "agents", "stu.md")), `the project librarian has no ${target} build`);
   }
   assert.deepEqual(fs.readdirSync(path.join(agentDir("stu"), "platform")).sort(), ["harness.md", "recursicachat.md"], "the harness note and the RecursicaChat block");
   assert.deepEqual(fs.readdirSync(path.join(agentDir("stu"), "runtime")), ["recursicachat.json"], "runtime settings for RecursicaChat alone: the harness's model has no tools");
 });
 
 /**
- * Stu's harness drives him on RecursicaChat 2.0: it answers each message to @stu as Stu, and the
- * server's engine runs no turn of his. His instructions there are SKILL.md with the RecursicaChat
- * identity block, so the agent's page shows the messages people send and his method word for word,
+ * The project librarian's harness drives it on RecursicaChat 2.0: it answers each message that mentions the agent as the project librarian, and the
+ * server's engine runs no turn of its. Its instructions there are SKILL.md with the RecursicaChat
+ * identity block, so the agent's page shows the messages people send and its method word for word,
  * and the harness prompt stays the method with the harness block.
  */
-test("Stu's RecursicaChat instructions are his method with the RecursicaChat block: his messages, the same rules", () => {
+test("the project librarian's RecursicaChat instructions are its method with the RecursicaChat block: its messages, the same rules", () => {
   const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "stu", "INSTRUCTIONS.md"), "utf8");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const method = fs.readFileSync(path.join(agentDir("stu"), "SKILL.md"), "utf8").split("<!-- platform:identity -->")[1].trim();
   assert.ok(raw.includes(method), "the method follows word for word");
   const built = raw.replace(/\s+/g, " ");
-  for (const m of ["@stu <question>", "@stu <record id>", "@stu"]) assert.ok(built.includes(`\`${m}\``), `the message ${m}`);
+  for (const m of ["@<name> <question>", "@<name> <record id>", "@<name>"]) assert.ok(built.includes(`\`${m}\``), `the message ${m}`);
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("stu"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
-  assert.ok(runtime.starters.every((s) => s.startsWith("@stu")), "every starter mentions @stu, so the harness gets it");
+  assert.ok(runtime.starters.includes("[question about this project]"), "the question starter");
+});
+
+/**
+ * An admin can rename an agent on its page in RecursicaChat, and its mention follows. So a built
+ * prompt says the job and never a Name, a message it shows is written `@<name>`, and a starter holds
+ * no mention: the chat adds the current one.
+ */
+test("no built prompt holds an agent's Name, and no starter holds a mention", () => {
+  const names = readNames(repoRoot).filter((e) => e.name && e.job && !e.of).map((e) => e.name);
+  assert.ok(names.length > 0);
+  const named = new RegExp(`\\b(?:${names.join("|")})\\b`);
+  for (const rel of fs.readdirSync(path.join(repoRoot, "portable"), { recursive: true })) {
+    if (rel.endsWith(".md")) assert.doesNotMatch(fs.readFileSync(path.join(repoRoot, "portable", rel), "utf8"), named, rel);
+  }
+  for (const handle of fs.readdirSync(path.join(repoRoot, "portable", "recursicachat", "agents"))) {
+    const built = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", handle, "INSTRUCTIONS.md"), "utf8");
+    assert.ok(built.includes("'s Name is the one the server gives it.**"), `${handle}: where its Name comes from`);
+    assert.ok(built.includes("Find another agent by its job in the server's list of agents."), `${handle}: how to find another agent`);
+    const { starters } = JSON.parse(fs.readFileSync(path.join(agentDir(handle), "runtime", "recursicachat.json"), "utf8"));
+    assert.ok(starters.every((s) => !/(^|\s)@/.test(s)), `${handle}: a starter holds a mention`);
+  }
 });
