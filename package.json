@@ -1,7 +1,7 @@
 {
   "name": "@recursica/knowledge",
   "description": "Recursica design system central knowledge, documentation, and agent instructions",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "private": false,
   "workspaces": [
     "."
