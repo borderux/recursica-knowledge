@@ -57,8 +57,8 @@ An open question is a decision nobody has made, and an open question is a questi
 
 ## Answers to findings
 
-A person can answer a finding by the finding's number in the report: `@<name> right <n>` when the finding is
-correct, or `@<name> wrong <n> <why>` when the finding is not correct. <!-- platform:answer-labels -->
+A person can answer a finding by the finding's number in the report: its mention, then `right <n>`, when the finding is
+correct, or its mention, then `wrong <n> <why>`, when the finding is not correct. <!-- platform:answer-labels -->
 A rule that a small model keeps misreading is often a rule a person could
 misread too, so a "wrong" answer with a reason is also a note about the rule.
 

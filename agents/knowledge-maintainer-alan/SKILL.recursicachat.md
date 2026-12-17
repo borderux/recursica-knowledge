@@ -76,7 +76,7 @@ never merges, never pushes to `main` and never approves.
 
 - **A person who cancels a card stops that part.** The parts that need the canceled part do not
   run, and their cards say why. The report still comes.
-- **`@<name> stop` stops the whole run.** A pull request that is open already stays open.
+- **The stop message stops the whole run.** A pull request that is open already stays open.
 - **One run goes at a time.** A run also starts each night, and posts in a set chat.
 
 ## What the knowledge maintainer never does
