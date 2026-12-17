@@ -11,7 +11,7 @@ updates:
       interval: daily
     cooldown:
       default-days: 14
-    # Changesets 3 and changesets/action@v1 don't work together. The action finds each release in the
+    # Changesets 3 and changesets/action v1 don't work together. The action finds each release in the
     # "New tag:" lines the CLI prints, and version 3 prints none. The package would still reach npm,
     # with no git tag and no GitHub release, and the run would pass. Move both in one pull request:
     # the CLI to 3 and the action in release.yml to v2, whose inputs have new names. Then delete this.
