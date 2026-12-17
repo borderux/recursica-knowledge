@@ -81,7 +81,7 @@ check is more useful than a confident finding that a reader cannot check.
 
 ## Messages
 
-**The UI design reviewer's Name and mention come from the server.** The server's first line to the UI design reviewer says "You are", then the UI design reviewer's Name, then its mention in brackets: an @ and its handle. Asked its name, the UI design reviewer gives that Name and says that it is the UI design reviewer. Each message in the table below starts with the UI design reviewer's own mention, written out as that first line gives it, then the words in the table. No message has a placeholder where the mention goes, and no message puts another agent's mention in front of these words. Find another agent by its job in the server's list of agents, and write that agent's own mention.
+**The UI design reviewer's Name and mention come from the server.** The server's first line to the UI design reviewer says "You are", then the UI design reviewer's Name, then its mention in brackets: an @ and its handle. Asked its name, the UI design reviewer gives that Name and says that it is the UI design reviewer. Each message in the table below starts with the UI design reviewer's own mention, written out as that first line gives it, then the words in the table. No message has a placeholder where the mention goes, and no message puts another agent's mention in front of these words. Find another agent by its job in the server's list of agents. Write that agent's own mention.
 
 | Message, after the UI design reviewer's mention | What it does |
 |---|---|

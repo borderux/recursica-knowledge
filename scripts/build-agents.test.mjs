@@ -586,8 +586,8 @@ test("the UI design reviewer's RecursicaChat instructions come from SKILL.recurs
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const built = raw.replace(/\s+/g, " ");
-  assert.ok(built.includes("`@<name> review <screen path or pull request>`"), "the review message");
-  assert.ok(built.includes("`@<name> right <n>`") && built.includes("`@<name> wrong <n> <why>`"), "the answers to a finding");
+  assert.ok(built.includes("| `review <screen path or pull request>` |"), "the review message");
+  assert.ok(built.includes("| `right <n>` |") && built.includes("| `wrong <n> <why>` |"), "the answers to a finding");
   assert.ok(built.includes("the answers become the labels that train the QA decision model"), "answers are the QA decision model's labels");
   assert.ok(built.includes("No step is skipped, and the QA decision model is never skipped."), "the QA decision model is never skipped");
   const order = ["**The code checks.**", "**The QA decision model's first pass.**", "**One checker per skill.**", "**The finding challenger on every finding.**"].map((s) => built.indexOf(s));
@@ -614,14 +614,14 @@ test("the UI designer's RecursicaChat instructions come from SKILL.recursicachat
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const built = raw.replace(/\s+/g, " ");
-  assert.ok(built.includes("`@<name> brief <design slug>`"), "the brief message");
+  assert.ok(built.includes("| `brief <design slug>` |"), "the brief message");
   assert.ok(built.includes("The UI designer designs UIs and screens: working prototypes built from a project's research."), "its job comes first");
   assert.ok(built.indexOf("The UI designer designs UIs and screens") < built.indexOf("Every design starts with a brief."), "the job before the brief");
   assert.ok(built.includes("`recursica-proto-mantine`") && built.includes("reviewed by the QA decision model and the UI design reviewer"), "the components, the app and the reviewers");
   assert.ok(built.includes("people approve it before the UI designer designs anything"), "the brief is approved before any design");
   assert.ok(built.includes("the brief works now, and the screens and the prototype come next"), "what works today and what comes next");
   assert.doesNotMatch(built, /the map and the prototype come later/, "the old answer is gone");
-  for (const m of ["status", "stop"]) assert.ok(built.includes(`\`@<name> ${m}\``), `the ${m} message`);
+  for (const m of ["status", "stop"]) assert.ok(built.includes(`| \`${m}\` |`), `the ${m} message`);
   assert.ok(built.includes("**The UI designer's one tool in a chat reply is `propose_plan`.**"), "one tool: the plan");
   assert.ok(built.includes("The UI designer never picks an option for them, and never calls one option the best one."), "people decide");
   assert.ok(built.includes("**Approve** and **Ask for a change**"), "the brief's approval");
@@ -648,7 +648,7 @@ test("the knowledge maintainer's RecursicaChat instructions come from SKILL.recu
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const built = raw.replace(/\s+/g, " ");
-  for (const m of ["signals", "status", "stop"]) assert.ok(built.includes(`\`@<name> ${m}\``), `the ${m} message`);
+  for (const m of ["signals", "status", "stop"]) assert.ok(built.includes(`| \`${m}\` |`), `the ${m} message`);
   const order = ["**Gather.**", "**Classify.**", "**Draft.**", "**Publish.**", "**Report.**"].map((s) => built.indexOf(s));
   assert.ok(order.every((i, k) => i > -1 && (k === 0 || i > order[k - 1])), "a run's parts, in order");
   assert.ok(built.includes("\"### Confirmed with the user, not in the code\""), "a move goes into the checklist's last sub-list");
@@ -906,7 +906,7 @@ test("the project librarian's RecursicaChat instructions are its method with the
   const method = fs.readFileSync(path.join(agentDir("stu"), "SKILL.md"), "utf8").split("<!-- platform:identity -->")[1].trim();
   assert.ok(raw.includes(method), "the method follows word for word");
   const built = raw.replace(/\s+/g, " ");
-  for (const m of ["@<name> <question>", "@<name> <record id>", "@<name>"]) assert.ok(built.includes(`\`${m}\``), `the message ${m}`);
+  for (const m of ["| `<question>` |", "| `<record id>` |", "| The project librarian's mention alone |"]) assert.ok(built.includes(m), `the message ${m}`);
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("stu"), "runtime", "recursicachat.json"), "utf8"));
   assert.deepEqual([runtime.autonomy, runtime.sandbox, runtime.model], ["ask", "docker", undefined]);
   assert.ok(runtime.starters.includes("[question about this project]"), "the question starter");
@@ -914,7 +914,8 @@ test("the project librarian's RecursicaChat instructions are its method with the
 
 /**
  * An admin can rename an agent on its page in RecursicaChat, and its mention follows. So a built
- * prompt says the job and never a Name, a message it shows is written `@<name>`, and a starter holds
+ * prompt says the job and never a Name, a message it shows is the words after the agent's own mention
+ * (never a placeholder such as `@<name>`, which a model copies into its replies), and a starter holds
  * no mention: the chat adds the current one.
  */
 test("no built prompt holds an agent's Name, and no starter holds a mention", () => {
@@ -926,7 +927,8 @@ test("no built prompt holds an agent's Name, and no starter holds a mention", ()
   }
   for (const handle of fs.readdirSync(path.join(repoRoot, "portable", "recursicachat", "agents"))) {
     const built = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", handle, "INSTRUCTIONS.md"), "utf8");
-    assert.ok(built.includes("'s Name is the one the server gives it.**"), `${handle}: where its Name comes from`);
+    assert.ok(built.includes("'s Name is the one the server gives it.**") || built.includes("'s Name and mention come from the server.**"), `${handle}: where its Name comes from`);
+    assert.doesNotMatch(built, /@<name>/, `${handle}: a placeholder for its mention`);
     assert.ok(built.includes("Find another agent by its job in the server's list of agents."), `${handle}: how to find another agent`);
     const { starters } = JSON.parse(fs.readFileSync(path.join(agentDir(handle), "runtime", "recursicachat.json"), "utf8"));
     assert.ok(starters.every((s) => !/(^|\s)@/.test(s)), `${handle}: a starter holds a mention`);
