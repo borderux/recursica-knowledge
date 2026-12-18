@@ -245,4 +245,4 @@ Do not extend a rule above to cover one of these open questions. A persona will 
 - [ ] Durations use unit labels (`3h 20m`), never a clock format. A duration extends to days only after the duration passes one day. `impact: medium` `flexibility: 0.5`
 - [ ] Seconds appear only for values under a minute across a set of objects. Once seconds appear, every value in that set shows seconds. `impact: medium` `flexibility: 0.5`
 - [ ] Alignment is uniform across read-only values and editable values on the same screen. `impact: low` `flexibility: 0.3`
-- [ ] Open questions were asked about, not decided: week, quarter, or fiscal conventions, a duration that passes one day, and seconds outside a set of compared values. `impact: medium` `flexibility: 0.8`
+- [ ] Open questions were asked about, not decided: week, quarter, or fiscal conventions, a duration that passes one day, and seconds outside a set of compared values. `impact: medium` `flexibility: 0.0`
