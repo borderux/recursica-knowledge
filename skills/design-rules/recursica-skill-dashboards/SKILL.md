@@ -255,4 +255,4 @@ Check every item before treating a dashboard as done.
 - [ ] No unrelated data, and no data on different scales, is placed side by side. `impact: medium` `flexibility: 0.3`
 - [ ] The dashboard has a maximum width, and the screen has no inner scrolling area of any kind. `impact: medium` `flexibility: 0.4`
 - [ ] The user confirmed which screen sizes the application supports. Each supported smaller viewport gets an adapted design, not a squeezed version of the desktop design. `impact: medium` `flexibility: 0.3`
-- [ ] Open questions were asked about, not decided: the main position when nothing needs attention, calls to action for several roles, the dashboard's place in the navigation, and loading behavior. `impact: medium` `flexibility: 0.8`
+- [ ] Open questions were asked about, not decided: the main position when nothing needs attention, calls to action for several roles, the dashboard's place in the navigation, and loading behavior. `impact: medium` `flexibility: 0.0`
