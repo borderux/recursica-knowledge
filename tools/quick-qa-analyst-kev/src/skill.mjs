@@ -35,12 +35,23 @@ export function section(text, heading) {
 // and Barb's findings key an item by its text without the tag. scripts/lib/skill-sections.mjs
 // states the same tag.
 export const IMPACTS = ["high", "medium", "low"];
-export const IMPACT_TAG = /\s*`impact: (high|medium|low)`\s*$/;
+// An item may also end with a flexibility tag right after the impact, such as `flexibility: 0.3`:
+// 0.0 is an objective truth of good UI and UX, and 1.0 is a preference a team may change.
+export const IMPACT_TAG = /\s*`impact: (high|medium|low)`(?: `flexibility: (0\.[0-9]|1\.0)`)?\s*$/;
 
-// An item's text without the impact tag: `{ text, impact }`, impact null when the item has none.
-export function splitImpact(item) {
+// An item's text without the trailing tags: `{ text, impact, flexibility }`. The impact is null when
+// the item has none, and the flexibility is null when it has none, else a number.
+export function splitTags(item) {
   const m = item.match(IMPACT_TAG);
-  return m ? { text: item.slice(0, m.index).trimEnd(), impact: m[1] } : { text: item.trimEnd(), impact: null };
+  return m
+    ? { text: item.slice(0, m.index).trimEnd(), impact: m[1], flexibility: m[2] === undefined ? null : Number(m[2]) }
+    : { text: item.trimEnd(), impact: null, flexibility: null };
+}
+
+// An item's text without the trailing tags: `{ text, impact }`, impact null when the item has none.
+export function splitImpact(item) {
+  const { text, impact } = splitTags(item);
+  return { text, impact };
 }
 
 // Checklist items are "- [ ] ..." with indented continuation lines: `{ text, confirmed, impact }`,
@@ -57,7 +68,7 @@ export function checklist(text) {
     else if (/^- \[ \]\s/.test(line)) items.push({ text: line.replace(/^- \[ \]\s+/, "").trim(), confirmed });
     else if (items.length && /^\s+\S/.test(line)) items[items.length - 1].text += " " + line.trim();
   }
-  return items.map(({ text: raw, confirmed: c }) => ({ ...splitImpact(raw), confirmed: c }));
+  return items.map(({ text: raw, confirmed: c }) => ({ ...splitTags(raw), confirmed: c }));
 }
 
 // Every checklist item's text, the confirmed sub-list included.
@@ -95,6 +106,7 @@ export function loadSkill({ slug, path, text }) {
     description: desc.trim(),
     items: list.map((item) => item.text),
     impacts: list.map((item) => item.impact),
+    flexibilities: list.map((item) => item.flexibility),
     askable: askable(list),
     uncovered: uncovered ? uncovered.trim() : null,
   };
