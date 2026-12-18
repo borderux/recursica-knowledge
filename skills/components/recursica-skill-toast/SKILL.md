@@ -23,16 +23,17 @@ A toast reports what just happened, without interrupting the persona's work.
 
 ## When not to use a toast
 
-| Situation                                                                                      | Use instead                                                                            |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Asking the persona to confirm an action that can be reversed                                   | Perform the action and offer an undo. See `recursica-skill-undo`.                      |
-| A validation error on a specific field                                                         | The field's error state. See `recursica-skill-forms` and `recursica-skill-text-field`. |
-| Undoing the delete of one row or item that stays in view                                       | An undo button in place of the delete button. See `recursica-skill-undo`.              |
-| Destroying a whole object, when the delete cannot be undone and the object is hard to recreate | A confirmation before the action. See `recursica-skill-modal`.                         |
-| A decision the persona must make before continuing                                             | A modal. See `recursica-skill-modal`.                                                  |
-| Information the persona will need to refer to later                                            | The page. A toast disappears.                                                          |
-| The save status that must stay on screen when each field saves separately                      | A status on the page that stays on screen. See `recursica-skill-forms`.                |
-| Progress while an action is still running                                                      | The loading look on a submit button, or a loader. See `recursica-skill-loader`.        |
+| Situation                                                                                      | Use instead                                                                                           |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Asking the persona to confirm an action that can be reversed                                   | Perform the action and offer an undo. See `recursica-skill-undo`.                                     |
+| A validation error on a specific field                                                         | The field's error state. See `recursica-skill-forms` and `recursica-skill-text-field`.                |
+| Undoing the delete of one row or item that stays in view                                       | An undo button in place of the delete button. See `recursica-skill-undo`.                             |
+| Destroying a whole object, when the delete cannot be undone and the object is hard to recreate | A confirmation before the action. See `recursica-skill-modal`.                                        |
+| A decision the persona must make before continuing                                             | A modal. See `recursica-skill-modal`.                                                                 |
+| Information the persona will need to refer to later                                            | The page. A toast disappears.                                                                         |
+| The save status that must stay on screen when each field saves separately                      | A status on the page that stays on screen. See `recursica-skill-forms`.                               |
+| Progress while an action is still running                                                      | The loading look on a submit button, or a loader. See `recursica-skill-loader`.                       |
+| Records a screen shows that failed to load                                                     | A message in place of the records, with a Try again button. See `recursica-skill-feedback-messaging`. |
 
 **A toast reports an event that just happened. A banner reports a condition that has not happened yet.** For example, "Invoice sent" is a toast, and "Maintenance will start at 6 p.m." is a banner. Check the tense of the message before choosing a channel (the form a message takes: a toast, a banner or a modal). `recursica-skill-feedback-messaging` sets this tense rule.
 
