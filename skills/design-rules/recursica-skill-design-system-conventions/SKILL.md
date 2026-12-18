@@ -226,6 +226,6 @@ If one use of the control causes more than one change of state, the control is h
 - [ ] Every region has one of three treatments. No container is the default. A region with no peers that needs a separate background has a container with a layer. A card for each object separates peers that pass the card tests. `impact: low` `flexibility: 0.8`
 - [ ] Repeating objects are shown in a table, with two exceptions. The first exception is a small, finite set where each object has a graphic. The second exception is the aesthetic exception, used with a reason provided. `impact: medium` `flexibility: 0.7`
 - [ ] No form, form section, or form control sits inside a card. `impact: low` `flexibility: 0.9`
-- [ ] Where a topic skill covers a decision, the topic skill's rule is followed, not the general convention in this skill. `impact: medium` `flexibility: 0.8`
+- [ ] Where a topic skill covers a decision, the topic skill's rule is followed, not the general convention in this skill. `impact: medium` `flexibility: 0.0`
 - [ ] No control both navigates and does a second action. One use of each control causes one change of state. `impact: medium` `flexibility: 0.5`
-- [ ] No new convention that repeats across pages, panels, modals or other regions was added without the user's decision. `impact: medium` `flexibility: 0.9`
+- [ ] No new convention that repeats across pages, panels, modals or other regions was added without the user's decision. `impact: medium` `flexibility: 0.0`
