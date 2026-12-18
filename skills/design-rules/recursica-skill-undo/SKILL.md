@@ -73,4 +73,4 @@ No open questions remain.
 - [ ] A destructive action that removes the object from view shows a toast with an Undo button. `impact: high` `flexibility: 0.5`
 - [ ] An undo appears in both a toast and on the page only rarely. `impact: low` `flexibility: 0.6`
 - [ ] The Undo button's accessible name includes the item the undo affects. `impact: medium` `flexibility: 0.2`
-- [ ] The undo time is the code library's default, unless the user asked for a change. `impact: medium` `flexibility: 0.8`
+- [ ] The undo time is the code library's default, unless the user asked for a change. `impact: medium` `flexibility: 0.0`
