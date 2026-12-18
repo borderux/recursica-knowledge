@@ -159,17 +159,17 @@ A landmarking icon makes each page look different and shows the persona where th
 
 ## Pre-flight checklist
 
-- [ ] Every icon on the screen comes from one icon set and one style. The screen does not mix filled, outline and thin icon styles, or icons with different corner roundness and line thickness. `impact: low`
-- [ ] No icon comes from outside the configured icon set. A missing icon is raised as a gap, not filled from another icon set. `impact: low`
-- [ ] Every icon-only button has a tooltip, with no exceptions. `impact: medium`
-- [ ] The screen's clear primary action has a text label, and icon-only controls are used only for secondary functions. `impact: medium`
-- [ ] No generic icon stands alone for a specific function, and no tooltip stands in for a missing label. `impact: medium`
-- [ ] An X means close, a trash can means delete, and dismissing a chip is an X. `impact: high`
-- [ ] More is a horizontal ellipsis and never a vertical kebab, and edit is a pencil. `impact: low`
-- [ ] No icon has two different meanings, and every reused icon shares the same basic action. `impact: medium`
-- [ ] No function is shown with two different icons in any part of the application. `impact: medium`
-- [ ] Assistive technology announces no decorative icon. `impact: medium`
-- [ ] Every icon kept after failing the removal test is a landmarking icon beside a heading. `impact: low`
-- [ ] Every status shown as an icon has an accessible name, and the status never depends on color alone. `impact: high`
-- [ ] No icon the persona cannot interact with sits alone in a table cell. `impact: medium`
-- [ ] Open questions were asked about, not decided: icons for meanings outside the fixed-meanings table, more than one icon set, the external-link icon, status icons outside a table, how many decorative icons, and icon size. `impact: medium`
+- [ ] Every icon on the screen comes from one icon set and one style. The screen does not mix filled, outline and thin icon styles, or icons with different corner roundness and line thickness. `impact: low` `flexibility: 0.4`
+- [ ] No icon comes from outside the configured icon set. A missing icon is raised as a gap, not filled from another icon set. `impact: low` `flexibility: 0.3`
+- [ ] Every icon-only button has a tooltip, with no exceptions. `impact: medium` `flexibility: 0.3`
+- [ ] The screen's clear primary action has a text label, and icon-only controls are used only for secondary functions. `impact: medium` `flexibility: 0.4`
+- [ ] No generic icon stands alone for a specific function, and no tooltip stands in for a missing label. `impact: medium` `flexibility: 0.3`
+- [ ] An X means close, a trash can means delete, and dismissing a chip is an X. `impact: high` `flexibility: 0.2`
+- [ ] More is a horizontal ellipsis and never a vertical kebab, and edit is a pencil. `impact: low` `flexibility: 0.3`
+- [ ] No icon has two different meanings, and every reused icon shares the same basic action. `impact: medium` `flexibility: 0.2`
+- [ ] No function is shown with two different icons in any part of the application. `impact: medium` `flexibility: 0.3`
+- [ ] Assistive technology announces no decorative icon. `impact: medium` `flexibility: 0.1`
+- [ ] Every icon kept after failing the removal test is a landmarking icon beside a heading. `impact: low` `flexibility: 0.8`
+- [ ] Every status shown as an icon has an accessible name, and the status never depends on color alone. `impact: high` `flexibility: 0.1`
+- [ ] No icon the persona cannot interact with sits alone in a table cell. `impact: medium` `flexibility: 0.5`
+- [ ] Open questions were asked about, not decided: icons for meanings outside the fixed-meanings table, more than one icon set, the external-link icon, status icons outside a table, how many decorative icons, and icon size. `impact: medium` `flexibility: 0.0`
