@@ -248,37 +248,37 @@ Show the blocked item disabled, and enable the item once the persona makes the c
 
 Check every item below before treating the navigation as done.
 
-- [ ] The application uses a drawer or a sidebar for navigation, not both at once. `impact: low`
-- [ ] The application has no option to pin the drawer open. `impact: low`
-- [ ] Every view the persona can navigate to has its own route, reachable by URL. `impact: high`
-- [ ] Navigation adds entries to the browser history, and back and forward work correctly. `impact: high`
-- [ ] No modal or panel creates a history entry. Every panel, modal and tab has an address whenever possible. A confirmation modal has none. `impact: medium`
-- [ ] No tab state is kept as remembered UI state in place of a route. `impact: medium`
-- [ ] Each tab has its own sub-path under the route of the view that holds the tabs. `impact: medium`
-- [ ] A top bar holds only a few items, about three or four, that will not grow. More items, or items expected to grow, get a sidebar. No sidebar appears below the tablet breakpoint. `impact: medium`
-- [ ] The navigation is vertical where top-level items will grow. `impact: medium`
-- [ ] Each level holds about 7 ± 2 items, judged by label length and how complex the subject is. `impact: medium`
-- [ ] The item count holds for each role, after permissions hide items. `impact: medium`
-- [ ] Search, notifications, and the account menu are outside primary navigation. `impact: low`
-- [ ] Sub-navigation opens on click, not on hover. `impact: medium`
-- [ ] Clicking a primary item that has a landing page goes to the landing page and expands the item's sub-navigation. `impact: medium`
-- [ ] Clicking a primary item without a landing page expands the item in place. `impact: medium`
-- [ ] No accordion is nested inside another accordion unless the theme has a nesting option. `impact: medium`
-- [ ] Navigation structures with several levels use a tree. `impact: medium`
-- [ ] Navigation is marked up as a semantic ordered or unordered list. `impact: medium`
-- [ ] Top-level items with no sub-navigation are links the persona can go to directly. `impact: high`
-- [ ] Collapsible groups load collapsed, except the group containing the current page. `impact: medium`
-- [ ] Group labels are specific enough to choose between while the groups are collapsed. `impact: medium`
-- [ ] The active item uses the component's selected state. `impact: low`
-- [ ] The page itself shows the location through the page's heading hierarchy, breadcrumbs, or both. `impact: medium`
-- [ ] Navigation is hidden only where the navigation is used rarely, and stays visible where personas move between sections. `impact: medium`
-- [ ] The navigation has no icon-only rail and no icon-only primary navigation. Hidden navigation opens with text labels. `impact: medium`
-- [ ] Items the persona has no permission for are missing, not disabled. `impact: medium`
-- [ ] Items blocked by a condition the persona controls are disabled, and become enabled once the condition is fixed. `impact: medium`
-- [ ] Horizontal navigation does not wrap, does not scroll, and does not sit in a separate scrolling area. `impact: medium`
-- [ ] There is no overflow control, unless the persona can customize the navigation and chose to hide items. `impact: medium`
-- [ ] Tabs hold parts of one whole. No form spreads across tabs, and each form on a tab has the form's own save button. `impact: medium`
-- [ ] Switching away from a tab with unsaved changes asks the persona first. `impact: high`
-- [ ] Tab sets have no custom keyboard handling. `impact: medium`
-- [ ] Forms with several parts use a stepper. `impact: medium`
-- [ ] Open questions were asked about, not decided: the order of items, the maximum depth, and where a dashboard goes. `impact: medium`
+- [ ] The application uses a drawer or a sidebar for navigation, not both at once. `impact: low` `flexibility: 0.7`
+- [ ] The application has no option to pin the drawer open. `impact: low` `flexibility: 0.8`
+- [ ] Every view the persona can navigate to has its own route, reachable by URL. `impact: high` `flexibility: 0.2`
+- [ ] Navigation adds entries to the browser history, and back and forward work correctly. `impact: high` `flexibility: 0.1`
+- [ ] No modal or panel creates a history entry. Every panel, modal and tab has an address whenever possible. A confirmation modal has none. `impact: medium` `flexibility: 0.5`
+- [ ] No tab state is kept as remembered UI state in place of a route. `impact: medium` `flexibility: 0.4`
+- [ ] Each tab has its own sub-path under the route of the view that holds the tabs. `impact: medium` `flexibility: 0.5`
+- [ ] A top bar holds only a few items, about three or four, that will not grow. More items, or items expected to grow, get a sidebar. No sidebar appears below the tablet breakpoint. `impact: medium` `flexibility: 0.4`
+- [ ] The navigation is vertical where top-level items will grow. `impact: medium` `flexibility: 0.4`
+- [ ] Each level holds about 7 ± 2 items, judged by label length and how complex the subject is. `impact: medium` `flexibility: 0.6`
+- [ ] The item count holds for each role, after permissions hide items. `impact: medium` `flexibility: 0.6`
+- [ ] Search, notifications, and the account menu are outside primary navigation. `impact: low` `flexibility: 0.7`
+- [ ] Sub-navigation opens on click, not on hover. `impact: medium` `flexibility: 0.2`
+- [ ] Clicking a primary item that has a landing page goes to the landing page and expands the item's sub-navigation. `impact: medium` `flexibility: 0.5`
+- [ ] Clicking a primary item without a landing page expands the item in place. `impact: medium` `flexibility: 0.4`
+- [ ] No accordion is nested inside another accordion unless the theme has a nesting option. `impact: medium` `flexibility: 0.5`
+- [ ] Navigation structures with several levels use a tree. `impact: medium` `flexibility: 0.5`
+- [ ] Navigation is marked up as a semantic ordered or unordered list. `impact: medium` `flexibility: 0.1`
+- [ ] Top-level items with no sub-navigation are links the persona can go to directly. `impact: high` `flexibility: 0.1`
+- [ ] Collapsible groups load collapsed, except the group containing the current page. `impact: medium` `flexibility: 0.5`
+- [ ] Group labels are specific enough to choose between while the groups are collapsed. `impact: medium` `flexibility: 0.3`
+- [ ] The active item uses the component's selected state. `impact: low` `flexibility: 0.2`
+- [ ] The page itself shows the location through the page's heading hierarchy, breadcrumbs, or both. `impact: medium` `flexibility: 0.2`
+- [ ] Navigation is hidden only where the navigation is used rarely, and stays visible where personas move between sections. `impact: medium` `flexibility: 0.5`
+- [ ] The navigation has no icon-only rail and no icon-only primary navigation. Hidden navigation opens with text labels. `impact: medium` `flexibility: 0.7`
+- [ ] Items the persona has no permission for are missing, not disabled. `impact: medium` `flexibility: 0.5`
+- [ ] Items blocked by a condition the persona controls are disabled, and become enabled once the condition is fixed. `impact: medium` `flexibility: 0.3`
+- [ ] Horizontal navigation does not wrap, does not scroll, and does not sit in a separate scrolling area. `impact: medium` `flexibility: 0.5`
+- [ ] There is no overflow control, unless the persona can customize the navigation and chose to hide items. `impact: medium` `flexibility: 0.6`
+- [ ] Tabs hold parts of one whole. No form spreads across tabs, and each form on a tab has the form's own save button. `impact: medium` `flexibility: 0.4`
+- [ ] Switching away from a tab with unsaved changes asks the persona first. `impact: high` `flexibility: 0.4`
+- [ ] Tab sets have no custom keyboard handling. `impact: medium` `flexibility: 0.2`
+- [ ] Forms with several parts use a stepper. `impact: medium` `flexibility: 0.6`
+- [ ] Open questions were asked about, not decided: the order of items, the maximum depth, and where a dashboard goes. `impact: medium` `flexibility: 0.0`
