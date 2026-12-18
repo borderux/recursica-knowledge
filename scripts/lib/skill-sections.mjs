@@ -12,7 +12,7 @@ export const CHECKLIST_HEADING = "Pre-flight checklist";
 /**
  * The sub-heading of the last block in `## Pre-flight checklist`. The items under the sub-heading
  * are about how the design was made: what the user confirmed or asked, the object map, where a
- * decision came from. No screen's code can show them, so a code check such as Kev sets them aside.
+ * decision came from. No screen's code can show them, so a code check such as the QA decision model sets them aside.
  * The items are still checklist items, and every count of a skill's items counts them.
  */
 export const CONFIRMED_HEADING = "### Confirmed with the user, not in the code";
@@ -21,7 +21,7 @@ export const CONFIRMED_HEADING = "### Confirmed with the user, not in the code";
  * Every checklist item ends with an impact tag, a code span such as `` `impact: high` ``, after
  * one space at the end of the item's last line. The impact says how much breaking the item hurts
  * a persona, and a review weighs each finding by the impact. The tag is not part of the item's
- * text: code that matches an item word for word, such as Kev's labels, reads the text without it.
+ * text: code that matches an item word for word, such as the QA decision model's labels, reads the text without it.
  */
 export const IMPACTS = ["high", "medium", "low"];
 /** The impact tag at the end of an item, with the space before it. */

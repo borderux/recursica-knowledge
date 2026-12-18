@@ -15,8 +15,8 @@
  *                   agent: only agents with a platform/recursicachat.md are built.
  *
  * An agent whose method differs on one target keeps that target's body in SKILL.<target>.md, beside
- * SKILL.md, with markers of its own: Claire reads a BigQuery dataset everywhere else, and a research
- * repo in GitHub on RecursicaChat, so her RecursicaChat instructions can't be fragments of SKILL.md.
+ * SKILL.md, with markers of its own: the research analyst reads a BigQuery dataset everywhere else, and a research
+ * repo in GitHub on RecursicaChat, so its RecursicaChat instructions can't be fragments of SKILL.md.
  * The front matter, and so the targets and the version, stays in SKILL.md.
  *
  *   claude-code   → portable/claude-code/agents/<name>.md
@@ -118,7 +118,7 @@ const TARGETS = {
  */
 const SUBAGENT_TARGETS = {
   "claude-code": { fragments: "session.md", out: (n) => `portable/claude-code/agents/${n}.md` },
-  // `optIn` for the same reason as the grok agent target. Claire's subagents declare no
+  // `optIn` for the same reason as the grok agent target. The research analyst's subagents declare no
   // `targets:` line, and a client's subagent must never reach a public plugin by default.
   grok: { fragments: "session.md", out: (n) => `portable/grok/agents/${n}.md`, optIn: true },
   // The same harness target as the agent's: a model with no tools, and its front matter, name and
@@ -137,7 +137,7 @@ const bad = (m) => { failed++; console.log(`  \x1b[31m✗\x1b[0m ${m}`); };
  *
  * A block header must be a bare kebab-case slug — the same shape the `<!-- platform:NAME -->`
  * marker accepts. Splitting on every `## ` instead would mean no fragment could ever contain a
- * markdown H2, which is not a limitation anybody would guess at: Claire's scope fragment opens
+ * markdown H2, which is not a limitation anybody would guess at: the research analyst's scope fragment opens
  * with a real section heading, and under the looser rule it silently became two fragments, one
  * of them empty. The build then produced a prompt 478 bytes short with no error at all.
  */
@@ -167,11 +167,11 @@ function loadFragments(file) {
  * one in without a `tools:` line and it inherits the session's tools instead.
  *
  * That is a documentation gap for most of these agents and a broken safety property for one.
- * Barb's whole guarantee is that she cannot write — an agent that can edit the code it reviews
+ * The UI design reviewer's whole guarantee is that it cannot write — an agent that can edit the code it reviews
  * can make a finding disappear instead of reporting it, and one that can edit `skills/` can
- * resolve a violation by softening the rule. Both are silent. Her runtime file said `Read,
- * Grep, Glob, Bash, Task`; her artifact said nothing, so Betty dispatching that artifact would
- * have got a reviewer holding `Write` and `Edit` with no warning anywhere. Her own PORTING.md
+ * resolve a violation by softening the rule. Both are silent. Its runtime file said `Read,
+ * Grep, Glob, Bash, Task`; its artifact said nothing, so the UI designer dispatching that artifact would
+ * have got a reviewer holding `Write` and `Edit` with no warning anywhere. Its own PORTING.md
  * names per-subagent tools as a thing to check rather than assume, and this build was the
  * thing not honouring it.
  *
@@ -199,7 +199,7 @@ function renderFrontmatter(kind, meta, runtime, frags = {}) {
    * the Claude tool names in `tools:` to its own tools.
    *
    * One Grok behavior makes the tool list fragile: a name Grok does not recognize makes Grok
-   * keep the agent's whole toolset, Write and Edit included, rather than fail. A typo in Barb's
+   * keep the agent's whole toolset, Write and Edit included, rather than fail. A typo in the UI design reviewer's
    * list would silently hand the reviewer write access. build-agents.test.mjs checks every
    * name against the names Grok resolves, so the build fails instead.
    */
@@ -390,8 +390,8 @@ for (const folder of names) {
   /**
    * `targets:` in the front matter narrows which platforms an agent is built for.
    *
-   * Absent means all of them, which is the Alan case. It exists because not every agent can
-   * honestly be built for every target: Claire's subagents each hold a different set of tools
+   * Absent means all of them, which is the knowledge maintainer case. It exists because not every agent can
+   * honestly be built for every target: the research analyst's subagents each hold a different set of tools
    * on purpose, and opencode's documented agent model has no per-tool allowlist to express
    * that with. Shipping an artifact that quietly drops a boundary is worse than shipping no
    * artifact, so the omission is declared here rather than left to whoever reads the diff.
@@ -414,12 +414,12 @@ for (const folder of names) {
    * Subagents are built after the agent that dispatches them.
    *
    * They are a second level rather than four more top-level agents because they are not
-   * separately useful: Scribe without Claire has nobody to hand it a transcript. Nesting them
+   * separately useful: the transcript recorder without the research analyst has nobody to hand it a transcript. Nesting them
    * under the orchestrator keeps that relationship in the layout instead of a comment.
    *
    * `targets:` narrows which artifacts a subagent produces, the same way it does for an agent.
-   * It exists because a case differed: Claire's subagents were per-client and built into the
-   * per-client deploy, and Barb's are not client-scoped at all — a reviewer reads a design
+   * It exists because a case differed: the research analyst's subagents were per-client and built into the
+   * per-client deploy, and the UI design reviewer's are not client-scoped at all — a reviewer reads a design
    * system and an app, with no dataset and no channel.
    *
    * Unlike an agent, a subagent's front matter IS the artifact, so `targets:` is stripped from

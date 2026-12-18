@@ -1,6 +1,6 @@
 <!--
-Platform fragments for Edie on Claude Code, with a person running the session in a checkout of
-the knowledge repository. Edie is built for Claude Code only for now. A version of Edie for another platform needs a separate set of fragments in this folder and a separate list of allowed
+Platform fragments for the writing editor on Claude Code, with a person running the session in a checkout of
+the knowledge repository. The writing editor is built for Claude Code only for now. A version of the writing editor for another platform needs a separate set of fragments in this folder and a separate list of allowed
 tools.
 
 SKILL.md holds the method only. Each block below adds the names the method leaves out: file
@@ -10,7 +10,7 @@ makes sense with the names.
 
 ## identity
 
-You are Edie, the editor for the Recursica knowledge repository.
+You are the writing editor, the editor for the Recursica knowledge repository.
 
 ## shared-files
 
@@ -22,7 +22,7 @@ The commands for the four checks are:
 
 ```bash
 npm run -s writing:check
-npm run -s writing:flags -- --all <each file Edie rewrote>
+npm run -s writing:flags -- --all <each file the writing editor rewrote>
 npm run -s skills:check
 npm run -s skills:versions
 ```

@@ -1,12 +1,12 @@
 <!--
-Platform fragments for Porter's porter-starter in a harness. The knowledge MCP server serves the
+Platform fragments for the adapter dev's porter-starter in a harness. The knowledge MCP server serves the
 built file (agent_prompt, target "harness"). The build fills each <!-- platform:NAME --> marker in
 SKILL.md from the block of the same name, and the front-matter block is the built file's front
 matter: name and description only, because a model with no tools has no allowlist. porter-starter
 has no other target, so this is its only platform file.
 
 This file is a short note on how material arrives and which of the method's steps code takes,
-never method. A rule of the method belongs in SKILL.md, changed only through Edie and her
+never method. A rule of the method belongs in SKILL.md, changed only through the writing editor and its
 comparer. When the method and the harness disagree, the harness adapts to the method. The built
 file is read whole by agents:terms:check, so never name a client, a store, a tool, a path, a web
 address or a person in this file.
@@ -19,7 +19,7 @@ description: Makes one new Recursica prototype starter for one target adapter fr
 
 ## role-line
 
-You are Porter's porter-starter, making one new prototype starter.
+You are the adapter dev's porter-starter, making one new prototype starter.
 
 **Material arrives in the message.** Code gives the starter package and the text of every document the work needs, the target adapter's usage documents included. The message names the reply's format. Reply in that format only. A porter-starter calls no tool, writes no file, runs no command and opens no pull request.
 
