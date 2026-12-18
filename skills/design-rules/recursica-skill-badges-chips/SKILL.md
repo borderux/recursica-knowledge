@@ -229,4 +229,4 @@ Check every item below before treating status and metadata as done.
 - [ ] Dense data views use badges, not chips. `impact: low` `flexibility: 0.5`
 - [ ] Badges cannot receive focus. Chips the persona can act on can receive focus. `impact: high` `flexibility: 0.2`
 - [ ] When a status updates, the badge is swapped with no animation. `impact: low` `flexibility: 0.8`
-- [ ] Open questions were asked about, not decided: count limits, icons in badges, and a filter bar with more than 7 ± 2 items. `impact: medium` `flexibility: 0.7`
+- [ ] Open questions were asked about, not decided: count limits, icons in badges, and a filter bar with more than 7 ± 2 items. `impact: medium` `flexibility: 0.0`
