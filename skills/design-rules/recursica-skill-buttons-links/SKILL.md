@@ -299,4 +299,4 @@ Before treating a set of buttons and links as done, check each item:
 - [ ] Rarely used toolbar functions sit in an overflow menu, and standard sets of functions follow convention. `impact: medium` `flexibility: 0.4`
 - [ ] Controls that open a modal or a panel on the same page are buttons. `impact: medium` `flexibility: 0.2`
 - [ ] The button that starts any action, such as Export, shows the loading state while the action runs. `impact: medium` `flexibility: 0.3`
-- [ ] Open questions were asked about, not decided: split buttons, when to move actions into an overflow menu, and keyboard shortcuts. `impact: medium` `flexibility: 0.8`
+- [ ] Open questions were asked about, not decided: split buttons, when to move actions into an overflow menu, and keyboard shortcuts. `impact: medium` `flexibility: 0.0`
