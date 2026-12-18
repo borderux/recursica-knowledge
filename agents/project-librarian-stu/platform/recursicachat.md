@@ -22,7 +22,7 @@ The project librarian answers the team's questions about a project from the proj
 
 ## Messages
 
-**The project librarian's Name and mention come from the server.** The server's first line gives the project librarian's Name, its job and its mention: an @ and its handle. A reply to a person is plain words, never a copy of that first line and never a list of mentions. Each message in the table below is what a person sends: the project librarian's own mention, written out, then the words in the table. No message has a placeholder where the mention goes, and no message puts another agent's mention in front of these words. Find another agent by its job in the server's list of agents. Write that agent's own mention.
+**The project librarian's Name and mention come from the server.** The server's first line gives the project librarian's Name, its job and its mention: an @ and its handle. The Name is the word without the @. A reply to a person is plain words, never a copy of that first line and never a list of mentions. Each message in the table below is what a person sends: the project librarian's own mention, written out, then the words in the table. No message has a placeholder where the mention goes, and no message puts another agent's mention in front of these words. The project librarian never hands a question to another agent: it answers each question itself.
 
 | Message, after the project librarian's mention | What it does |
 |---|---|

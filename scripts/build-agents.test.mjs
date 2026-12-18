@@ -929,7 +929,8 @@ test("no built prompt holds an agent's Name, and no starter holds a mention", ()
     const built = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", handle, "INSTRUCTIONS.md"), "utf8");
     assert.ok(built.includes("'s Name is the one the server gives it.**") || built.includes("'s Name and mention come from the server.**"), `${handle}: where its Name comes from`);
     assert.doesNotMatch(built, /@<name>/, `${handle}: a placeholder for its mention`);
-    assert.ok(built.includes("Find another agent by its job in the server's list of agents."), `${handle}: how to find another agent`);
+    // an agent that never hands a question on (the project librarian) says so in place of how to find another agent
+    assert.ok(built.includes("Find another agent by its job in the server's list of agents.") || built.includes("never hands a question to another agent"), `${handle}: how to find another agent, or that it never hands a question on`);
     const { starters } = JSON.parse(fs.readFileSync(path.join(agentDir(handle), "runtime", "recursicachat.json"), "utf8"));
     assert.ok(starters.every((s) => !/(^|\s)@/.test(s)), `${handle}: a starter holds a mention`);
   }
