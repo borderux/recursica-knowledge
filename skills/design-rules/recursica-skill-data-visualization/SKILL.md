@@ -255,7 +255,7 @@ Encoding is how the data becomes visual marks: position, length, color and patte
 - [ ] The data needs a chart. A number or a table was ruled out first. `impact: medium` `flexibility: 0.4`
 - [ ] The chart uses the charting library the code declares. `impact: low` `flexibility: 0.0`
 - [ ] If the code declared no charting library, work stopped there. The agent confirmed with the user that a charting library should be added to the code. `impact: medium` `flexibility: 0.0`
-- [ ] If the code declared no charting library, the confirmation listed real open-source options, with the tradeoffs of each option. `impact: medium` `flexibility: 0.8`
+- [ ] If the code declared no charting library, the confirmation listed real open-source options, with the tradeoffs of each option. `impact: medium` `flexibility: 0.0`
 - [ ] Every chart is drawn by a dedicated charting library. No component is used as a chart or as part of a chart. `impact: medium` `flexibility: 0.0`
 - [ ] Every chart takes the chart's colors from a palette in the theme. `impact: low` `flexibility: 0.0`
 
@@ -288,4 +288,4 @@ Check each item below before treating a chart as done.
 - [ ] Notes sit beside the chart, not on top of the chart. `impact: medium` `flexibility: 0.7`
 - [ ] Overlapping series use different techniques, not only different point shapes. `impact: medium` `flexibility: 0.5`
 - [ ] At smaller sizes, the chart adapts instead of shrinking, and any information left out is pointed out. `impact: medium` `flexibility: 0.3`
-- [ ] Open questions were asked about, not decided: sparklines, legends, chart titles, empty states, and export. `impact: medium` `flexibility: 0.8`
+- [ ] Open questions were asked about, not decided: sparklines, legends, chart titles, empty states, and export. `impact: medium` `flexibility: 0.0`
