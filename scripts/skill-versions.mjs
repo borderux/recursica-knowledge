@@ -23,8 +23,9 @@
  *          removed or weakened.
  *   minor  A checklist item was added, the description changed (the description decides when
  *          the skill loads), an item's impact was added or changed (the impact weighs each
- *          review finding), a heading or a table row was added or removed, or a rule word moved
- *          or was added. Each can mean a rule was added or changed.
+ *          review finding), an item's flexibility was added or changed, a heading or a table row
+ *          was added or removed, or a rule word moved or was added. Each can mean a rule was
+ *          added or changed.
  *   patch  Any other change: wording, examples, typos.
  *
  * Usage:
@@ -39,7 +40,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { RULE_WORDS, review, ruleWords } from "./review-skill-diff.mjs";
-import { checklistItems, impactChanges } from "./lib/skill-sections.mjs";
+import {
+  checklistItems,
+  flexibilityChanges,
+  impactChanges,
+} from "./lib/skill-sections.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CHANGESET_DIR = path.join(ROOT, ".changeset");
@@ -86,6 +91,12 @@ export function classify(before, after) {
     return {
       bump: "minor",
       why: `impact added or changed on ${impacts} checklist item(s)`,
+    };
+  const flexibilities = flexibilityChanges(before, after);
+  if (flexibilities)
+    return {
+      bump: "minor",
+      why: `flexibility added or changed on ${flexibilities} checklist item(s)`,
     };
   const signal = review(before, after).find(
     (n) =>

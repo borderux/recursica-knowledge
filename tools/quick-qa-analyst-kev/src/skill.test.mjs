@@ -1,7 +1,7 @@
 // How Kev reads a skill's checklist. Pure: each test reads a skill's text from a string.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askable, checklist, checklistItems, CONFIRMED_HEADING, IMPACT_TAG, IMPACTS, loadSkill, splitImpact } from "./skill.mjs";
+import { askable, checklist, checklistItems, CONFIRMED_HEADING, IMPACT_TAG, IMPACTS, loadSkill, splitImpact, splitTags } from "./skill.mjs";
 
 const SKILL = [
   "---",
@@ -93,4 +93,41 @@ test("Kev reads each item's words without the impact tag, and keeps the impact",
 
 test("an item with no tag has a null impact", () => {
   assert.deepEqual(checklist(SKILL).map((item) => item.impact), [null, null, null, null]);
+});
+
+// The same skill with a flexibility after each impact.
+const SCORED = TAGGED.replace("`impact: low`", "`impact: low` `flexibility: 0.2`")
+  .replace("`impact: high`", "`impact: high` `flexibility: 0.0`")
+  .replace("The user confirmed the object map. `impact: medium`", "The user confirmed the object map. `impact: medium` `flexibility: 1.0`");
+
+test("a flexibility tag is read the way scripts/lib/skill-sections.mjs reads it", async () => {
+  const shared = await import("../../../scripts/lib/skill-sections.mjs");
+  for (const raw of [
+    "One. `impact: low` `flexibility: 0.3`",
+    "A `code` span. `impact: high` `flexibility: 1.0`",
+    "Zero. `impact: high` `flexibility: 0.0`",
+    "Bad value. `impact: low` `flexibility: 0.35`",
+    "Wrong order. `flexibility: 0.3` `impact: low`",
+    "No flexibility. `impact: low`",
+  ]) {
+    assert.deepEqual(splitTags(raw), shared.splitTags(raw), raw);
+    assert.deepEqual(splitImpact(raw), shared.splitImpact(raw), raw);
+  }
+});
+
+test("Kev reads each item's words without either tag, and keeps the flexibility", () => {
+  assert.deepEqual(checklistItems(SCORED), checklistItems(SKILL));
+  assert.deepEqual(
+    checklist(SCORED).map((item) => item.impact),
+    ["low", "high", "medium", "medium"],
+  );
+  assert.deepEqual(
+    checklist(SCORED).map((item) => item.flexibility),
+    [0.2, 0, 1, null],
+  );
+  const skill = loadSkill({ slug: "recursica-skill-widget", path: "skills/x/SKILL.md", text: SCORED });
+  assert.deepEqual(skill.items, checklistItems(SKILL));
+  assert.deepEqual(skill.flexibilities, [0.2, 0, 1, null]);
+  assert.deepEqual(skill.askable, [0, 1]);
+  assert.deepEqual(checklist(SKILL).map((item) => item.flexibility), [null, null, null, null]);
 });
