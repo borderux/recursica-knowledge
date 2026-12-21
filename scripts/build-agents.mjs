@@ -62,6 +62,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { agentNamesIn, quoteRoles } from "./lib/agent-roles.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(__dirname, "..");
@@ -269,6 +270,8 @@ function buildArtifact({ source, base, target, spec, outName, label }) {
   // A harness fragment leaves most markers empty, because code takes those steps. The blank lines
   // and the spaces an empty marker leaves behind are dropped, so the served text reads cleanly.
   if (spec.frontmatter === "harness" || spec.harness) out = out.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").replace(/([.!?]) {2,}(?=[A-Z])/g, "$1 ");
+  // an agent is its role, quoted the first time, never a name: a person can rename an agent at any time
+  out = quoteRoles(out);
   if (spec.frontmatter === "harness" && !frags["front-matter"]) {
     bad(`${target}: platform/${spec.fragments} has no "## front-matter" block (name and description)`);
     return;
@@ -292,6 +295,12 @@ function buildArtifact({ source, base, target, spec, outName, label }) {
       bad(`${target}: the front matter must hold name and description only, got ${keys.join(", ") || "none"}`);
       return;
     }
+  }
+
+  const named = agentNamesIn(out);
+  if (named.length) {
+    bad(`${target}: ${label ?? outName} names an agent (${named.map((n) => `line ${n.line}: ${n.name}`).join(", ")}). Say its role, such as the research analyst: a person can rename an agent at any time.`);
+    return;
   }
 
   const rel = spec.out(outName);

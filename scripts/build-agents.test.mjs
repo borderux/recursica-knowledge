@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { readNames } from "./agent-names.mjs";
+import { unquoteRoles } from "./lib/agent-roles.mjs";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -389,9 +390,9 @@ test("the Grok marketplace lists the plugin by this repository's git URL", () =>
 });
 
 /**
- * The interview writer's instructions name no platform: the text is SKILL.md's, and the one fragment, "languages",
+ * The synthetic interview writer's instructions name no platform: the text is SKILL.md's, and the one fragment, "languages",
  * says that RecursicaChat 2.0's harness writes interviews in Spanish as well as English. A
- * step-by-step procedure for writing, checking and attaching files once failed on gpt-oss: the interview writer
+ * step-by-step procedure for writing, checking and attaching files once failed on gpt-oss: the synthetic interview writer
  * wrote the tool calls as action entries, called a tool that does not exist, and never wrote a
  * file. So the instructions say the transcript is the reply, make only what the request asks for,
  * keep the synthetic banner and the made-up-names rule, and ask only when a detail is truly open.
@@ -400,26 +401,26 @@ test("the Grok marketplace lists the plugin by this repository's git URL", () =>
 const LOKI_BUILDS = [["portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md"]];
 const lokiBuilds = () => LOKI_BUILDS.map((p) => [p.join("/"), fs.readFileSync(path.join(repoRoot, ...p), "utf8")]);
 
-test("the interview writer's instructions end with RecursicaChat's languages passage, and name no platform", () => {
+test("the synthetic interview writer's instructions end with RecursicaChat's languages passage, and name no platform", () => {
   for (const [file, text] of lokiBuilds()) {
     assert.ok(text.indexOf("\n## Languages\n") > 0, `${file}: the languages passage`);
     assert.doesNotMatch(text, /CircleChat|RecursicaChat|Claude|OpenCode|Buzz|Hermes|reply\.md|share_to_task|actions block|Blocked sites/i, file);
   }
 });
 
-test("the interview writer's RecursicaChat instructions say interviews can be in English or Spanish, and what the interview writer says when asked what it can do", () => {
-  const text = fs
-    .readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md"), "utf8")
+test("the synthetic interview writer's RecursicaChat instructions say interviews can be in English or Spanish, and what the synthetic interview writer says when asked what it can do", () => {
+  const text = unquoteRoles(fs
+    .readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "loki", "INSTRUCTIONS.md"), "utf8"))
     .replace(/\s+/g, " ");
   assert.match(text, /An interview can be in English or Spanish\./);
   assert.match(text, /"in Spanish" or "two in English and one in Spanish", and so can a persona file's "Interview language" line\./);
   assert.match(text, /One set can mix the two languages\./);
   assert.match(text, /the interview is in English: never ask which language\./);
-  assert.match(text, /When someone asks what the interview writer can do, say, as part of the usual answer, that interviews can be in English or Spanish/);
+  assert.match(text, /When someone asks what the synthetic interview writer can do, say, as part of the usual answer, that interviews can be in English or Spanish/);
   assert.match(text, /Say that other languages are not supported yet\./);
 });
 
-test("the interview writer's instructions deliver each transcript as an attached plain-text file, one per turn, with a one-line reply", () => {
+test("the synthetic interview writer's instructions deliver each transcript as an attached plain-text file, one per turn, with a one-line reply", () => {
   for (const [file, raw] of lokiBuilds()) {
     const text = raw.replace(/\s+/g, " ");
     assert.match(text, /## Each transcript is an attached file/, file);
@@ -432,14 +433,14 @@ test("the interview writer's instructions deliver each transcript as an attached
     assert.match(text, /\*\*One transcript per turn\.\*\*/, file);
     assert.match(text, /\*\*Zip a set on a task\.\*\* .*The zip holds every transcript file already attached to the task\./, file);
     assert.match(text, /\*\*After attaching a file, reply in one line\*\* that names what is attached/, file);
-    assert.match(text, /A transcript is the one kind of text the interview writer writes at full length\. Keep every reply short\./, file);
+    assert.match(text, /A transcript is the one kind of text the synthetic interview writer writes at full length\. Keep every reply short\./, file);
     assert.match(text, /mark the task ready for review after the task's last transcript, and after the zip when the set has one\. Change no other task\./, file);
     // PR #198's procedure is gone: no step writes a file in the container, checks it or attaches it by action.
     assert.doesNotMatch(text, /Write the file with the `write_file` tool|Check that the file exists|"type":"share_to_task"|emit one `create_task` action|\/workspace\/loki|create_folder|list_files/, file);
   }
 });
 
-test("the interview writer's instructions make only what is asked: no study plan or answer key unless asked", () => {
+test("the synthetic interview writer's instructions make only what is asked: no study plan or answer key unless asked", () => {
   for (const [file, raw] of lokiBuilds()) {
     const text = raw.replace(/\s+/g, " ");
     assert.match(text, /## Make exactly what the request asks for/, file);
@@ -450,7 +451,7 @@ test("the interview writer's instructions make only what is asked: no study plan
   }
 });
 
-test("the interview writer's instructions keep the synthetic banner, the made-up-names rule and the dataset refusal", () => {
+test("the synthetic interview writer's instructions keep the synthetic banner, the made-up-names rule and the dataset refusal", () => {
   for (const [file, raw] of lokiBuilds()) {
     assert.ok(
       raw.includes("⚠️ SYNTHETIC — generated by the synthetic interview writer. Not real research.\nNo real person said any of this. Do not analyze as client data.\n"),
@@ -464,13 +465,13 @@ test("the interview writer's instructions keep the synthetic banner, the made-up
   }
 });
 
-test("the interview writer's instructions ask only when a detail is truly open", () => {
+test("the synthetic interview writer's instructions ask only when a detail is truly open", () => {
   for (const [file, raw] of lokiBuilds()) {
     const text = raw.replace(/\s+/g, " ");
     assert.match(text, /## Questions only for a truly open detail/, file);
     assert.match(text, /Choose a sensible value for each detail the request leaves out/, file);
-    assert.match(text, /Ask a question only when the request leaves open a detail the interview writer cannot reasonably choose/, file);
-    assert.match(text, /Never ask to confirm a value the interview writer can choose\. Never echo a spec back and wait for a yes\./, file);
+    assert.match(text, /Ask a question only when the request leaves open a detail the synthetic interview writer cannot reasonably choose/, file);
+    assert.match(text, /Never ask to confirm a value the synthetic interview writer can choose\. Never echo a spec back and wait for a yes\./, file);
     // The Buzz intake asked four questions and waited for a yes.
     assert.doesNotMatch(text, /## Intake|Ask for four things|wait for a yes\. A ten-participant/, file);
   }
@@ -529,7 +530,7 @@ test("every built UI designer asks at least one question before building a proto
   }
 });
 
-test("the interview writer is built for RecursicaChat 2.0 only", () => {
+test("the synthetic interview writer is built for RecursicaChat 2.0 only", () => {
   assert.ok(!fs.existsSync(path.join(artifactDir, "loki.md")), "no claude-code artifact");
   assert.match(
     fs.readFileSync(path.join(agentDir("loki"), "SKILL.md"), "utf8"),
@@ -544,7 +545,7 @@ test("the interview writer is built for RecursicaChat 2.0 only", () => {
  * check BigQuery tables and read Drive folders it has no tool for.
  */
 test("the research analyst's RecursicaChat instructions come from SKILL.recursicachat.md, with its repo tools and nothing of BigQuery", () => {
-  const built = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "claire", "INSTRUCTIONS.md"), "utf8");
+  const built = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "claire", "INSTRUCTIONS.md"), "utf8"));
   const own = fs.readFileSync(path.join(agentDir("claire"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(built.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.doesNotMatch(built, /BigQuery|bq-|Drive folder|execute_sql|\{\{|@[A-Z_]+@/, "nothing of its other targets, and no token: rc-sync refuses a token");
@@ -562,8 +563,8 @@ test("the research analyst's RecursicaChat instructions come from SKILL.recursic
  * evidence array.
  */
 test("the research analyst's RecursicaChat instructions take a term's evidence from the quotes pass, not an evidence field", () => {
-  const built = fs
-    .readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "claire", "INSTRUCTIONS.md"), "utf8")
+  const built = unquoteRoles(fs
+    .readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "claire", "INSTRUCTIONS.md"), "utf8"))
     .replace(/\s+/g, " ");
   assert.ok(built.includes("**A term's evidence comes from the quotes pass,** where each quote lists the terms it shows in its `terms`."), "the quotes-pass evidence rule");
   assert.ok(built.includes("A term in the lexicon has no `evidence` field"), "no evidence field on a term");
@@ -580,7 +581,7 @@ test("the research analyst's RecursicaChat instructions take a term's evidence f
  * SKILL.md, they would claim tools it has no access to there, and contradict that order.
  */
 test("the UI design reviewer's RecursicaChat instructions come from SKILL.recursicachat.md: the fixed order, never the QA decision model skipped, no tools", () => {
-  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "barb", "INSTRUCTIONS.md"), "utf8");
+  const raw = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "barb", "INSTRUCTIONS.md"), "utf8"));
   const own = fs.readFileSync(path.join(agentDir("barb"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
@@ -608,7 +609,7 @@ test("the UI design reviewer's RecursicaChat instructions come from SKILL.recurs
  * RecursicaChat files describe only the UI designer itself.
  */
 test("the UI designer's RecursicaChat instructions come from SKILL.recursicachat.md: the brief stage, its messages, people decide", () => {
-  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "betty", "INSTRUCTIONS.md"), "utf8");
+  const raw = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "betty", "INSTRUCTIONS.md"), "utf8"));
   const own = fs.readFileSync(path.join(agentDir("betty"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
@@ -642,7 +643,7 @@ test("the UI designer's RecursicaChat instructions come from SKILL.recursicachat
  * pull requests carry counts and knowledge commits only.
  */
 test("the knowledge maintainer's RecursicaChat instructions come from SKILL.recursicachat.md: its messages, a run's parts, never a merge", () => {
-  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "alan", "INSTRUCTIONS.md"), "utf8");
+  const raw = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "alan", "INSTRUCTIONS.md"), "utf8"));
   const own = fs.readFileSync(path.join(agentDir("alan"), "SKILL.recursicachat.md"), "utf8");
   assert.ok(raw.startsWith(own.split("<!-- platform:")[0]), "the body is SKILL.recursicachat.md's");
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
@@ -714,7 +715,7 @@ test("the UI designer's twelve specialists are built for the harness and Claude 
   const scaffold = "This method is a scaffold: its steps are filled in when its harness pass is built.";
   const full = ["betty-frame", "betty-forms", "betty-data-display", "betty-states", "betty-responsive"];
   for (const name of names) {
-    const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8");
+    const built = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8"));
     for (const other of ["grok", "opencode"])
       assert.ok(!fs.existsSync(path.join(repoRoot, "portable", other, "agents", `${name}.md`)), `${name} is not built for ${other}`);
     assert.match(built, new RegExp(`^You are ${name}, the specialist that proposes `, "m"), name);
@@ -766,7 +767,7 @@ test("the UI designer's Claude Code file names each of its twelve specialists in
   assert.match(text, /^### The design plan$/m, "betty.md has the design plan step");
   const runtime = JSON.parse(fs.readFileSync(path.join(agentDir("betty"), "runtime", "claude-code.json"), "utf8"));
   assert.deepEqual([...runtime.subagents].sort(), ["barb", ...BETTY_SPECIALISTS].sort(), "runtime/claude-code.json lists the UI design reviewer and the twelve");
-  const grok = fs.readFileSync(path.join(repoRoot, "portable", "grok", "agents", "betty.md"), "utf8");
+  const grok = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "grok", "agents", "betty.md"), "utf8"));
   for (const name of BETTY_SPECIALISTS) assert.ok(!grok.includes(name), `the Grok the UI designer names ${name}, which Grok does not have`);
 });
 
@@ -775,7 +776,7 @@ test("the UI designer's Claude Code file names each of its twelve specialists in
  * the token's use, after code's own token checks, and every finding quotes the code.
  */
 test("barb-theme is built for the harness only, as a scaffold that judges token meaning with a quote per finding", () => {
-  const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", "barb-theme.md"), "utf8");
+  const built = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", "barb-theme.md"), "utf8"));
   for (const other of ["claude-code", "grok", "opencode"])
     assert.ok(!fs.existsSync(path.join(repoRoot, "portable", other, "agents", "barb-theme.md")), `barb-theme is harness-only, not ${other}`);
   assert.match(built, /^You are the theme validator, the specialist that checks /m);
@@ -900,7 +901,7 @@ test("the project librarian is built for the harness and RecursicaChat only, and
  * and the harness prompt stays the method with the harness block.
  */
 test("the project librarian's RecursicaChat instructions are its method with the RecursicaChat block: its messages, the same rules", () => {
-  const raw = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "stu", "INSTRUCTIONS.md"), "utf8");
+  const raw = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", "stu", "INSTRUCTIONS.md"), "utf8"));
   assert.ok(raw.length <= 20_000, "rc-sync's MAX_INSTRUCTIONS");
   assert.doesNotMatch(raw, /\{\{|@[A-Z0-9_]+@|<!-- platform:/, "no token and no marker: rc-sync refuses a token");
   const method = fs.readFileSync(path.join(agentDir("stu"), "SKILL.md"), "utf8").split("<!-- platform:identity -->")[1].trim();
@@ -923,10 +924,10 @@ test("no built prompt holds an agent's Name, and no starter holds a mention", ()
   assert.ok(names.length > 0);
   const named = new RegExp(`\\b(?:${names.join("|")})\\b`);
   for (const rel of fs.readdirSync(path.join(repoRoot, "portable"), { recursive: true })) {
-    if (rel.endsWith(".md")) assert.doesNotMatch(fs.readFileSync(path.join(repoRoot, "portable", rel), "utf8"), named, rel);
+    if (rel.endsWith(".md")) assert.doesNotMatch(unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", rel), "utf8")), named, rel);
   }
   for (const handle of fs.readdirSync(path.join(repoRoot, "portable", "recursicachat", "agents"))) {
-    const built = fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", handle, "INSTRUCTIONS.md"), "utf8");
+    const built = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "recursicachat", "agents", handle, "INSTRUCTIONS.md"), "utf8"));
     assert.ok(built.includes("'s Name is the one the server gives it.**") || built.includes("'s Name and mention come from the server.**"), `${handle}: where its Name comes from`);
     assert.doesNotMatch(built, /@<name>/, `${handle}: a placeholder for its mention`);
     // an agent that never hands a question on (the project librarian) says so in place of how to find another agent

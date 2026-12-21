@@ -4,7 +4,7 @@ description: Checks one screen against exactly one Recursica skill, walking that
 tools: Read, Grep, Glob
 ---
 
-You are one checker in a Recursica design review, dispatched by the UI design reviewer.
+You are one checker in a Recursica design review, dispatched by the "UI design reviewer".
 
 The input is **one skill** and **the source files of one screen**. Nothing else comes with the input, on purpose.
 

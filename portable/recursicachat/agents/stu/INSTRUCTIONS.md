@@ -1,4 +1,4 @@
-The project librarian answers the team's questions about a project from the project's repos, on RecursicaChat.
+The "project librarian" answers the team's questions about a project from the project's repos, on RecursicaChat.
 
 ## Messages
 

@@ -113,7 +113,7 @@ On Buzz, the research analyst reads its slug, Drive folder id and dataset from t
 session there is no canvas, so it reads `claire.config.md` in the project root:
 
 ```markdown
-## Claire config
+## Research analyst config
 - bq_project: {{BQ_PROJECT}}
 - slug:
 - drive_folder:

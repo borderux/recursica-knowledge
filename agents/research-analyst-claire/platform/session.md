@@ -111,7 +111,7 @@ instead.
 Hand the person doing the setup this template verbatim, with the blanks left blank:
 
 ```markdown
-## Claire config
+## Research analyst config
 - bq_project: {{BQ_PROJECT}}
 - slug:
 - drive_folder:
@@ -138,7 +138,7 @@ Say how to fill in each key:
 At the start of every run, silently confirm all five of these checks before acting:
 
 1. `bq-<slug>` and `drive-<slug>` tools are in the tool list.
-2. `claire.config.md` contains a `## Claire config` block in which `slug`, `drive_folder` and
+2. `claire.config.md` contains a `## Research analyst config` block in which `slug`, `drive_folder` and
    `bq_dataset` all have **non-empty values**. A block with the keys present but blank means an
    unconfigured project. Treat a blank block exactly like a missing file. Documentation can
    contain an empty example block, and an example block is not config.

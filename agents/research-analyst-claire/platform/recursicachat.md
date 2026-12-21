@@ -47,9 +47,9 @@ The research repo holds studies from many projects. Each study sits at
 
 | Path | What it is | Who writes it |
 |---|---|---|
-| `study.json` | The study: its interviews, each with its language | The interview writer |
-| `transcripts/i-<nn>/transcript.json` | One interview's turns: number, speaker, start time and words | The interview writer |
-| `archetypes/` | The archetype files the interview writer played the interviews from | The interview writer |
+| `study.json` | The study: its interviews, each with its language | The synthetic interview writer |
+| `transcripts/i-<nn>/transcript.json` | One interview's turns: number, speaker, start time and words | The synthetic interview writer |
+| `archetypes/` | The archetype files the synthetic interview writer played the interviews from | The synthetic interview writer |
 | `quotes.json` | Quotes: exact words from one turn, with tags and terms | The research analyst |
 | `findings/f-<nn>.json` | The study's findings, each with its quotes | The research analyst |
 | `personas/p-<nn>.json` | The study's personas, drawn from its interviews | The research analyst |

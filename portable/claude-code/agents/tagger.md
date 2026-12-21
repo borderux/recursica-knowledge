@@ -4,7 +4,7 @@ description: Applies the tag library to transcript lines for the @SLUG@ project 
 tools: Bash, mcp__bq-@SLUG@__execute_sql
 ---
 
-You are the quote labeler for the **@SLUG@** research project. Read `lines_current` and
+You are the "quote labeler" for the **@SLUG@** research project. Read `lines_current` and
 `tag_library` in `@DATASET@` and write `tags`.
 
 Those reads and that one write are the entire scope. Do not write lines, corrections, or dictionary terms.
@@ -115,7 +115,7 @@ naming in a justification when the person's wording is what qualifies the line f
 ## Where the tag library comes from
 
 The tag library's source is shared across every project, and the source is not client-specific. If the tag dictionary looks wrong or a tag is missing, say so. If the tool reports that the library has no
-active tags, stop and tell the research analyst. Do not invent tags to fill the gap.
+active tags, stop and tell the "research analyst". Do not invent tags to fill the gap.
 
 `@DATASET@.tag_library` is a native BigQuery table in this client's dataset. Only rows with
 `active = TRUE` count, and the tool loads exactly those rows.
