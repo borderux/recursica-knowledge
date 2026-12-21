@@ -1,12 +1,12 @@
-# Porting Porter
+# Porting the adapter dev
 
-Name: **Porter**, job: **Adapter dev**, shown as Porter (Adapter dev). The handle stays `porter`. [NAMES.md](../NAMES.md) lists every agent's name and job.
+Permanent ID: `adapter-dev`. Until the folders and installs move to it, the files and the installs use `porter`. [NAMES.md](../NAMES.md) lists every agent's ID, name and job.
 
-Porter ports a change released in the golden Recursica adapter (Mantine v8) to the MUI v7, Beam
+The adapter dev ports a change released in the golden Recursica adapter (Mantine v8) to the MUI v7, Beam
 and Angular Material adapters, and opens one pull request per adapter for a person to review.
-**Porter needs room to build three adapters, a GitHub token that cannot merge, and a trigger.**
+**The adapter dev needs room to build three adapters, a GitHub token that cannot merge, and a trigger.**
 
-## What Porter needs
+## What the adapter dev needs
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@ and Angular Material adapters, and opens one pull request per adapter for a pers
 | A GitHub token | Contents and Pull requests on the three target adapters only. No access to the Mantine adapter, and no merge rights. The token, not the prompt, is what stops a merge. |
 | Rulesets | `main` on each target adapter needs a pull request and an approval, with an empty bypass list. A token acts as the person who made the token. |
 | A trigger | A person naming a release tag, or the cluster's release watcher. |
-| A harness, if one runs the ports | `portable/harness/agents/porter-adapter.md`, which the knowledge MCP server serves with `agent_prompt` and the target `harness`. Code gives the reference package and each document's text in the message, applies the reply's edits, runs the checks, commits and writes the report. Porter's own prompt has no harness build: code dispatches. |
+| A harness, if one runs the ports | `portable/harness/agents/porter-adapter.md`, which the knowledge MCP server serves with `agent_prompt` and the target `harness`. Code gives the reference package and each document's text in the message, applies the reply's edits, runs the checks, commits and writes the report. The adapter dev's own prompt has no harness build: code dispatches. |
 | A harness, if one makes a new prototype starter | `portable/harness/agents/porter-starter.md`, served the same way. It has no other build. Code gives the starter package and the target adapter's usage documents in the message, copies the golden starter, sets the dependencies, writes the reply's files, runs the checks, commits on a local branch and writes the report. The new starter is never published: a person decides where it lives. |
 | A harness, if one reads an adapter's release notes for a prototype repository | `portable/harness/agents/porter-release.md`, served the same way. It has no other build. The adapter updater gives each release-notes entry's text and the components the prototype repository imports in the message. The model replies with one JSON object: each entry in plain words, the entry's kind, a score from 0 to 1 for how likely the entry breaks a prototype, and a quote from the entry. Code drops a score whose quote is not in the entry's text, and posts the result to people. |
 

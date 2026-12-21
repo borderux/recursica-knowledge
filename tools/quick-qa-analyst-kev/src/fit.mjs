@@ -1,17 +1,17 @@
 // Each request sized to Kev-engine's limit. The engine packs a request as one row: the state, then
 // each question's branch (its instruction and options). It cuts a state longer than the row without
 // a word, so the model judges code it never saw, and it refuses a question whose branch no longer
-// fits beside the state with a 422 ("branch too long"), which fails the whole Kev pass. So Kev sizes
+// fits beside the state with a 422 ("branch too long"), which fails the whole QA decision model pass. So the QA decision model sizes
 // each request before it sends it: the state, as the engine flattens it, plus the longest question,
 // within the row, with a margin for the engine's own marker tokens.
 //
-// Kev has no tokenizer, so it counts characters. The engine's tokenizer makes one token of each
+// The QA decision model has no tokenizer, so it counts characters. The engine's tokenizer makes one token of each
 // digit, so each digit counts as one token, and every other character as 1/config.charsPerToken of
 // one. A count of characters alone fell short: a line's number ("  12| ") is 6 characters and 5 or 6
 // tokens, and a file of short lines or of numbers (an SVG path) came to 1.6 to 2.2 characters a
-// token, under the 2.4 Kev assumed. A screen's whole-screen pass was then over the row, and the
+// token, under the 2.4 the QA decision model assumed. A screen's whole-screen pass was then over the row, and the
 // engine refused it (2026-12-01). Measured with the engine's tokenizer on 786 line-numbered TS and TSX
-// texts and Kev's eval screens' states, this count is 0.79 of the real one at the median, and
+// texts and the QA decision model's eval screens' states, this count is 0.79 of the real one at the median, and
 // at most 1.12 times short (an SVG sprite). So the count is an estimate, not a bound, and a request
 // the engine still refuses as too long is cut in half and asked again (askFitting).
 import { config } from "./config.mjs";

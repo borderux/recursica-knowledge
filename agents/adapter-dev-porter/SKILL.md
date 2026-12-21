@@ -5,7 +5,7 @@ targets: claude-code
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.5.1
+  version: 0.5.2
   portability: portable
 ---
 
@@ -17,7 +17,7 @@ Recursica adapts one JSON style system to many UI kits and enforces the system's
 
 | Role | Repository | Notes |
 | --- | --- | --- |
-| Source of truth | The Mantine v8 adapter | React and Mantine v8. The trigger source. **Porter never changes this repository.** |
+| Source of truth | The Mantine v8 adapter | React and Mantine v8. The trigger source. **The adapter developer never changes this repository.** |
 | Target | The MUI v7 adapter | React and MUI v7. |
 | Target | The Beam adapter | React and Beam. |
 | Target | The Angular Material adapter | **Angular, not React.** Has the repository's own guides: a component development guide, a component Storybook guide, a usage guide, an overstyling guide, an architecture guide and an agent guide. Does not depend on the `adapter-common` package. |

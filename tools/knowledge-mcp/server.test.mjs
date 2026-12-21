@@ -87,7 +87,7 @@ test('the handshake advertises every tool', async () => {
   assert.equal(init.result.serverInfo.name, 'recursica-knowledge')
   assert.match(init.result.instructions, /router/)
   const names = list.result.tools.map((t) => t.name).sort()
-  assert.deepEqual(names, ['agent_prompt', 'component_api', 'knowledge_info', 'list_skills', 'router', 'skill_family', 'skill_image', 'skill_section', 'skill_text', 'skills_for_component', 'skills_for_screen'])
+  assert.deepEqual(names, ['agent_names', 'agent_prompt', 'component_api', 'knowledge_info', 'list_skills', 'router', 'skill_family', 'skill_image', 'skill_section', 'skill_text', 'skills_for_component', 'skills_for_screen'])
 })
 
 test('router returns the design router itself', async () => {
@@ -377,6 +377,26 @@ test('skill_text returns the whole SKILL.md, frontmatter included', async () => 
   assert.ok(r.structuredContent.text.startsWith('---\n'))
 })
 
+test('agent_names returns agents/names.json with the commit', async () => {
+  const s = (await callTool('agent_names', {})).structuredContent
+  const file = JSON.parse(fs.readFileSync(new URL('../../agents/names.json', import.meta.url), 'utf8'))
+  assert.equal(s.path, 'agents/names.json')
+  assert.deepEqual(s.agents, file.agents)
+  assert.match(s.commit, /^[0-9a-f]{40}$/)
+  const helper = s.agents.find((a) => a.was === 'kev')
+  assert.deepEqual([helper.id, helper.job, helper.of], ['qa-decision-model', 'QA decision model', 'ui-design-reviewer'])
+})
+
+test('agent_names on a commit without the file says the file is not in that commit', async () => {
+  // The exports above hold no agents/, as a commit from before agents/names.json holds no such file.
+  const ex = exportsDir()
+  const r = await callTool('agent_names', {}, { mode: 'http', knowledgeRoot: ex.current })
+  assert.equal(r.isError, true)
+  assert.equal(r.structuredContent.error, `agents/names.json is not in commit ${SHA_A}`)
+  assert.equal(r.structuredContent.commit, SHA_A)
+  fs.rmSync(ex.dir, { recursive: true, force: true })
+})
+
 test('agent_prompt serves only the allowed agents', async () => {
   assert.deepEqual(AGENT_PROMPTS, ['barb', 'betty', 'checker', 'comparer', 'feisty', 'intake'])
   for (const name of ['checker', 'comparer', 'intake']) {
@@ -385,7 +405,7 @@ test('agent_prompt serves only the allowed agents', async () => {
     assert.equal(ok.structuredContent.path, `portable/claude-code/agents/${name}.md`)
     assert.equal(ok.structuredContent.text, fs.readFileSync(path.join(REPO, `portable/claude-code/agents/${name}.md`), 'utf8'))
   }
-  // Edie dispatches the comparer, and Edie's own prompt is still refused.
+  // the writing editor dispatches the comparer, and the writing editor's own prompt is still refused.
   for (const name of ['claire', '../checker', 'janice', 'edie', '../comparer']) {
     const no = await callTool('agent_prompt', { name })
     assert.equal(no.isError, true, name)
@@ -401,7 +421,7 @@ test('agent_prompt with no target is the claude-code target, exactly as before',
     assert.deepEqual(bare, named, name)
     assert.equal(bare.structuredContent.path, `portable/claude-code/agents/${name}.md`)
   }
-  // Claire's claude-code prompt names the stores and tools of the client's data, so it stays refused.
+  // the research analyst's claude-code prompt names the stores and tools of the client's data, so it stays refused.
   for (const name of HARNESS_PROMPTS) {
     const no = await callTool('agent_prompt', { name })
     assert.equal(no.isError, true, name)
@@ -409,7 +429,7 @@ test('agent_prompt with no target is the claude-code target, exactly as before',
   }
 })
 
-test('agent_prompt with target harness serves Claire, four of her subagents, porter-adapter, porter-starter, porter-release, Betty\'s twelve specialists, barb-theme, Barb\'s explainer and Stu, and nothing else', async () => {
+test('agent_prompt with target harness serves the research analyst, four of its subagents, porter-adapter, porter-starter, porter-release, the UI designer\'s twelve specialists, barb-theme, the UI design reviewer\'s explainer and the project librarian, and nothing else', async () => {
   assert.deepEqual(HARNESS_PROMPTS, ['analyst', 'barb-theme', 'betty-accessibility', 'betty-copy', 'betty-data-display', 'betty-dialogs', 'betty-flows', 'betty-forms', 'betty-frame', 'betty-mock-data', 'betty-objects', 'betty-responsive', 'betty-screens', 'betty-states', 'claire', 'explainer', 'lexicon', 'persona', 'porter-adapter', 'porter-release', 'porter-starter', 'stu', 'tagger'])
   for (const name of HARNESS_PROMPTS) {
     const ok = await callTool('agent_prompt', { name, target: 'harness' })
@@ -422,7 +442,7 @@ test('agent_prompt with target harness serves Claire, four of her subagents, por
     assert.deepEqual(front?.split('\n').map((l) => l.split(':')[0]), ['name', 'description'], name)
     assert.match(front, new RegExp(`^name: ${name}$`, 'm'))
   }
-  // Scribe, Porter and Betty have no harness pass, Barb has no harness build, the claude-code list is not the
+  // the transcript recorder, the adapter dev and the UI designer have no harness pass, the UI design reviewer has no harness build, the claude-code list is not the
   // harness's, and a specialist is served only by its betty- name.
   for (const name of ['scribe', 'porter', 'betty', 'frame', 'barb', 'checker', 'nobody', '../claire', 'claire.md']) {
     const no = await callTool('agent_prompt', { name, target: 'harness' })
