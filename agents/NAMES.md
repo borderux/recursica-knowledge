@@ -58,7 +58,7 @@
 | `rule-change-checker` | Auditor | `comparer` | Compares two versions of a document for rules that were lost, changed or added |
 | `request-reader` | Intaker | `intake` | Reads a chat message to an agent and picks the agent's next step |
 | `pii-screener` | Screener | `screener` | Flags likely personal details in transcripts before a research repo takes them |
-| `adapter-updater` | Updater | `adapter-updater` | Keeps each prototype starter on its latest adapter |
+| `adapter-updater` | Updater | `adapter-updater` | Keeps each Kobo on its latest adapter |
 
 ## Helpers with no name
 
@@ -79,5 +79,5 @@ Each one has an ID under its agent's ID. A label for one is its skill alone, the
 | `ui-designer/accessibility` | `betty-accessibility` | Proposes the accessibility plan |
 | `ui-designer/mock-data` | `betty-mock-data` | Proposes the mock-data spec |
 | `adapter-dev/adapter` | `porter-adapter` | Ports one released change to one other adapter |
-| `adapter-dev/starter` | `porter-starter` | Makes one new prototype starter |
+| `adapter-dev/starter` | `porter-starter` | Makes one new Kobo |
 | `adapter-dev/release` | `porter-release` | Reads one adapter release's notes for one prototype repo |
