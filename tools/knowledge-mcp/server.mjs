@@ -91,9 +91,9 @@ const SHA = /^[0-9a-f]{40}$/
 // pass with the agent's own words, as the UI design reviewer's harness does with the skill checker's and the finding challenger's. The transcript recorder is
 // not served: the harness has no ingest pass. The adapter dev's harness runs each port with porter-adapter's
 // words: code gives the reference package and the porting documents in the message, applies the
-// reply's edits, runs the checks and commits. It makes each new prototype starter with
+// reply's edits, runs the checks and commits. It makes each new Kobo with
 // porter-starter's words the same way: code gives the starter package and the target adapter's
-// usage documents in the message, copies the golden starter, writes the reply's files, runs the
+// usage documents in the message, copies the golden Kobo, writes the reply's files, runs the
 // checks and commits. The adapter updater reads each adapter release's notes for one prototype
 // repo with porter-release's words: code gives the notes' entries and the components the repo
 // imports in the message, checks each quote word for word, and posts the plain-words result to

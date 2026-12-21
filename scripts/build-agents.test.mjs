@@ -807,7 +807,7 @@ test("porter-adapter's harness prompt says the documents arrive in the message a
 
 /**
  * porter-starter has a harness build only: code gives the starter package and the target adapter's
- * usage documents in the message, copies the golden starter, and takes each step that acts. Its
+ * usage documents in the message, copies the golden Kobo, and takes each step that acts. Its
  * one platform file is platform/harness.md, so no other target builds it.
  */
 test("porter-starter is built for the harness only, and its prompt says the documents arrive in the message and code takes the steps that act", () => {
@@ -818,7 +818,7 @@ test("porter-starter is built for the harness only, and its prompt says the docu
   assert.match(text, /^The input is \*\*one starter package\*\*/m, "the method body is SKILL.md's");
   assert.match(text, /the target adapter's usage documents included/);
   assert.match(text, /calls no tool, writes no file, runs no command and opens no pull request/);
-  assert.match(text, /Code copies the golden starter/);
+  assert.match(text, /Code copies the golden Kobo/);
   assert.match(text, /^The report is the reply to the message that asks for it\.$/m);
   assert.doesNotMatch(text, /https?:\/\/|git@|PORTER_REPORT|--trailer|\btools:|Task tool/, "nothing of a session fragment");
   for (const target of ["claude-code", "grok", "opencode"]) {

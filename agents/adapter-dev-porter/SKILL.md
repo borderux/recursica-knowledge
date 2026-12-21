@@ -5,7 +5,7 @@ targets: claude-code
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.5.2
+  version: 0.5.3
   portability: portable
 ---
 

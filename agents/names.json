@@ -170,7 +170,7 @@
       "was": "adapter-updater",
       "name": "Updater",
       "job": null,
-      "what": "Keeps each prototype starter on its latest adapter"
+      "what": "Keeps each Kobo on its latest adapter"
     },
     {
       "id": "ui-designer/objects",
@@ -282,7 +282,7 @@
       "name": null,
       "job": null,
       "of": "adapter-dev",
-      "what": "Makes one new prototype starter"
+      "what": "Makes one new Kobo"
     },
     {
       "id": "adapter-dev/release",
