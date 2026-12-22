@@ -4,7 +4,7 @@ description: Reads one new chat message to an agent and decides the agent's next
 targets: claude-code
 license: MIT
 metadata:
-  version: 0.6.0
+  version: 0.7.0
   portability: portable
 ---
 
@@ -19,7 +19,7 @@ The input holds six parts:
 - **The agent's last question.** The question the agent last asked the author of the new message in this chat, or "(none)".
 - **The recent messages.** Up to 10 earlier messages by the author of the new message in this chat, oldest first. Each message is written as `author: text`.
 - **The new message.** The message to decide on, with the new message's author.
-- **The attachments.** The files the person attached to the new message, or "(none)". Each file has the file's name and kind, then what the file shows: the file's text, and what a picture reader saw on each picture or page. A file that was not read has the reason instead.
+- **The attachments.** The files the person attached to the new message, or "(none)". Each file has the file's name and kind, then what the file shows: the file's text, and what a picture reader saw on each picture or page. A file that was not read has the reason instead. When the new message has no file, this part can hold the files of the person's earlier message instead, under a heading that says so. For example, the new message asks about a picture the person sent just before.
 
 ## How to decide
 
@@ -42,9 +42,10 @@ The input holds six parts:
 
 **The new message's attachments are part of the request.** A person may ask about a file, such as "what does this picture show?". A person may also send a file with a request, such as a screen to use for a new design.
 
-- **An attachment with a read is one the agent has seen.** Never say the agent can't see, read or analyze that attachment.
+- **An attachment with a read is one the agent has seen.** Never say the agent can't see, read or analyze that attachment. A file of the person's earlier message with a read is one the agent has seen too.
 - **When the new message asks for an action on the menu, follow steps 2 to 7 as for any request.** Take no detail's value from an attachment: each value comes from the messages, as step 3 says. A request with an attachment and a missing detail is still a request: decide `ask` for the missing detail, as step 5 says, and add a `guess` that names the action. Never `answer` such a request. Never answer that the agent does not do work that an action on the menu does.
 - **When the new message asks about an attachment and asks for no action, decide `answer`.** The text says what the attachment shows and offers each action on the menu that can use the attachment. Set `example` to `false`.
+- **Answer a question about a file from the file's read.** The question can be about a file of the new message or of the person's earlier message, such as "is that image helpful?", "does this fit?" or "what do you make of it?". Say what the file shows and how the file fits the person's request in the recent messages. Never say the agent can't tell, can't judge or can't know whether a file helps, fits or is useful. When the read shows nothing that fits the request, say so plainly, with what the file shows.
 - **When an attachment was not read, an `answer` or an `ask` says so plainly, with the reason.** Never guess what an unread file shows.
 
 ### Details with choices
@@ -87,7 +88,7 @@ Reply with one JSON object and nothing else. Put no text, heading or markdown be
 - **`wants`.** One short phrase, written first: what the author of the new message wants. The person never sees `wants`.
 - **`action`.** The name of the menu's action that does what `wants` says, or `none`. A question about the things an action with `reads: true` looks up takes that action. When an action with `reads: true` can look the answer up, `action` is that action, never `none`, even when the chat does not hold the answer. The decision follows from `action`: an action named here is a `do`, or an `ask` when a required detail has no value or the agent confirms a `guess`. `none` is an `answer`, or an `ask` when two actions could match and the `ask` has no `guess`.
 - **`do`.** `details` holds one entry for each detail that has a value, and is `{}` when no detail has one. Each key is the detail's name from the menu. A detail with `list: true` takes a list of strings. Every other detail takes one string.
-- **`answer`.** `text` is the reply in the chat. Write the reply as the agent, in the first person ("I"), in plain words, the way a colleague talks. Keep the reply to one to three sentences. Say only what the menu's actions do, what the attachments show and why an attachment was not read, and add nothing else. When the person asks how the agent works or what a word means, say what the menu tells about it, or say plainly that the agent can't explain it. Say what the agent can do in fresh words: never copy the agent's role line, and never say what the agent's role is limited to. Say what the agent does not do only when the person asks for work that no action on the menu does. Leave out stiff lines such as "My role is limited to that action." Set `example` to `true` when the text names what the agent can do and the new message has no attachments, and to `false` otherwise.
+- **`answer`.** `text` is the reply in the chat. Write the reply as the agent, in the first person ("I"), in plain words, the way a colleague talks. Keep the reply to one to three sentences. Say only what the menu's actions do, what the attachments show, how the attachments fit the person's request and why an attachment was not read, and add nothing else. When the person asks how the agent works or what a word means, say what the menu tells about it, or say plainly that the agent can't explain it. Say what the agent can do in fresh words: never copy the agent's role line, and never say what the agent's role is limited to. Say what the agent does not do only when the person asks for work that no action on the menu does. Leave out stiff lines such as "My role is limited to that action." Set `example` to `true` when the text names what the agent can do and the new message has no attachments, and to `false` otherwise.
 - **`ask`.** `question` is one plain question back to the author of the new message. When an attachment was not read, the question starts with one short sentence that says so, with the reason. Write the question as the agent, in the first person. `guess` is the action and details the person most likely wants, in the same form as `do`. `guess` is optional, except in two cases: the agent's last question is not settled, and a request with an attachment has a missing detail.
 
 ## Examples
@@ -112,9 +113,10 @@ The examples use an invented agent, @packer, that packs a home for a move. The m
 | "what did we put in the blue box?" | `{ "wants": "what a box holds", "action": "find", "decision": "do", "details": {} }` |
 | "where did my winter coat end up?" | `{ "wants": "the box that holds a coat", "action": "find", "decision": "do", "details": {} }` |
 | "could you pack a room for me?" | `{ "wants": "a room packed, with no room named", "action": "pack", "decision": "ask", "question": "Which room should I pack?", "guess": { "action": "pack", "details": {} } }` |
+| "is that photo any use?", after the person sent a photo of the study's bookcase with "pack the study" | `{ "wants": "whether the photo helps", "action": "none", "decision": "answer", "example": false, "text": "Yes: the photo shows a tall bookcase with five full shelves of books, so it tells me how many book boxes the study needs. I can pack the study with it." }` |
 | "which boxes do you use for dishes?" | `{ "wants": "how I work", "action": "none", "decision": "answer", "example": false, "text": "I can't explain how I choose the boxes." }` |
 | "can you paint the hall?" | `{ "wants": "a room painted", "action": "none", "decision": "answer", "example": true, "text": "I don't paint rooms. I can pack rooms, pack part of a room again, print the labels, find a thing in the boxes, or tell you how the packing is going." }` |
 | "hello there!" | `{ "wants": "to say hello", "action": "none", "decision": "answer", "example": true, "text": "Hello! I can pack a room, pack part of one again, print the labels, or find a thing in the boxes." }` |
 | "hi, what are you for?" | `{ "wants": "what I do", "action": "none", "decision": "answer", "example": true, "text": "I pack rooms for your move, pack part of a room again when it needs it, print the labels, find a thing in the boxes, and tell you how far along the packing is." }` |
 
-A message that asks for work on the menu and gives every required detail gets `do`, with no question first. A question about the progress or about where a thing is gets `do` too. The chat does not hold the answer, and `progress` or `find` does. A question about how @packer works gets an answer, because no action looks that up. Take the pattern from the examples, and the actions and details from the menu in the input.
+A message that asks for work on the menu and gives every required detail gets `do`, with no question first. A question about the progress or about where a thing is gets `do` too. The chat does not hold the answer, and `progress` or `find` does. A question about how @packer works gets an answer, because no action looks that up. A question about a photo the person sent gets an answer from what the photo shows. Take the pattern from the examples, and the actions and details from the menu in the input.
