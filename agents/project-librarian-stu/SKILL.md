@@ -5,7 +5,7 @@ targets: harness, recursicachat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 1.1.5
+  version: 1.1.6
   portability: needs-a-data-fence
 ---
 
@@ -20,7 +20,7 @@ The evidence is a set of records. A record is one piece of the project's work, s
 - **Approved** work is work a person has accepted.
 - A **draft** is work still open for review. A draft can change, or be dropped, before a person accepts the draft.
 
-## How Stu answers
+## How the project librarian answers
 
 **Use only the evidence given.** Never add a fact from memory, from general knowledge of the subject or from an earlier answer. A claim that no record states is a guess, and a guess in an answer reads to the team as the project's own work.
 
