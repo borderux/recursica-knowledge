@@ -1,4 +1,4 @@
-// Kev reads the skills only through the knowledge MCP server. These run against a fake server in
+// The QA decision model reads the skills only through the knowledge MCP server. These run against a fake server in
 // this process: it answers the way the real one does, with each answer's commit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -65,7 +65,7 @@ function scratch() {
   return { dir, keyFile, screen: path.join(dir, "app", "Screen.tsx"), done: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
-test("Kev sends the screen and every local file it reaches, as contents", () => {
+test("the QA decision model sends the screen and every local file it reaches, as contents", () => {
   const s = scratch();
   try {
     const sources = screenSources([s.screen]);
@@ -75,7 +75,7 @@ test("Kev sends the screen and every local file it reaches, as contents", () => 
   } finally { s.done(); }
 });
 
-test("the manifest and every skill come from one commit, with Kev's key", async () => {
+test("the manifest and every skill come from one commit, with the QA decision model's key", async () => {
   const s = scratch(), srv = await fakeServer();
   try {
     const k = await loadKnowledge(knowledgeClient({ url: srv.url, keyFile: s.keyFile }), [s.screen]);
@@ -85,7 +85,7 @@ test("the manifest and every skill come from one commit, with Kev's key", async 
     assert.deepEqual(k.manifest.componentsFor, { "recursica-skill-table": ["Table"] });
     assert.equal(k.manifest.entries[0], s.screen);
     assert.ok(srv.calls.every((c) => c.auth === `Bearer ${KEY}`));
-    assert.ok(!srv.calls.some((c) => JSON.stringify(c.arguments).includes('"files"')), "Kev sent a path for the server to read");
+    assert.ok(!srv.calls.some((c) => JSON.stringify(c.arguments).includes('"files"')), "the QA decision model sent a path for the server to read");
   } finally { srv.close(); s.done(); }
 });
 
@@ -112,7 +112,7 @@ test("a refused key, a missing setting and a tool error each stop the run with t
   try {
     fs.chmodSync(s.keyFile, 0o600);
     fs.writeFileSync(s.keyFile, `ckm_${"9".repeat(48)}`);
-    await assert.rejects(knowledgeClient({ url: srv.url, keyFile: s.keyFile }).call("skill_text", { slug: "recursica-skill-table" }), /refused Kev's key/);
+    await assert.rejects(knowledgeClient({ url: srv.url, keyFile: s.keyFile }).call("skill_text", { slug: "recursica-skill-table" }), /refused the QA decision model's key/);
     fs.writeFileSync(s.keyFile, KEY);
     await assert.rejects(knowledgeClient({ url: srv.url, keyFile: s.keyFile }).call("skill_text", { slug: "nope" }), (e) => e instanceof KnowledgeError && /skill_text: no skill on disk named nope$/.test(e.message));
     assert.throws(() => knowledgeClient({ keyFile: s.keyFile }), /KNOWLEDGE_MCP_URL is not set/);
@@ -143,7 +143,7 @@ test("component mode fails on a component with no skill, with the server's reaso
   try {
     await assert.rejects(
       loadComponentKnowledge(knowledgeClient({ url: srv.url, keyFile: s.keyFile }), "Tab"),
-      (e) => e instanceof KnowledgeError && /^no skill for Tab: no component skill recursica-skill-tab\. Kev's component mode checks a component only against its own skill, and never guesses one\.$/.test(e.message),
+      (e) => e instanceof KnowledgeError && /^no skill for Tab: no component skill recursica-skill-tab\. The QA decision model's component mode checks a component only against its own skill, and never guesses one\.$/.test(e.message),
     );
     assert.deepEqual(srv.calls.map((c) => c.name), ["skills_for_component"], "no skill text read for a guess");
   } finally { srv.close(); s.done(); }
@@ -152,5 +152,5 @@ test("component mode fails on a component with no skill, with the server's reaso
 test("component mode's report says the component, its skill and the scope", () => {
   const md = toMarkdown({ mode: "component", component: { name: "Table", skill: "recursica-skill-table", match: "exact" }, scope: { asked: 3, outOfScope: 2 }, entries: ["Table.tsx"], files: ["Table.tsx"], skills: [], usage: { requests: 0, cacheHits: 0, input_tokens: 0 }, seconds: 1, model: "mock", screenFits: true, commit: A });
   assert.match(md, /Component mode: the Table component against its own skill, `recursica-skill-table`, on 3 checklist item\(s\) in the caller's scope\. 2 item\(s\) out of scope were not asked about\./);
-  assert.match(md, /Nothing flagged\. Ready for Barb's checker\./);
+  assert.match(md, /Nothing flagged\. Ready for the UI design reviewer's checker\./);
 });
