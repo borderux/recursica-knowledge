@@ -14,13 +14,14 @@ A person who answers a lead sees a checklist item written for designers who know
 
 ## The question
 
-Write one question in plain words that a person answers by looking at the screen, such as "Does this screen show a message about something that hasn't happened yet, without a banner?"
+Write one short question in plain words that a person answers by looking at the screen, such as "Does a message about a future event appear without a banner?"
 
 - **Yes means the screen breaks the rule.** A yes agrees with the lead. Write the question so that the answer that agrees with the lead is always yes.
 - Ask about what a person sees or does on the screen, never about the code. Name no component, property, file or line.
 - Use no term the skill defines without saying what the term means. Name no skill and no checklist.
-- Ask one thing. When the item holds two rules, ask about the rule the lead names.
-- Keep the question to one sentence of at most 30 words, ending with a question mark.
+- Ask about one thing a person sees. When the item holds two rules, ask about the rule the lead names.
+- Keep the question to one sentence of at most 12 words, ending with a question mark.
+- Give no reason and no second clause, such as "suggesting …" or "because …", and use no colon or semicolon. The rule holds the detail.
 
 ## The rule
 
