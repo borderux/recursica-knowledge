@@ -1,5 +1,5 @@
-// Component mode's scope: which of a skill's checklist items the caller asks Kev about. The caller
-// computes the scope (the review harness, with its own code) and passes it as a list of items; Kev
+// Component mode's scope: which of a skill's checklist items the caller asks the QA decision model about. The caller
+// computes the scope (the review harness, with its own code) and passes it as a list of items; the QA decision model
 // only matches the list to the skill's checklist, and refuses a list it can't match. Pure, with no
 // packages, so its tests run anywhere.
 import fs from "node:fs";
@@ -32,13 +32,13 @@ export function readItems(file) {
 
 /**
  * The indexes of the skill's items the scope names. Every named item must be one of the skill's: a
- * name that matches none means the caller's scope and this skill disagree, and Kev checks nothing
+ * name that matches none means the caller's scope and this skill disagree, and the QA decision model checks nothing
  * rather than a scope it can't match.
  */
 export function inScope(skillItems, named) {
   const keys = skillItems.map(itemKey);
   const unknown = named.filter((n) => !keys.includes(itemKey(n)));
-  if (unknown.length) throw new KnowledgeError(`--items names ${unknown.length} item(s) the skill's checklist doesn't have, so the scope and the skill disagree (first: "${unknown[0]}"). Kev checked nothing.`);
+  if (unknown.length) throw new KnowledgeError(`--items names ${unknown.length} item(s) the skill's checklist doesn't have, so the scope and the skill disagree (first: "${unknown[0]}"). The QA decision model checked nothing.`);
   const want = new Set(named.map(itemKey));
   return new Set(keys.flatMap((k, i) => (want.has(k) ? [i] : [])));
 }

@@ -4,7 +4,7 @@
 // WHY THIS EXISTS
 // Which tags a line earns is judgement, so unlike the ingest tool this does NOT replace the
 // model. Everything around that judgement is arithmetic and lookups, and roughly half of
-// Tagger's definition was spent describing it: establish the line range, take 40-60 lines,
+// the quote labeler's definition was spent describing it: establish the line range, take 40-60 lines,
 // fetch two lines of context either side, advance the cursor, validate each tag against the
 // active library and that tag's own threshold, MERGE, record the accounting, and prove the
 // batches tiled the conversation with no gap.

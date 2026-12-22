@@ -6,8 +6,8 @@ const num = (name, fallback) => {
 };
 
 export const config = {
-  // The knowledge MCP server, the one way Kev reads the skills (src/knowledge.mjs), and the file
-  // that holds Kev's key for it.
+  // The knowledge MCP server, the one way the QA decision model reads the skills (src/knowledge.mjs), and the file
+  // that holds the QA decision model's key for it.
   knowledgeUrl: process.env.KNOWLEDGE_MCP_URL ?? "",
   knowledgeKeyFile: process.env.KNOWLEDGE_MCP_KEY_FILE ?? "",
   // Where relative screen paths in a chat message resolve from.
@@ -52,7 +52,7 @@ export const config = {
   screenMaxLines: num("KEV_SCREEN_MAX_LINES", 1500),
   // Questions per engine request. Unknown server limit, so keep it modest and adjustable.
   batch: num("KEV_BATCH", 25),
-  // Engine requests at once. KEV_MAX_IN_FLIGHT, when set, is Kev's one limit: both of Kev's pools
+  // Engine requests at once. KEV_MAX_IN_FLIGHT, when set, is the QA decision model's one limit: both of the QA decision model's pools
   // (skills, and units in each skill) run that wide, and one gate holds every engine request under
   // it. Without it, KEV_CONCURRENCY is the pools' width and the gate's limit. A gateway key's
   // max_parallel is the number to set: a request past it gets a 429.
@@ -77,5 +77,5 @@ export const config = {
   cachePath: process.env.KEV_CACHE ?? ".kev-cache.json",
 };
 
-/** Kev's one limit on engine requests in flight: KEV_MAX_IN_FLIGHT when set, else KEV_CONCURRENCY. */
+/** The QA decision model's one limit on engine requests in flight: KEV_MAX_IN_FLIGHT when set, else KEV_CONCURRENCY. */
 export const inFlight = () => Math.max(1, Math.floor(config.maxInFlight > 0 ? config.maxInFlight : config.concurrency));
