@@ -1,5 +1,5 @@
 // A first pass, not a review. It finds leads fast and cheaply so the builder can fix them before
-// full Barb runs. It never decides a screen is clean — only full Barb's two quiet rounds do that.
+// the UI design reviewer's full review runs. It never decides a screen is clean — only the UI design reviewer's two quiet rounds do that.
 import path from "node:path";
 import { config, inFlight } from "./config.mjs";
 import { lineCount, readScreen, units, whole } from "./chunks.mjs";
@@ -74,7 +74,7 @@ export async function triage(screenFiles, { root, knowledge } = {}) {
     files: screen.map((f) => f.rel),
     uncovered: m.uncovered,
     screenFits,
-    // what Kev left out to keep every request within the engine's row, such as a screen-wide pass
+    // what the QA decision model left out to keep every request within the engine's row, such as a screen-wide pass
     notes,
     thresholds: { flag: config.flag, pass: config.pass, applies: config.applies, checkable: config.checkable },
     skipped: skipped.map((slug) => ({ slug, p: Number(applies[slug].toFixed(3)) })),
