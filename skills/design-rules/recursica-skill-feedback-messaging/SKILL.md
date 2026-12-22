@@ -50,6 +50,7 @@ The message's timing, such as how long a toast stays, comes from the code librar
 | An event or condition **just happened**                                              | A **toast**                                                                           |
 | An event or condition **has not happened yet**                                       | A **banner**, a notification on the page                                              |
 | The application failed to complete an action, such as a save that did not go through | A **toast**                                                                           |
+| The records a screen shows failed to load, so the screen has nothing to show         | A **message in place of the records**, with a **Try again** button. Never a toast     |
 | A broader or system-wide condition                                                   | A notification channel, if the application has a notification channel                 |
 | An action is in progress                                                             | The loading state of the button that started the action. See `recursica-skill-button` |
 | A decision must be made before continuing                                            | A modal. See `recursica-skill-modal`                                                  |
@@ -95,7 +96,7 @@ The ban on inline messages covers brief status and success messages placed in th
 
 - **The action moved the persona away from the place where the persona acted.** The previous page no longer has a place on screen to show a message.
 - **The action removed the object from view.** See `recursica-skill-undo`.
-- **The application failed.** Report a save that did not go through in a toast.
+- **The application failed.** Report a save that did not go through in a toast. Records that failed to load are not a toast. See "Records that fail to load" below.
 
 **Use the toast duration (how long the toast stays on screen) that the code library behind the toast component sets.** Change the duration only when the user asks. Do not build a separate timing scheme for each message.
 
@@ -104,6 +105,17 @@ The ban on inline messages covers brief status and success messages placed in th
 **The code library also sets how long an undo lasts, including how long an immediate undo stays available.** Change how long an undo lasts only when the user asks.
 
 **Do not make a toast's duration longer to keep the toast's action, such as Undo, within reach.** For an Undo button in a toast, follow `recursica-skill-undo`.
+
+## Records that fail to load
+
+**When a screen's records fail to load, show a message in their place, with a Try again button.** The Try again button loads the records again. Never report a failed load in a toast.
+
+- **The screen has nothing else to show.** A toast disappears and leaves an empty screen with no reason on it. The message stays where the records would be, until the records load.
+- **The tense rule does not apply.** The tense rule chooses between a banner and a toast. A failed load gets neither, because the persona came to the screen to see the records.
+- **The message is not an inline message.** The message takes the place of the records. The message does not push other content down, so nothing the persona was about to click moves.
+- **A failed save stays a toast.** After a failed save, the form and its values are still on the screen, so a toast is enough.
+
+For example, when a list of orders fails to load, the message and Try again take the table's place.
 
 ## No partial success
 
@@ -174,6 +186,7 @@ A partial success should not reach the interface. For that reason, the channel t
 - [ ] Every field-level save shows the persistent save status the forms rules require, never a toast. `impact: medium` `flexibility: 0.5`
 - [ ] No field-level save shows an inline message that appears and disappears. `impact: medium` `flexibility: 0.5`
 - [ ] No partial-success message and no list of results for each item appear. Every partial result is raised as a backend problem with how the backend groups changes. `impact: medium` `flexibility: 0.8`
+- [ ] Records that fail to load show a message in their place, with a Try again button, never a toast. `impact: high` `flexibility: 0.2`
 - [ ] Repeats of the same message are combined into one message, and no messages stack. `impact: medium` `flexibility: 0.3`
 - [ ] Messages never pile up. Duplicates combine, and many messages about one operation become one message. A repeating error is treated as a cause to fix. `impact: medium` `flexibility: 0.3`
 - [ ] The toast duration, the toast persistence and the undo time are the code library's defaults. `impact: medium` `flexibility: 0.0`
