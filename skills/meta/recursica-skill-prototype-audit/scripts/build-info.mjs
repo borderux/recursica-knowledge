@@ -155,7 +155,7 @@ function promptText(rec) {
   return text;
 }
 
-// The findings Barb handed back: numbered items under the "Violations" heading.
+// The findings the UI design reviewer handed back: numbered items under the "Violations" heading.
 function barbReport(file) {
   let report = null;
   for (const rec of records(file)) {
