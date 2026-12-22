@@ -23,7 +23,12 @@ import {
   checkImpacts,
   COMPONENT_ROLES,
 } from "./check-skill-structure.mjs";
-import { checklistItems, splitImpact } from "./lib/skill-sections.mjs";
+import {
+  checklistItems,
+  flexibilityChanges,
+  splitImpact,
+  splitTags,
+} from "./lib/skill-sections.mjs";
 
 const fm = (body) => `---\n${body}\n---\n\n# X\n`;
 const component = (sections) =>
@@ -372,4 +377,118 @@ test("impact: the parser strips the tag from the text and returns the impact", (
     text: "A tag `impact: low` in the middle.",
     impact: null,
   });
+});
+
+test("flexibility: a flexibility right after the impact passes, with or without one on other items", () => {
+  const text = checklistOf(
+    "- [ ] Each badge shows a status. `impact: medium` `flexibility: 0.3`",
+    "- [ ] No badge is clickable,\n  even in a table row. `impact: high` `flexibility: 0.0`",
+    "- [ ] Badges sit in a row. `impact: low` `flexibility: 1.0`",
+    "- [ ] An item scored later. `impact: low`",
+    "",
+    CONFIRMED,
+    "",
+    "- [ ] The user confirmed the object map. `impact: low` `flexibility: 0.7`",
+  );
+  assert.deepEqual(impactMessages(text), []);
+});
+
+test("flexibility: every value that is not one decimal from 0.0 to 1.0 is refused", () => {
+  for (const bad of ["0.35", "1", "0", "1.1", "-0.1", ".5", "0.5.1", "high", "", "00.5", "1.00"]) {
+    const messages = impactMessages(
+      checklistOf(`- [ ] One badge. \`impact: low\` \`flexibility: ${bad}\``),
+    ).join("\n");
+    assert.match(messages, /unknown flexibility/, `flexibility: ${bad}`);
+    assert.match(messages, /such as `flexibility: 0\.3`/);
+  }
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge. `impact: low` `Flexibility: 0.3`")).join("\n"),
+    /unknown flexibility/,
+  );
+});
+
+test("flexibility: two tags, a tag before the impact, a tag alone, and a wrong gap are refused", () => {
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `impact: low` `flexibility: 0.1` `flexibility: 0.2`")).join("\n"),
+    /2 flexibility tags/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `flexibility: 0.3` `impact: low`")).join("\n"),
+    /not right after the impact/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One badge `flexibility: 0.3` per row. `impact: low`")).join("\n"),
+    /not right after the impact/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `impact: low`  `flexibility: 0.3`")).join("\n"),
+    /not right after the impact/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `impact: low`\n  `flexibility: 0.3`")).join("\n"),
+    /not right after the impact/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `flexibility: 0.3`")).join("\n"),
+    /has no impact/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `impact: low` `flexibility: 0.3` and more.")).join("\n"),
+    /not right after the impact/,
+  );
+});
+
+test("flexibility: a bad impact is still refused when a flexibility follows it", () => {
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `impact: critical` `flexibility: 0.3`")).join("\n"),
+    /unknown impact/,
+  );
+  assert.match(
+    impactMessages(checklistOf("- [ ] One. `impact: low` `impact: high` `flexibility: 0.3`")).join("\n"),
+    /2 impact tags/,
+  );
+});
+
+test("flexibility: the parser strips both tags and returns the flexibility as a number", () => {
+  assert.deepEqual(splitTags("A `code` span stays. `impact: low` `flexibility: 0.3`"), {
+    text: "A `code` span stays.",
+    impact: "low",
+    flexibility: 0.3,
+  });
+  assert.deepEqual(splitTags("Scored zero. `impact: high` `flexibility: 0.0`"), {
+    text: "Scored zero.",
+    impact: "high",
+    flexibility: 0,
+  });
+  assert.deepEqual(splitTags("No flexibility. `impact: low`"), {
+    text: "No flexibility.",
+    impact: "low",
+    flexibility: null,
+  });
+  assert.deepEqual(splitTags("No tags."), { text: "No tags.", impact: null, flexibility: null });
+  // A flexibility is only a tag when the impact comes first and both end the item.
+  assert.equal(splitTags("One. `flexibility: 0.3` `impact: low`").flexibility, null);
+  assert.deepEqual(splitImpact("One. `impact: low` `flexibility: 0.3`"), { text: "One.", impact: "low" });
+  const items = checklistItems(
+    checklistOf("- [ ] Each badge shows a status. `impact: medium` `flexibility: 0.3`", "- [ ] Two. `impact: low`"),
+  );
+  assert.deepEqual(
+    items.map(({ text, impact, flexibility }) => [text, impact, flexibility]),
+    [
+      ["Each badge shows a status.", "medium", 0.3],
+      ["Two.", "low", null],
+    ],
+  );
+});
+
+test("flexibility: a flexibility added or changed is counted, and an unchanged or removed one is not", () => {
+  const list = (a, b) =>
+    checklistOf(`- [ ] One. \`impact: low\`${a}`, `- [ ] Two. \`impact: high\`${b}`);
+  const none = list("", "");
+  const some = list(" `flexibility: 0.1`", " `flexibility: 0.9`");
+  assert.equal(flexibilityChanges(none, some), 2);
+  assert.equal(flexibilityChanges(some, some), 0);
+  assert.equal(flexibilityChanges(some, list(" `flexibility: 0.2`", " `flexibility: 0.9`")), 1);
+  assert.equal(flexibilityChanges(some, none), 0);
+  assert.equal(flexibilityChanges(none, checklistOf("- [ ] Reworded. `impact: low` `flexibility: 0.5`")), 0);
 });
