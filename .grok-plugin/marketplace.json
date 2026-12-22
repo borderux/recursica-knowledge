@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "recursica",
-      "description": "66 Recursica skills, Betty the designer, Barb the design reviewer, and the Recursica knowledge MCP server.",
+      "description": "66 Recursica skills, the UI designer, the UI design reviewer, and the Recursica knowledge MCP server.",
       "category": "design",
       "homepage": "https://github.com/borderux/recursica-knowledge",
       "tags": ["design-system", "ui", "design-review"],

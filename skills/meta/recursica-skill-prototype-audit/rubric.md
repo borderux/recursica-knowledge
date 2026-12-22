@@ -204,7 +204,7 @@ Every correcting prompt counts, even when two prompts correct the same mistake.
 | 7.1 | A design review was run.             | agent         |
 | 7.2 | The last review round found nothing. | agent         |
 
-**How to check:** use `totals.designReviews` in the build-info result. Each review round is one Barb run. `violations` is the number of findings that survived Feisty's challenge. If the build transcripts were not found, the two checks are Not scored.
+**How to check:** use `totals.designReviews` in the build-info result. Each review round is one UI design reviewer run. `violations` is the number of findings that survived the finding challenger's challenge. If the build transcripts were not found, the two checks are Not scored.
 
 - **7.2:** a fix with no review after the fix does not count as fixed, because no review checked the fix. Only a later review round that finds nothing shows the findings are gone. If no review was run, 7.2 fails.
 

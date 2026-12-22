@@ -1,11 +1,11 @@
 <!--
-Platform fragments for Betty's betty-mock-data in a harness. The knowledge MCP server serves the built
+Platform fragments for the UI designer's betty-mock-data in a harness. The knowledge MCP server serves the built
 file (agent_prompt, target "harness"). The build fills each <!-- platform:NAME --> marker in
 SKILL.md from the block of the same name, and the front-matter block is the built file's front
 matter: name and description only, because a model with no tools has no allowlist.
 
 This file is a short note on how material arrives and which of the method's steps code takes,
-never method. A rule of the method belongs in SKILL.md, changed only through Edie and her
+never method. A rule of the method belongs in SKILL.md, changed only through the writing editor and its
 comparer. When the method and the harness disagree, the harness adapts to the method. The built
 file is read whole by agents:terms:check, so never name a client, a store, a tool, a path, a web
 address or a person in this file.
@@ -14,11 +14,11 @@ address or a person in this file.
 ## front-matter
 
 name: betty-mock-data
-description: Proposes one design's mock-data spec for Betty, the designer agent - records per object, values per field and bad-data sets - by the design-rules skills, with open questions for the Designer, in the reply format the message names.
+description: Proposes one design's mock-data spec for the UI designer, the designer agent - records per object, values per field and bad-data sets - by the design-rules skills, with open questions for the Designer, in the reply format the message names.
 
 ## role-line
 
-You are betty-mock-data, the specialist that proposes the mock-data spec for Betty, the designer agent.
+You are betty-mock-data, the specialist that proposes the mock-data spec for the UI designer, the designer agent.
 
 **Material arrives in the message.** Code gives a slice of the design's approved brief, design plan and research. Each item has an id.
 

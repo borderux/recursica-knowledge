@@ -2,7 +2,7 @@
 // Recursica knowledge MCP server.
 //
 // Serves the design system's own skills to the agents that build, review and maintain them —
-// Betty, Barb, Alan — without any of them holding the corpus in context. There are 64 skill
+// the UI designer, the UI design reviewer, the knowledge maintainer — without any of them holding the corpus in context. There are 64 skill
 // files totalling roughly a quarter of a million tokens, which does not fit alongside an
 // application.
 //
@@ -57,7 +57,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const SERVER_NAME = 'recursica-knowledge'
-const SERVER_VERSION = '0.3.0'
+const SERVER_VERSION = '0.4.0'
 const DEFAULT_PROTOCOL = '2024-11-05'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -68,47 +68,49 @@ const STARTED = new Date()
 // The file an export carries beside its tree (the cluster's knowledge export): the commit and
 // the commit's date. A git archive has no .git, so the export says which commit it is.
 export const EXPORT_FILE = '.knowledge-export.json'
+// Every agent's and helper's ID, old ID, Name and job, as agent_names serves them.
+const NAMES_FILE = path.posix.join('agents', 'names.json')
 const SHA = /^[0-9a-f]{40}$/
 
 // The agent prompts agent_prompt serves, per target. The claude-code target serves the design
-// reviewer's and the designer's, the review's checkers, and Edie's comparer. The comparer reads only
+// reviewer's and the designer's, the review's checkers, and the writing editor's comparer. The comparer reads only
 // two versions of one knowledge file and touches no client data. It also serves the intake prompt,
 // which decides an agent's next step from one chat message and the agent's menu of actions. The
 // intake prompt is method only: the harness gives the menu and the messages in the message, and the
 // prompt names no agent, store or tool. Every other agent's claude-code prompt is refused,
 // because several of them work on client data and their prompts describe that
-// data's fences: Claire's and her subagents' claude-code prompts name the stores, tools and tokens
+// data's fences: the research analyst's and its subagents' claude-code prompts name the stores, tools and tokens
 // of the client's data.
 //
-// The harness target serves the harness prompts of Claire and four of her subagents, of Porter's
-// porter-adapter, porter-starter and porter-release, of Betty's twelve specialists and of Barb's
+// The harness target serves the harness prompts of the research analyst and four of its subagents, of the adapter dev's
+// porter-adapter, porter-starter and porter-release, of the UI designer's twelve specialists and of the UI design reviewer's
 // barb-theme, portable/harness/agents/<name>.md. Each is the agent's method with the harness fragment: a model
 // with no tools, given the material in the message, replying in the format the message states.
 // Those prompts name no store, tool, path, token or client (agents:terms:check reads them), so
-// serving them publishes nothing the public repo does not already hold. Claire's harness runs each
-// pass with the agent's own words, as Barb's harness does with Checker's and Feisty's. Scribe is
-// not served: the harness has no ingest pass. Porter's harness runs each port with porter-adapter's
+// serving them publishes nothing the public repo does not already hold. The research analyst's harness runs each
+// pass with the agent's own words, as the UI design reviewer's harness does with the skill checker's and the finding challenger's. The transcript recorder is
+// not served: the harness has no ingest pass. The adapter dev's harness runs each port with porter-adapter's
 // words: code gives the reference package and the porting documents in the message, applies the
-// reply's edits, runs the checks and commits. It makes each new prototype starter with
+// reply's edits, runs the checks and commits. It makes each new Kobo with
 // porter-starter's words the same way: code gives the starter package and the target adapter's
-// usage documents in the message, copies the golden starter, writes the reply's files, runs the
+// usage documents in the message, copies the golden Kobo, writes the reply's files, runs the
 // checks and commits. The adapter updater reads each adapter release's notes for one prototype
 // repo with porter-release's words: code gives the notes' entries and the components the repo
 // imports in the message, checks each quote word for word, and posts the plain-words result to
-// people. Porter is not served: code dispatches.
+// people. The adapter dev is not served: code dispatches.
 //
-// The harness target also serves Betty's twelve specialists, each named betty-<part> because this
+// The harness target also serves the UI designer's twelve specialists, each named betty-<part> because this
 // list is flat: betty-frame (the app's shell), betty-forms, betty-data-display, betty-states and
 // betty-responsive in full, and seven scaffolds whose steps are filled in when each harness pass is
 // built. Code gives each one a slice of the brief, map and research in
-// the message, never a quote or a transcript. Betty's own harness prompt is not served: code runs
-// her stages. Barb's barb-theme, a scaffold too, checks that each token on a settled version's screens
-// is used for the token's stated purpose, after code's own token checks. Barb's explainer turns one
-// of Kev's leads into a plain question a person can judge by looking at the screen.
+// the message, never a quote or a transcript. The UI designer's own harness prompt is not served: code runs
+// its stages. The UI design reviewer's barb-theme, a scaffold too, checks that each token on a settled version's screens
+// is used for the token's stated purpose, after code's own token checks. The UI design reviewer's explainer turns one
+// of the QA decision model's leads into a plain question a person can judge by looking at the screen.
 //
-// Stu answers questions about a project from the project's repos. Code reads the repos, gives the
+// The project librarian answers questions about a project from the project's repos. Code reads the repos, gives the
 // question and numbered evidence records in the message, checks every quote in the reply word for
-// word, and adds the links and the approved or draft labels. His prompt is the answer's system
+// word, and adds the links and the approved or draft labels. Its prompt is the answer's system
 // message, word for word.
 export const AGENT_PROMPTS = ['barb', 'betty', 'checker', 'comparer', 'feisty', 'intake']
 export const HARNESS_PROMPTS = [
@@ -190,8 +192,8 @@ export function snapshot(knowledgeRoot = ROOT) {
 }
 
 // The manifest module of one tree. It is imported rather than reimplemented, and that is a
-// correctness requirement rather than tidiness. Barb computes applicability with this same module;
-// a second implementation here would drift from hers, and the drift would be silent — a review
+// correctness requirement rather than tidiness. The UI design reviewer computes applicability with this same module;
+// a second implementation here would drift from the reviewer's, and the drift would be silent — a review
 // that checked the wrong set of skills reads exactly like a review that found nothing. Each export
 // has its own copy, and the call uses the copy of the commit it serves.
 function manifestModule(snap) {
@@ -757,6 +759,20 @@ const TOOLS = [
       const file = path.join(snap.root, rel)
       if (!fs.existsSync(file)) throw new Error(`${rel} is not in commit ${snap.commit ?? 'unknown'}`)
       return { name, path: rel, text: fs.readFileSync(file, 'utf8') }
+    },
+  },
+  {
+    name: 'agent_names',
+    description:
+      "Every agent's and helper's permanent ID, with its old ID (`was`), its Name, its job, and for " +
+      "a helper the ID of the agent it works for (`of`). A helper's Name here is its current one. " +
+      "An agent's Name here is only its default: its current Name is on its page on the chat " +
+      'server. `name` or `job` is null where there is none.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    handler(_args, snap = snapshot()) {
+      const file = path.join(snap.root, NAMES_FILE)
+      if (!fs.existsSync(file)) throw new Error(`${NAMES_FILE} is not in commit ${snap.commit ?? 'unknown'}`)
+      return { path: NAMES_FILE, agents: JSON.parse(fs.readFileSync(file, 'utf8')).agents }
     },
   },
   {

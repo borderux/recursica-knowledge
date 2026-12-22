@@ -1,24 +1,24 @@
-# Porting Loki
+# Porting the interview writer
 
-Name: **Loki**, job: **Synthetic interview writer**, shown as Loki (Synthetic interview writer). The handle stays `loki`. [NAMES.md](../NAMES.md) lists every agent's name and job.
+Permanent ID: `interview-writer`. Until the folders and installs move to it, the files and the installs use `loki`. [NAMES.md](../NAMES.md) lists every agent's ID, name and job.
 
 **Read this before copying the prompt. A prompt does not carry a data fence — and this agent's
 fence protects in the opposite direction from every other agent's.**
 
-Every other agent here is fenced to keep it _inside_ one client's data. Loki is fenced to keep
-what he makes _out_ of everybody's. He manufactures fake interview transcripts. The failure to
+Every other agent here is fenced to keep it _inside_ one client's data. The interview writer is fenced to keep
+what it makes _out_ of everybody's. It manufactures fake interview transcripts. The failure to
 prevent is not a leak. It is a synthetic transcript that lands in a real client's folder, is
 ingested as research, and turns up months later in a readout somebody presents as true. The
-prompt asks him not to let that happen. Only the configuration can stop it.
+prompt asks it not to let that happen. Only the configuration can stop it.
 
-## Where he runs
+## Where it runs
 
-**CircleChat 1.x was Loki's first target.** It is retired, and its build is gone. There the fence
-was simple, because he held nothing: no Drive, no database, no tool server.
+**CircleChat 1.x was the interview writer's first target.** It is retired, and its build is gone. There the fence
+was simple, because it held nothing: no Drive, no database, no tool server.
 
 ## On RecursicaChat 2.0
 
-**RecursicaChat 2.0 is Loki's one target now.** The instructions are
+**RecursicaChat 2.0 is the interview writer's one target now.** The instructions are
 `portable/recursicachat/agents/loki/INSTRUCTIONS.md`, built from `SKILL.md` and
 `platform/recursicachat.md`. The cluster's `rc-sync` sets the instructions on the server through
 the server's API, with the autonomy and the sandbox in `runtime/recursicachat.json` and the model and
@@ -28,20 +28,20 @@ The fence on RecursicaChat 2.0 rests on four settings, each checked on the serve
 
 | Setting | How the setting holds |
 |---|---|
-| **No app and no tool server** | No app or MCP server is granted to Loki, or to every agent in the workspace. Check both on the server's settings pages after each change there. |
+| **No app and no tool server** | No app or MCP server is granted to the interview writer, or to every agent in the workspace. Check both on the server's settings pages after each change there. |
 | **The Docker sandbox** | `runtime/recursicachat.json`, set by the sync. Each turn runs in a container, never on the server itself. |
-| **Asks first** | Autonomy `ask`, set by the sync. Each action that is not a read waits for a person. Loki delivers each transcript with `attach_files`, a server tool that needs no approval: the server writes the file, so Loki writes no file and runs no command in the container. |
-| **The model through the gateway only** | site.json's model must be one of Loki's routes, because Loki's cloud switch is off. Loki's gateway key reaches only those routes. |
+| **Asks first** | Autonomy `ask`, set by the sync. Each action that is not a read waits for a person. The interview writer delivers each transcript with `attach_files`, a server tool that needs no approval: the server writes the file, so the interview writer writes no file and runs no command in the container. |
+| **The model through the gateway only** | site.json's model must be one of the interview writer's routes, because the interview writer's cloud switch is off. The interview writer's gateway key reaches only those routes. |
 
-## What he must never have
+## What it must never have
 
-**No database access, of any kind, and not for tidiness.** The pipeline he exists to test must
-not receive his output by any path he controls. Someone downstream chooses to ingest a fake
-study deliberately, into a dataset set aside for it. If Loki gets a write path into a research
+**No database access, of any kind, and not for tidiness.** The pipeline it exists to test must
+not receive its output by any path it controls. Someone downstream chooses to ingest a fake
+study deliberately, into a dataset set aside for it. If the interview writer gets a write path into a research
 dataset, nobody makes that decision.
 
-**No client folder or client Drive.** A client server he can see is a broken setup, not an
-available tool. The prompt tells him to refuse it and report it.
+**No client folder or client Drive.** A client server it can see is a broken setup, not an
+available tool. The prompt tells it to refuse it and report it.
 
 ## The banner, and why the name is not enough
 
@@ -52,21 +52,21 @@ tidier.
 
 ## What changed when Buzz retired
 
-Loki was written for Buzz, where he wrote a study plan, one transcript per participant and an
-answer key as Google Docs into a sandbox shared drive. Now he makes exactly what a request asks
-for, and writes it as his reply. The Buzz prompt, his Buzz settings, his Buzz deploy script
-and the Loki sandbox guide are gone. Their reasons still apply to any surface that gives him a
+The interview writer was written for Buzz, where it wrote a study plan, one transcript per participant and an
+answer key as Google Docs into a sandbox shared drive. Now it makes exactly what a request asks
+for, and writes it as its reply. The Buzz prompt, its Buzz settings, its Buzz deploy script
+and the interview writer sandbox guide are gone. Their reasons still apply to any surface that gives it a
 store to write into, so they are kept here.
 
-### If a new surface gives him a store
+### If a new surface gives it a store
 
-Anywhere Loki can write files, the fence is a store of his own that no client account can reach,
+Anywhere the interview writer can write files, the fence is a store of its own that no client account can reach,
 and that reaches no client:
 
 | | |
 |---|---|
-| **A sandbox shared drive** of his own | Not a folder in anyone's My Drive. A shared drive cannot become a descendant of a client folder by accident. A folder can, by anyone with Drive access dragging it. |
-| **A dedicated service account**, member of that drive and of nothing else | Content manager, not Manager. No Google Cloud roles at all: Loki touches no cloud resource. |
+| **A sandbox shared drive** of its own | Not a folder in anyone's My Drive. A shared drive cannot become a descendant of a client folder by accident. A folder can, by anyone with Drive access dragging it. |
+| **A dedicated service account**, member of that drive and of nothing else | Content manager, not Manager. No Google Cloud roles at all: the interview writer touches no cloud resource. |
 | **One fenced Drive server** rooted at that drive | A Drive server that refuses any folder outside that drive. |
 | **No database server** | See above. |
 
@@ -75,13 +75,13 @@ pass by failing:
 
 | Key | Folder | Must |
 |---|---|---|
-| Loki's | Loki's drive | succeed |
-| Loki's | each client folder | fail — a success means his account was shared onto a client folder |
-| each client's | Loki's drive | fail — a success means his drive sits inside a client folder |
+| The interview writer's | The interview writer's drive | succeed |
+| The interview writer's | each client folder | fail — a success means its account was shared onto a client folder |
+| each client's | The interview writer's drive | fail — a success means its drive sits inside a client folder |
 
 Each check asks whether the key reached the folder.
 
-**Make the client servers absent, not merely forbidden.** A tools allowlist keeps Loki off a
+**Make the client servers absent, not merely forbidden.** A tools allowlist keeps the interview writer off a
 client's Drive only while no client server is registered in the same config; it is a floor, not a
 boundary. On Claude Code the setup that worked was an isolated config directory
 (`CLAUDE_CONFIG_DIR`) holding the sandbox server alone, with `disableClaudeAiConnectors: true`:
@@ -91,10 +91,10 @@ process, never by asking the agent: a model will describe a fence it does not ha
 
 ## Why no other target
 
-This is not a judgment about Claude Code, opencode or Buzz. Loki's one guarantee is where his
+This is not a judgment about Claude Code, opencode or Buzz. The interview writer's one guarantee is where its
 output can land. On CircleChat `setup-agent.sh` proves and checks that guarantee, and on
 RecursicaChat 2.0 the four settings above hold the guarantee.
-Nobody runs him anywhere else today, and an artifact for a surface whose boundary nobody has
+Nobody runs it anywhere else today, and an artifact for a surface whose boundary nobody has
 proven would hand somebody a synthetic-data agent with an unproven boundary. Add the target the
 day somebody proves the boundary holds there, and say in that PR how they proved it.
 
