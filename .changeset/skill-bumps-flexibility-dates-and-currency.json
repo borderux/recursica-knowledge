@@ -1,0 +1,7 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-dates-and-currency": {
+    "bump": "minor",
+    "why": "flexibility added or changed on 23 checklist item(s)"
+  }
+}
