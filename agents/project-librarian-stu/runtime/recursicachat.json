@@ -1,16 +1,16 @@
 {
-  "$comment": "Stu's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. The cluster's rc-sync sets them through the server's API, with the instructions in portable/recursicachat/agents/stu/INSTRUCTIONS.md, built from SKILL.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.stu.recursicachat in the stack's site.json, where the model is a route. His harness drives him, so the server's engine runs no turn of his: the harness answers each message with its own service key.",
-  "name": "Stu",
+  "$comment": "The project librarian's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. The cluster's rc-sync sets them through the server's API, with the instructions in portable/recursicachat/agents/stu/INSTRUCTIONS.md, built from SKILL.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.stu.recursicachat in the stack's site.json, where the model is a route. Its harness drives it, so the server's engine runs no turn of its: the harness answers each message with its own service key.",
+  "name": "Aspen",
   "job": "Project librarian",
-  "$nameComment": "The agent's Name and Job on a RecursicaChat server, as agents/NAMES.md lists them. The cluster's rc-sync sets both, and the chat shows \"Stu (Project librarian)\" over each message. The handle stays stu.",
+  "$nameComment": "The agent's default Name, and its Job, as agents/names.json gives them; npm run agents:names:check holds them equal. The default Name is for a new agent. After that, an admin changes the Name on the agent's page.",
   "autonomy": "ask",
-  "$autonomyComment": "ask: Stu asks before each action that is not a read. He has no tool on the server and writes nothing, so a question before any action means a turn went outside his work.",
+  "$autonomyComment": "ask: the project librarian asks before each action that is not a read. It has no tool on the server and writes nothing, so a question before any action means a turn went outside its work.",
   "sandbox": "docker",
-  "$sandboxComment": "docker: a turn would run in a container, never on the server itself. Stu needs no command in it.",
+  "$sandboxComment": "docker: a turn would run in a container, never on the server itself. The project librarian needs no command in it.",
   "starters": [
-    "@stu [question about this project]",
-    "@stu [record id, such as f-03]",
-    "@stu"
+    "[question about this project]",
+    "[record id, such as f-03]",
+    "What can you do?"
   ],
-  "$startersComment": "The suggestions an empty chat with Stu shows. A starter with [placeholders] opens a fill-in dialog. Each starter mentions @stu, so it reads the same in a direct message and in a channel; @stu alone gets his help."
+  "$startersComment": "The suggestions an empty chat with the project librarian shows. A starter with [placeholders] opens a fill-in dialog. A starter holds no mention: the chat adds the agent's current one where more than one agent could answer."
 }

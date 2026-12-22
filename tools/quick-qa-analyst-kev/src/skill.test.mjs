@@ -1,4 +1,4 @@
-// How Kev reads a skill's checklist. Pure: each test reads a skill's text from a string.
+// How the QA decision model reads a skill's checklist. Pure: each test reads a skill's text from a string.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { askable, checklist, checklistItems, CONFIRMED_HEADING, IMPACT_TAG, IMPACTS, loadSkill, splitImpact, splitTags } from "./skill.mjs";
@@ -47,7 +47,7 @@ test("items under the confirmed sub-heading are still checklist items", () => {
   );
 });
 
-test("Kev asks the engine about items above the sub-heading only", () => {
+test("the QA decision model asks the engine about items above the sub-heading only", () => {
   const skill = loadSkill({ slug: "recursica-skill-widget", path: "skills/x/SKILL.md", text: SKILL });
   assert.equal(skill.items.length, 4);
   assert.deepEqual(skill.askable, [0, 1]);
@@ -79,7 +79,7 @@ test("the impact tag is the one scripts/lib/skill-sections.mjs states", async ()
     assert.deepEqual(splitImpact(raw), shared.splitImpact(raw));
 });
 
-test("Kev reads each item's words without the impact tag, and keeps the impact", () => {
+test("the QA decision model reads each item's words without the impact tag, and keeps the impact", () => {
   assert.deepEqual(checklistItems(TAGGED), checklistItems(SKILL));
   assert.deepEqual(
     checklist(TAGGED).map((item) => item.impact),

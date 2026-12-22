@@ -1,4 +1,4 @@
-// Plain and short, like Barb. Leads first. Nothing reads as a pass unless it is one.
+// Plain and short, like the UI design reviewer. Leads first. Nothing reads as a pass unless it is one.
 export function toMarkdown(r, { ignoredHint = false } = {}) {
   const leads = [];
   const unsure = [];
@@ -15,7 +15,7 @@ export function toMarkdown(r, { ignoredHint = false } = {}) {
   leads.sort((a, b) => b.it.p - a.it.p);
 
   const out = [];
-  out.push(`**Kev first pass** — ${r.entries.join(", ")}${r.mock ? " _(MOCK — not real judgments)_" : ""}`);
+  out.push(`**QA decision model first pass** — ${r.entries.join(", ")}${r.mock ? " _(MOCK — not real judgments)_" : ""}`);
   if (r.mode === "component") {
     out.push("");
     out.push(`Component mode: the ${r.component.name} component against its own skill, \`${r.component.skill}\`, on ${r.scope.asked} checklist item(s) in the caller's scope. ${r.scope.outOfScope} item(s) out of scope were not asked about.`);
@@ -36,7 +36,7 @@ export function toMarkdown(r, { ignoredHint = false } = {}) {
     const bySkill = {};
     for (const { s } of unsure) bySkill[s.slug] = (bySkill[s.slug] ?? 0) + 1;
     out.push("");
-    out.push(`**Unsure (${unsure.length})** — Kev couldn't clear these: ` +
+    out.push(`**Unsure (${unsure.length})** — the QA decision model couldn't clear these: ` +
       Object.entries(bySkill).map(([k, n]) => `\`${k}\` ×${n}`).join(", "));
   }
 
@@ -69,10 +69,10 @@ export function toMarkdown(r, { ignoredHint = false } = {}) {
   out.push("");
   const next = leads.length || unsure.length
     ? "Fix the leads, then run me again."
-    : "Nothing flagged. Ready for full Barb.";
+    : "Nothing flagged. Ready for the UI design reviewer's full review.";
   out.push(r.mode === "component"
-    ? `${leads.length || unsure.length ? "Fix the leads, then run me again." : "Nothing flagged. Ready for Barb's checker."} This is a first pass: Barb's checker and Feisty still review the component.`
-    : `${next} This is a first pass: full Barb still has to go quiet twice before the designer sees it.`);
+    ? `${leads.length || unsure.length ? "Fix the leads, then run me again." : "Nothing flagged. Ready for the UI design reviewer's checker."} This is a first pass: the UI design reviewer's checker and the finding challenger still review the component.`
+    : `${next} This is a first pass: the UI design reviewer's full review still has to go quiet twice before the designer sees it.`);
   out.push("");
   out.push(`_${r.skills.length} skills · ${r.files.length} files · ${r.usage.requests} engine calls` +
     ` (${r.usage.cacheHits} cached) · ~${Math.round(r.usage.input_tokens / 1000)}k input tokens · ${r.seconds}s · ${r.model}_`);
