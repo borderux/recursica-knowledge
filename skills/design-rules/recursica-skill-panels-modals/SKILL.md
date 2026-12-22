@@ -4,7 +4,7 @@ description: House rules for choosing between a panel, a modal, and a page — m
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Panels and modals

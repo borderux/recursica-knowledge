@@ -4,7 +4,7 @@ description: House rules for tables and data grids — one table per object type
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Tables and data grids

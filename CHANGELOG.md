@@ -1,5 +1,48 @@
 # @recursica/knowledge
 
+## 0.14.0
+
+### Minor Changes
+
+- 807492d: Every agent and helper has a permanent ID from its job, and a Name that is only a label. The new file `agents/names.json` holds each ID, old ID, Name and job, and `agents/NAMES.md` is built from it. The knowledge server's new `agent_names` tool returns the file with its commit. Every prompt, document and code comment says the job, not the name. Folders, served prompts and installs keep their old IDs for now.
+- 154b1b5: Tell agents to ignore a checklist item's flexibility score. The design router now says the score never changes what an item requires, and adds a pre-flight checklist item that every item was followed in full.
+- 154b1b5: Score each pre-flight checklist item of the badges and chips skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the buttons and links skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the dashboards skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the data visualization skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the dates and currency skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the design system conventions skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the feedback messaging skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the filters skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the forms skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the icon semantics skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the information architecture skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the layers skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the layouts and templates skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the live regions skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the names and terms skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the navigation skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the panels and modals skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the responsive layout skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the screen priority skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the screen starting state skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the selection controls skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the tables skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the typography semantics skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: Score each pre-flight checklist item of the undo skill for flexibility, from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change.
+- 154b1b5: A pre-flight checklist item may carry a flexibility tag after its impact, such as `flexibility: 0.3`: a number from 0.0, an objective truth of good UI and UX, to 1.0, a preference that teams may follow or change. The skill parsers, the structure check, Kev, the review script and the version script read the tag, and the contributor guide gives the rubric.
+
+### Patch Changes
+
+- 7baafe8: `recursica-skill-button`: one checklist item is reworded so its checkers read it one way. The rule stays the same.
+- 51212b7: Betty 0.9.2: the forms specialist's reply format names what goes in each field, such as "<the question>" and "<section heading>", where a model could copy "…" as its answer.
+- 679ebdf: Betty 0.9.3: the forms specialist's reply format says each question a decision depends on must be one the reply asks. Before, a decision could depend on a question that was never asked, and the reply was refused.
+- 38216fb: A pull request that Dependabot opened, with no commit from a person, needs no changeset. Dependabot no longer proposes a new major version of Changesets, because version 3 does not work with the release workflow's `changesets/action@v1`.
+- 3f2aad1: Intake 0.7.0: a question about a file the agent has read, on the new message or the person's earlier one, is answered from the read: what it shows and how it fits the request, never "I can't tell".
+- 4cdffbb: Kev's tool sends each request to Kev-engine uncompressed. Version 0.7 of the TypeSafe SDK compresses larger requests, which Kev-engine cannot read.
+- f5e58e8: People read "Kobo" for a prototype starter: one product's prototype starter, built on that product's UI kit. The adapter developer's porter-starter helper makes "one new Kobo" from "the golden Kobo", and the names list and porting notes say the same. IDs, folder names and the starter package's name stay as they are.
+- c2f2362: Porter 0.5.1 and Betty 0.9.1: clearer reply formats. Porter's release-notes reader copies the words that say what changes, then scores how likely the change is to break a prototype. Four of Betty's specialists show "<the choice>" in every decision of the reply's form, where a model copied "…" as its answer.
+
 ## 0.13.1
 
 ### Patch Changes
@@ -298,14 +341,12 @@
   - `recursica-skill-screen-scaffolding` → `recursica-skill-layouts-and-templates`
 
   ### New
-
   - **`recursica-skill-undo`** holds every undo rule in one place. The skill says when an action gets an undo instead of a confirmation, and where the undo goes. The rules used to be spread across seven skills.
   - **Layout templates.** `recursica-skill-layouts-and-templates` has eight reference layouts, each as four images: desktop, a tablet held sideways, a tablet held upright, and a phone. The templates are references, not requirements, and every region in a template still follows the region's own rules.
   - **Missing components.** The design router says what to do when the theme lacks a component. Check other names, use the code's own version, and file a defect on Theme Forge. Never build the missing component.
   - **Images from the knowledge MCP.** A served skill lists the skill's images, and a new `skill_image` tool returns one image.
 
   ### Writing
-
   - Every sentence in a skill is 20 words or fewer, and the writing check enforces the limit. `node scripts/check-writing.mjs --long <file>` lists each long sentence. Agent instructions are exempt.
   - Each rule reads the way the rule would be explained out loud: an example, then a short list.
   - Words mean one thing each. "The theme" is what a designer sets in Theme Forge, and "the code" is what the application installs. "The persona" is anyone using the software. "The user" is the person the agent works with, and stands in for the team and any approver.
@@ -391,7 +432,6 @@
   The library now has 65 skills: 39 component skills, 23 design-rules skills, 2 psychology skills and the design router.
 
   ### Every skill rewritten in plain language
-
   - **WRITING.md** sets the rules for all text in the repository: American English, specific nouns instead of pronouns, the subject first, short sentences at a 9th-grade reading level, and designer vocabulary.
   - **Variants come from the project.** A component skill tells the agent to get the project's variants from the Recursica MCP server, because a designer can add variants in Theme Forge. A skill never says what a component lacks. Where a rule depends on an option, the skill says "If the project has X, use X. Otherwise, …".
   - **No theme details.** The theme sets sizes, spacing, borders, colors and animation, so no skill lists those properties or the tokens behind the properties. Each "Styling set by tokens" section holds one instruction: never set or override the styling.
@@ -400,7 +440,6 @@
   - **Decisions recorded.** House rules settled during the rewrite are in `docs/open-questions.md`. For example, a panel is never modal, a link can be the primary call to action, a field never shows success, and a table scrolls sideways only as a last resort.
 
   ### Agents
-
   - **Betty** designs and builds screens on Recursica from a product request, and opens a pull request with a live preview.
   - **Barb** reviews a screen against the skills and reports each violation with a file and line. Barb writes nothing. Checker and Feisty, two helper subagents, check each skill and test each finding.
   - **Alan** maintains the knowledge. Alan turns designer feedback and Barb's findings into pull requests against the skills.
@@ -410,20 +449,17 @@
   - Agents are defined once in `agents/<name>/` and built for Claude Code, Buzz and CircleChat.
 
   ### Install and update
-
   - **One command installs or updates the design agents in Claude Code:** `npm run agents:install`. `npm run agents:install:check` reports what is out of date.
   - **CircleChat setup scripts** install Betty, Barb and Alan on a self-hosted CircleChat.
   - **The knowledge MCP server** serves the skills to agents.
 
   ### Checks and tooling
-
   - `npm run skills:check` runs every skill check: structure, glossary definitions, shared passages, open questions, wiring to the agents, and the writing check.
   - `npm run writing:flags` lists pronouns and vague words for a person to review. In CI, each flag is a warning on the pull request.
   - `npm run skills:manifest` works out which skills apply to a screen from the components the screen imports, now including Angular component names.
   - `npm run skills:routing` scores how well a model picks the right skill from the descriptions.
 
   ### Safety
-
   - Commits, pull requests and issues are checked for client names, personal email addresses and phone numbers before the text is published.
   - A hook requires the operator's sign-off trailers on every commit an agent makes.
   - Agents that handle client data run inside a tool fence, set per agent and per community.

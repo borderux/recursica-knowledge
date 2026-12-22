@@ -4,7 +4,7 @@ description: House rules for filtering a collection — filters understandable b
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Filters
