@@ -1,5 +1,5 @@
 // Two component headings name the component — "When to use a button" — and are matched by shape;
-// the rest are fixed words, as in scripts/lib/skill-sections.mjs. Kev runs on its own and does not
+// the rest are fixed words, as in scripts/lib/skill-sections.mjs. The QA decision model runs on its own and does not
 // import from scripts/, so the headings are repeated here.
 export const UNCOVERED_HEADING = "Open questions";
 // The last block of a checklist may be a sub-list under this sub-heading. Its items are about how
@@ -31,8 +31,8 @@ export function section(text, heading) {
 }
 
 // Every checklist item ends with an impact tag, such as `impact: high` in a code span, which says
-// how much breaking the item hurts a persona. The tag is not part of the item's words: Kev's labels
-// and Barb's findings key an item by its text without the tag. scripts/lib/skill-sections.mjs
+// how much breaking the item hurts a persona. The tag is not part of the item's words: the QA decision model's labels
+// and the UI design reviewer's findings key an item by its text without the tag. scripts/lib/skill-sections.mjs
 // states the same tag.
 export const IMPACTS = ["high", "medium", "low"];
 // An item may also end with a flexibility tag right after the impact, such as `flexibility: 0.3`:
@@ -76,7 +76,7 @@ export function checklistItems(text) {
   return checklist(text).map((item) => item.text);
 }
 
-// The indexes into `checklistItems` of the items Kev asks the engine about. Kev sets aside each
+// The indexes into `checklistItems` of the items the QA decision model asks the engine about. The QA decision model sets aside each
 // item under CONFIRMED_HEADING without a question, the way it sets aside an item the "checkable
 // from source" question rejects.
 export function askable(items) {

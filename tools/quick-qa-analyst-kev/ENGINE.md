@@ -1,7 +1,7 @@
 # Kev-engine
 
-Kev-engine is the model Kev asks its questions of: [jaredpalmer/kev](https://github.com/jaredpalmer/kev),
-an open-source model and server that speaks TypeSafe's System One API. Kev (this program) is
+Kev-engine is the model the QA decision model asks its questions of: [jaredpalmer/kev](https://github.com/jaredpalmer/kev),
+an open-source model and server that speaks TypeSafe's System One API. The QA decision model (this program) is
 the reviewer; it works with any System One-compatible server, including TypeSafe's hosted Jev.
 
 ## Which model
@@ -20,7 +20,7 @@ loaded) is the usual reason Kev-engine fails with "CUDA error: out of memory".
 
 On a cluster computer, the cluster kit installs Kev-engine. The kit is in the private
 `borderux/recursica-cluster` repository (`circlechat/setup-node.sh`, and "Kev engines" in its
-`circlechat/README.md`). The engine runs from a copy of the Kev code that root owns,
+`circlechat/README.md`). The engine runs from a copy of the QA decision model code that root owns,
 at a pinned commit, never from a person's checkout, and with model files whose SHA-256 site.json
 lists. The same steps run on a Mac (Apple Silicon) and on Linux or WSL (NVIDIA).
 
@@ -52,13 +52,13 @@ The engine's entry in the node's `services` in site.json:
 }
 ```
 
-- **`kev.code.commit`**: a full commit id of the Kev repo, never a branch or a tag.
+- **`kev.code.commit`**: a full commit id of the QA decision model repo, never a branch or a tag.
 - **`kev.model`**: the model and its revision, a full commit id of the model's repo on Hugging
   Face. `https://huggingface.co/api/models/jaredpalmer/kev-4b/revision/main` shows the commit id
   of `main` as `sha`.
 - **`kev.weights`**: each model the engine loads, the engine's model and the base model the
   engine's model is built on, with the SHA-256 of each large file. The base model and its revision
-  must be the ones Kev's loader asks for. For a file stored in Git LFS, Hugging Face lists the
+  must be the ones the QA decision model's loader asks for. For a file stored in Git LFS, Hugging Face lists the
   SHA-256 as `lfs.oid` at `https://huggingface.co/api/models/<org>/<name>/tree/<revision>`. Check
   each value against `sha256sum` of a download before it goes in site.json.
 - **No `dir` and no `command`.** The kit builds the command:
@@ -109,7 +109,7 @@ Why each setting is there:
 
 - **`KEV_FUSED=0`.** With flash-linear-attention installed, the fused kernels made extra weight
   copies while loading and ran a 16 GB card out of memory.
-- **`KEV_CUDA_GRAPHS=0`.** CUDA graphs are captured per request shape, and Kev's varied request
+- **`KEV_CUDA_GRAPHS=0`.** CUDA graphs are captured per request shape, and the QA decision model's varied request
   sizes piled them up until the server ran out of memory mid-run and hung.
 - **`--host 0.0.0.0` and `KEV_API_KEY`.** Containers (an agent's sandbox) often cannot reach the
   host's `localhost`. Under Docker Desktop / WSL, `host.docker.internal:8009` works once the

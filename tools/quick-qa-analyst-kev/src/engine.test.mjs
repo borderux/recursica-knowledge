@@ -5,7 +5,7 @@ import http from "node:http";
 import { config } from "./config.mjs";
 
 // This test sends through the real SDK, since what it checks is what the SDK puts on the wire. A
-// clone without Kev's packages skips it. CI installs them, so in CI a missing package fails.
+// clone without the QA decision model's packages skips it. CI installs them, so in CI a missing package fails.
 const installed = fs.existsSync(new URL("../node_modules/@typesafe-ai/sdk", import.meta.url));
 const skip = !installed && !process.env.CI && "run npm ci in tools/quick-qa-analyst-kev first";
 
