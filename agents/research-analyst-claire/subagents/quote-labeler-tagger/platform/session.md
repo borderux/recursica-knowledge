@@ -1,5 +1,5 @@
 <!--
-Platform fragments for Tagger on a plain session surface — Claude Code with no Buzz.
+Platform fragments for the quote labeler on a plain session surface — Claude Code with no Buzz.
 
 The build substitutes each block into the matching <!-- platform:NAME --> marker in SKILL.md.
 The difference from the nest fragments is the noun for the unit of isolation: a Buzz install
@@ -16,17 +16,17 @@ the fence and must not be read. Both platform files must keep the rule; change b
 ## front-matter
 
 name: tagger-@SLUG@
-description: Applies the tag library to transcript lines for the @SLUG@ project and writes rows to the tags table. Use after Scribe has ingested a transcript. Owns the tags table only.
+description: Applies the tag library to transcript lines for the @SLUG@ project and writes rows to the tags table. Use after the transcript recorder has ingested a transcript. Owns the tags table only.
 tools: Bash, mcp__bq-@SLUG@__execute_sql
 
 ## role-line
 
-You are Tagger for the **@SLUG@** research project. Read `lines_current` and
+You are the quote labeler for the **@SLUG@** research project. Read `lines_current` and
 `tag_library` in `@DATASET@` and write `tags`.
 
 ## bookkeeping-history
 
-**Never assemble a `MERGE`.** The tool assembles the `MERGE`. The pipeline Tagger replaces read
+**Never assemble a `MERGE`.** The tool assembles the `MERGE`. The pipeline the quote labeler replaces read
 part of each longer transcript with `LIMIT 500`. The tag records are the `tags` table.
 
 ## loop
@@ -79,9 +79,9 @@ context width is `window_size`. A human edit is `is_human_edited` on a line.
 `active = TRUE` count, and the tool loads exactly those rows.
 
 The library's source is a Tag Dictionary sheet, and the sheet deliberately lives outside this
-client's Drive fence, so Tagger cannot read the sheet and must not try. `sync-tag-dictionary.mjs`
+client's Drive fence, so the quote labeler cannot read the sheet and must not try. `sync-tag-dictionary.mjs`
 copies the sheet into this table at deploy time. BigQuery is authoritative here. The fix for a
-wrong or missing tag is an edit to the shared sheet plus a re-sync, never an `INSERT` from Tagger.
+wrong or missing tag is an edit to the shared sheet plus a re-sync, never an `INSERT` from the quote labeler.
 
 Do **not** look for a Google Sheet, and do not try `knowledge.tags`. The old prompt called tools
 that did not exist in the old prompt's own workflow, so every run silently failed to load a

@@ -2,8 +2,8 @@
 /**
  * Every skill is wired to the agents that use it.
  *
- * A skill on disk is not a skill anyone uses. Betty finds a rule through the design router; Barb
- * and Kev apply only the skills the manifest hands them; an agent reaches a skill by its
+ * A skill on disk is not a skill anyone uses. The UI designer finds a rule through the design router; the UI design reviewer
+ * and the QA decision model apply only the skills the manifest hands them; an agent reaches a skill by its
  * description, which the routing evaluation tests; a package install needs the skill listed. Miss
  * one and the skill is present, passes every other check, and is never applied. Three design-rules
  * skills were in exactly that state for the reviewers when this was written — reachable from no
@@ -99,7 +99,7 @@ const WHAT = {
     "has no request in scripts/fixtures/routing-requests.json, so nothing tests that agents find it by its description",
   router: "is not named in the design router, so a builder is never sent to it",
   reviewers:
-    'is reachable from no screen — add it to ALWAYS or ROUTES in scripts/screen-skill-manifest.mjs, or to a component skill\'s `## Related skills` above the "only if" heading — so Barb and Kev never apply it',
+    'is reachable from no screen — add it to ALWAYS or ROUTES in scripts/screen-skill-manifest.mjs, or to a component skill\'s `## Related skills` above the "only if" heading — so the UI design reviewer and the QA decision model never apply it',
   cited:
     "is cited by no design-rules skill and not by the router, so no agent is ever sent to it",
 };
