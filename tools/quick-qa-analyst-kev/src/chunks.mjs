@@ -12,7 +12,7 @@ export function readScreen(files, root) {
 }
 
 // Overlapping, line-numbered windows. Kev-engine cannot cite a line, so the chunk is the citation:
-// a lead points at a line range, and full Barb pins it to a line.
+// a lead points at a line range, and the UI design reviewer's full review pins it to a line.
 export function chunk(screen, size, overlap) {
   const out = [];
   const step = Math.max(1, size - overlap);
