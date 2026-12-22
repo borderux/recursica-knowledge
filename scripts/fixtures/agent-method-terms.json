@@ -154,9 +154,9 @@
       "reason": "A platform's tool name belongs in the tools line or in runtime/*.json."
     },
     {
-      "term": "Kev",
+      "term": "The QA decision model",
       "kind": "tool name",
-      "reason": "Kev is a separate review engine. Name the step, and let the platform name the engine."
+      "reason": "The QA decision model is a separate review engine. Name the step, and let the platform name the engine."
     },
     {
       "term": "Snippy",

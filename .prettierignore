@@ -6,7 +6,7 @@ package-lock.json
 # reformatting the source quietly changes a live agent's instructions. `portable/` is the
 # generated half.
 #
-# This is not hypothetical and it is not only Loki: with prettier 3, seven prompt
+# This is not hypothetical and it is not only the interview writer: with prettier 3, seven prompt
 # sources and four portable artifacts in this tree today get rewritten. Tables are
 # padded and blank lines inserted. The hook has only ever been quiet because these
 # checkouts have no node_modules, so `npm install` in one of them is all it takes.

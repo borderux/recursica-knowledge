@@ -1,0 +1,296 @@
+{
+  "agents": [
+    {
+      "id": "research-analyst",
+      "was": "claire",
+      "name": "Reno",
+      "job": "Research analyst",
+      "what": "Turns interview transcripts into tagged records, write-ups and personas"
+    },
+    {
+      "id": "ui-designer",
+      "was": "betty",
+      "name": "Tampa",
+      "job": "UI designer",
+      "what": "Turns a product request into a working prototype with a preview"
+    },
+    {
+      "id": "ui-design-reviewer",
+      "was": "barb",
+      "name": "Omaha",
+      "job": "UI design reviewer",
+      "what": "Reviews screens against the design system's rules"
+    },
+    {
+      "id": "project-librarian",
+      "was": "stu",
+      "name": "Aspen",
+      "job": "Project librarian",
+      "what": "Answers questions from the project's research and design work, with quotes"
+    },
+    {
+      "id": "interview-writer",
+      "was": "loki",
+      "name": "Kona",
+      "job": "Synthetic interview writer",
+      "what": "Writes synthetic interview transcripts for testing and demos"
+    },
+    {
+      "id": "knowledge-maintainer",
+      "was": "alan",
+      "name": "Plano",
+      "job": "Knowledge maintainer",
+      "what": "Turns feedback and review findings into knowledge changes"
+    },
+    {
+      "id": "writing-editor",
+      "was": "edie",
+      "name": "Mesa",
+      "job": "Writing editor",
+      "what": "Rewrites documents to follow guidelines without changing the meaning"
+    },
+    {
+      "id": "adapter-dev",
+      "was": "porter",
+      "name": "Bend",
+      "job": "Adapter dev",
+      "what": "Creates new adapters and maintains existing ones"
+    },
+    {
+      "id": "improvement-analyst",
+      "was": "otto",
+      "name": "Napa",
+      "job": "Improvement analyst",
+      "what": "Builds the nightly improvement report and suggests changes"
+    },
+    {
+      "id": "transcript-recorder",
+      "was": "scribe",
+      "name": "Osaka",
+      "job": "Transcript recorder",
+      "of": "research-analyst",
+      "what": "Records each conversation's lines and corrects them against the dictionary"
+    },
+    {
+      "id": "dictionary-maintainer",
+      "was": "lexicon",
+      "name": "Perth",
+      "job": "Dictionary maintainer",
+      "of": "research-analyst",
+      "what": "Proposes dictionary terms for a person to approve"
+    },
+    {
+      "id": "quote-labeler",
+      "was": "tagger",
+      "name": "Hanoi",
+      "job": "Quote labeler",
+      "of": "research-analyst",
+      "what": "Labels each line of a conversation with emotion, pain and other classifiers"
+    },
+    {
+      "id": "theme-finder",
+      "was": "analyst",
+      "name": "Goa",
+      "job": "Theme finder",
+      "of": "research-analyst",
+      "what": "Writes interview findings and discovers themes"
+    },
+    {
+      "id": "persona-writer",
+      "was": "persona",
+      "name": "Bali",
+      "job": "Persona writer",
+      "of": "research-analyst",
+      "what": "Creates personas from interview findings"
+    },
+    {
+      "id": "qa-decision-model",
+      "was": "kev",
+      "name": "Milan",
+      "job": "QA decision model",
+      "of": "ui-design-reviewer",
+      "what": "Makes the review's quick first pass: finds likely broken rules and flags them as leads"
+    },
+    {
+      "id": "skill-checker",
+      "was": "checker",
+      "name": "Cork",
+      "job": "Skill checker",
+      "of": "ui-design-reviewer",
+      "what": "Checks one screen against one skill"
+    },
+    {
+      "id": "finding-challenger",
+      "was": "feisty",
+      "name": "Porto",
+      "job": "Finding challenger",
+      "of": "ui-design-reviewer",
+      "what": "Tries to prove each finding wrong"
+    },
+    {
+      "id": "question-writer",
+      "was": "explainer",
+      "name": "Dover",
+      "job": "Question writer",
+      "of": "ui-design-reviewer",
+      "what": "Turns one first-pass lead into a plain question for a person"
+    },
+    {
+      "id": "token-validator",
+      "was": "barb-theme",
+      "name": "Split",
+      "job": "Theme validator",
+      "of": "ui-design-reviewer",
+      "what": "Checks that each theme token is used for its purpose"
+    },
+    {
+      "id": "rule-change-checker",
+      "was": "comparer",
+      "name": "Auditor",
+      "job": null,
+      "of": "writing-editor",
+      "what": "Compares two versions of a document for rules that were lost, changed or added"
+    },
+    {
+      "id": "request-reader",
+      "was": "intake",
+      "name": "Intaker",
+      "job": null,
+      "what": "Reads a chat message to an agent and picks the agent's next step"
+    },
+    {
+      "id": "pii-screener",
+      "was": "screener",
+      "name": "Screener",
+      "job": null,
+      "what": "Flags likely personal details in transcripts before a research repo takes them"
+    },
+    {
+      "id": "adapter-updater",
+      "was": "adapter-updater",
+      "name": "Updater",
+      "job": null,
+      "what": "Keeps each Kobo on its latest adapter"
+    },
+    {
+      "id": "ui-designer/objects",
+      "was": "betty-objects",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the object list"
+    },
+    {
+      "id": "ui-designer/flows",
+      "was": "betty-flows",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes each persona's flows"
+    },
+    {
+      "id": "ui-designer/frame",
+      "was": "betty-frame",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the app's shell around every screen"
+    },
+    {
+      "id": "ui-designer/screens",
+      "was": "betty-screens",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes each screen's regions and components"
+    },
+    {
+      "id": "ui-designer/forms",
+      "was": "betty-forms",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes each screen's form"
+    },
+    {
+      "id": "ui-designer/data-display",
+      "was": "betty-data-display",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the tables and lists"
+    },
+    {
+      "id": "ui-designer/states",
+      "was": "betty-states",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes each screen's states"
+    },
+    {
+      "id": "ui-designer/dialogs",
+      "was": "betty-dialogs",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the panels and modals"
+    },
+    {
+      "id": "ui-designer/responsive",
+      "was": "betty-responsive",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the layouts below desktop"
+    },
+    {
+      "id": "ui-designer/copy",
+      "was": "betty-copy",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the words on each screen"
+    },
+    {
+      "id": "ui-designer/accessibility",
+      "was": "betty-accessibility",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the accessibility plan"
+    },
+    {
+      "id": "ui-designer/mock-data",
+      "was": "betty-mock-data",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the mock-data spec"
+    },
+    {
+      "id": "adapter-dev/adapter",
+      "was": "porter-adapter",
+      "name": null,
+      "job": null,
+      "of": "adapter-dev",
+      "what": "Ports one released change to one other adapter"
+    },
+    {
+      "id": "adapter-dev/starter",
+      "was": "porter-starter",
+      "name": null,
+      "job": null,
+      "of": "adapter-dev",
+      "what": "Makes one new Kobo"
+    },
+    {
+      "id": "adapter-dev/release",
+      "was": "porter-release",
+      "name": null,
+      "job": null,
+      "of": "adapter-dev",
+      "what": "Reads one adapter release's notes for one prototype repo"
+    }
+  ]
+}

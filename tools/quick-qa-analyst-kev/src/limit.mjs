@@ -1,6 +1,6 @@
-// Kev's one limit on engine requests, and the wait after a 429.
+// The QA decision model's one limit on engine requests, and the wait after a 429.
 //
-// Kev runs a pool over the skills and, inside each skill, a pool over the code's units. Each pool's
+// The QA decision model runs a pool over the skills and, inside each skill, a pool over the code's units. Each pool's
 // width multiplies the other's, so the pools alone can send far more requests at once than the
 // gateway key allows. `gate` holds every engine request under one limit, whatever the pools do.
 //
@@ -46,7 +46,7 @@ export function retryAfterMs(e) {
 
 /** The waits after each 429 when the answer names none: 1, 2, 4, 8, 8 and 8 seconds. */
 export const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 8_000, 8_000];
-/** The longest wait Kev takes on a header's word. */
+/** The longest wait the QA decision model takes on a header's word. */
 export const MAX_WAIT_MS = 30_000;
 
 /**

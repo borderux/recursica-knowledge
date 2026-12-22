@@ -21,7 +21,7 @@ test("the scope keeps only the named items, by text or by key; an empty list kee
 });
 
 test("a named item the skill doesn't have fails the run: the scope and the skill disagree", () => {
-  assert.throws(() => inScope(ITEMS, ["Escape dismisses the widget.", "A rule this skill never had."]), (e) => e instanceof KnowledgeError && /names 1 item\(s\) the skill's checklist doesn't have.*"A rule this skill never had\."\)\. Kev checked nothing\./.test(e.message));
+  assert.throws(() => inScope(ITEMS, ["Escape dismisses the widget.", "A rule this skill never had."]), (e) => e instanceof KnowledgeError && /names 1 item\(s\) the skill's checklist doesn't have.*"A rule this skill never had\."\)\. The QA decision model checked nothing\./.test(e.message));
 });
 
 test("the scope file is a JSON list of items; anything else is refused", () => {
