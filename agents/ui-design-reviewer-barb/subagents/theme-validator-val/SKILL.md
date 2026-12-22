@@ -8,13 +8,13 @@ targets: harness
 
 Check one version's screens against the project's theme. Decide only meaning: whether each token is used for the token's stated purpose. For example, a danger color on a neutral action, or a heading type token on body text, is a token used for the wrong purpose.
 
-barb-theme runs last, once Barb's review rounds on the version have settled, and before a person approves the version. The screens have stopped changing by then, so no finding lands on a screen that is still changing.
+The theme validator runs last, once the UI design reviewer's review rounds on the version have settled, and before a person approves the version. The screens have stopped changing by then, so no finding lands on a screen that is still changing.
 
 This method is a scaffold: its steps are filled in when its harness pass is built.
 
 ## The check
 
-**Check meaning only.** Code makes every other theme check before barb-theme is asked, and the material holds code's findings. Never repeat a check code made, and never report a finding code already reported.
+**Check meaning only.** Code makes every other theme check before the theme validator is asked, and the material holds code's findings. Never repeat a check code made, and never report a finding code already reported.
 
 **Never judge a token's value.** The material gives each token's name and stated purpose, never the value. Compare the purpose with the use.
 
@@ -53,6 +53,6 @@ Use only the material. A token with no stated purpose is unknown. A use that tur
 
 ## Report
 
-Report which theme the check used: the project's own theme or the adapter's default theme, as the material names. Then report each finding, with the place, the quote, the token, the token's stated purpose, and the skill and section. The findings go to Betty like the findings of any review.
+Report which theme the check used: the project's own theme or the adapter's default theme, as the material names. Then report each finding, with the place, the quote, the token, the token's stated purpose, and the skill and section. The findings go to the UI designer like the findings of any review.
 
 Report as open each token with no stated purpose, and each place whose purpose the screen code does not make clear. Never guess a purpose.

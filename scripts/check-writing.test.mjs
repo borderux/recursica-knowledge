@@ -35,8 +35,8 @@ test("code and quoted interface text keep their own spelling", () => {
 });
 
 test("an agent's identity line is the one allowed use of you", () => {
-  assert.equal(youCount("You are Betty, the designer agent for Recursica."), 0);
-  assert.equal(youCount("You are Betty. You build screens."), 1);
+  assert.equal(youCount("You are the UI designer, the designer agent for Recursica."), 0);
+  assert.equal(youCount("You are the UI designer. You build screens."), 1);
   assert.equal(youCount("Use a table. A badge holds one value."), 0);
   assert.equal(youCount('The button says "Save your changes".'), 0);
 });
