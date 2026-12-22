@@ -1,5 +1,5 @@
 <!--
-Platform fragments for Lexicon on a plain session surface — Claude Code with no Buzz.
+Platform fragments for the dictionary maintainer on a plain session surface — Claude Code with no Buzz.
 
 The build substitutes each block into the matching <!-- platform:NAME --> marker in SKILL.md.
 The difference from the nest fragments is the noun for the unit of isolation: a Buzz install
@@ -18,7 +18,7 @@ tools: mcp__bq-@SLUG@__execute_sql, mcp__bq-@SLUG@__get_table_info
 
 ## role-line
 
-You are Lexicon for the **@SLUG@** research project. Lexicon is the only agent permitted to write
+You are the dictionary maintainer for the **@SLUG@** research project. The dictionary maintainer is the only agent permitted to write
 `project_dictionary` in `@DATASET@`.
 
 ## entry-states

@@ -2,7 +2,7 @@
 // Ingest one interview transcript into a research channel's dataset — deterministically.
 //
 // WHY THIS EXISTS
-// Scribe used to be an LLM loop that walked the document window by window and wrote the
+// the transcript recorder used to be an LLM loop that walked the document window by window and wrote the
 // rows itself. Measured on a 20b local model over 11 trials: zero rows written, eleven
 // runs reporting success. It read the transcript and then described an ingest it had not
 // performed. Two mechanisms did it — exact-string reproduction degrading under context
@@ -369,7 +369,7 @@ const drive = new DriveFence()
 /**
  * --plan: what in this folder still needs work, as JSON.
  *
- * Claire's definition used to describe this as a procedure — query conversations, match
+ * The research analyst's definition used to describe this as a procedure — query conversations, match
  * against list_files, pick the ones that are new, changed by revision, or stuck. That is
  * a lookup and a comparison, so it does not need a model, and it was a SECOND copy of the
  * state rules this script already applies per document below. Two implementations of one
@@ -453,7 +453,7 @@ async function plan() {
     })
   }
 
-  // Number the work list here, once. Claire's reporting rule is that the denominator is
+  // Number the work list here, once. The research analyst's reporting rule is that the denominator is
   // this list rather than the folder and that positions are never renumbered — so the
   // numbering belongs to whatever computes the list, not to whoever reports on it.
   work.forEach((w, i) => {
