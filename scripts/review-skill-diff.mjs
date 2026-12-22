@@ -25,6 +25,7 @@ import {
   COMPONENT_ROLES,
   checklistItems as parseChecklist,
   impactChanges,
+  flexibilityChanges,
 } from "./lib/skill-sections.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,12 +60,13 @@ const tableRows = (t) =>
     .split("\n")
     .filter((l) => /^\s*\|/.test(l)).length;
 const set = (arr) => new Set(arr);
-// An item's impact tag is a code span too, and a changed impact gets its own note below.
+// An item's impact and flexibility tags are code spans too, and a changed tag gets its own note below.
 const codeSpans = (t) =>
   set(
     [...prose(t).matchAll(/`([^`\n]+)`/g)]
       .map((m) => m[1])
-      .filter((c) => !/^impact: (high|medium|low)$/.test(c)),
+      .filter((c) => !/^impact: (high|medium|low)$/.test(c))
+      .filter((c) => !/^flexibility: (0\.[0-9]|1\.0)$/.test(c)),
   );
 const links = (t) =>
   set([...prose(t).matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]));
@@ -172,6 +174,12 @@ export function review(before, after) {
     note(
       "warn",
       `impact added or changed on ${impacts} checklist item${impacts > 1 ? "s" : ""} — the impact weighs each review finding`,
+    );
+  const flexibilities = flexibilityChanges(before, after);
+  if (flexibilities)
+    note(
+      "warn",
+      `flexibility added or changed on ${flexibilities} checklist item${flexibilities > 1 ? "s" : ""} — the flexibility says how far a team may change the item`,
     );
   if (fences(before).join() !== fences(after).join())
     note("warn", "a fenced code block changed");

@@ -49,7 +49,7 @@ When writing the body of your `SKILL.md` file:
 - **Add examples**: Include input/output examples of how the skill operates.
 - **Define terms where you use them, with the glossary's words**: The first time a design or accessibility term appears in a skill's prose, put its definition in brackets right after it — "a tab stop (a place the Tab key lands)". If the term is in [`skills/meta/GLOSSARY.md`](../skills/meta/GLOSSARY.md), copy that definition word for word. `npm run skills:glossary:check` fails on any that differ, and so does `npm test`. Do not link to the glossary instead: each skill is served alone, so a definition one link away is one the reader never sees.
 - **Copy shared paragraphs exactly**: If your skill needs a paragraph other skills already carry — the label-placement rule, the note on the React prop column — take it from [`skills/meta/SHARED-PASSAGES.md`](../skills/meta/SHARED-PASSAGES.md) word for word. Add your skill's own sentences after it, not inside it.
-- **End every checklist item with an impact**: See "Impact on each checklist item" below.
+- **End every checklist item with an impact**: See "Impact on each checklist item" below. An item may also carry a flexibility, as "Flexibility on each checklist item" below says.
 - **Check before you push**: `npm run skills:check` runs every structural and consistency check on the skills. `npm run skills:review` lists the changes in your edit that tend to move a rule — a dropped "must", a lost number — so you can confirm each one was meant. See `AGENT.md` for what each check holds.
 
 ### Impact on each checklist item
@@ -78,6 +78,34 @@ Rate an item by the worst usual result of breaking the item, not the rarest one.
 
 An impact added or changed is a minor version bump for the skill, because the impact changes how a review weighs findings. `npm run skills:versions` records the bump.
 
+### Flexibility on each checklist item
+
+An item in `## Pre-flight checklist` may carry a flexibility after its impact. The flexibility says how far a team may change the item and still follow good UI and UX practice. `0.0` is an objective truth for good UI and UX design. `1.0` is a flexible preference that different teams may follow or change. The tag is optional, and the impact still comes first.
+
+**Format.** Put a second code span right after the impact, separated by one space: `` `flexibility: 0.3` ``. The value is a number from `0.0` to `1.0` with one decimal. The two tags end the item's last line.
+
+```markdown
+- [ ] Every icon-only button has a tooltip and an accessible name. `impact: high` `flexibility: 0.0`
+- [ ] A loading button follows the persona's reduced-motion preference. `impact: medium` `flexibility: 0.2`
+- [ ] No styling is set or overridden on the button. `impact: low` `flexibility: 0.6`
+```
+
+The tag is not part of the item's words. Code that matches an item word for word strips both tags first, so changing a flexibility never changes the item's text. `npm run skills:structure:check` refuses a second flexibility, a value that is not one decimal from `0.0` to `1.0`, and a flexibility anywhere but right after the impact.
+
+**Rubric.** Ask whether a team could change the item and still produce good UI and UX.
+
+| Flexibility | The item is                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.0 – 0.1   | An objective truth of good UI and UX. An accessibility standard, or how people perceive, read and remember. A team that changed it would make the product worse. |
+| 0.2 – 0.3   | Close to a truth. Strong research or accessibility guidance supports it, and a valid exception is rare.                                                          |
+| 0.4 – 0.6   | A sound default that most teams keep. Real alternatives exist, and a team that changes it needs a reason.                                                        |
+| 0.7 – 0.8   | A house preference. Reasonable teams choose differently.                                                                                                         |
+| 0.9 – 1.0   | A matter of style or taste. A team may follow or change it freely.                                                                                               |
+
+Score the item as written, not the skill and not the item's impact. An item can have a high impact and a high flexibility, such as a rule about where a control goes, or a low impact and a low flexibility. Score an item with several checks by its least flexible check, as the impact scores by its most serious check. Give similar items in different skills the same flexibility.
+
+A flexibility added or changed is a minor version bump for the skill. `npm run skills:versions` records the bump.
+
 ---
 
 ## 🔄 Versioning & Changesets
@@ -95,7 +123,7 @@ An impact added or changed is a minor version bump for the skill, because the im
 
 1. After changing a skill, run `npm run skills:versions`. The script compares each changed `SKILL.md` with `main` and writes `.changeset/skill-bumps-<branch>.json`, with a bump and a reason for each skill:
    - **major**: the skill was renamed, a checklist item was removed, or the skill has fewer rule words ("must", "never", "only" and the rest). Each can mean a rule was removed or weakened.
-   - **minor**: a checklist item was added, the description changed, an item's impact was added or changed, a heading or table row changed, or a rule word moved or was added.
+   - **minor**: a checklist item was added, the description changed, an item's impact or flexibility was added or changed, a heading or table row changed, or a rule word moved or was added.
    - **patch**: wording only.
 2. Read each bump and change any that is wrong. The script judges from signals, and a reworded rule can look like a removed one. Running the script again keeps the edits.
 3. Commit the file with the pull request. CI fails when a changed skill has no bump.
