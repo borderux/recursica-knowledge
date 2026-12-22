@@ -52,7 +52,7 @@ const engines = (urls) => failover(urls.map((u) => ({
 
 export function createEngine() {
   const client = config.mock ? mockClient() : engines(config.engineUrls);
-  // One limit across both of Kev's pools, and a wait after a 429 instead of a failed question.
+  // One limit across both of the QA decision model's pools, and a wait after a 429 instead of a failed question.
   const limit = gate(inFlight());
   const ask = (req) => limit.run(() => retrying(() => client.systemOne(req), { log: (m) => console.error(m) }));
   const cache = new Cache(config.cachePath);
@@ -74,7 +74,7 @@ export function createEngine() {
       const slice = ids.slice(i, i + config.batch);
       const qs = Object.fromEntries(slice.map((id) => [id, todo[id].q]));
       // the last check before the engine: triage sizes every request, so one over the row is a bug here, never a request sent to be cut or refused
-      if (!config.mock && !fits(state, qs)) throw new Error(`a request to Kev-engine would be about ${requestTokens(state, qs)} tokens, over the engine's ${config.engineMaxTokens}: Kev sizes each request to fit, so this one wasn't sized (src/fit.mjs)`);
+      if (!config.mock && !fits(state, qs)) throw new Error(`a request to Kev-engine would be about ${requestTokens(state, qs)} tokens, over the engine's ${config.engineMaxTokens}: the QA decision model sizes each request to fit, so this one wasn't sized (src/fit.mjs)`);
       // the engine's "too long" refusal as a TooLong, so the pass can cut the unit and ask again (fit.mjs askFitting)
       const res = await ask({ state, questions: qs }).catch((e) => { throw tooLong(e); });
       usage.requests++;

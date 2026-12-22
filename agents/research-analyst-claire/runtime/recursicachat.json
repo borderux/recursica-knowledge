@@ -1,17 +1,17 @@
 {
-  "$comment": "Claire's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. The cluster's rc-sync sets them through the server's API, with the instructions in portable/recursicachat/agents/claire/INSTRUCTIONS.md, built from SKILL.recursicachat.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.claire.recursicachat in the stack's site.json. Her repo tools come from the Claire repos MCP server, which an admin adds on the server and grants to Claire alone.",
-  "name": "Claire",
+  "$comment": "The research analyst's settings on a RecursicaChat 2.0 server that belong to the agent, the same on every stack. The cluster's rc-sync sets them through the server's API, with the instructions in portable/recursicachat/agents/claire/INSTRUCTIONS.md, built from SKILL.recursicachat.md and platform/recursicachat.md. The model and the monthly budget belong to the stack: agents.claire.recursicachat in the stack's site.json. Its repo tools come from the research analyst's repos MCP server, which an admin adds on the server and grants to the research analyst alone.",
+  "name": "Reno",
   "job": "Research analyst",
-  "$nameComment": "The agent's Name and Job on a RecursicaChat server, as agents/NAMES.md lists them. The cluster's rc-sync sets both, and the chat shows \"Claire (Research analyst)\" over each message. The handle stays claire.",
+  "$nameComment": "The agent's default Name, and its Job, as agents/names.json gives them; npm run agents:names:check holds them equal. The default Name is for a new agent. After that, an admin changes the Name on the agent's page.",
   "autonomy": "ask",
-  "$autonomyComment": "ask: Claire asks before each action that is not a read. She writes only through the Claire repos server's propose_changes, which the server's rule for that tool asks a person to approve as well.",
+  "$autonomyComment": "ask: the research analyst asks before each action that is not a read. It writes only through the research analyst's repos server's propose_changes, which the server's rule for that tool asks a person to approve as well.",
   "sandbox": "docker",
-  "$sandboxComment": "docker: each turn runs in a container, never on the server itself. Claire needs no command in it: her tools run on the server's gateway.",
+  "$sandboxComment": "docker: each turn runs in a container, never on the server itself. The research analyst needs no command in it: its tools run on the server's gateway.",
   "starters": [
     "Analyze the study [study id]",
     "Continue the analysis",
     "Which studies have no analysis yet?",
     "What can you do?"
   ],
-  "$startersComment": "The suggestions an empty chat with Claire shows. Each turn does one step, one interview and one pass, so \"Continue the analysis\" starts the next step. A starter with [placeholders] opens a fill-in dialog."
+  "$startersComment": "The suggestions an empty chat with the research analyst shows. Each turn does one step, one interview and one pass, so \"Continue the analysis\" starts the next step. A starter with [placeholders] opens a fill-in dialog."
 }
