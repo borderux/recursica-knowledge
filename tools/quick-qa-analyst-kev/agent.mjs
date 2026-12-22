@@ -25,7 +25,7 @@ function parse(body) {
   const paths = [...new Set(body.match(PATH_RE) ?? [])];
   const rest = body.replace(PATH_RE, " ").replace(/@\S+/g, " ").toLowerCase().match(/[a-z']+/g) ?? [];
   const extra = rest.filter((w) => !FILLER.has(w));
-  // Like Barb: direction from the caller narrows a review. Ignore it, and say so.
+  // Like the UI design reviewer: direction from the caller narrows a review. Ignore it, and say so.
   return { paths, ignoredHint: extra.length > 6 };
 }
 

@@ -57,7 +57,7 @@ available" and the reason from the result's `note`.>
 
 **Design review rounds**
 
-Each round is one Barb run. Violations are the findings that survived Feisty's
+Each round is one UI design reviewer run. Violations are the findings that survived the finding challenger's
 challenge. Violations per screen divides by the number of screens from dimension 5.
 
 | Round | Date            | Violations | Violations per screen                  |

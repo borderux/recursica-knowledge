@@ -1,26 +1,26 @@
-// Scores Kev's first pass against full Barb's surviving findings on the same screen.
+// Scores the QA decision model's first pass against the UI design reviewer's surviving findings on the same screen.
 // Pure: takes the two parsed files, returns scores from 0 to 1, the counts behind them, and one
-// line of evidence per Barb finding and per lead, so every score traces to named items.
+// line of evidence per UI design reviewer finding and per lead, so every score traces to named items.
 //
-// A Barb finding is matched to Kev's item by skill slug and checklist text. A finding that
+// A UI design reviewer finding is matched to the QA decision model's item by skill slug and checklist text. A finding that
 // copied the item's impact tag still matches, because the key leaves the tag out.
 
 import { splitImpact } from "./skill.mjs";
 
-// An unsure item is listed in Kev's report and is not cleared, but the report does not point at
+// An unsure item is listed in the QA decision model's report and is not cleared, but the report does not point at
 // it as likely. Half credit in the catch score. A guess, like KEV_FLAG and KEV_PASS.
 export const UNSURE_CREDIT = 0.5;
 
-// Kev is safe to lean on only when the hold score is 1 on every eval screen: no confirmed
-// violation was cleared by Kev or dropped with a skipped skill.
+// the QA decision model is safe to lean on only when the hold score is 1 on every eval screen: no confirmed
+// violation was cleared by the QA decision model or dropped with a skipped skill.
 export const HOLD_MIN = 1;
 
 const norm = (s) => s.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 const key = (skill, item) => `${skill}::${norm(splitImpact(item).text)}`;
 const share = (part, whole) => (whole ? part / whole : null);
 
-// The verdict Kev gave one Barb finding, and the credit each score gives that verdict.
-// hold: null leaves the finding out of the hold score, because Kev's report says the item
+// The verdict the QA decision model gave one UI design reviewer finding, and the credit each score gives that verdict.
+// hold: null leaves the finding out of the hold score, because the QA decision model's report says the item
 // was not checked.
 const VERDICTS = {
   lead: { catch: 1, hold: 1 },
