@@ -364,35 +364,35 @@ One click cannot both switch the sort direction and open multi-sort.
 
 Check every item before treating a table as done.
 
-- [ ] The sorted column is clearly marked, including on a table whose sort the persona cannot change. `impact: medium`
-- [ ] A loading table shows the loader (a spinner) by default. A loading table may show plain text or another custom component in place of the loader. A loading table never shows skeleton rows. `impact: medium`
-- [ ] One object type is in one table. No section heading on the page names a status, a state, or a filter value. Each status, state and filter value is a column value instead. `impact: medium`
-- [ ] A table row waiting for a decision shows the proposed result with a pending status. The table row shows what went into the result through one expansion, panel, or modal. The same expansion, panel or modal stays after approval, with undo inside. `impact: medium`
-- [ ] Every column serves either acting on the records or understanding the records. Data that serves neither moved to an expansion, a panel, or a detail page. `impact: medium`
-- [ ] Every column is filled in for most table rows. No column exists for an exception: warnings, errors, flags and conflicts. Each exception is an icon beside the object's identifying value, not a badge. The exception icon is never alone in a separate cell. `impact: medium`
-- [ ] The table fits the main desktop sizes. Horizontal scrolling is used only after the user confirmed that horizontal scrolling is unavoidable, and the reason is stated. `impact: medium`
-- [ ] No cell holds more than two values, and the column header explains both. `impact: medium`
-- [ ] No column combines unrelated values. `impact: medium`
-- [ ] Column widths are set by data type. Every narrow column has an explicit width: counts, dates, statuses, currency and short terms. The sentence column has no width and takes the leftover width. Column widths are defined once for the whole application, not for each table. `impact: medium`
-- [ ] Wrapping is allowed to break inside a word, and the word break is set for every cell. A value with no spaces wraps inside the value's column instead of running across the next column. `impact: medium`
-- [ ] Each column's width is set by data type, within the theme's maximum, not an invented limit. `impact: low`
-- [ ] Currency is right-aligned, text is left-aligned, and icons, checkboxes, and buttons are centered. `impact: low`
-- [ ] Cells with secondary text truncate. Cells without secondary text prefer wrapping onto a second line. No value longer than two lines is in the table at all. `impact: medium`
-- [ ] Full-size tables fill the container and use infinite scroll. Inset tables show five to ten table rows and paginate. `impact: low`
-- [ ] No inset table scrolls in either direction. `impact: medium`
-- [ ] The table header and table footer stay in place, and only the table rows scroll. `impact: medium`
-- [ ] Null cells show the literal string `NA`, in italics, in neutral 500. The string is the same in every column, and the string is real text rather than styling. No null value is shown as a real value or a zero. `impact: high`
-- [ ] The default sort is on the primary content column, in the direction the data suggests. `impact: medium`
-- [ ] Multi-sort, if present, opens from a control the persona can recognize. A long-press is only a shortcut. A plain click switches the sort direction, and data types that cannot be sorted are left out. `impact: medium`
-- [ ] The table has no invented row density variant. `impact: low`
-- [ ] A table row is clickable only if the table row holds no other interactive element. `impact: medium`
-- [ ] A record opens from the record's identifying value or from the whole table row. One of the two is chosen once for the whole application. A separate row action is used only for editing, or when the object has no single identifying value. Selecting a record triggers no action on that single record. `impact: medium`
-- [ ] The add control is directly above the table, on the right, never below the table. A short form that adds a record opens in a modal or panel. A long form opens on a separate page. Neither sits inline on the page. `impact: medium`
-- [ ] The bulk action area holds only controls. The bulk action area has no list of the selected records. The bulk action area has no separate clear control competing with the header checkbox. `impact: low`
-- [ ] No cell is editable, except a small edit to one cell where a mistake costs little. `impact: medium`
-- [ ] An editable cell shows a form field, saves the change right away, and looks the same in every table. `impact: medium`
-- [ ] Totals sit in the fixed table footer. On a paginated table, each total says whether the total covers the page or the whole set of records. `impact: high`
-- [ ] Showing and reordering columns sits behind an unadvertised settings control, with a way to show and reorder columns without dragging. `impact: high`
-- [ ] The table has no grouped rows. Extra detail uses one level of expand and collapse. `impact: low`
-- [ ] No more than three columns are frozen. `impact: low`
-- [ ] Open questions were asked about, not decided: data types that cannot be sorted, error states, how many rows must have a value before a sparse column is kept, and kinds of pending. `impact: medium`
+- [ ] The sorted column is clearly marked, including on a table whose sort the persona cannot change. `impact: medium` `flexibility: 0.3`
+- [ ] A loading table shows the loader (a spinner) by default. A loading table may show plain text or another custom component in place of the loader. A loading table never shows skeleton rows. `impact: medium` `flexibility: 0.7`
+- [ ] One object type is in one table. No section heading on the page names a status, a state, or a filter value. Each status, state and filter value is a column value instead. `impact: medium` `flexibility: 0.5`
+- [ ] A table row waiting for a decision shows the proposed result with a pending status. The table row shows what went into the result through one expansion, panel, or modal. The same expansion, panel or modal stays after approval, with undo inside. `impact: medium` `flexibility: 0.6`
+- [ ] Every column serves either acting on the records or understanding the records. Data that serves neither moved to an expansion, a panel, or a detail page. `impact: medium` `flexibility: 0.5`
+- [ ] Every column is filled in for most table rows. No column exists for an exception: warnings, errors, flags and conflicts. Each exception is an icon beside the object's identifying value, not a badge. The exception icon is never alone in a separate cell. `impact: medium` `flexibility: 0.5`
+- [ ] The table fits the main desktop sizes. Horizontal scrolling is used only after the user confirmed that horizontal scrolling is unavoidable, and the reason is stated. `impact: medium` `flexibility: 0.3`
+- [ ] No cell holds more than two values, and the column header explains both. `impact: medium` `flexibility: 0.6`
+- [ ] No column combines unrelated values. `impact: medium` `flexibility: 0.3`
+- [ ] Column widths are set by data type. Every narrow column has an explicit width: counts, dates, statuses, currency and short terms. The sentence column has no width and takes the leftover width. Column widths are defined once for the whole application, not for each table. `impact: medium` `flexibility: 0.6`
+- [ ] Wrapping is allowed to break inside a word, and the word break is set for every cell. A value with no spaces wraps inside the value's column instead of running across the next column. `impact: medium` `flexibility: 0.3`
+- [ ] Each column's width is set by data type, within the theme's maximum, not an invented limit. `impact: low` `flexibility: 0.7`
+- [ ] Currency is right-aligned, text is left-aligned, and icons, checkboxes, and buttons are centered. `impact: low` `flexibility: 0.3`
+- [ ] Cells with secondary text truncate. Cells without secondary text prefer wrapping onto a second line. No value longer than two lines is in the table at all. `impact: medium` `flexibility: 0.6`
+- [ ] Full-size tables fill the container and use infinite scroll. Inset tables show five to ten table rows and paginate. `impact: low` `flexibility: 0.6`
+- [ ] No inset table scrolls in either direction. `impact: medium` `flexibility: 0.4`
+- [ ] The table header and table footer stay in place, and only the table rows scroll. `impact: medium` `flexibility: 0.4`
+- [ ] Null cells show the literal string `NA`, in italics, in neutral 500. The string is the same in every column, and the string is real text rather than styling. No null value is shown as a real value or a zero. `impact: high` `flexibility: 0.2`
+- [ ] The default sort is on the primary content column, in the direction the data suggests. `impact: medium` `flexibility: 0.6`
+- [ ] Multi-sort, if present, opens from a control the persona can recognize. A long-press is only a shortcut. A plain click switches the sort direction, and data types that cannot be sorted are left out. `impact: medium` `flexibility: 0.3`
+- [ ] The table has no invented row density variant. `impact: low` `flexibility: 0.8`
+- [ ] A table row is clickable only if the table row holds no other interactive element. `impact: medium` `flexibility: 0.4`
+- [ ] A record opens from the record's identifying value or from the whole table row. One of the two is chosen once for the whole application. A separate row action is used only for editing, or when the object has no single identifying value. Selecting a record triggers no action on that single record. `impact: medium` `flexibility: 0.4`
+- [ ] The add control is directly above the table, on the right, never below the table. A short form that adds a record opens in a modal or panel. A long form opens on a separate page. Neither sits inline on the page. `impact: medium` `flexibility: 0.5`
+- [ ] The bulk action area holds only controls. The bulk action area has no list of the selected records. The bulk action area has no separate clear control competing with the header checkbox. `impact: low` `flexibility: 0.6`
+- [ ] No cell is editable, except a small edit to one cell where a mistake costs little. `impact: medium` `flexibility: 0.7`
+- [ ] An editable cell shows a form field, saves the change right away, and looks the same in every table. `impact: medium` `flexibility: 0.3`
+- [ ] Totals sit in the fixed table footer. On a paginated table, each total says whether the total covers the page or the whole set of records. `impact: high` `flexibility: 0.2`
+- [ ] Showing and reordering columns sits behind an unadvertised settings control, with a way to show and reorder columns without dragging. `impact: high` `flexibility: 0.1`
+- [ ] The table has no grouped rows. Extra detail uses one level of expand and collapse. `impact: low` `flexibility: 0.7`
+- [ ] No more than three columns are frozen. `impact: low` `flexibility: 0.8`
+- [ ] Open questions were asked about, not decided: data types that cannot be sorted, error states, how many rows must have a value before a sparse column is kept, and kinds of pending. `impact: medium` `flexibility: 0.0`
