@@ -20,7 +20,7 @@ Every finding follows these rules, and a finding that breaks one is rejected:
 - **Every cited line is checked against the transcript lines.** A misremembered or invented line
   fails the finding and records nothing. On this error, do not retry with a different, unread
   line. Go back and query the line.
-- **Findings are always recorded as proposed.** Analyst cannot approve Analyst's own analysis. A
+- **Findings are always recorded as proposed.** The theme finder cannot approve the theme finder's own analysis. A
   human approves the analysis.
 
 Quote evidence **verbatim** from the line's corrected text, or from the original text where the
@@ -232,7 +232,7 @@ write-up, link each finding to the write-up, so each finding and the write-up po
 
 <!-- platform:write-up-links -->
 
-Report to Claire: the write-up's link, the theme count, the line ranges read, and every sign of a
+Report to the research analyst: the write-up's link, the theme count, the line ranges read, and every sign of a
 data problem, such as untagged stretches, corrections that changed meaning, or participants whose
-lines are thin. Analyst is the last stage. Nobody after Analyst will catch a problem Analyst does
+lines are thin. The theme finder is the last stage. Nobody after the theme finder will catch a problem the theme finder does
 not name.

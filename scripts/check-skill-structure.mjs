@@ -228,7 +228,7 @@ export function checkLoadLinks(text, components) {
 
 /**
  * The "confirmed with the user" sub-list: items no screen's code can show, which a code check sets
- * aside. Kev reads the items after the sub-heading up to the next `## ` heading, so the sub-list
+ * aside. The QA decision model reads the items after the sub-heading up to the next `## ` heading, so the sub-list
  * must be the last block of `## Pre-flight checklist`, hold at least one `- [ ]` item, and appear
  * once. Anywhere else, the heading would set aside items that are not in the checklist, or leave
  * set-aside items in the checklist. A sub-heading in the checklist with other words is refused too,

@@ -213,7 +213,7 @@ These were open when this file was first written. Each was settled by reading th
 
 ### Decided 2026-10-08
 
-These came out of Edie's review of every skill. Each was a sentence Edie could not make clearer without changing a rule, and the owner decided each one.
+These came out of the writing editor's review of every skill. Each was a sentence the writing editor could not make clearer without changing a rule, and the owner decided each one.
 
 | Was open                                                                                                   | Resolution                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
