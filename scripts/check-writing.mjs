@@ -4,7 +4,7 @@
  *
  *   spelling   American English: no British spellings, in any file this covers
  *   you        no "you" or "your" in skills and agent instructions, apart from an agent's
- *              identity line ("You are Betty, …"), code and quoted text
+ *              identity line ("You are the UI designer, …"), code and quoted text
  *   phrase     none of the vague phrases WRITING.md lists under rule 5, nor "on its own" or "its own way"
  *   words      in a skill: no "whatever", "axis", "React" or "prop" (rule 4)
  *   grade      a Flesch-Kincaid grade below 10 (a 9th-grade reading level) in skills and agent
