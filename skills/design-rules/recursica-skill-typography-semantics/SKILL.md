@@ -4,7 +4,7 @@ description: House rules for type and semantic markup — real elements instead 
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Typography and semantics
