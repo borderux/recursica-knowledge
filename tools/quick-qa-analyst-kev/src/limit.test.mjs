@@ -6,7 +6,7 @@ import { pool } from "./pool.mjs";
 // A 429 as the SDK's RateLimitError gives it: a status and the answer's headers.
 const tooMany = (headers = new Headers()) => Object.assign(new Error("429 too_many_at_once"), { status: 429, headers });
 
-test("one gate holds Kev's two nested pools under one limit", async () => {
+test("one gate holds the QA decision model's two nested pools under one limit", async () => {
   const limit = gate(4);
   let now = 0, peak = 0;
   const ask = () => limit.run(async () => {

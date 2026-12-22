@@ -4,7 +4,7 @@ description: House rules for layouts narrower than desktop — tablet and small 
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 1.1.0
+  version: 1.2.0
 ---
 
 # Responsive layout below desktop
@@ -220,27 +220,27 @@ A designed narrow layout shows two good signs. A narrow layout with neither sign
 
 ## Pre-flight checklist
 
-- [ ] Support below desktop is a decision, not an assumption. `impact: medium`
-- [ ] The user confirmed which of the three promises of "responsive" applies. `impact: medium`
-- [ ] The user confirmed which devices, screen sizes and orientations the product supports. `impact: medium`
-- [ ] The navigation pattern was chosen after the user's answer about tablet and phone use. `impact: medium`
-- [ ] The business's range of viewports and the business's main input method come from asking, not assuming. `impact: medium`
-- [ ] The component uses the theme-defined breakpoints, without hard‑coded values. `impact: low`
-- [ ] The main content area stops at the maximum content width. The chrome may stretch wider. `impact: low`
-- [ ] The narrow layout is adaptive as well as responsive. At least one element is replaced or removed, not only rewrapped. `impact: medium`
-- [ ] Every dropped part of the interface was raised first. `impact: medium`
-- [ ] No feature disappears at a breakpoint without notice. `impact: medium`
-- [ ] Adaptation is based on the viewport width, never on the container width. `impact: low`
-- [ ] Panels open as pages below tablet size. `impact: medium`
-- [ ] Modals where work is done become pages, and confirmations stay modals. `impact: medium`
-- [ ] The layout has no iOS or Android pattern, and no interaction pattern exists only below desktop. `impact: medium`
-- [ ] Horizontal scrolling appears only in a carousel, or in a table as a last resort when nothing else works. `impact: medium`
-- [ ] Content that runs past the edge shows items partly cut off at the side. `impact: medium`
-- [ ] Below the tablet breakpoint, a table appears only when all of the table's columns fit the screen width. `impact: medium`
-- [ ] A single main input method is specified for the entire application. `impact: medium`
-- [ ] No part of the interface is reachable by hover alone. `impact: high`
-- [ ] Below the tablet breakpoint, the main navigation sits in a hamburger menu. The menu shows the icon and the text of each item. `impact: medium`
-- [ ] Below the tablet breakpoint, no sidebar remains. Side columns stack under the main content. A secondary navigation sidebar becomes a bar under the header. `impact: medium`
-- [ ] No icon-only rail and no bottom navigation bar appear at any width. `impact: medium`
-- [ ] Content areas reflow, and cards, if any, stack or turn into a carousel. No fixed-width content fails to reflow. `impact: high`
-- [ ] Open questions were asked about, not decided: an icon rail on tablet, which components have a defined look below desktop, whether a carousel exists, separate tablet or small-device designs. `impact: medium`
+- [ ] Support below desktop is a decision, not an assumption. `impact: medium` `flexibility: 0.0`
+- [ ] The user confirmed which of the three promises of "responsive" applies. `impact: medium` `flexibility: 0.0`
+- [ ] The user confirmed which devices, screen sizes and orientations the product supports. `impact: medium` `flexibility: 0.0`
+- [ ] The navigation pattern was chosen after the user's answer about tablet and phone use. `impact: medium` `flexibility: 0.0`
+- [ ] The business's range of viewports and the business's main input method come from asking, not assuming. `impact: medium` `flexibility: 0.0`
+- [ ] The component uses the theme-defined breakpoints, without hard‑coded values. `impact: low` `flexibility: 0.2`
+- [ ] The main content area stops at the maximum content width. The chrome may stretch wider. `impact: low` `flexibility: 0.4`
+- [ ] The narrow layout is adaptive as well as responsive. At least one element is replaced or removed, not only rewrapped. `impact: medium` `flexibility: 0.5`
+- [ ] Every dropped part of the interface was raised first. `impact: medium` `flexibility: 0.0`
+- [ ] No feature disappears at a breakpoint without notice. `impact: medium` `flexibility: 0.0`
+- [ ] Adaptation is based on the viewport width, never on the container width. `impact: low` `flexibility: 0.6`
+- [ ] Panels open as pages below tablet size. `impact: medium` `flexibility: 0.4`
+- [ ] Modals where work is done become pages, and confirmations stay modals. `impact: medium` `flexibility: 0.5`
+- [ ] The layout has no iOS or Android pattern, and no interaction pattern exists only below desktop. `impact: medium` `flexibility: 0.6`
+- [ ] Horizontal scrolling appears only in a carousel, or in a table as a last resort when nothing else works. `impact: medium` `flexibility: 0.3`
+- [ ] Content that runs past the edge shows items partly cut off at the side. `impact: medium` `flexibility: 0.3`
+- [ ] Below the tablet breakpoint, a table appears only when all of the table's columns fit the screen width. `impact: medium` `flexibility: 0.5`
+- [ ] A single main input method is specified for the entire application. `impact: medium` `flexibility: 0.5`
+- [ ] No part of the interface is reachable by hover alone. `impact: high` `flexibility: 0.1`
+- [ ] Below the tablet breakpoint, the main navigation sits in a hamburger menu. The menu shows the icon and the text of each item. `impact: medium` `flexibility: 0.2`
+- [ ] Below the tablet breakpoint, no sidebar remains. Side columns stack under the main content. A secondary navigation sidebar becomes a bar under the header. `impact: medium` `flexibility: 0.5`
+- [ ] No icon-only rail and no bottom navigation bar appear at any width. `impact: medium` `flexibility: 0.2`
+- [ ] Content areas reflow, and cards, if any, stack or turn into a carousel. No fixed-width content fails to reflow. `impact: high` `flexibility: 0.2`
+- [ ] Open questions were asked about, not decided: an icon rail on tablet, which components have a defined look below desktop, whether a carousel exists, separate tablet or small-device designs. `impact: medium` `flexibility: 0.0`

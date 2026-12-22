@@ -228,7 +228,7 @@ export function checkLoadLinks(text, components) {
 
 /**
  * The "confirmed with the user" sub-list: items no screen's code can show, which a code check sets
- * aside. Kev reads the items after the sub-heading up to the next `## ` heading, so the sub-list
+ * aside. The QA decision model reads the items after the sub-heading up to the next `## ` heading, so the sub-list
  * must be the last block of `## Pre-flight checklist`, hold at least one `- [ ]` item, and appear
  * once. Anywhere else, the heading would set aside items that are not in the checklist, or leave
  * set-aside items in the checklist. A sub-heading in the checklist with other words is refused too,
@@ -302,6 +302,11 @@ export function checkConfirmedList(text) {
  * weighs each finding by its item's impact, and code that matches an item word for word strips
  * exactly that trailing tag. An item with no tag, two tags, another value, or a tag anywhere else
  * would be weighed wrong or matched as different words, so the check refuses each one.
+ *
+ * An item may carry one flexibility tag, `` `flexibility: 0.3` ``, a number from 0.0 to 1.0 with one
+ * decimal, in the same code span style. It goes right after the impact, separated by one space, so
+ * the two tags end the item together. The tag is optional. A second flexibility, an unknown value,
+ * or a flexibility anywhere but right after the impact is refused for the same reason.
  */
 export function checkImpacts(text) {
   const raw = text.split("\n");
@@ -323,8 +328,33 @@ export function checkImpacts(text) {
   for (const item of items) {
     const whole = item.lines.join("\n");
     const tags = [...whole.matchAll(/`\s*impact\s*:[^`]*`/gi)];
-    const last = item.lines[item.lines.length - 1];
+    let last = item.lines[item.lines.length - 1];
     const at = item.line + item.lines.length - 1;
+    const flex = [...whole.matchAll(/`\s*flexibility\s*:[^`]*`/gi)];
+    if (flex.length) {
+      const form = "a number from 0.0 to 1.0 with one decimal, such as `flexibility: 0.3`";
+      let flexProblem = null;
+      if (flex.length > 1) {
+        flexProblem = `checklist item has ${flex.length} flexibility tags — keep one, right after the impact`;
+      } else if (!/^`flexibility: (0\.[0-9]|1\.0)`$/.test(flex[0][0])) {
+        flexProblem = `checklist item has an unknown flexibility ${flex[0][0]} — use ${form}`;
+      } else if (
+        tags.length === 1 &&
+        /^`impact: (high|medium|low)`$/.test(tags[0][0]) &&
+        !/\S `impact: (high|medium|low)` `flexibility: (0\.[0-9]|1\.0)`$/.test(last)
+      ) {
+        // Only a flexibility next to a good impact is judged here; a missing or bad impact is
+        // reported by the impact checks below, which name the real mistake.
+        flexProblem =
+          "the flexibility tag is not right after the impact — end the item's last line with the impact, one space, then the flexibility";
+      }
+      if (flexProblem) {
+        problems.push({ line: at, message: flexProblem });
+        continue;
+      }
+      // A well-placed flexibility ends the item with the impact; the impact checks read the rest.
+      last = last.replace(/(?<=`impact: (?:high|medium|low)`) `flexibility: (?:0\.[0-9]|1\.0)`$/, "");
+    }
     if (!tags.length) {
       problems.push({
         line: at,

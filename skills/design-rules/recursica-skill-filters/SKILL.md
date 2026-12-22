@@ -4,7 +4,7 @@ description: House rules for filtering a collection — filters understandable b
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Filters
@@ -130,18 +130,18 @@ The three kinds of control are not filters. A disabled action control among the 
 
 ## Pre-flight checklist
 
-- [ ] Every filter label is a noun that names the field, never a verb, and matches the column the filter narrows. `impact: medium`
-- [ ] No placeholder does a label's job, and no control is identified only by ellipsis text inside the control. `impact: high`
-- [ ] Every filter in the filter bar uses the same neutral-state convention. The filter bar never mixes `All` with empty filters. `impact: medium`
-- [ ] Every filter starts off. A filter starts on only when both conditions under "Defaults and the neutral state" are true. `impact: medium`
-- [ ] Any default that narrows the collection is visible in the filter control that sets the default. `impact: high`
-- [ ] Dates use a relative-range control with a Custom option, not a pair of bare date inputs. `impact: medium`
-- [ ] Every date field is named for the event the date records. `impact: medium`
-- [ ] Category filters are multi-select. Where the theme has no multi-select control, the steps for a missing component were followed. No multi-select control is built from other parts. `impact: medium`
-- [ ] The filter bar holds no switch. Every toggle in the filter bar is a segmented control. `impact: low`
-- [ ] Every filter matches data visible in the collection. `impact: medium`
-- [ ] The applied state of the filters is visible without opening each filter. `impact: medium`
-- [ ] Each filter and the filter's chip stay in sync. `impact: medium`
-- [ ] Filtering announces how many results the filters returned. Zero results shows as "filtered down to nothing", not as an empty collection. `impact: high`
-- [ ] No bulk action, export, or create control sits in the filter group. `impact: medium`
-- [ ] Open questions were asked about, not decided: the house set of relative date ranges, whether filters are kept, where the applied-filter chips sit, how many filters a filter bar may hold, a text search across several fields, and the neutral-state convention. `impact: medium`
+- [ ] Every filter label is a noun that names the field, never a verb, and matches the column the filter narrows. `impact: medium` `flexibility: 0.3`
+- [ ] No placeholder does a label's job, and no control is identified only by ellipsis text inside the control. `impact: high` `flexibility: 0.1`
+- [ ] Every filter in the filter bar uses the same neutral-state convention. The filter bar never mixes `All` with empty filters. `impact: medium` `flexibility: 0.3`
+- [ ] Every filter starts off. A filter starts on only when both conditions under "Defaults and the neutral state" are true. `impact: medium` `flexibility: 0.6`
+- [ ] Any default that narrows the collection is visible in the filter control that sets the default. `impact: high` `flexibility: 0.2`
+- [ ] Dates use a relative-range control with a Custom option, not a pair of bare date inputs. `impact: medium` `flexibility: 0.7`
+- [ ] Every date field is named for the event the date records. `impact: medium` `flexibility: 0.4`
+- [ ] Category filters are multi-select. Where the theme has no multi-select control, the steps for a missing component were followed. No multi-select control is built from other parts. `impact: medium` `flexibility: 0.5`
+- [ ] The filter bar holds no switch. Every toggle in the filter bar is a segmented control. `impact: low` `flexibility: 0.8`
+- [ ] Every filter matches data visible in the collection. `impact: medium` `flexibility: 0.4`
+- [ ] The applied state of the filters is visible without opening each filter. `impact: medium` `flexibility: 0.2`
+- [ ] Each filter and the filter's chip stay in sync. `impact: medium` `flexibility: 0.1`
+- [ ] Filtering announces how many results the filters returned. Zero results shows as "filtered down to nothing", not as an empty collection. `impact: high` `flexibility: 0.1`
+- [ ] No bulk action, export, or create control sits in the filter group. `impact: medium` `flexibility: 0.6`
+- [ ] Open questions were asked about, not decided: the house set of relative date ranges, whether filters are kept, where the applied-filter chips sit, how many filters a filter bar may hold, a text search across several fields, and the neutral-state convention. `impact: medium` `flexibility: 0.0`

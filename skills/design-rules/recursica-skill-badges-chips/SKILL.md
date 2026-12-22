@@ -4,7 +4,7 @@ description: House rules for marking an object's status, counts, tags, or metada
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # Badges and chips
@@ -206,27 +206,27 @@ The Recursica badge and chip components provide the keyboard behavior below. Bot
 
 Check every item below before treating status and metadata as done.
 
-- [ ] Every badge on the screen shows a main status. The persona's next decision depends on the status, and an icon would not be enough. `impact: medium`
-- [ ] No rare exception and no role or type that is a field value is shown as a badge. `impact: medium`
-- [ ] No count that is a value of a record is a badge. A count on a tab or a navigation item may be a badge. `impact: low`
-- [ ] Every icon that replaces a badge sits beside the value that identifies the object. No such icon is alone in a cell or in a column that is empty for most table rows. `impact: medium`
-- [ ] No badge is interactive, selectable, or dismissible. `impact: medium`
-- [ ] Each object has at most one badge. A field that could hold more than one value shows chips, even with one value now. `impact: medium`
-- [ ] No status is shown as a chip the persona can act on. `impact: medium`
-- [ ] Tags are chips, not badges. `impact: low`
-- [ ] Every "pill" in the spec is built as a chip or a badge. `impact: low`
-- [ ] Only chips the persona added can be dismissed, and toggled chips behave like checkboxes. `impact: medium`
-- [ ] A status column exists only where most table rows have a status. `impact: low`
-- [ ] In a table, the status column is the second or third column, beside the information that identifies the object. `impact: medium`
-- [ ] If the table has bulk selection, the first column holds the checkbox. `impact: low`
-- [ ] Each badge sits right after the badge's object, on the same line. A badge sits below the object only below the tablet breakpoint, when one line cannot fit both. `impact: medium`
-- [ ] No object has competing status elements above and below the object. For example, no heading has a badge above and a chip below. `impact: medium`
-- [ ] Each badge on a card uses the card component's upper-right position. `impact: low`
-- [ ] Chips on a card sit in the card's content area. `impact: low`
-- [ ] Labels on sidebar navigation items are badges, not chips. `impact: low`
-- [ ] Chip groups hold about 7 ± 2 chips, judged by label length and cognitive load. `impact: medium`
-- [ ] No chip and no badge shows an error state. `impact: medium`
-- [ ] Dense data views use badges, not chips. `impact: low`
-- [ ] Badges cannot receive focus. Chips the persona can act on can receive focus. `impact: high`
-- [ ] When a status updates, the badge is swapped with no animation. `impact: low`
-- [ ] Open questions were asked about, not decided: count limits, icons in badges, and a filter bar with more than 7 ± 2 items. `impact: medium`
+- [ ] Every badge on the screen shows a main status. The persona's next decision depends on the status, and an icon would not be enough. `impact: medium` `flexibility: 0.7`
+- [ ] No rare exception and no role or type that is a field value is shown as a badge. `impact: medium` `flexibility: 0.7`
+- [ ] No count that is a value of a record is a badge. A count on a tab or a navigation item may be a badge. `impact: low` `flexibility: 0.7`
+- [ ] Every icon that replaces a badge sits beside the value that identifies the object. No such icon is alone in a cell or in a column that is empty for most table rows. `impact: medium` `flexibility: 0.5`
+- [ ] No badge is interactive, selectable, or dismissible. `impact: medium` `flexibility: 0.6`
+- [ ] Each object has at most one badge. A field that could hold more than one value shows chips, even with one value now. `impact: medium` `flexibility: 0.7`
+- [ ] No status is shown as a chip the persona can act on. `impact: medium` `flexibility: 0.6`
+- [ ] Tags are chips, not badges. `impact: low` `flexibility: 0.8`
+- [ ] Every "pill" in the spec is built as a chip or a badge. `impact: low` `flexibility: 0.9`
+- [ ] Only chips the persona added can be dismissed, and toggled chips behave like checkboxes. `impact: medium` `flexibility: 0.5`
+- [ ] A status column exists only where most table rows have a status. `impact: low` `flexibility: 0.4`
+- [ ] In a table, the status column is the second or third column, beside the information that identifies the object. `impact: medium` `flexibility: 0.6`
+- [ ] If the table has bulk selection, the first column holds the checkbox. `impact: low` `flexibility: 0.4`
+- [ ] Each badge sits right after the badge's object, on the same line. A badge sits below the object only below the tablet breakpoint, when one line cannot fit both. `impact: medium` `flexibility: 0.5`
+- [ ] No object has competing status elements above and below the object. For example, no heading has a badge above and a chip below. `impact: medium` `flexibility: 0.4`
+- [ ] Each badge on a card uses the card component's upper-right position. `impact: low` `flexibility: 0.8`
+- [ ] Chips on a card sit in the card's content area. `impact: low` `flexibility: 0.8`
+- [ ] Labels on sidebar navigation items are badges, not chips. `impact: low` `flexibility: 0.4`
+- [ ] Chip groups hold about 7 ± 2 chips, judged by label length and cognitive load. `impact: medium` `flexibility: 0.6`
+- [ ] No chip and no badge shows an error state. `impact: medium` `flexibility: 0.6`
+- [ ] Dense data views use badges, not chips. `impact: low` `flexibility: 0.5`
+- [ ] Badges cannot receive focus. Chips the persona can act on can receive focus. `impact: high` `flexibility: 0.2`
+- [ ] When a status updates, the badge is swapped with no animation. `impact: low` `flexibility: 0.8`
+- [ ] Open questions were asked about, not decided: count limits, icons in badges, and a filter bar with more than 7 ± 2 items. `impact: medium` `flexibility: 0.0`
