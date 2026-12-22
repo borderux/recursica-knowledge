@@ -38,7 +38,7 @@ That registers the server for every project. Run it again after moving the clone
 
 ### 4. Install the design agents
 
-The plugin holds no agents. The design agents come from the same clone. The design agents include Betty (UI designer) with her twelve specialists, and Barb (UI design reviewer). In the clone, run:
+The plugin holds no agents. The design agents come from the same clone. The design agents include the UI designer with its twelve specialists, and the UI design reviewer. In the clone, run:
 
 ```bash
 npm run agents:install

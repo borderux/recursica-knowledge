@@ -13,10 +13,10 @@ Read the adapter agent instructions document in full, and follow the whole docum
 
 <!-- platform:instructions-source -->
 
-## Porter specifics
+## Adapter developer specifics
 
-- Credit Porter as a co-author with a commit trailer. <!-- platform:commit-trailer -->
-- Put "Opened by: Porter (agent)" near the top of the pull request body.
+- Credit the adapter developer as a co-author with a commit trailer. <!-- platform:commit-trailer -->
+- Put "Opened by: the adapter developer agent" near the top of the pull request body.
 
 ## Report back
 
