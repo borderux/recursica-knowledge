@@ -110,3 +110,17 @@ test("an impact added or changed is flagged once, not as a lost code span", () =
     "warn: impact added or changed on 1 checklist item — the impact weighs each review finding",
   ]);
 });
+
+test("a flexibility added or changed is flagged once, not as a lost code span", () => {
+  const list = (a, b) =>
+    `## Pre-flight checklist\n\n- [ ] One \`badge\`. \`impact: high\` \`flexibility: ${a}\`\n- [ ] Two. \`impact: low\` \`flexibility: ${b}\``;
+  const unscored =
+    "## Pre-flight checklist\n\n- [ ] One `badge`. `impact: high`\n- [ ] Two. `impact: low`";
+  const flagged = (n) =>
+    `warn: flexibility added or changed on ${n} checklist item${n > 1 ? "s" : ""} — the flexibility says how far a team may change the item`;
+  assert.deepEqual(messages(unscored, list("0.1", "0.9")), [flagged(2)]);
+  assert.deepEqual(messages(list("0.1", "0.9"), list("0.2", "0.9")), [
+    flagged(1),
+  ]);
+  assert.deepEqual(messages(list("0.1", "0.9"), list("0.1", "0.9")), []);
+});
