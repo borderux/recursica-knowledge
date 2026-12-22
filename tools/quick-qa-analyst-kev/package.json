@@ -1,7 +1,7 @@
 {
   "name": "kev",
   "version": "0.2.0",
-  "description": "Fast, cheap first-pass design review for Recursica screens, using Kev-engine (local model). Not a replacement for Barb.",
+  "description": "Fast, cheap first-pass design review for Recursica screens, using Kev-engine (local model). Not a replacement for the UI design reviewer.",
   "type": "module",
   "license": "MIT",
   "author": "hi@borderux.com",
@@ -18,7 +18,7 @@
     "dry": "KEV_MOCK=1 node bin/kev.mjs"
   },
   "dependencies": {
-    "@typesafe-ai/sdk": "^0.6.0",
-    "ws": "^8.21.3"
+    "@typesafe-ai/sdk": "^0.7.0",
+    "ws": "^8.23.1"
   }
 }

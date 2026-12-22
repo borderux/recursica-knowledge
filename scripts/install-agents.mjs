@@ -3,7 +3,7 @@
  * Install the design agents into Claude Code, and keep them current.
  *
  * Each place an agent runs keeps its own copy, and a copy does not update when this repository
- * does. On the machine this was written for, three copies of Barb and Betty had drifted apart —
+ * does. On the machine this was written for, three copies of the UI design reviewer and the UI designer had drifted apart —
  * one behind by the object map, one reading a knowledge checkout six commits old — and nothing
  * said so. RecursicaChat 2.0 has the cluster's `rc-sync`; Claude Code had nothing.
  *
@@ -19,11 +19,12 @@
  *   WORKSPACE_ROOT        the folder that holds it
  * `--knowledge-repo-name` and `--workspace-root` override them.
  *
- * Only the agents that touch no client data. Claire, Stu and Loki are not installed here: their
+ * Only the agents that touch no client data: the UI designer with its twelve specialists, the UI design reviewer with its two
+ * checkers, the knowledge maintainer, and the writing editor with its comparer. The research analyst, the project librarian and the interview writer are not installed here: their
  * isolation is a data fence a prompt cannot carry, and a copy in every project on the machine is
- * the opposite of a fence. Loki runs on RecursicaChat 2.0 only. See their PORTING.md.
+ * the opposite of a fence. The interview writer runs on RecursicaChat 2.0 only. See their PORTING.md.
  *
- * Betty and Barb also need the Recursica knowledge MCP server, so this registers it for every
+ * The UI designer and the UI design reviewer also need the Recursica knowledge MCP server, so this registers it for every
  * project on the machine through `install-mcp.mjs`. `--no-mcp` skips that, and `npm run mcp:install` does it on
  * its own.
  *
@@ -49,9 +50,29 @@ import { ensure as ensureMcp } from "./install-mcp.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ARTIFACTS = path.join(ROOT, "portable", "claude-code", "agents");
 
-/** The agents that are safe to install everywhere: none of them reaches client data. */
+/**
+ * The agents that are safe to install everywhere: none of them reaches client data. The UI designer's twelve
+ * specialists plan the design before it builds, and it dispatches each one by name, so a UI designer
+ * installed without them describes a design plan it cannot make.
+ */
+export const BETTY_SPECIALISTS = [
+  "betty-objects",
+  "betty-flows",
+  "betty-frame",
+  "betty-screens",
+  "betty-forms",
+  "betty-data-display",
+  "betty-states",
+  "betty-dialogs",
+  "betty-responsive",
+  "betty-copy",
+  "betty-accessibility",
+  "betty-mock-data",
+];
+
 export const AGENTS = [
   "betty",
+  ...BETTY_SPECIALISTS,
   "barb",
   "checker",
   "feisty",
@@ -221,7 +242,7 @@ if (invokedDirectly) {
 
   if (!args.includes("--no-mcp")) {
     console.log(
-      `\n  Betty and Barb look up the adapter's names with the knowledge MCP server:`,
+      `\n  the UI designer and the UI design reviewer look up the adapter's names with the knowledge MCP server:`,
     );
     problems += ensureMcp({ scope: "user", check });
   }
@@ -235,7 +256,7 @@ if (invokedDirectly) {
   }
 
   console.log(
-    `\n  Not installed here: Claire, Stu and Loki, whose data fence a prompt cannot carry — see their PORTING.md.`,
+    `\n  Not installed here: the research analyst, the project librarian and the interview writer, whose data fence a prompt cannot carry — see their PORTING.md.`,
   );
   if (problems) process.exit(1);
 }

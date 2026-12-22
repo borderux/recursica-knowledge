@@ -4,7 +4,7 @@ description: House rules for announcing changes to screen readers — what gets 
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.0
+  version: 0.4.0
 ---
 
 # Live regions
@@ -133,16 +133,16 @@ An announcement has one of two priority levels:
 
 ## Pre-flight checklist
 
-- [ ] Every change that happens without a page reload is announced if the change adds new content or new interactive elements. `impact: high`
-- [ ] A change that is only visual, such as a hover effect, is not announced. `impact: medium`
-- [ ] Every change the persona did not cause is announced, unless the change is only visual. `impact: high`
-- [ ] Each component announces for itself, and each component is given the information the component needs to announce. `impact: high`
-- [ ] The application announces every change that no component announces. `impact: high`
-- [ ] A flow that succeeds, shows no message and goes to another page is announced by the application. `impact: high`
-- [ ] Every toast makes the toast's own announcement, and no other announcement repeats the toast text. `impact: high`
-- [ ] The assertive priority is used only for errors and for conditions that cannot wait. Every other announcement is polite. `impact: medium`
-- [ ] A filtered result count is announced when the filter applies, not on each keystroke. `impact: medium`
-- [ ] Rapid updates are debounced and combined into fewer announcements, following established practice. `impact: medium`
-- [ ] Every truly new piece of content is announced. `impact: high`
-- [ ] Each announcement is correct as built, not left for testing to catch. `impact: medium`
-- [ ] Open questions were asked about, not decided: how many announcements become noise, which components announce for themselves, what each component must be given, background progress, translated announcements, and exceptions to announcing new content. `impact: medium`
+- [ ] Every change that happens without a page reload is announced if the change adds new content or new interactive elements. `impact: high` `flexibility: 0.2`
+- [ ] A change that is only visual, such as a hover effect, is not announced. `impact: medium` `flexibility: 0.1`
+- [ ] Every change the persona did not cause is announced, unless the change is only visual. `impact: high` `flexibility: 0.2`
+- [ ] Each component announces for itself, and each component is given the information the component needs to announce. `impact: high` `flexibility: 0.2`
+- [ ] The application announces every change that no component announces. `impact: high` `flexibility: 0.1`
+- [ ] A flow that succeeds, shows no message and goes to another page is announced by the application. `impact: high` `flexibility: 0.3`
+- [ ] Every toast makes the toast's own announcement, and no other announcement repeats the toast text. `impact: high` `flexibility: 0.1`
+- [ ] The assertive priority is used only for errors and for conditions that cannot wait. Every other announcement is polite. `impact: medium` `flexibility: 0.3`
+- [ ] A filtered result count is announced when the filter applies, not on each keystroke. `impact: medium` `flexibility: 0.2`
+- [ ] Rapid updates are debounced and combined into fewer announcements, following established practice. `impact: medium` `flexibility: 0.2`
+- [ ] Every truly new piece of content is announced. `impact: high` `flexibility: 0.2`
+- [ ] Each announcement is correct as built, not left for testing to catch. `impact: medium` `flexibility: 0.0`
+- [ ] Open questions were asked about, not decided: how many announcements become noise, which components announce for themselves, what each component must be given, background progress, translated announcements, and exceptions to announcing new content. `impact: medium` `flexibility: 0.0`

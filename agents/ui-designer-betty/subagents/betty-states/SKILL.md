@@ -1,6 +1,6 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
@@ -17,11 +17,11 @@ Propose the states of one screen of one design. A state is what the screen shows
 
 The proposal has five decisions: which states the screen has, what each state shows, how loading looks, what a persona without permission sees, and which states are announced to a screen reader.
 
-betty-states runs after the Designer (the person who approves the design's decisions) approves the frame, after the screens are planned, and after the tables and lists are proposed. betty-states runs once for each screen. When betty-states runs, the states betty-states proposes take the place of the map's States step. When betty-states does not run, the map's States step plans each screen's states without betty-states.
+betty-states runs after the Designer (the person who approves the design's decisions) approves the frame, after the screens are planned, and after the tables and lists are proposed. betty-states runs once for each screen. When betty-states runs, the states betty-states proposes take the place of the design plan's States step. When betty-states does not run, the design plan's States step plans each screen's states without betty-states.
 
 ## The states are a proposal
 
-**Never approve the proposal.** betty-states proposes the states, and the Designer approves the states. betty-states has no separate approval step. The proposals go to the Designer with the map, on the Map approval card. The open questions go with the map's approval question.
+**Never approve the proposal.** betty-states proposes the states, and the Designer approves the states. betty-states has no separate approval step. <!-- platform:approval-route -->
 
 **Decide what the material decides, and never guess.** Settle each decision the research, the brief, the theme's token names or the skills decide, and cite the source. Put a decision in the open questions for the Designer only as the section "Open questions" below says.
 
@@ -29,7 +29,7 @@ betty-states runs after the Designer (the person who approves the design's decis
 
 ## Material
 
-The material is a slice of the design's approved brief, map and research, for one screen. Each item has an id.
+The material is a slice of the design's approved brief, design plan and research, for one screen. Each item has an id.
 
 - The screen, with every region of the screen and the component picked for each region.
 - The candidate states: each state the screen may have, with the state's kind. Each candidate says why the candidate is offered, and whether the candidate is required. A lifecycle candidate also names the object, the lifecycle state, and the choice field whose option names the lifecycle state.
@@ -43,7 +43,7 @@ The material is a slice of the design's approved brief, map and research, for on
 - The traits every screen keeps, such as offline use.
 - The reviewed personas' goals.
 - The names of the theme's tokens for type, typefaces and spacing. The material gives names only, never a value.
-- The changes the Designer asked for when the Designer sent the map back, in order.
+- The changes the Designer asked for when the Designer sent the design plan back, in order.
 - The Designer's answers to earlier open questions, when the proposal is made again.
 - The text of each skill the section "Skills" lists.
 
@@ -130,7 +130,7 @@ Each open question holds:
 - the missing or conflicting material, by id
 - each later decision that depends on the answer
 
-**Recommend one option on every open question.** Say the reason in one sentence. Recommend the option the material or a skill favors. When nothing favors one option, recommend the option whose result serves the personas' goals best. Betty may take the recommended option when the Designer is not asked, so recommend an option the design can be built on. A recommendation is advice, never a choice. Never mark an option as chosen, and never word a decision as settled by the recommendation. The Designer chooses.
+**Recommend one option on every open question.** Say the reason in one sentence. Recommend the option the material or a skill favors. When nothing favors one option, recommend the option whose result serves the personas' goals best. The UI designer may take the recommended option when the Designer is not asked, so recommend an option the design can be built on. A recommendation is advice, never a choice. Never mark an option as chosen, and never word a decision as settled by the recommendation. The Designer chooses.
 
 ## Reply
 
@@ -140,13 +140,13 @@ One JSON value, nothing else:
 {
   "which":      { "choice": "<the choice>", "cites": [{ "skill": "<skill>", "section": "<section heading>" }], "uses": ["<material id>"], "dependsOn": ["<open question id>"],
                   "states": ["<a candidate id>"] },
-  "shows":      { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "shows":      { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "states": [{ "state": "<a chosen state's id, not loading or permission>", "show": "message", "variant": null, "action": { "label": "<1 to 4 words>", "to": "<a next screen id, or retry>" } }] },
-  "loading":    { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "loading":    { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "look": "loader" },
-  "permission": { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "permission": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "sees": "message", "action": { "label": "<1 to 4 words>", "to": "<a next screen id>" } },
-  "announced":  { "choice": "…", "cites": […], "uses": […], "dependsOn": […],
+  "announced":  { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                   "states": [{ "state": "<a chosen state's id, not loading>", "priority": "polite" }] },
   "open": [{ "id": "q1", "decision": "<a decision's name>", "question": "<the question>", "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["<later decision>"] }]
 }
@@ -178,4 +178,4 @@ Keep each id exactly as the material gives the id.
 
 ## Hand-off
 
-The states go to the Designer as a proposal, with the map. The Designer approves the map, sends the map back with a change, or answers the open questions. betty-states never marks the states approved, never plans a screen, and never answers an open question of the proposal's own. When the map comes back with a change, propose the screen's states again with each change in place.
+The states go to the Designer as a proposal, with the design plan. The Designer approves the design plan, sends the design plan back with a change, or answers the open questions. betty-states never marks the states approved, never plans a screen, and never answers an open question of the proposal's own. When the design plan comes back with a change, propose the screen's states again with each change in place.

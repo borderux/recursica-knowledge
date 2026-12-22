@@ -4,7 +4,7 @@ description: Rules for the Recursica button — button versus link, button style
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.0
+  version: 0.3.1
 ---
 
 # Button
@@ -152,7 +152,7 @@ The button component shows the focus ring. The button component also responds to
 - [ ] Every row action names the object, or gets the object from the row. `impact: high`
 - [ ] Focus returns to the button when a modal or menu that the button opened closes. `impact: high`
 - [ ] A loading button shows the theme's loading state, or the disabled look with an animated icon. The loading button has no spinner beside the button, no new label and no new state. The loading button does not move or resize. `impact: medium`
-- [ ] A loading button is disabled, marked busy, and keeps the accessible name. `impact: high`
+- [ ] A loading button is disabled, has its busy state indicated (e.g., aria‑busy), and keeps the accessible name. `impact: high`
 - [ ] A loading button follows the persona's reduced-motion preference. `impact: medium`
 - [ ] Every variant, size, and state is one the theme's UI kit lists, and no variant or option is invented. `impact: low`
 - [ ] No styling is set or overridden on the button. `impact: low`

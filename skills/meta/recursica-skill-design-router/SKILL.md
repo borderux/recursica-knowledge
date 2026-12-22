@@ -4,7 +4,7 @@ description: Start here for any Recursica screen work. The router says what to d
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.0
+  version: 0.4.0
 ---
 
 # Design router
@@ -270,6 +270,8 @@ Apply the precedence rules below in order. The first precedence rule that settle
 
 **Extend a rule only through the rule's reason.** A skill may give the reason for a rule. If so, use the reason to apply the rule to cases the skill does not mention. If the skill gives no reason, do not apply the rule to cases the skill does not name. Confirm with the user instead.
 
+**Ignore a checklist item's flexibility.** A checklist item may end with two code spans, such as `` `impact: medium` `flexibility: 0.3` ``. The flexibility is a score from `0.0` to `1.0` that people use when they compare the skills with a team's own conventions. The score is not a rule word, and the score never changes what an item requires. Follow every checklist item in full, at every flexibility from `0.0` to `1.0`. Never skip, relax or reorder an item because the flexibility is high. Never treat an item as stricter because the flexibility is low. Never cite a flexibility, and never report a flexibility to the user.
+
 ## Pre-flight checklist
 
 Check every item before starting, and again before declaring the work done.
@@ -289,6 +291,7 @@ Check every item before starting, and again before declaring the work done.
 - [ ] Each conflict between rules was settled by the precedence rules or by the user. `impact: medium`
 - [ ] A conflict between rules was never settled by preference or by averaging, and no conflict was ignored. `impact: medium`
 - [ ] No gap was filled by an invented answer or another design system's convention. The owning skill's open questions and `recursica-skill-design-system-conventions` were checked first. `impact: high`
+- [ ] Every checklist item was followed in full, with no item skipped, relaxed or reordered because of the item's flexibility. `impact: medium`
 - [ ] Every open question went to the user before building, with options. `impact: medium`
 - [ ] Each answer from the user was offered as an addition to the owning skill. `impact: low`
 - [ ] Empty, loading, error and partial states are handled, or the user was told no skill covers those states yet. `impact: medium`

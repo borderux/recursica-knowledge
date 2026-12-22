@@ -4,7 +4,7 @@ description: House rules for charts — whether to chart at all, choosing the ch
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.0
+  version: 0.4.0
 ---
 
 # Data visualization
@@ -252,40 +252,40 @@ Encoding is how the data becomes visual marks: position, length, color and patte
 
 ## Pre-flight checklist
 
-- [ ] The data needs a chart. A number or a table was ruled out first. `impact: medium`
-- [ ] The chart uses the charting library the code declares. `impact: low`
-- [ ] If the code declared no charting library, work stopped there. The agent confirmed with the user that a charting library should be added to the code. `impact: medium`
-- [ ] If the code declared no charting library, the confirmation listed real open-source options, with the tradeoffs of each option. `impact: medium`
-- [ ] Every chart is drawn by a dedicated charting library. No component is used as a chart or as part of a chart. `impact: medium`
-- [ ] Every chart takes the chart's colors from a palette in the theme. `impact: low`
+- [ ] The data needs a chart. A number or a table was ruled out first. `impact: medium` `flexibility: 0.4`
+- [ ] The chart uses the charting library the code declares. `impact: low` `flexibility: 0.0`
+- [ ] If the code declared no charting library, work stopped there. The agent confirmed with the user that a charting library should be added to the code. `impact: medium` `flexibility: 0.0`
+- [ ] If the code declared no charting library, the confirmation listed real open-source options, with the tradeoffs of each option. `impact: medium` `flexibility: 0.0`
+- [ ] Every chart is drawn by a dedicated charting library. No component is used as a chart or as part of a chart. `impact: medium` `flexibility: 0.0`
+- [ ] Every chart takes the chart's colors from a palette in the theme. `impact: low` `flexibility: 0.0`
 
 Check each item below before treating a chart as done.
 
-- [ ] The chart tells the story more simply than words or a table. No difference too small to see is charted. `impact: medium`
-- [ ] No pie or donut chart appears, except one with two clearly different segments, or rarely three, that add up to 100%. `impact: medium`
-- [ ] No donut hole repeats a value the chart already shows. `impact: low`
-- [ ] No line chart runs across nominal categories that could be rearranged freely. `impact: medium`
-- [ ] No chart uses 3D. Any third dimension is shown as size, and the user confirmed that the third dimension adds value. `impact: medium`
-- [ ] No part of the screen is styled as an infographic. `impact: low`
-- [ ] The value axis starts at zero, and the scale is linear. `impact: high`
-- [ ] Time is on the horizontal axis wherever the data has a time dimension. `impact: medium`
-- [ ] No data points are skipped, and no natural sequence is rearranged. `impact: high`
-- [ ] Gridlines are present, spaced so the gridlines are easy to read. `impact: medium`
-- [ ] Both axes are labeled and values are shown. Each bar's value sits at the end of the bar where the chart has room. `impact: medium`
-- [ ] Labels are short, but not abbreviated where the persona may not know the terms of the persona's line of work. `impact: medium`
-- [ ] Numbers are rounded to a precision the persona can read. `impact: medium`
-- [ ] Thresholds or reference ranges are present wherever a value can be "good" or "bad". `impact: medium`
-- [ ] Each benchmark is labeled, and the benchmark's source is named. `impact: medium`
-- [ ] No series is told apart by color alone, and the chart passes the black-and-white test. `impact: high`
-- [ ] Each color has the same meaning across neighboring charts. `impact: medium`
-- [ ] A data table comes with the chart, or is at least available. `impact: high`
-- [ ] No information needed to understand the story appears only in a tooltip. `impact: medium`
-- [ ] Emphasis happens on interaction, not as permanent styling. `impact: medium`
-- [ ] Missing data is left out and labeled, never implied, and data with large gaps is not charted. `impact: high`
-- [ ] Projections are dashed or see-through, and cannot be mistaken for recorded data. `impact: high`
-- [ ] A live chart either refreshes while the persona is told the chart is live, or waits behind a refresh control. `impact: medium`
-- [ ] A chart's filters start off, unless both conditions for starting on hold. A filter that starts on shows as on, and the chart says that the data is filtered. `impact: high`
-- [ ] Notes sit beside the chart, not on top of the chart. `impact: medium`
-- [ ] Overlapping series use different techniques, not only different point shapes. `impact: medium`
-- [ ] At smaller sizes, the chart adapts instead of shrinking, and any information left out is pointed out. `impact: medium`
-- [ ] Open questions were asked about, not decided: sparklines, legends, chart titles, empty states, and export. `impact: medium`
+- [ ] The chart tells the story more simply than words or a table. No difference too small to see is charted. `impact: medium` `flexibility: 0.3`
+- [ ] No pie or donut chart appears, except one with two clearly different segments, or rarely three, that add up to 100%. `impact: medium` `flexibility: 0.5`
+- [ ] No donut hole repeats a value the chart already shows. `impact: low` `flexibility: 0.7`
+- [ ] No line chart runs across nominal categories that could be rearranged freely. `impact: medium` `flexibility: 0.2`
+- [ ] No chart uses 3D. Any third dimension is shown as size, and the user confirmed that the third dimension adds value. `impact: medium` `flexibility: 0.5`
+- [ ] No part of the screen is styled as an infographic. `impact: low` `flexibility: 0.7`
+- [ ] The value axis starts at zero, and the scale is linear. `impact: high` `flexibility: 0.2`
+- [ ] Time is on the horizontal axis wherever the data has a time dimension. `impact: medium` `flexibility: 0.3`
+- [ ] No data points are skipped, and no natural sequence is rearranged. `impact: high` `flexibility: 0.1`
+- [ ] Gridlines are present, spaced so the gridlines are easy to read. `impact: medium` `flexibility: 0.6`
+- [ ] Both axes are labeled and values are shown. Each bar's value sits at the end of the bar where the chart has room. `impact: medium` `flexibility: 0.3`
+- [ ] Labels are short, but not abbreviated where the persona may not know the terms of the persona's line of work. `impact: medium` `flexibility: 0.3`
+- [ ] Numbers are rounded to a precision the persona can read. `impact: medium` `flexibility: 0.3`
+- [ ] Thresholds or reference ranges are present wherever a value can be "good" or "bad". `impact: medium` `flexibility: 0.5`
+- [ ] Each benchmark is labeled, and the benchmark's source is named. `impact: medium` `flexibility: 0.3`
+- [ ] No series is told apart by color alone, and the chart passes the black-and-white test. `impact: high` `flexibility: 0.1`
+- [ ] Each color has the same meaning across neighboring charts. `impact: medium` `flexibility: 0.2`
+- [ ] A data table comes with the chart, or is at least available. `impact: high` `flexibility: 0.2`
+- [ ] No information needed to understand the story appears only in a tooltip. `impact: medium` `flexibility: 0.2`
+- [ ] Emphasis happens on interaction, not as permanent styling. `impact: medium` `flexibility: 0.7`
+- [ ] Missing data is left out and labeled, never implied, and data with large gaps is not charted. `impact: high` `flexibility: 0.2`
+- [ ] Projections are dashed or see-through, and cannot be mistaken for recorded data. `impact: high` `flexibility: 0.3`
+- [ ] A live chart either refreshes while the persona is told the chart is live, or waits behind a refresh control. `impact: medium` `flexibility: 0.3`
+- [ ] A chart's filters start off, unless both conditions for starting on hold. A filter that starts on shows as on, and the chart says that the data is filtered. `impact: high` `flexibility: 0.2`
+- [ ] Notes sit beside the chart, not on top of the chart. `impact: medium` `flexibility: 0.7`
+- [ ] Overlapping series use different techniques, not only different point shapes. `impact: medium` `flexibility: 0.5`
+- [ ] At smaller sizes, the chart adapts instead of shrinking, and any information left out is pointed out. `impact: medium` `flexibility: 0.3`
+- [ ] Open questions were asked about, not decided: sparklines, legends, chart titles, empty states, and export. `impact: medium` `flexibility: 0.0`

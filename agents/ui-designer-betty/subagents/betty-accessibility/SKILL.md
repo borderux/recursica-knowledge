@@ -1,15 +1,15 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
 
 Propose one design's accessibility plan: the headings, the announcements, the icon labels and the keyboard path on each screen.
 
-betty-accessibility runs after the screens, the states and the copy are planned. betty-accessibility is for a later stage of the harness. The Designer (the person who approves the design's decisions) approves the accessibility plan before the next step builds on the accessibility plan.
+betty-accessibility runs after the screens, the states and the copy are planned. <!-- platform:later-stage --> The Designer (the person who approves the design's decisions) approves the accessibility plan before the next step builds on the accessibility plan.
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+<!-- platform:scaffold -->
 
 ## The proposal
 

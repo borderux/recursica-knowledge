@@ -1,5 +1,5 @@
 // Two component headings name the component — "When to use a button" — and are matched by shape;
-// the rest are fixed words, as in scripts/lib/skill-sections.mjs. Kev runs on its own and does not
+// the rest are fixed words, as in scripts/lib/skill-sections.mjs. The QA decision model runs on its own and does not
 // import from scripts/, so the headings are repeated here.
 export const UNCOVERED_HEADING = "Open questions";
 // The last block of a checklist may be a sub-list under this sub-heading. Its items are about how
@@ -31,16 +31,27 @@ export function section(text, heading) {
 }
 
 // Every checklist item ends with an impact tag, such as `impact: high` in a code span, which says
-// how much breaking the item hurts a persona. The tag is not part of the item's words: Kev's labels
-// and Barb's findings key an item by its text without the tag. scripts/lib/skill-sections.mjs
+// how much breaking the item hurts a persona. The tag is not part of the item's words: the QA decision model's labels
+// and the UI design reviewer's findings key an item by its text without the tag. scripts/lib/skill-sections.mjs
 // states the same tag.
 export const IMPACTS = ["high", "medium", "low"];
-export const IMPACT_TAG = /\s*`impact: (high|medium|low)`\s*$/;
+// An item may also end with a flexibility tag right after the impact, such as `flexibility: 0.3`:
+// 0.0 is an objective truth of good UI and UX, and 1.0 is a preference a team may change.
+export const IMPACT_TAG = /\s*`impact: (high|medium|low)`(?: `flexibility: (0\.[0-9]|1\.0)`)?\s*$/;
 
-// An item's text without the impact tag: `{ text, impact }`, impact null when the item has none.
-export function splitImpact(item) {
+// An item's text without the trailing tags: `{ text, impact, flexibility }`. The impact is null when
+// the item has none, and the flexibility is null when it has none, else a number.
+export function splitTags(item) {
   const m = item.match(IMPACT_TAG);
-  return m ? { text: item.slice(0, m.index).trimEnd(), impact: m[1] } : { text: item.trimEnd(), impact: null };
+  return m
+    ? { text: item.slice(0, m.index).trimEnd(), impact: m[1], flexibility: m[2] === undefined ? null : Number(m[2]) }
+    : { text: item.trimEnd(), impact: null, flexibility: null };
+}
+
+// An item's text without the trailing tags: `{ text, impact }`, impact null when the item has none.
+export function splitImpact(item) {
+  const { text, impact } = splitTags(item);
+  return { text, impact };
 }
 
 // Checklist items are "- [ ] ..." with indented continuation lines: `{ text, confirmed, impact }`,
@@ -57,7 +68,7 @@ export function checklist(text) {
     else if (/^- \[ \]\s/.test(line)) items.push({ text: line.replace(/^- \[ \]\s+/, "").trim(), confirmed });
     else if (items.length && /^\s+\S/.test(line)) items[items.length - 1].text += " " + line.trim();
   }
-  return items.map(({ text: raw, confirmed: c }) => ({ ...splitImpact(raw), confirmed: c }));
+  return items.map(({ text: raw, confirmed: c }) => ({ ...splitTags(raw), confirmed: c }));
 }
 
 // Every checklist item's text, the confirmed sub-list included.
@@ -65,7 +76,7 @@ export function checklistItems(text) {
   return checklist(text).map((item) => item.text);
 }
 
-// The indexes into `checklistItems` of the items Kev asks the engine about. Kev sets aside each
+// The indexes into `checklistItems` of the items the QA decision model asks the engine about. The QA decision model sets aside each
 // item under CONFIRMED_HEADING without a question, the way it sets aside an item the "checkable
 // from source" question rejects.
 export function askable(items) {
@@ -95,6 +106,7 @@ export function loadSkill({ slug, path, text }) {
     description: desc.trim(),
     items: list.map((item) => item.text),
     impacts: list.map((item) => item.impact),
+    flexibilities: list.map((item) => item.flexibility),
     askable: askable(list),
     uncovered: uncovered ? uncovered.trim() : null,
   };

@@ -89,3 +89,17 @@ test("only agents that touch no client data are installed", () => {
     assert.ok(fs.existsSync(artifact), `${name} has no built artifact`);
   }
 });
+
+test("the UI designer's twelve specialists are installed with it, the same way it is", async () => {
+  const { BETTY_SPECIALISTS } = await import("./install-agents.mjs");
+  const runtime = JSON.parse(
+    fs.readFileSync(
+      path.join(import.meta.dirname, "..", "agents", "ui-designer-betty", "runtime", "claude-code.json"),
+      "utf8",
+    ),
+  );
+  for (const name of runtime.subagents)
+    assert.ok(AGENTS.includes(name), `the UI designer dispatches ${name}, and agents:install leaves it out`);
+  assert.equal(BETTY_SPECIALISTS.length, 12);
+  for (const name of BETTY_SPECIALISTS) assert.ok(AGENTS.includes(name), name);
+});

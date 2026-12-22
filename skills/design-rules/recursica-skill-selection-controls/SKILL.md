@@ -4,7 +4,7 @@ description: House rules for choosing a selection control — checkbox, switch, 
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.2.0
+  version: 0.4.0
 ---
 
 # Selection controls
@@ -232,24 +232,24 @@ The read-only control shows the field label with the field's values, and the rea
 
 Check every item before treating a set of selection controls as done:
 
-- [ ] Every switch is in the page's content. Every toggle in chrome, a filter bar, a toolbar or a page header is a segmented control. `impact: low`
-- [ ] Options that rule each other out use a radio group, never checkboxes. `impact: high`
-- [ ] Every switch passes the binary-inverse test: the opposite state is known, unique, and binary. `impact: medium`
-- [ ] Every switch passes the label test: the switch label alone names the setting the switch controls, with no competing values. `impact: medium`
-- [ ] A checkbox group is used wherever the persona can select zero to many options. `impact: medium`
-- [ ] Each group holds about 7 ± 2 options, judged by label length and how hard the options are to tell apart. `impact: medium`
-- [ ] A list of options above the limit uses a dropdown. The list is predictable enough that the persona knows the options before opening the dropdown. `impact: medium`
-- [ ] A checkbox or radio button starts selected only when about 90 percent of personas would choose the option. The option also has no major later consequences. `impact: high`
-- [ ] A select-all control appears only where the checkbox group is long, and the checkbox group shows an indeterminate state. `impact: medium`
-- [ ] Row selection in a table uses a checkbox in the leftmost cell of the table row. Every table that has row checkboxes has a header checkbox. `impact: medium`
-- [ ] A click on an indeterminate header checkbox selects every table row. `impact: medium`
-- [ ] Row checkboxes only choose table rows for bulk actions. Selecting one table row triggers no action on that single record. No separate clear or deselect-all control sits beside the header checkbox. `impact: medium`
-- [ ] A switch in a table row passes the editable-cell rule and saves right away. No row checkbox stands for an on/off value. `impact: medium`
-- [ ] Checkboxes and radio buttons are stacked vertically, never horizontally. Where a horizontal arrangement is needed, a segmented control is used for single select, or selectable chips for multi-select. `impact: medium`
-- [ ] The form uses the application's one save mode. By default, every field saves together when the persona clicks a submit button. `impact: high`
-- [ ] Switches save at the same point everywhere in the application. `impact: high`
-- [ ] With batch save, the form shows no sign of unsaved changes, and the enabled submit button is the only signal. With instant save, a save status stays on the page. `impact: medium`
-- [ ] Revealed fields submit together with the selection control that revealed the fields. `impact: medium`
-- [ ] Choices that are unavailable for now are disabled. Values that are permanently not editable use the read-only control, or are not in a form control at all. `impact: medium`
-- [ ] Selection rules (minimums and maximums) appear as assistive text under the control. `impact: medium`
-- [ ] Open questions were asked about, not decided: when autocomplete replaces a dropdown, and limits on selection. `impact: medium`
+- [ ] Every switch is in the page's content. Every toggle in chrome, a filter bar, a toolbar or a page header is a segmented control. `impact: low` `flexibility: 0.8`
+- [ ] Options that rule each other out use a radio group, never checkboxes. `impact: high` `flexibility: 0.2`
+- [ ] Every switch passes the binary-inverse test: the opposite state is known, unique, and binary. `impact: medium` `flexibility: 0.3`
+- [ ] Every switch passes the label test: the switch label alone names the setting the switch controls, with no competing values. `impact: medium` `flexibility: 0.4`
+- [ ] A checkbox group is used wherever the persona can select zero to many options. `impact: medium` `flexibility: 0.3`
+- [ ] Each group holds about 7 ± 2 options, judged by label length and how hard the options are to tell apart. `impact: medium` `flexibility: 0.6`
+- [ ] A list of options above the limit uses a dropdown. The list is predictable enough that the persona knows the options before opening the dropdown. `impact: medium` `flexibility: 0.5`
+- [ ] A checkbox or radio button starts selected only when about 90 percent of personas would choose the option. The option also has no major later consequences. `impact: high` `flexibility: 0.5`
+- [ ] A select-all control appears only where the checkbox group is long, and the checkbox group shows an indeterminate state. `impact: medium` `flexibility: 0.3`
+- [ ] Row selection in a table uses a checkbox in the leftmost cell of the table row. Every table that has row checkboxes has a header checkbox. `impact: medium` `flexibility: 0.4`
+- [ ] A click on an indeterminate header checkbox selects every table row. `impact: medium` `flexibility: 0.6`
+- [ ] Row checkboxes only choose table rows for bulk actions. Selecting one table row triggers no action on that single record. No separate clear or deselect-all control sits beside the header checkbox. `impact: medium` `flexibility: 0.4`
+- [ ] A switch in a table row passes the editable-cell rule and saves right away. No row checkbox stands for an on/off value. `impact: medium` `flexibility: 0.5`
+- [ ] Checkboxes and radio buttons are stacked vertically, never horizontally. Where a horizontal arrangement is needed, a segmented control is used for single select, or selectable chips for multi-select. `impact: medium` `flexibility: 0.5`
+- [ ] The form uses the application's one save mode. By default, every field saves together when the persona clicks a submit button. `impact: high` `flexibility: 0.3`
+- [ ] Switches save at the same point everywhere in the application. `impact: high` `flexibility: 0.3`
+- [ ] With batch save, the form shows no sign of unsaved changes, and the enabled submit button is the only signal. With instant save, a save status stays on the page. `impact: medium` `flexibility: 0.3`
+- [ ] Revealed fields submit together with the selection control that revealed the fields. `impact: medium` `flexibility: 0.3`
+- [ ] Choices that are unavailable for now are disabled. Values that are permanently not editable use the read-only control, or are not in a form control at all. `impact: medium` `flexibility: 0.3`
+- [ ] Selection rules (minimums and maximums) appear as assistive text under the control. `impact: medium` `flexibility: 0.3`
+- [ ] Open questions were asked about, not decided: when autocomplete replaces a dropdown, and limits on selection. `impact: medium` `flexibility: 0.0`

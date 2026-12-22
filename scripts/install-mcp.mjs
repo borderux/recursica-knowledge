@@ -2,8 +2,8 @@
 /**
  * Register the Recursica knowledge MCP server in Claude Code, and retire the old one.
  *
- * Betty and Barb look up the adapter's name for each design-system name with the knowledge
- * server's `component_api` tool, and Betty loads skill families with its other tools.
+ * The UI designer and the UI design reviewer look up the adapter's name for each design-system name with the knowledge
+ * server's `component_api` tool, and the UI designer loads skill families with its other tools.
  * `agents:install` only ever installed the agent files, so on a clean machine the tools did not
  * exist and nothing in the setup steps said so. The Grok plugin starts the server for its agents;
  * Claude Code had nothing that did.

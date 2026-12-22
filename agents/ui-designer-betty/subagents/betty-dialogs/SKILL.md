@@ -1,15 +1,15 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
 
 Propose the panels and modals on one design's screens: which tasks open over the page, which open beside the page, and how each one closes.
 
-betty-dialogs runs after the screens are planned, once for each screen with a task that opens a panel or a modal. betty-dialogs is for a later stage of the harness. The Designer (the person who approves the design's decisions) approves the panels and modals before the next step builds on the panels and modals.
+betty-dialogs runs after the screens are planned, once for each screen with a task that opens a panel or a modal. <!-- platform:later-stage --> The Designer (the person who approves the design's decisions) approves the panels and modals before the next step builds on the panels and modals.
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+<!-- platform:scaffold -->
 
 ## The proposal
 

@@ -4,7 +4,7 @@ description: House rules for what a screen shows when the screen first opens, be
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 1.0.0
+  version: 1.2.0
 ---
 
 # Screen starting state
@@ -158,18 +158,18 @@ The trade-off is not a yes-or-no question. The fact that most personas benefit d
 
 ## Pre-flight checklist
 
-- [ ] The persona can change every default on the screen. A value that cannot change is shown as a fixed value, not as a control. `impact: medium`
-- [ ] The first tab in reading order opens first. `impact: low`
-- [ ] No collection, such as a table or a list, arrives quietly narrowed. Every filter in effect when the screen loads is visible in the filter's own control. `impact: high`
-- [ ] The persona can remove every filter in effect when the screen loads. `impact: high`
-- [ ] No filter is built into the data as a default. `impact: high`
-- [ ] A form that edits an existing object opens filled in with the object's values. `impact: high`
-- [ ] No option is pre-selected unless the option has about a 90 percent chance of being chosen. `impact: medium`
-- [ ] No option with later consequences in the workflow is pre-selected, however likely the option is. `impact: high`
-- [ ] For each pre-selected radio button, leaving the radio group unselected was ruled out first. `impact: high`
-- [ ] Each pre-selected radio button was then checked against all three ways a pre-selected radio button can fail. `impact: high`
-- [ ] The screen keeps the persona's place and the data the persona entered after an error, a refresh, or signing out. `impact: high`
-- [ ] No tab or layout state is stored as a remembered preference in place of a route. `impact: medium`
-- [ ] Where no safe default exists, the user made the choice. `impact: medium`
-- [ ] Where a default has a cost for a minority of personas, the trade-off went to the user to decide. `impact: medium`
-- [ ] Open questions were asked about, not decided: which remembered states last across sessions, weighing a minority's inconvenience against a majority's benefit, anti-patterns specific to initial state, defaults on regions of the screen that hold content and that this skill does not name, defaults that vary by persona or role or are learned, and the house set of relative date ranges. `impact: medium`
+- [ ] The persona can change every default on the screen. A value that cannot change is shown as a fixed value, not as a control. `impact: medium` `flexibility: 0.4`
+- [ ] The first tab in reading order opens first. `impact: low` `flexibility: 0.6`
+- [ ] No collection, such as a table or a list, arrives quietly narrowed. Every filter in effect when the screen loads is visible in the filter's own control. `impact: high` `flexibility: 0.2`
+- [ ] The persona can remove every filter in effect when the screen loads. `impact: high` `flexibility: 0.3`
+- [ ] No filter is built into the data as a default. `impact: high` `flexibility: 0.2`
+- [ ] A form that edits an existing object opens filled in with the object's values. `impact: high` `flexibility: 0.1`
+- [ ] No option is pre-selected unless the option has about a 90 percent chance of being chosen. `impact: medium` `flexibility: 0.5`
+- [ ] No option with later consequences in the workflow is pre-selected, however likely the option is. `impact: high` `flexibility: 0.3`
+- [ ] For each pre-selected radio button, leaving the radio group unselected was ruled out first. `impact: high` `flexibility: 0.6`
+- [ ] Each pre-selected radio button was then checked against all three ways a pre-selected radio button can fail. `impact: high` `flexibility: 0.5`
+- [ ] The screen keeps the persona's place and the data the persona entered after an error, a refresh, or signing out. `impact: high` `flexibility: 0.2`
+- [ ] No tab or layout state is stored as a remembered preference in place of a route. `impact: medium` `flexibility: 0.6`
+- [ ] Where no safe default exists, the user made the choice. `impact: medium` `flexibility: 0.0`
+- [ ] Where a default has a cost for a minority of personas, the trade-off went to the user to decide. `impact: medium` `flexibility: 0.0`
+- [ ] Open questions were asked about, not decided: which remembered states last across sessions, weighing a minority's inconvenience against a majority's benefit, anti-patterns specific to initial state, defaults on regions of the screen that hold content and that this skill does not name, defaults that vary by persona or role or are learned, and the house set of relative date ranges. `impact: medium` `flexibility: 0.0`

@@ -19,7 +19,7 @@ Please refer to the appropriate guide depending on what you would like to contri
 If you are proposing general changes to the repository or want to publish/release new package versions:
 
 - We use **Changesets** to manage version numbers and release changelogs.
-- To create a changeset for the entire repository (`@recursica/knowledge` root package) or individual skills, run:
+- **Every pull request adds a changeset** that names `@recursica/knowledge` with a bump and says what changed. CI fails a pull request that adds none, and an empty one from `npx changeset --empty`. Only Dependabot's own pull requests need none. To create one, run:
   ```bash
   npx changeset
   ```

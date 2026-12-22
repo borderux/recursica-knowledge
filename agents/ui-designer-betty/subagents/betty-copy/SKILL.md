@@ -1,15 +1,15 @@
 ---
 <!-- platform:front-matter -->
-targets: harness
+targets: claude-code, harness
 ---
 
 <!-- platform:role-line -->
 
 Propose the words on one design's screens: each screen's title, each form's primary action, and each state's message.
 
-betty-copy runs in the map after the screens and the states are planned, once for each screen. The Designer (the person who approves the design's decisions) approves the copy before the next step builds on the copy.
+betty-copy runs in the design plan stage after the screens and the states are planned, once for each screen. The Designer (the person who approves the design's decisions) approves the copy before the next step builds on the copy.
 
-This method is a scaffold: its steps are filled in when its harness pass is built.
+<!-- platform:scaffold -->
 
 ## The proposal
 
@@ -22,7 +22,7 @@ This method is a scaffold: its steps are filled in when its harness pass is buil
 ## Material
 
 - The screen, with the screen's regions, forms and states.
-- The object map, with each object's and each field's name.
+- The object list, with each object's and each field's name.
 - The brief's voice, tones and avoided words.
 
 Use only the material. A fact the material does not hold is unknown. An unknown that changes a decision is an open question.

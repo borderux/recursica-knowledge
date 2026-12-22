@@ -1,7 +1,7 @@
 {
   "name": "@recursica/knowledge",
   "description": "Recursica design system central knowledge, documentation, and agent instructions",
-  "version": "0.12.0",
+  "version": "0.14.0",
   "private": false,
   "workspaces": [
     "."
@@ -61,6 +61,7 @@
     "test": "node --test 'tools/knowledge-mcp/*.test.mjs' 'scripts/*.test.mjs' 'buzz-agents/lib/*.test.mjs'",
     "skills:versions": "node scripts/skill-versions.mjs propose",
     "skills:versions:check": "node scripts/skill-versions.mjs check",
+    "agents:names": "node scripts/agent-names.mjs",
     "agents:names:check": "node scripts/check-display-names.mjs",
     "agents:versions:check": "node scripts/agent-versions.mjs check"
   },
@@ -69,11 +70,11 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "^0.5.1",
+    "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^2.29.4",
     "husky": "^9.1.7",
-    "lint-staged": "^15.5.2",
-    "prettier": "3.5.3",
-    "yaml": "2.9.0"
+    "lint-staged": "^17.6.3",
+    "prettier": "3.10.1",
+    "yaml": "2.9.1"
   }
 }

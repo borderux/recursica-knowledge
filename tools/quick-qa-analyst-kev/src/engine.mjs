@@ -42,14 +42,17 @@ function mockClient() {
 }
 
 // The engines, best first, each with the key and the model. failover.mjs picks the engine.
+// compression: false, because SDK 0.7 and later compress a request of 1 KiB or more with zstd.
+// Kev-engine can't read a compressed request, and the gateway in front of it passes a body on without
+// the header that says it is compressed.
 const engines = (urls) => failover(urls.map((u) => ({
   url: u,
-  c: new TypeSafeClient({ baseURL: u, apiKey: config.engineKey, defaultModel: config.model, timeout: config.timeoutMs }),
+  c: new TypeSafeClient({ baseURL: u, apiKey: config.engineKey, defaultModel: config.model, timeout: config.timeoutMs, compression: false }),
 })));
 
 export function createEngine() {
   const client = config.mock ? mockClient() : engines(config.engineUrls);
-  // One limit across both of Kev's pools, and a wait after a 429 instead of a failed question.
+  // One limit across both of the QA decision model's pools, and a wait after a 429 instead of a failed question.
   const limit = gate(inFlight());
   const ask = (req) => limit.run(() => retrying(() => client.systemOne(req), { log: (m) => console.error(m) }));
   const cache = new Cache(config.cachePath);
@@ -71,7 +74,7 @@ export function createEngine() {
       const slice = ids.slice(i, i + config.batch);
       const qs = Object.fromEntries(slice.map((id) => [id, todo[id].q]));
       // the last check before the engine: triage sizes every request, so one over the row is a bug here, never a request sent to be cut or refused
-      if (!config.mock && !fits(state, qs)) throw new Error(`a request to Kev-engine would be about ${requestTokens(state, qs)} tokens, over the engine's ${config.engineMaxTokens}: Kev sizes each request to fit, so this one wasn't sized (src/fit.mjs)`);
+      if (!config.mock && !fits(state, qs)) throw new Error(`a request to Kev-engine would be about ${requestTokens(state, qs)} tokens, over the engine's ${config.engineMaxTokens}: the QA decision model sizes each request to fit, so this one wasn't sized (src/fit.mjs)`);
       // the engine's "too long" refusal as a TooLong, so the pass can cut the unit and ask again (fit.mjs askFitting)
       const res = await ask({ state, questions: qs }).catch((e) => { throw tooLong(e); });
       usage.requests++;

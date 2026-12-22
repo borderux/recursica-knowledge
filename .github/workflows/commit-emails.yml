@@ -24,7 +24,10 @@ concurrency:
 jobs:
   commit-emails:
     name: Commit email addresses
-    runs-on: ubuntu-latest
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,10 +35,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A private copy of this repository turns the check off. See the "commitEmails" switch in
+      # .github/CONFIG.schema.json. The base branch's config decides, so a pull request
+      # cannot turn off the check that judges it.
+      - name: Read the commitEmails switch
+        id: switch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .github/read-config.sh commitEmails "$BASE_SHA"
+
       # The base branch's copy of the check runs, so a pull request cannot change the check that
       # judges it. The pull request that adds the check runs its own copy, since the base has none.
       # The commit ids reach the script through env, never interpolated into it.
       - name: No email address but a no-reply address in any commit
+        if: steps.switch.outputs.on == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

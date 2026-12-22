@@ -146,3 +146,22 @@ test("an item removed while impacts are added is still major", () => {
   });
   assert.equal(classify(base, after).bump, "major");
 });
+
+test("a flexibility added to every item is minor, and the reason names the flexibilities", () => {
+  const tagged = skill({
+    body: "**Never put a form in a card.** A card holds one object.",
+    checklist: ["No form is in a card. `impact: medium`", "Every card has a peer. `impact: low`"],
+  });
+  const scored = skill({
+    body: "**Never put a form in a card.** A card holds one object.",
+    checklist: [
+      "No form is in a card. `impact: medium` `flexibility: 0.2`",
+      "Every card has a peer. `impact: low` `flexibility: 0.8`",
+    ],
+  });
+  assert.deepEqual(classify(tagged, scored), {
+    bump: "minor",
+    why: "flexibility added or changed on 2 checklist item(s)",
+  });
+  assert.equal(classify(scored, scored), null);
+});

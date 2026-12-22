@@ -1,0 +1,58 @@
+# A daily reminder to merge the "Version Packages" pull request.
+#
+# Changesets releases only when a person merges "Version Packages", which release.yml opens and keeps
+# up to date. A release waited unmerged once and nobody noticed. On each weekday this workflow looks
+# for that pull request, and when it is open, comments on it to mention the knowledge reviewers.
+#
+# It only comments. The rules on main let only an admin merge, and the workflow's own token is not
+# one. A merge made with that token would also start no release run.
+
+name: Release reminder
+
+on:
+  schedule:
+    - cron: "0 14 * * 1-5" # 14:00 UTC, Monday to Friday
+  workflow_dispatch:
+
+permissions:
+  pull-requests: write # To comment on the pull request
+
+jobs:
+  # The reminder mentions this repository's reviewers team. See the "releaseReminder" switch in
+  # .github/CONFIG.schema.json.
+  switch:
+    name: Read the releaseReminder switch
+    # The runner label comes from the WORKFLOW_RUNS_ON repository variable, with no default. When the
+    # variable is unset, runs-on is empty and the run fails here. Set the variable to the label of the
+    # repository's runners, ubuntu-latest on github.com. See docs/COPYING_THE_REPOSITORY.md.
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
+    permissions:
+      contents: read
+    outputs:
+      on: ${{ steps.switch.outputs.on }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+      - id: switch
+        run: .github/read-config.sh releaseReminder
+
+  remind:
+    name: Remind to merge Version Packages
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
+    runs-on: ${{ vars.WORKFLOW_RUNS_ON }}
+    steps:
+      - name: Comment on the open Version Packages pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pr="$(gh pr list --head changeset-release/main --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then
+            echo "No Version Packages pull request is open. Nothing to release."
+            exit 0
+          fi
+          gh pr comment "$pr" --body "@borderux/recursica-knowledge-reviewers this release is waiting. Merging this pull request publishes it to npm and creates the GitHub release."
+          echo "Reminded on #$pr."

@@ -286,7 +286,9 @@ read it as evidence the trailer was written.
 
 ## 🧳 Portable agents
 
-`agents/<name>/` is the source of truth for an agent. [agents/NAMES.md](agents/NAMES.md) gives each agent people talk to, and each helper those agents name in their messages, a name and a job, shown as the name with the job in brackets, such as "Claire (Research analyst)". Each agent's folder is its job and name as a folder name, such as `agents/research-analyst-claire/`, and `npm run agents:names:check` holds it to `NAMES.md`. The handle, the front matter's `name`, stays `claire`, and every built artifact, served prompt and install is named by the handle, never the folder. IDs keep the short name. `SKILL.md` holds everything portable;
+**Each agent and helper has a permanent ID from its job, such as `research-analyst`, and a Name that is only a label.** `agents/names.json` is the one file that holds the Names, and [agents/NAMES.md](agents/NAMES.md), built from it with `npm run agents:names`, states the rule. Never write a Name in a prompt, a document or code: write the job, such as "the research analyst". `npm run agents:names:check` holds every folder and runtime file to `agents/names.json`. An agent's instructions refer to every agent by its role, and the build quotes each role the first time a prompt uses it, such as the "research analyst". The build refuses a prompt that holds an agent's name, current or old, and `scripts/agent-instructions.test.mjs` holds every method file, fragment and built prompt to the same rule (`scripts/lib/agent-roles.mjs` has the names and the roles). An agent takes its own Name, and another agent's mention, from the server at runtime.
+
+`agents/<folder>/` is the source of truth for an agent. Until the folders move to the IDs, a folder is the job and the old ID, such as `agents/research-analyst-claire/`, and the front matter's `name` is the old ID, `claire`. Every built artifact, served prompt and install is named by the front matter's `name`, never the folder. `SKILL.md` holds everything portable;
 `platform/*.md` holds only the passages where the surface differs; `runtime/*.json` holds
 settings that never belong in a prompt. Nothing under `portable/` is edited by
 hand — those are build outputs.
@@ -340,13 +342,13 @@ version, an agent's version is raised by hand, because nothing releases agents.
 does.** RecursicaChat 2.0 has the cluster's `rc-sync`, and Claude Code has this — run it after pulling a change to an agent:
 
 ```bash
-npm run agents:install         # Betty, Barb, her checkers, Alan, and Edie with her comparer into ~/.claude/agents
+npm run agents:install         # the UI designer and the UI design reviewer with their helpers, the knowledge maintainer, and the writing editor with its comparer, into ~/.claude/agents
 npm run agents:install:check   # report what is out of date; change nothing
 npm run mcp:install            # the knowledge MCP server alone, for anyone not installing the agents
 ```
 
 `agents:install` also registers the knowledge MCP server, `tools/knowledge-mcp/server.mjs`, because
-Betty and Barb look up adapter names with its `component_api` tool and nothing registered it on
+the UI designer and the UI design reviewer look up adapter names with its `component_api` tool and nothing registered it on
 Claude Code. A clean machine ran both agents without it and no step said so. The server runs from
 this checkout, so like a linked agent it is current whenever the checkout is.
 
@@ -356,11 +358,11 @@ every project and for each folder Claude Code knows, and reports one in a projec
 `.mcp.json` for the team to remove. `--check` fails while any remain, and
 `scripts/install-mcp.test.mjs` fails if anything in this repository starts it again.
 
-An agent with no `{{TOKEN}}` is linked, so it is current whenever this checkout is. Betty and
-Alan carry tokens, so they get a filled-in copy — the values come from where this checkout
+An agent with no `{{TOKEN}}` is linked, so it is current whenever this checkout is. The UI designer and
+the knowledge maintainer carry tokens, so they get a filled-in copy — the values come from where this checkout
 sits — stamped so the check can say when it is stale. A project's own `.claude/agents` copy
-wins inside that project, and the check lists any under the workspace. Claire, Stu and
-Loki are never installed this way: their data fence cannot travel in a prompt, and Loki runs on
+wins inside that project, and the check lists any under the workspace. The research analyst, the project librarian and
+the interview writer are never installed this way: their data fence cannot travel in a prompt, and the interview writer runs on
 RecursicaChat 2.0 only.
 
 `--check` **used to exit 0 whether or not anything had drifted.** It printed the drift and the
@@ -383,26 +385,26 @@ agent never names a model.** The runtime file names a route by its role (`coder`
 plain Claude Code session the session's own model decides. `scripts/build-agents.test.mjs` fails on
 a model name in an agent's runtime or platform files. A file in `.claude/agents/` is a dispatchable agent and its
 front matter is the only place a tool allowlist can live — without one it inherits the session's
-tools. That was a documentation gap for four of these agents and a broken guarantee for Barb,
+tools. That was a documentation gap for four of these agents and a broken guarantee for the UI design reviewer,
 whose entire property is the absence of `Write` and `Edit`. `scripts/build-agents.test.mjs`
 asserts both, because the failure is silent in every direction.
 
 A fragment header in `platform/*.md` is a bare kebab-case slug, matching the marker name. A
 `## ` line that is not one is ordinary content, so a fragment may contain a markdown heading —
-Claire's does.
+the research analyst's does.
 
 **Subagents live at `agents/<name>/subagents/<folder>/`** and build to
 `portable/claude-code/agents/<sub>.md`, and to `portable/grok/` and `portable/harness/` when their
 `targets:` name those. `<sub>` is the subagent's ID: the
-`id:` line in the front matter of its `SKILL.md`, or the folder's name when there is none. A helper
-with a name and job in [agents/NAMES.md](agents/NAMES.md) keeps its files in a folder named by its
-job and name, such as `subagents/persona-writer-percy/` with `id: persona`, and the build strips
-the `id:` line like `targets:`. Unlike an agent, a subagent's
+`id:` line in the front matter of its `SKILL.md`, or the folder's name when there is none. The folder
+can be the job and an old name, such as `subagents/persona-writer-percy/` with `id: persona`, until
+it moves to the permanent ID in [agents/NAMES.md](agents/NAMES.md), and the build strips the `id:`
+line like `targets:`. Unlike an agent, a subagent's
 front matter **is** part of the artifact. The `name`, `description` and `tools` lines make the file
 a subagent, and markers work inside the front matter. A subagent's front matter may hold one
 `<!-- platform:front-matter -->` marker. Each platform's `name`, `description` and `tools` lines
 then live in the `front-matter` block of that platform's fragment, and the method file names no
-platform. Claire's subagents work this way. A `targets:` line stays in `SKILL.md`, because the
+platform. The research analyst's subagents work this way. A `targets:` line stays in `SKILL.md`, because the
 build reads `targets:` before filling any marker. `tools:` is the separation between subagents,
 not the prose around the list. Widening a `tools:` line is a real change, not tidying, in
 whichever file holds the line.
@@ -414,12 +416,12 @@ across every prompt on export, so a client slug declared there rewrites unrelate
 
 Not every agent ports, and not every one ports to every platform. `targets:` in the front
 matter narrows which artifacts get built; absent means all of them. Declare it rather than
-shipping an artifact that quietly drops a boundary the platform cannot express — Claire is not
-built for opencode, because opencode has no per-tool allowlist to keep her subagents apart.
+shipping an artifact that quietly drops a boundary the platform cannot express — the research analyst is not
+built for opencode, because opencode has no per-tool allowlist to keep its subagents apart.
 
 **The `grok` target is opt-in.** An agent or subagent with no `targets:` line is not built for it,
 because everything in `portable/grok/agents/` ships in the public Grok marketplace plugin that
-`.grok-plugin/plugin.json` declares. Today that is Betty, Barb, Checker and Feisty. Grok gives an
+`.grok-plugin/plugin.json` declares. Today that is the UI designer, the UI design reviewer, the skill checker and the finding challenger. Grok gives an
 agent its whole toolset when a `tools:` line names a tool Grok does not recognize, so
 `scripts/build-agents.test.mjs` checks every name against the names Grok resolves.
 
@@ -427,29 +429,29 @@ agent its whole toolset when a `tools:` line names a tool Grok does not recogniz
 method and `platform/harness.md`: the prompt for a model with no tools, which a harness gives the
 material in the message. Code states the reply's format, checks the reply and writes the files.
 The front matter is the fragment's `front-matter` block, `name` and `description` only. Today that
-is Claire, Analyst, Lexicon, Percy, Tagger, Porter's porter-adapter, porter-starter and porter-release, Betty's
-twelve specialists, `betty-frame` to `betty-accessibility`, Barb's `barb-theme` and explainer, and Stu, who
+is the research analyst, the theme finder, the dictionary maintainer, the persona writer, the quote labeler, the adapter dev's porter-adapter, porter-starter and porter-release, the UI designer's
+twelve specialists, `betty-frame` to `betty-accessibility`, the UI design reviewer's `barb-theme` and explainer, and the project librarian, which
 answers questions about a project from the project's repos and is built for the harness and RecursicaChat 2.0 only. The
 knowledge MCP server serves those twenty-three with `agent_prompt` and `target: "harness"`. It does not serve
-Claire's claude-code prompts, which name the client data's stores and tools.
+the research analyst's claude-code prompts, which name the client data's stores and tools.
 
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
 a subagent's front matter _is_ the artifact, so a build instruction has no business in the file a
-runtime reads. Claire's subagents build for Claude Code and the
-harness; Barb's checkers build for Claude Code and Grok.
+runtime reads. The research analyst's subagents build for Claude Code and the
+harness; the UI design reviewer's checkers build for Claude Code and Grok; the UI designer's twelve specialists build for Claude Code and the harness.
 
-**Barb (UI design reviewer) is the one agent here that touches no client data.** She
+**The UI design reviewer is the one agent here that touches no client data.** It
 reads `skills/` and an application and reports which rules the screens violate, with a file and line
-per claim. She writes nothing — no `Write`, no `Edit` — and that is the whole property rather than a
+per claim. It writes nothing — no `Write`, no `Edit` — and that is the whole property rather than a
 precaution: a reviewer that can edit the code under review can make a finding vanish, and one that
 can edit `skills/` can resolve a violation by softening the rule. See
 [agents/ui-design-reviewer-barb/PORTING.md](agents/ui-design-reviewer-barb/PORTING.md), and note the two leaks it names even on Claude
 Code — `Bash` is a write path, and per-subagent `tools:` lines only hold if the platform honors them.
 
-**Edie (Writing editor)** rewrites skills, agent instructions and docs to follow
+**The writing editor** rewrites skills, agent instructions and docs to follow
 [WRITING.md](WRITING.md) and opens a pull request. A read-only `comparer` subagent checks every
-rewrite against the old version for rules that were lost, narrowed, widened or added, and Edie
-fixes each one before the pull request opens. Edie changes wording, never rules, and never
+rewrite against the old version for rules that were lost, narrowed, widened or added, and the writing editor
+fixes each one before the pull request opens. The writing editor changes wording, never rules, and never
 merges. Built for Claude Code only for now; see [agents/writing-editor-edie/PORTING.md](agents/writing-editor-edie/PORTING.md).
 
 **`agents/intake/` is a shared harness step, not an agent anyone talks to.** The intake prompt reads
@@ -485,6 +487,16 @@ error rather than a guess. Run `skills:manifest:check` after an adapter upgrade.
 
 `agents/<name>/PORTING.md` says what one needs and what it cannot carry — above all that
 **a prompt does not carry a data fence**.
+
+## 🪞 Copying this repository
+
+A copy on another GitHub organization or server runs every workflow here.
+`.github/CONFIG.json` turns off the workflows only this repository needs, and
+`.github/CONFIG.schema.json` says what each switch runs. Every switch is `true` here. A
+workflow reads its switch with `.github/read-config.sh <switch>`, and every job runs on
+`${{ vars.WORKFLOW_RUNS_ON }}`, with no default. Keep both in a new or changed workflow.
+[docs/COPYING_THE_REPOSITORY.md](docs/COPYING_THE_REPOSITORY.md) says how to make a copy and how
+to sync with upstream.
 
 ## 📖 Project Overview
 
@@ -526,7 +538,7 @@ If you (the AI assistant) are tasked with creating, editing, or registering cust
 
   `skills:wiring:check` and `writing:check` carry a short `KNOWN` list of mismatches that are logged in [`docs/open-questions.md`](docs/open-questions.md) and waiting on a decision. They print on every run, and an entry fails the check once it is fixed, so the list cannot outlive the problem. Variants are not checked here: each project can define its own in its UI kit, and agents look up the names with the knowledge MCP server's `component_api` tool, which reads the adapter the project installs. Whether it should also read the theme's own list is an open question.
 
-- **A new or renamed skill is not finished until the agents can use it.** A skill on disk that no agent reaches passes every other check and is never applied. `skills:wiring:check` fails until the skill is listed in `.claude-plugin/marketplace.json` and `llms.txt`, has a request in `scripts/fixtures/routing-requests.json`, and — for a design-rules skill — is named in the design router and reachable by Barb and Kev: in `ALWAYS` or `ROUTES` in `scripts/screen-skill-manifest.mjs`, or in a component skill's `## Related skills` above the "only if" heading. A psychology skill must be cited by a design-rules skill. Where a skill changes what an agent's own brief or intake should ask for — as the object map did for Betty — change that agent in `agents/` too and rebuild.
+- **A new or renamed skill is not finished until the agents can use it.** A skill on disk that no agent reaches passes every other check and is never applied. `skills:wiring:check` fails until the skill is listed in `.claude-plugin/marketplace.json` and `llms.txt`, has a request in `scripts/fixtures/routing-requests.json`, and — for a design-rules skill — is named in the design router and reachable by the UI design reviewer and the QA decision model: in `ALWAYS` or `ROUTES` in `scripts/screen-skill-manifest.mjs`, or in a component skill's `## Related skills` above the "only if" heading. A psychology skill must be cited by a design-rules skill. Where a skill changes what an agent's own brief or intake should ask for — as the object map did for the UI designer — change that agent in `agents/` too and rebuild.
 - **`npm run skills:review` before you ask for review of a wording change.** It compares each changed skill with `main` and lists every change that tends to move a rule rather than its wording — a dropped "must", "never" or "only" (counted per section, so a move between sections shows), a lost code span or number, a merged checklist item. It warns and does not fail, because a deliberate rule change looks the same; CI posts the warnings as annotations on the pull request. `--strict` fails on any, for a change that is meant to be wording only.
 
 ### The shape of a component skill
@@ -535,9 +547,11 @@ Every skill in `skills/components/` follows one structure, and a new one must ma
 
 `## When to use <a component>` · `## When not to use <a component>` (a table naming the alternative) · `## Variants` (the variant and state inventory from the token file) · `## Rules` · `## Accessibility` (with `### Screen readers` and `### Keyboard and non-mouse navigation`) · `## Styling set by tokens` (properties the component sets from its tokens) · `## Related skills` (skill names, what the component needs; alternatives and neighbors under `### Only if used on the same screen`, which loaders follow only when the screen imports that component) · `## Open questions` · `## Pre-flight checklist` (ending, when needed, with `### Confirmed with the user, not in the code`)
 
-**A checklist item about how the design was made goes in the checklist's last sub-list.** Such an item names what the user confirmed or asked, the object map, or where a decision came from, and no screen's code can show the item. In a component skill or a design-rules skill, `## Pre-flight checklist` may end with the sub-heading `### Confirmed with the user, not in the code`, which holds each such item. Move each item into the sub-list word for word. Kev sets the sub-list's items aside and asks the engine no question about the items. Every other reader counts the sub-list's items as checklist items. `skills:structure:check` accepts the sub-heading once, as the last block of the checklist, with at least one `- [ ]` item. The check refuses the sub-heading anywhere else, with no items, or with other content after the items.
+**A checklist item about how the design was made goes in the checklist's last sub-list.** Such an item names what the user confirmed or asked, the object map, or where a decision came from, and no screen's code can show the item. In a component skill or a design-rules skill, `## Pre-flight checklist` may end with the sub-heading `### Confirmed with the user, not in the code`, which holds each such item. Move each item into the sub-list word for word. The QA decision model sets the sub-list's items aside and asks the engine no question about the items. Every other reader counts the sub-list's items as checklist items. `skills:structure:check` accepts the sub-heading once, as the last block of the checklist, with at least one `- [ ]` item. The check refuses the sub-heading anywhere else, with no items, or with other content after the items.
 
 **Every checklist item ends with an impact**, a code span after one space at the end of the item's last line: `` `impact: high` ``, `` `impact: medium` `` or `` `impact: low` ``. A review weighs each finding by the impact of the finding's item. The tag is not part of the item's words, so every reader that matches an item word for word strips the tag first: `checklistItems` in `scripts/lib/skill-sections.mjs`, and `checklist` in `tools/quick-qa-analyst-kev/src/skill.mjs`. `skills:structure:check` refuses an item with no tag, two tags, another value, or a tag anywhere but the end. [docs/CONTRIBUTING_SKILL.md](docs/CONTRIBUTING_SKILL.md) gives the rubric for choosing the impact.
+
+**A checklist item may also carry a flexibility**, a second code span right after the impact, separated by one space: `` `impact: medium` `flexibility: 0.3` ``. The flexibility says how far a team may change the item and still follow good UI and UX practice. `0.0` is an objective truth, and `1.0` is a preference that different teams may follow or change. The value is a number from `0.0` to `1.0` with one decimal. The tag is optional, and like the impact it is not part of the item's words: `splitTags` in `scripts/lib/skill-sections.mjs` and in `tools/quick-qa-analyst-kev/src/skill.mjs` strip both. `skills:structure:check` refuses a second flexibility, a value that is not one decimal from `0.0` to `1.0`, and a flexibility anywhere but right after the impact. The rubric is in [docs/CONTRIBUTING_SKILL.md](docs/CONTRIBUTING_SKILL.md).
 
 `scripts/lib/skill-sections.mjs` holds the shape of each heading, and every script reads sections through it; `tools/quick-qa-analyst-kev` and `tools/knowledge-mcp/server.mjs` run on their own and repeat the same shapes.
 
