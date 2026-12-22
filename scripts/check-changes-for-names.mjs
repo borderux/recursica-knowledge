@@ -5,7 +5,7 @@
  * `commit-msg` checks the message. The PreToolUse guard checks a PR body before an agent posts
  * it. Nothing checked what a commit actually adds to a file — and the file is where a pasted
  * designer report, a quoted participant or a mock-data table lands. An agent that edits the
- * knowledge from feedback (Alan) writes exactly that kind of text for a living.
+ * knowledge from feedback (the knowledge maintainer) writes exactly that kind of text for a living.
  *
  *   --staged        the lines staged for commit. `.husky/pre-commit` runs this, so the commit
  *                   is refused before anything exists to push.

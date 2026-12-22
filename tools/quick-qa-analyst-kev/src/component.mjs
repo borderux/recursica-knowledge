@@ -1,9 +1,9 @@
-// Component mode: Kev's first pass on one Recursica adapter component's own code, before Barb's
+// Component mode: the QA decision model's first pass on one Recursica adapter component's own code, before the UI design reviewer's
 // checker on the same component. The skill is the component's own, from the knowledge server's
 // component manifest (skills_for_component), mapped from the component's name exactly and never
-// guessed; Kev adds no design-rules skill. The caller says which of the skill's checklist items are
-// in scope (`items`), and Kev asks only about those: the scope has one implementation, the caller's,
-// and Kev never computes its own. Each in-scope item gets Kev's usual passes: the "checkable from
+// guessed; the QA decision model adds no design-rules skill. The caller says which of the skill's checklist items are
+// in scope (`items`), and the QA decision model asks only about those: the scope has one implementation, the caller's,
+// and the QA decision model never computes its own. Each in-scope item gets the QA decision model's usual passes: the "checkable from
 // source" question, the per-unit yes/no, and the whole-component pass for something missing.
 //
 // Screen mode (src/triage.mjs) is unchanged.
@@ -21,7 +21,7 @@ import { inScope } from "./scope.mjs";
 export { itemKey, inScope, readItems } from "./scope.mjs";
 
 /**
- * Kev on one adapter component: its files (the component's own, such as its .tsx, or an Angular
+ * The QA decision model on one adapter component: its files (the component's own, such as its .tsx, or an Angular
  * component's .ts and .html), its name as the adapter names it, and the in-scope items. Every file
  * is read as it is: no local import is followed, since the review is of the component's own code.
  * Every unit is asked about, markup or not: a component's rules govern its logic too.
