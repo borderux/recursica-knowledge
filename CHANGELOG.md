@@ -1,5 +1,16 @@
 # @recursica/knowledge
 
+## 0.15.0
+
+### Minor Changes
+
+- 5fcaaca: `recursica-skill-feedback-messaging`: records that fail to load show a message in their place, with a Try again button, never a toast. A failed save stays a toast. `recursica-skill-toast` points to the rule from its "When not to use a toast" table.
+
+### Patch Changes
+
+- 9e9fa50: The UI design reviewer 0.6.3: the explainer keeps each question to 12 plain words about one thing a person sees, with no reason, second clause, colon or semicolon: the rule's sentence holds the detail. It was 30 words, and a harness that checks for 12 asked again for each longer question. The example question is a short one too.
+- 1c47cbd: The release workflow and the checks name each GitHub Action by its full commit hash, with the version beside it, so a moved tag can't change what runs.
+
 ## 0.14.0
 
 ### Minor Changes
