@@ -1,5 +1,5 @@
 {
-  "$comment": "opencode runtime settings for Alan. Merge the `agent` block into your opencode.json; the prompt is portable/opencode/agents/alan.md and opencode reads it from .opencode/agents/alan.md.",
+  "$comment": "opencode runtime settings for the knowledge maintainer. Merge the `agent` block into your opencode.json; the prompt is portable/opencode/agents/alan.md and opencode reads it from .opencode/agents/alan.md.",
   "agent": {
     "alan": {
       "mode": "primary",
@@ -9,6 +9,6 @@
       }
     }
   },
-  "$routeComment": "No model here: an agent never names a model. Alan asks for the general route. To run him through a stack's gateway, give opencode a provider for the gateway and the model general; otherwise opencode uses the session's own model.",
-  "$permissionComment": "Alan commits, pushes and opens pull requests, so bash is allowed. He must never merge — that is stated in the prompt and enforced by his forge credential, not here. opencode's permission model is coarse (allow/ask/deny per tool class) and cannot express 'git push yes, merge no'; scope the token instead."
+  "$routeComment": "No model here: an agent never names a model. The knowledge maintainer asks for the general route. To run it through a stack's gateway, give opencode a provider for the gateway and the model general; otherwise opencode uses the session's own model.",
+  "$permissionComment": "The knowledge maintainer commits, pushes and opens pull requests, so bash is allowed. It must never merge — that is stated in the prompt and enforced by its forge credential, not here. opencode's permission model is coarse (allow/ask/deny per tool class) and cannot express 'git push yes, merge no'; scope the token instead."
 }
