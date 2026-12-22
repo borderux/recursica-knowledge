@@ -5,7 +5,7 @@
  * An agent is everything in `agents/<name>/`: SKILL.md, platform/, runtime/, subagents/ and
  * PORTING.md. Its version is `metadata.version` in `agents/<name>/SKILL.md`. Each place an agent
  * runs keeps its own copy, so the version is how anyone can tell which rules a running agent has.
- * Loki's rules changed in one pull request while the version stayed at 0.2.0.
+ * The interview writer's rules changed in one pull request while the version stayed at 0.2.0.
  *
  * Unlike a skill's version, an agent's version is raised by hand in the pull request that makes
  * the change. Nothing releases agents, so no later step could raise it:

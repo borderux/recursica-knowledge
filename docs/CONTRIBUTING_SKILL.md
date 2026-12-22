@@ -64,7 +64,7 @@ Every item in `## Pre-flight checklist` ends with an impact, including each item
 - [ ] No styling is set or overridden on the button. `impact: low`
 ```
 
-The tag is not part of the item's words. Code that matches an item word for word, such as Kev's labels and Barb's findings, strips the tag first. So changing an impact never changes the item's text, and changing the item's words never needs a new impact. `npm run skills:structure:check` refuses an item with no tag, two tags, another value, or a tag anywhere but the end.
+The tag is not part of the item's words. Code that matches an item word for word, such as the QA decision model's labels and the UI design reviewer's findings, strips the tag first. So changing an impact never changes the item's text, and changing the item's words never needs a new impact. `npm run skills:structure:check` refuses an item with no tag, two tags, another value, or a tag anywhere but the end.
 
 **Rubric.** Ask what happens to the persona when a screen breaks the item.
 

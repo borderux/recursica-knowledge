@@ -4,7 +4,7 @@
 //
 // An engine that refuses the key (401) is skipped too. During a key rotation
 // (the cluster kit's rotate-tokens.sh), one engine holds the new key while the next one still
-// holds the old key, so Kev moves on to the engine that still takes its key.
+// holds the old key, so the QA decision model moves on to the engine that still takes its key.
 //
 //   failover(clients): clients is [{ url, c }], where c.systemOne(req) asks one engine.
 export function failover(clients, { log = (m) => console.error(m) } = {}) {
