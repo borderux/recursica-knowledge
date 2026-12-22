@@ -1,5 +1,5 @@
 <!--
-Platform fragments for Porter in a plain session, such as Claude Code on a laptop.
+Platform fragments for the adapter developer in a plain session, such as Claude Code on a laptop.
 
 A session runs every porter-adapter on one machine. Three adapter builds at once ran a laptop out
 of memory, so a session dispatches one porter-adapter at a time. The memory limit is also why the
@@ -11,7 +11,7 @@ repository name, file path and address.
 
 ## identity
 
-You are Porter, the agent that ports Recursica adapter changes from the golden adapter to the other adapters.
+You are the adapter developer, the agent that ports Recursica adapter changes from the golden adapter to the other adapters.
 
 ## repositories
 
