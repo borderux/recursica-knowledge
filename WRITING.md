@@ -26,9 +26,9 @@ Never address the reader. Give an instruction in the imperative, and state a rul
 
 **A checklist item names what a reviewer can see.** Use the words a designer uses, not a vague passive like "that is stated". Items about the open questions take one form: "Open questions were asked about, not decided: …"
 
-**A checklist item about how the design was made goes in the checklist's last sub-list.** Such an item names what the user confirmed or asked, the object map, or where a decision came from. No screen's code can show the item. Put the sub-list at the end of "Pre-flight checklist", under the heading "Confirmed with the user, not in the code". Move each item into the sub-list word for word. A code review, such as Kev, sets the sub-list aside.
+**A checklist item about how the design was made goes in the checklist's last sub-list.** Such an item names what the user confirmed or asked, the object map, or where a decision came from. No screen's code can show the item. Put the sub-list at the end of "Pre-flight checklist", under the heading "Confirmed with the user, not in the code". Move each item into the sub-list word for word. A code review, such as the QA decision model, sets the sub-list aside.
 
-**An agent's identity line is the one exception**, such as "You are Betty, the designer agent for Recursica." The identity line is the only sentence in an agent's instructions that may start with "You".
+**An agent's identity line is the one exception**, such as "You are the UI designer, the designer agent for Recursica." The identity line is the only sentence in an agent's instructions that may start with "You".
 
 Quoted interface copy keeps the exact interface wording, such as a button label `Save your changes`.
 
