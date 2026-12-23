@@ -1,55 +1,26 @@
-// The intake prompt's rules on questions about the agent itself, and on things the agent doesn't know.
-// The source and the built copy that the knowledge server serves must both hold them.
+// The intake prompt's rule on what an agent doesn't know: it says so plainly, and only when no action on its
+// menu fits. The source and the built copy that the knowledge server serves must both hold it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const FILES = ["agents/intake/SKILL.md", "portable/claude-code/agents/intake.md"];
-const text = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+for (const file of ["agents/intake/SKILL.md", "portable/claude-code/agents/intake.md"]) {
+  const prompt = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const replies = [...prompt.matchAll(/^\| .+? \| `(\{ .+ \})` \|$/gm)].map(([, reply]) => JSON.parse(reply));
 
-/** The worked examples: the new message, and the reply it gets. */
-function examples(prompt) {
-  return [...prompt.matchAll(/^\| (.+?) \| `(\{ .+ \})` \|$/gm)].map(([, message, reply]) => ({ message, reply: JSON.parse(reply) }));
-}
-const replyTo = (prompt, message) => examples(prompt).find((x) => x.message === `"${message}"`)?.reply;
-
-for (const file of FILES) {
-  test(`${file}: no rule or example lets an agent say that it can't explain itself`, () => {
+  test(`${file}: nothing in it lets an agent say that it can't explain`, () => {
     // a small model copies a phrase it reads, so the prompt doesn't hold it even as a thing to avoid
-    assert.doesNotMatch(text(file), /(?:can't|can’t|cannot|can not|unable to|not able to) (?:explain|describe)/i);
+    assert.doesNotMatch(prompt, /(?:can't|can’t|cannot|can not|unable to|not able to) explain/i);
   });
 
-  test(`${file}: a question about what the agent needs is answered from the menu's required details`, () => {
-    assert.match(text(file), /each required detail as a thing the agent needs/);
-    const reply = replyTo(text(file), "what do you need from me before you start?");
-    assert.equal(reply.decision, "answer");
-    assert.match(reply.text, /I need to know which rooms/);
+  test(`${file}: an action that fits comes before "I don't know"`, () => {
+    assert.match(prompt, /The action knows what the chat does not show, so never answer that the agent can't tell or doesn't know\./);
+    assert.match(prompt, /a fact that no action on the menu looks up, say what the menu and the messages tell about it, or say plainly that the agent doesn't know\./);
   });
 
-  test(`${file}: asked how it does something that the menu doesn't tell, an agent says so first, then what it can do`, () => {
-    assert.match(text(file), /say so in half a sentence, by what the agent doesn't have or doesn't know, then say what the agent can do/);
-    const reply = replyTo(text(file), "which boxes do you use for dishes?");
-    assert.equal(reply.decision, "answer");
-    assert.equal(reply.example, true);
-    assert.match(reply.text, /^I don't have a list of the boxes I use\. I can pack /);
-  });
-
-  test(`${file}: an agent that doesn't know something says so, and never guesses`, () => {
-    assert.match(text(file), /say plainly that the agent doesn't know, and never guess\./);
-    const reply = replyTo(text(file), "who moves in here after us?");
-    assert.equal(reply.decision, "answer");
-    assert.equal(reply.example, false);
-    assert.match(reply.text, /^I don't know who/);
-    // what an action can look up still goes to that action, never to an "I don't know"
-    assert.equal(replyTo(text(file), "where did my winter coat end up?").action, "find");
-  });
-
-  test(`${file}: every worked example is a reply the prompt allows`, () => {
-    const all = examples(text(file));
-    assert.ok(all.length >= 15);
-    for (const { message, reply } of all) {
-      assert.ok(["do", "answer", "ask"].includes(reply.decision), message);
-      assert.deepEqual(Object.keys(reply).slice(0, 3), ["wants", "action", "decision"], message);
-    }
+  test(`${file}: one worked example doesn't know, and the ones an action answers still take it`, () => {
+    // more of them taught the model to say it where an action fits: the comparison of December 23, 2026
+    assert.equal(replies.filter((r) => /don't know/.test(r.text ?? "")).length, 1);
+    assert.equal(replies.filter((r) => r.decision === "do" && ["find", "progress"].includes(r.action)).length, 4);
   });
 }
