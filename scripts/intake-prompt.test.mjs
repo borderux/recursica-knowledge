@@ -18,6 +18,11 @@ for (const file of ["agents/intake/SKILL.md", "portable/claude-code/agents/intak
     assert.match(prompt, /a fact that no action on the menu looks up, say what the menu and the messages tell about it, or say plainly that the agent doesn't know\./);
   });
 
+  test(`${file}: only a question about the agent itself is about how the agent works`, () => {
+    assert.match(prompt, /A question is about how the agent works only when the question asks about the agent itself\./);
+    assert.match(prompt, /anything else that an action with `reads: true` covers takes that action, as step 7 says/);
+  });
+
   test(`${file}: one worked example doesn't know, and it is about nothing that an action looks up`, () => {
     // more of them, or one about something that the find action looks up, teach the model to say it where an
     // action fits: 7 of the 14 cases that got worse in the comparison of December 23, 2026
