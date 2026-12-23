@@ -125,7 +125,7 @@ When a skill states a default, use the default. A default is not an open questio
 
 Each open question holds:
 
-- a short title that says what the question is about, starting "Question about", such as "Question about the screen sizes the design supports"
+- a short title that asks the question as one person asks another, such as "Which screen sizes should the app support?". Never ask how a thing is chosen
 - the decision the question belongs to
 - the question, with the competing rules or requirements named
 - two or three options, each with the option's result
