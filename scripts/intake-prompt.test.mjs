@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 for (const file of ["agents/intake/SKILL.md", "portable/claude-code/agents/intake.md"]) {
   const prompt = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-  const replies = [...prompt.matchAll(/^\| .+? \| `(\{ .+ \})` \|$/gm)].map(([, reply]) => JSON.parse(reply));
+  const rows = [...prompt.matchAll(/^\| "(.+?)".* \| `(\{ .+ \})` \|$/gm)].map(([row, message, reply]) => [row, message, JSON.parse(reply)]);
 
   test(`${file}: nothing in it lets an agent say that it can't explain`, () => {
     // a small model copies a phrase it reads, so the prompt doesn't hold it even as a thing to avoid
@@ -18,9 +18,12 @@ for (const file of ["agents/intake/SKILL.md", "portable/claude-code/agents/intak
     assert.match(prompt, /a fact that no action on the menu looks up, say what the menu and the messages tell about it, or say plainly that the agent doesn't know\./);
   });
 
-  test(`${file}: one worked example doesn't know, and the ones an action answers still take it`, () => {
-    // more of them taught the model to say it where an action fits: the comparison of December 23, 2026
-    assert.equal(replies.filter((r) => /don't know/.test(r.text ?? "")).length, 1);
-    assert.equal(replies.filter((r) => r.decision === "do" && ["find", "progress"].includes(r.action)).length, 4);
+  test(`${file}: one worked example doesn't know, and it is about nothing that an action looks up`, () => {
+    // more of them, or one about something that the find action looks up, teach the model to say it where an
+    // action fits: 7 of the 14 cases that got worse in the comparison of December 23, 2026
+    const unknown = rows.filter(([, , reply]) => /don't know/.test(reply.text ?? ""));
+    assert.equal(unknown.length, 1);
+    assert.doesNotMatch(unknown[0][1], /^(?:which|what|where|who|when|is|are|did)\b/i);
+    assert.equal(rows.filter(([, , r]) => r.decision === "do" && ["find", "progress"].includes(r.action)).length, 4);
   });
 }
