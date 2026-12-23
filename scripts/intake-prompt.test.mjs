@@ -26,6 +26,14 @@ for (const file of FILES) {
     assert.match(reply.text, /I need to know which rooms/);
   });
 
+  test(`${file}: asked how it does something that the menu doesn't tell, an agent says so first, then what it can do`, () => {
+    assert.match(text(file), /say so in half a sentence, by what the agent doesn't have or doesn't know, then say what the agent can do/);
+    const reply = replyTo(text(file), "which boxes do you use for dishes?");
+    assert.equal(reply.decision, "answer");
+    assert.equal(reply.example, true);
+    assert.match(reply.text, /^I don't have a list of the boxes I use\. I can pack /);
+  });
+
   test(`${file}: an agent that doesn't know something says so, and never guesses`, () => {
     assert.match(text(file), /say plainly that the agent doesn't know, and never guess\./);
     const reply = replyTo(text(file), "who moves in here after us?");
