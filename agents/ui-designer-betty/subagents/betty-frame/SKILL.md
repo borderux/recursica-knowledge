@@ -136,7 +136,7 @@ Treat a default a skill states as the section "Asking instead of guessing" says.
 
 Each open question holds:
 
-- a short title that says what the question is about, starting "Question about", such as "Question about the footer's content"
+- a short title that asks the question as one person asks another, such as "What should the footer hold?". Never ask how a thing is chosen
 - the decision, and the step the decision belongs to
 - the options, and the result of each option, worded as the section "Asking instead of guessing" says
 - one recommended option, with a reason of one sentence
