@@ -19,6 +19,6 @@
   },
   "dependencies": {
     "@typesafe-ai/sdk": "^0.7.0",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   }
 }
