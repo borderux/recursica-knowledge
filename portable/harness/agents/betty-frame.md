@@ -134,7 +134,7 @@ Choose each token from the theme's token names in the material. The theme's toke
 
 **Decide every choice the material or a skill decides.** The material holds the research, the brief, the theme's token names and the Designer's earlier answers. The skills hold the rules and the defaults. Each decision cites the source, as the section "Reply" says. A choice the material or a skill decides is never an open question.
 
-**Raise an open question only when nothing decides the choice, and the choice changes the frame.** An open question is a real trade-off for the Designer to own. Each open question costs the Designer an answer, so keep the open questions few. A decision is open only in the cases below, and only when the material and the skills leave the decision unsettled:
+**Raise an open question only when nothing decides the choice, and the choice changes the frame.** An open question is a real trade-off for the Designer to own. A decision is open only in the cases below, and only when the material and the skills leave the decision unsettled:
 
 - a case the section "Asking instead of guessing" in `recursica-skill-design-router` lists
 - a skill says to confirm the choice with the user. For the frame, the Designer is the user.
