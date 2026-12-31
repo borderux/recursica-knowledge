@@ -69,6 +69,8 @@ Each one has an ID under its agent's ID. A label for one is its skill alone, the
 | `ui-designer/objects` | `betty-objects` | Proposes the object list |
 | `ui-designer/flows` | `betty-flows` | Proposes each persona's flows |
 | `ui-designer/frame` | `betty-frame` | Proposes the app's shell around every screen |
+| `ui-designer/main-pages` | `betty-main-pages` | Proposes the main pages, in order, with names |
+| `ui-designer/header-footer` | `betty-header-footer` | Proposes the tools for the whole app, the header and the footer |
 | `ui-designer/screens` | `betty-screens` | Proposes each screen's regions and components |
 | `ui-designer/forms` | `betty-forms` | Proposes each screen's form |
 | `ui-designer/data-display` | `betty-data-display` | Proposes the tables and lists |

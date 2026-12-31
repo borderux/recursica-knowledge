@@ -1,6 +1,6 @@
 ---
 name: recursica-skill-names-and-terms
-description: House rules for names and terms — whose vocabulary wins, how navigation labels, page titles, and column headers relate, singular or plural, object labels in navigation, shortening and acronyms, and matching an integration's names. Use when choosing any name or term, or when different places use different names for the same meaning. Not for capitalization — see recursica-skill-typography-semantics.
+description: House rules for names and terms — whose vocabulary wins, how navigation labels, page titles, and column headers relate, what a page for a task is called, singular or plural, object labels in navigation, shortening and acronyms, and matching an integration's names. Use when choosing any name or term, or when different places use different names for the same meaning. Not for capitalization — see recursica-skill-typography-semantics.
 license: MIT
 metadata:
   author: hi@borderux.com
@@ -69,7 +69,7 @@ A lost object name is the first naming defect that shows up in a review. A lost 
 
 ## Labels as nouns
 
-**Write every label as a noun, never as a verb.** A button is the one exception, because a button label names an action. The rule covers each of these labels:
+**Write every label as a noun, never as a verb.** A button is an exception, because a button label names an action. The title of a page for an action is the other exception. See the section "Page titles". The rule covers each of these labels:
 
 - a field label
 - a filter label
@@ -128,6 +128,32 @@ The page layout has a setting that adds a space below a heading for exactly that
 
 **Decide for each noun whether the noun needs a qualifier.** No rule says when a qualifier is needed. A qualifier's only purpose is to make the noun clear. Do not add qualifiers as a habit.
 
+## Page titles
+
+**Word a page's title by what the page is for.** Four kinds of page have four kinds of title:
+
+| The page                                | The title                                   | Write                                 | Instead of                       |
+| --------------------------------------- | ------------------------------------------- | ------------------------------------- | -------------------------------- |
+| A page a menu item opens, or a list     | A noun                                      | `Invoices`                            | `Invoice list`, `View invoices`  |
+| A page about one object                 | The object's own name or number             | `Invoice 1043`                        | `Invoice detail`                 |
+| A page where the persona does one task  | What the persona does: a verb and an object | `Add an invoice`, `Remove an invoice` | `Invoice form`, `Invoice remove` |
+| A page the persona sees after an action | What is true now                            | `Paid`                                | `Payment confirm`                |
+
+**The button that opens the page for a task uses the verb and the object of the page's title.** For example, the `Add invoice` button opens the page titled `Add an invoice`.
+
+**The title of a page after an action may be one adjective.** The persona just finished the action, so the persona knows what is paid.
+
+**In a list of pages, two kinds of page have a different name from the title on the screen.** A list of pages is, for example, the design plan. The list names each page before any one object is open.
+
+| In the list of pages                      | On the screen                                |
+| ----------------------------------------- | -------------------------------------------- |
+| The object in the singular: `Invoice`     | The object's own name: `Invoice 1043`        |
+| What the persona does: `Delete a project` | The modal's question: `Delete this project?` |
+
+The second row is for a modal that asks for a decision. `recursica-skill-modal` owns the wording of the question.
+
+**NEVER put a word from the way the application is built in a page's title.** For example, leave out `form`, `list`, `detail`, `view`, `page`, `screen`, `modal` and `confirm`. A name in the code or in the design plan, such as `invoice-form`, is not a title. Write a title for the page. The name of the personas' own object stays. For example, an application for managing forms has a page titled `Forms`.
+
 ## Shortening and acronyms
 
 **A term may be shortened when the persona already knows the short form and the short form cannot be misread.** For example, shortening Administrator to Admin is fine. Shortening Administrator to Add is not, because a persona can no longer recognize Add as the same term.
@@ -178,7 +204,7 @@ The page layout has a setting that adds a space below a heading for exactly that
 
 ## Pre-flight checklist
 
-- [ ] Every label is a noun, with the noun present. No label other than a button label holds a verb. No label is an adjective standing alone. `impact: medium` `flexibility: 0.6`
+- [ ] Every label is a noun, with the noun present. Only a button label and the title of a page for a task hold a verb. Only the title of a page after an action is an adjective standing alone. `impact: medium` `flexibility: 0.6`
 - [ ] No label holds a filler word. Every word in a label makes the label more accurate. `impact: low` `flexibility: 0.6`
 - [ ] Every label and table header is a noun phrase of at most three words. A qualifier appears only when the noun alone is unclear. No label or table header holds a relative clause or a sentence. No label or table header holds `Your`, `you` or `my`, unless the same screen shows another party's items and names the other party. `impact: medium` `flexibility: 0.6`
 - [ ] Where the persona would otherwise subtract one column from another, one combined column does the math. The two columns are not kept with longer headings. `impact: medium` `flexibility: 0.4`
@@ -192,6 +218,7 @@ The page layout has a setting that adds a space below a heading for exactly that
 - [ ] No object's name disappears on the screen that the object's label leads to. `impact: medium` `flexibility: 0.2`
 - [ ] Singular or plural matches what the destination holds. `impact: medium` `flexibility: 0.5`
 - [ ] Primary navigation labels are objects, never actions. The verb-plus-object pattern is kept for buttons. `impact: medium` `flexibility: 0.7`
+- [ ] The title of a page a menu item opens, or of a list, is a noun. The title of a page about one object is the object's own name or number. The title of a page for a task says what the persona does. The title of a page after an action says what is true now. No title holds a word from the way the application is built, such as `form` or `confirm`. `impact: medium` `flexibility: 0.3`
 - [ ] Any qualifier on a navigation label is there to make an ambiguous noun clear, not out of habit. `impact: low` `flexibility: 0.6`
 - [ ] Every shortened term is known to the persona and cannot be misread in context. Terms that could be misread are written out. `impact: medium` `flexibility: 0.2`
 - [ ] Acronyms are well known, confirmed with the user, or written out the first time. `impact: medium` `flexibility: 0.3`

@@ -92,5 +92,5 @@ test("foldersOf: the ID's last part, then today's folder", () => {
 test("the repository matches agents/names.json", () => {
   assert.deepEqual(problems(), []);
   assert.ok(isCurrent());
-  assert.equal(readNames().length, 38);
+  assert.equal(readNames().length, 40);
 });

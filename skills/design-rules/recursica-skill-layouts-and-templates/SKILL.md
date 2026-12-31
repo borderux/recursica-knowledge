@@ -30,7 +30,7 @@ An app shell is the header, the left rail and the footer around the page content
 - the primary navigation toward the top
 - the profile and settings toward the bottom
 
-**Put a footer on every page, unless a reason for leaving the footer out is stated.** A footer can be as simple as a copyright notice, or hold more content. Both footer positions are acceptable:
+**Put a footer on every page, unless a reason for leaving the footer out is stated.** A person's choice to have no footer is such a reason. A footer can be as simple as a copyright notice, or hold more content. Both footer positions are acceptable:
 
 - fixed at the bottom of the screen
 - shown when the persona scrolls down
@@ -59,7 +59,7 @@ For example, a left rail with a separate background sits on layer 1, and the mai
 
 **Every region in a template still follows the region's own rules.** For example, template 5 shows a row of KPI tiles. A page shows KPI tiles only when the tiles pass the three tests under "KPI tiles".
 
-**Confirm with the user which devices, screen sizes and orientations the application supports.** The answer is specific to each application. Each template shows four sizes:
+**Know which devices, screen sizes and orientations the application supports. Ask the user only when neither the request nor an earlier answer says which.** The answer is specific to each application. Each template shows four sizes:
 
 - desktop
 - a tablet held sideways
@@ -346,7 +346,7 @@ The list runs in order, from the strongest sign to the weakest.
 ## Pre-flight checklist
 
 - [ ] Any layout template used is a starting point, not a requirement. Every region in the template passed the region's own rules. `impact: medium` `flexibility: 0.6`
-- [ ] The user confirmed which devices, screen sizes and orientations the application supports. `impact: medium` `flexibility: 0.0`
+- [ ] The request, an earlier answer or the user says which devices, screen sizes and orientations the application supports. `impact: medium` `flexibility: 0.0`
 - [ ] At the tablet breakpoint or wider, side regions stay. Below the tablet breakpoint, the navigation is in a hamburger menu, and side columns stack under the main content. `impact: medium` `flexibility: 0.5`
 - [ ] Below the tablet breakpoint, the app shell has no left rail. At the tablet breakpoint or wider, a top navigation bar and a left rail both pass. `impact: medium` `flexibility: 0.5`
 - [ ] A left rail puts navigation at the top, and the profile and settings at the bottom. `impact: low` `flexibility: 0.7`

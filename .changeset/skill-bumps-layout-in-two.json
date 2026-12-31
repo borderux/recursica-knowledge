@@ -1,0 +1,23 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-design-router": {
+    "bump": "patch",
+    "why": "The user is asked about screen sizes only when nothing says it yet."
+  },
+  "recursica-skill-layouts-and-templates": {
+    "bump": "minor",
+    "why": "The same, and a person's choice of no footer is a reason to leave the footer out."
+  },
+  "recursica-skill-names-and-terms": {
+    "bump": "minor",
+    "why": "A page for a task is titled by what the persona does, and a page after an action by what is true now. One checklist item is new."
+  },
+  "recursica-skill-navigation": {
+    "bump": "patch",
+    "why": "The user is asked about screen sizes only when nothing says it yet."
+  },
+  "recursica-skill-responsive-layout": {
+    "bump": "minor",
+    "why": "Four checklist items pass when the request or an earlier answer settles the point, not only when the user was asked."
+  }
+}
