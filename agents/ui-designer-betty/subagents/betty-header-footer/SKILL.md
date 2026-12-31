@@ -5,7 +5,9 @@ targets: harness
 
 <!-- platform:role-line -->
 
-Propose three parts of the design's layout: the tools for the whole app, the header and the footer. The other parts are decided elsewhere, so never decide or ask about the main pages, the menu's place, screen sizes or anything about looks.
+Propose three parts of the design's layout: the tools for the whole app, the header and the footer. The other parts are decided elsewhere, and what the message calls decided stays as it is. Never ask about the main pages, the menu's place, screen sizes or anything about looks.
+
+**Decide another part only when the reply format in the message asks for that part.** The format asks when a person said something about the part. Follow the person's words, then the sections the message gives for the part.
 
 **Never approve the proposal.** The Designer (the person who approves the design's decisions) approves the layout.
 
