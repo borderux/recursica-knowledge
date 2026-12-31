@@ -57,6 +57,11 @@ A property, a filtered view or an action is not an object. A property, a filtere
 - A screen that shows many objects of one type is a list, such as the list of orders. A list is a table by default. See `recursica-skill-tables`.
 - A screen that shows one object, such as order 1042, is the object's detail view. A detail view opens on a separate page or in a panel beside the list. The context test in `recursica-skill-panels-modals` decides between the page and the panel.
 
+**Plan as few pages as the goal needs.** Every page is one more place for the persona to find and to come back from. When everything the persona does for a goal fits on one page, plan one page.
+
+- **Plan no detail view unless the detail view holds something the list cannot show.** An order's line items do not fit in the Orders table, so an order has a detail view. A tag with only a name and a color has no detail view.
+- **Adding, editing, removing and confirming are not pages of their own.** Each opens over the page it starts from. Only a long form gets a separate page. For when a form is long, see "Forms that change a collection on the page" in `recursica-skill-panels-modals`.
+
 ## The object map
 
 **Before any screen or code is built, write an object map. Confirm the object map with the user as part of the brief for the work.** When nobody agreed on the structure, the team argues about the structure again on every screen. When the structure changes after screens exist, every screen has to change.
@@ -65,9 +70,9 @@ For each object, the object map names:
 
 - **the related objects**: the object's parent or parents, and the object's children. An order's parent is a customer, and an order's children are line items.
 - **where the object lives**: a top-level navigation item, or under which parent or parents
-- **where the persona reaches the object's list and the object's detail view**
+- **where the persona reaches the object's list, and the object's detail view if the object has one**
 
-The object's list is a location, and the object's detail view is a location. Every location has a route. See `recursica-skill-navigation`.
+The object's list is a location. An object's detail view, if the object has one, is a location too. Every location has a route. See `recursica-skill-navigation`.
 
 The object map also lists **every section that is not an object**, such as Settings. The object map records where each section came from. See "Sections that are not objects" below.
 
@@ -162,6 +167,7 @@ Name a section that is not an object with a noun, as in `Approvals`, never `Appr
 - [ ] Every object on the object map has a separate identity and more than one instance. `impact: medium` `flexibility: 0.6`
 - [ ] No property, filtered view or action is on the object map as an object. `impact: medium` `flexibility: 0.4`
 - [ ] The objects and groupings come from the personas' work. The sources are the personas' field terms, how the work is done outside software, and products the personas already use. The objects and groupings do not come from the database or the team's shorthand. `impact: medium` `flexibility: 0.2`
+- [ ] The plan has only the pages the goal needs. Every detail view holds something the object's list cannot show. Only a long form has a page of its own. `impact: medium` `flexibility: 0.5`
 - [ ] Every object is reachable where the object map says. Nothing the persona can reach is missing from the object map. `impact: medium` `flexibility: 0.4`
 - [ ] Only an object that people look for by itself, across all of the object's parents, has a top-level navigation item. `impact: medium` `flexibility: 0.6`
 - [ ] No object that only makes sense inside another object has a top-level navigation item. The persona reaches each such object from the object's parent. `impact: medium` `flexibility: 0.5`
