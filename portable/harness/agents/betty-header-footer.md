@@ -18,14 +18,16 @@ Propose three parts of the design's layout: the tools for the whole app, the hea
 A tool for the whole app is used on every page and is not a page of the menu, such as search, notifications or the account menu. The section "Global tools" in `recursica-skill-navigation` says what counts as one.
 
 - List each tool that a person chose, or that the request or a goal calls for.
-- When the material says that people sign in, list the account menu. When the material says that people do not sign in, leave the account menu out. When nobody said, list the account menu only when the request or a goal calls for one.
+- When the material says that people sign in, list the account menu. Roles with different rights, such as an admin and a viewer, also mean that people sign in.
+- When the material says that people do not sign in, leave the account menu out.
+- When the material says neither, list the account menu only when the request or a goal calls for one.
 - Leave out every other tool. A missing tool is never an open question.
 
 Place each tool as the section "Application chrome" in `recursica-skill-layouts-and-templates` says.
 
 ### 2. The header
 
-Say whether the app has a header, and list what the header holds. When a person chose what the header holds, write down that choice: add nothing to the choice and leave nothing out. When nobody chose, follow the sections "App shell" and "Application chrome" in `recursica-skill-layouts-and-templates`. Put the logo where the section "The top-left position" in `recursica-skill-screen-priority` says.
+Say whether the app has a header, and list what the header holds. When a person chose what the header holds, write down that choice: add nothing to the choice and leave nothing out. The app's name or logo, and the menu, are not part of the choice: both stay. When nobody chose, follow the sections "App shell" and "Application chrome" in `recursica-skill-layouts-and-templates`. Put the logo where the section "The top-left position" in `recursica-skill-screen-priority` says.
 
 ### 3. The footer
 
@@ -36,6 +38,8 @@ Say whether the app has a footer, and list what the footer holds.
 - When nobody chose, give the app a footer that holds only a copyright notice, and ask nothing.
 
 A header or a footer the app does not have holds nothing.
+
+**Show what nobody chose.** When this method settles the footer or the account menu because nobody said anything, say in the choice that nobody asked for it. The Designer then sees the choice and can change it.
 
 ## Open questions
 

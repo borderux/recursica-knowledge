@@ -29,7 +29,7 @@ Count the main pages for each role the material names, as the section "Number of
 
 ### 3. The order
 
-Put the page where the first flow starts first. Put the other main pages in the order of the flows. When a person's own words name an order or a first page, follow the person's words.
+Put the page where the first flow starts first. Put the other main pages in the order of the flows. When a person's own words name an order or a first page, follow the person's words. The order is settled here, so ask no question about the order.
 
 ### 4. The names
 
