@@ -83,11 +83,11 @@ See `recursica-skill-layouts-and-templates`.
 
 **A responsive layout reflows.** Components move and rewrap, but the same components and content stay on the screen. For example, three cards in a row stack into one column.
 
-**An adaptive layout changes what is on the screen.** An adaptive layout does not rearrange elements or switch styles. An adaptive layout shows a different element, or does not offer a feature at all. For example, cards become a carousel, or a table is left off a phone screen.
+**An adaptive layout changes what is on the screen.** An adaptive layout does not rearrange elements or switch styles. An adaptive layout shows a different element, or does not offer a feature at all. For example, cards become a carousel, or a table becomes a stacked list on a phone.
 
 **Use both strategies below desktop.** Teams skip the adaptive strategy.
 
-**A narrow layout must be adaptive as well as responsive.** A narrow layout may leave out features that are used less often in the narrow setting.
+**A narrow layout must be adaptive as well as responsive.** Replacing an element is enough, such as a sidebar with a hamburger menu. Leaving out a feature needs the user's yes first, as the next section says.
 
 ## Content a narrow layout may drop
 
@@ -143,9 +143,9 @@ See `recursica-skill-layouts-and-templates`.
 
 ## Tables
 
-**Below the tablet breakpoint, show a table only when all of the table's columns fit the screen width.** A table that would need sideways scrolling has too much data for the space. Leave that table off the screen.
+**Below the tablet breakpoint, show a table only when all of the table's columns fit the screen width.** A table that would need sideways scrolling has too much data for the space. Show a stacked list of the table's records there instead.
 
-**Solve a narrow table by leaving the table off the screen, not by making the table swipeable.** For example, a phone layout of the Orders page leaves out the orders table. The table is not on the screen, so horizontal scrolling never comes up for a table below tablet size. At tablet size and above, `recursica-skill-tables` allows horizontal scrolling in a table only as a last resort, when nothing else works.
+**Solve a narrow table with a stacked list, not by making the table swipeable.** For example, a phone layout of the Orders page shows each order as a list item. Horizontal scrolling then never comes up for a table below tablet size. At tablet size and above, `recursica-skill-tables` allows horizontal scrolling in a table only as a last resort, when nothing else works.
 
 ## Touch and input
 
@@ -165,7 +165,7 @@ See `recursica-skill-layouts-and-templates`.
 
 ## Navigation below the tablet breakpoint
 
-**Below the tablet breakpoint, move the main navigation into a hamburger menu. Never show a sidebar there.** A sidebar on a narrow screen leaves almost no width for the content. At the tablet breakpoint or wider, a sidebar works, and is often preferred.
+**Below the tablet breakpoint, move the main navigation into a hamburger menu. Never show a sidebar there.** A sidebar on a narrow screen leaves almost no width for the content. At the tablet breakpoint or wider, a top bar and a sidebar both work.
 
 **In the navigation that slides in, show both the icon and the text of each navigation item.** For example, show the Orders icon next to the word "Orders". A hidden navigation exists so the navigation items are clear once the navigation opens. See `recursica-skill-navigation`, which forbids collapsing a navigation down to icons alone.
 

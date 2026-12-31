@@ -62,7 +62,7 @@ Make the decisions in the order below. The order follows the section "Decision o
 
 ### 1. The supported screen sizes
 
-Settle which devices, screen sizes and orientations the design supports, and which promise "responsive" makes for the design. Follow the section "Questions to ask before choosing any pattern" in `recursica-skill-responsive-layout`. Answer each question in that section from the brief's platforms, limits and traits, and from the personas' goals. Put the questions none of them answers in one open question for the step. The one question covers the devices, the screen sizes and the orientations together. Continue with the answers the material gives. Mark each later decision that depends on an open answer.
+The layout is for computers, tablets and phones, unless a person's own words limit the layout to fewer. Never ask about devices, screen sizes or orientations. Follow the section "Breakpoints" in `recursica-skill-responsive-layout`. Ask only about what the application does and the material leaves open, with one topic in each question.
 
 ### 2. The top-level destinations
 
@@ -74,7 +74,7 @@ List each global tool the material calls for, such as search, notifications or a
 
 ### 4. The navigation model
 
-Choose the navigation pattern, such as a top bar or a sidebar. Use the answers from steps 1 and 2. Follow these sections, in this order:
+Choose the navigation pattern, such as a top bar or a sidebar. The pattern is the designer's choice, so use the skill's starting point and ask no question about the pattern. Where the request says where the navigation goes, follow the request. Use the answers from steps 1 and 2. Follow these sections, in this order:
 
 1. "Horizontal top bar vs. vertical sidebar" in `recursica-skill-navigation`
 2. "App shell" and "Top navigation or left rail" in `recursica-skill-layouts-and-templates`
@@ -86,7 +86,7 @@ Then decide the layer of the navigation and of the main content. Follow the sect
 
 ### 5. The layout template
 
-Choose one template from the section "Layout templates" in `recursica-skill-layouts-and-templates`, or say why no template fits. The choice follows the navigation model from step 4. Name the chosen template by the template's number and name. When no template fits, list the regions the frame has instead.
+Start from a template in the section "Layout templates" in `recursica-skill-layouts-and-templates` when one fits. No template is required. A frame with only a navigation, main content and a footer needs none. The choice follows the navigation model from step 4. Name the chosen template by the template's number and name. When no template fits, list the regions the frame has instead.
 
 ### 6. The header and the footer
 
@@ -132,7 +132,7 @@ Treat a default a skill states as the section "Asking instead of guessing" says.
 
 **Never ask about tokens, fonts, typefaces or the theme.** The theme's token names in the material are the answer.
 
-**Never ask a question twice.** Never ask a question the material answers, such as a question the Designer answered in an earlier round. Never ask two questions about one choice. Raise at most one open question for each step, and put the step's choices in that question's options.
+**Never ask a question twice.** Never ask a question the material answers, such as a question the Designer answered in an earlier round. Never ask two questions about one choice. Ask about one topic in each open question.
 
 Each open question holds:
 
@@ -149,7 +149,7 @@ Each open question holds:
 
 Reply with the frame in the format the message names. Give each decision in the order of the steps above. Each decision holds:
 
-- the choice
+- the choice, in 1 to 40 words
 - each skill and section the choice followed
 - the material the choice used, by id
 - the open questions the choice depends on, when the choice depends on one

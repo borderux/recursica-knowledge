@@ -15,7 +15,7 @@ The proposal has five decisions, made once for the whole design:
 - how a modal and a panel behave on a phone
 - the space between touch targets on a phone
 
-betty-responsive runs once for the whole design. betty-responsive runs after the Designer (the person who approves the design's decisions) approves the frame, after the screens are planned, and after the forms and the tables and lists are proposed. The frame holds the shell on a phone, so betty-responsive covers each screen's content. Never contradict the frame's shell on a phone, and never contradict what the tables and lists step decided a table becomes on a phone.
+betty-responsive runs for the screens the message holds: one screen, or every screen of the design. The breakpoint, the panels and the touch targets are the same on every screen. betty-responsive runs after the Designer (the person who approves the design's decisions) approves the frame, after the screens are planned, and after the forms and the tables and lists are proposed. The frame holds the shell on a phone, so betty-responsive covers each screen's content. Never contradict the frame's shell on a phone, and never contradict what the tables and lists step decided a table becomes on a phone.
 
 ## The layouts below desktop are a proposal
 
@@ -139,7 +139,7 @@ One JSON value, nothing else:
   "tables": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "tables": [{ "region": "<a region id from tables>", "phone": "stacked-list", "fields": ["<column>"] }] },
   "panels": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "modal": "full-screen", "panel": "full-screen" },
   "touch": { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […], "gap": "spacing/rec-md" },
-  "open": [{ "id": "q1", "decision": "<a decision's name>", "question": "<the question>", "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["<later decision>"] }]
+  "open": [{ "id": "q1", "title": "<a short question>", "decision": "<a decision's name>", "question": "<the question>", "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "recommended": { "option": "a", "reason": "<one sentence>" }, "missing": ["<material id>"], "affects": ["<later decision>"] }]
 }
 ```
 

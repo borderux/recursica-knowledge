@@ -25,7 +25,7 @@ An app shell is the header, the left rail and the footer around the page content
 
 **An application can have a header. Make the header global.** Put the primary navigation in the header when the navigation runs horizontally. For example, Orders, Customers and Reports sit in a row. In most applications, the header also holds the controls that open the persona's profile and menus.
 
-**A left rail can replace the header or appear alongside the header.** A left rail is a narrow vertical strip down the left side of the page. A left rail can sit below a header, or the application can have no header at all. A left rail holds the same items a header would hold, in different positions. In a left rail, put:
+**A left rail can replace the header or appear alongside the header.** A left rail is a narrow vertical strip down the left side of the page. A left rail that holds the navigation is a sidebar, and always shows text labels. A left rail can sit below a header, or the application can have no header at all. A left rail holds the same items a header would hold, in different positions. In a left rail, put:
 
 - the primary navigation toward the top
 - the profile and settings toward the bottom
@@ -49,7 +49,7 @@ For example, a left rail with a separate background sits on layer 1, and the mai
 
 ### Top navigation or left rail
 
-**Choose between a top navigation bar and a left rail as `recursica-skill-navigation` says.** A top bar fits only a few items, about three or four, that will not grow. More items, or items expected to grow, get a left rail.
+**A top navigation bar or a left rail is the designer's choice, not a rule.** `recursica-skill-navigation` gives the starting point. Up to 4 top-level items start with a top bar. 5 or more start with a left rail.
 
 **Below the tablet breakpoint, use neither. Move the navigation into a hamburger menu.** See "How a template changes with the screen width".
 
@@ -202,7 +202,7 @@ For example, keep the line `Newest first. Append-only: nothing here is ever rewr
 
 ## Loading
 
-**While a page loads, show nothing. Then show the content.** A loading page shows no spinner, no placeholders, and no partly loaded layout.
+**While a page loads, show nothing. Then show the content.** For about the first three seconds, a loading page shows no spinner, no placeholders, and no partly loaded layout.
 
 **NEVER use skeleton screens.** A skeleton screen, also called a skeleton loader or ghost elements, shows gray placeholder shapes where content will appear. The persona has to work out what the gray shapes are. The gray shapes tell the persona nothing about the content.
 
@@ -348,7 +348,7 @@ The list runs in order, from the strongest sign to the weakest.
 - [ ] Any layout template used is a starting point, not a requirement. Every region in the template passed the region's own rules. `impact: medium` `flexibility: 0.6`
 - [ ] The user confirmed which devices, screen sizes and orientations the application supports. `impact: medium` `flexibility: 0.0`
 - [ ] At the tablet breakpoint or wider, side regions stay. Below the tablet breakpoint, the navigation is in a hamburger menu, and side columns stack under the main content. `impact: medium` `flexibility: 0.5`
-- [ ] The app shell follows `recursica-skill-navigation`. A few items that will not grow get a top navigation bar. More items, or items expected to grow, get a left rail. Where the choice was not obvious, the user chose. `impact: medium` `flexibility: 0.5`
+- [ ] Below the tablet breakpoint, the app shell has no left rail. At the tablet breakpoint or wider, a top navigation bar and a left rail both pass. `impact: medium` `flexibility: 0.5`
 - [ ] A left rail puts navigation at the top, and the profile and settings at the bottom. `impact: low` `flexibility: 0.7`
 - [ ] Every page has a footer, or a reason for leaving the footer out is provided. `impact: low` `flexibility: 0.8`
 - [ ] The page title sits in the page. A page title that repeats the navigation label is left unchanged. `impact: low` `flexibility: 0.5`

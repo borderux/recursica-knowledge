@@ -77,12 +77,14 @@ Apply the routing and history rules equally to moving through primary navigation
 
 ## Horizontal top bar vs. vertical sidebar
 
-**Choose between a top bar and a sidebar by answering the two questions below, in this order.** Neither pattern is right for every application.
+**A top bar or a sidebar is the designer's choice, not a rule.** Both work at the tablet breakpoint or wider. Use a common starting point:
 
-1. **How wide are the screens the application supports?** At the tablet breakpoint or wider, a top bar or a sidebar both work. A sidebar is often preferred, because a wide screen has more width than height. Below the tablet breakpoint, never use a sidebar. A sidebar there leaves almost no width for the content. Use a hamburger menu instead.
-2. **How many top-level items are there, and will the number grow?** A top bar fits only a few items, about three or four, that will not grow. For example, Home, Orders and Reports fit a top bar. More items, or items expected to grow, get a sidebar. A sidebar has room to stack the items, and a top bar runs out of width.
+- **Up to 4 top-level items:** start with a top bar. For example, Home, Orders and Reports fit a top bar.
+- **5 or more top-level items:** start with a sidebar. A sidebar has room to stack the items, and a top bar runs out of width.
 
-Treat three or four items as a default, not a hard limit. If the choice is not obvious, confirm the choice with the user.
+If the request says where the navigation goes, follow the request. Otherwise use the starting point, and ask no question about the choice. The designer may choose the other pattern at any time.
+
+**Below the tablet breakpoint, never use a sidebar.** A sidebar there leaves almost no width for the content. Use a hamburger menu instead.
 
 ## Global tools
 
@@ -255,8 +257,8 @@ Check every item below before treating the navigation as done.
 - [ ] No modal or panel creates a history entry. Every panel, modal and tab has an address whenever possible. A confirmation modal has none. `impact: medium` `flexibility: 0.5`
 - [ ] No tab state is kept as remembered UI state in place of a route. `impact: medium` `flexibility: 0.4`
 - [ ] Each tab has its own sub-path under the route of the view that holds the tabs. `impact: medium` `flexibility: 0.5`
-- [ ] A top bar holds only a few items, about three or four, that will not grow. More items, or items expected to grow, get a sidebar. No sidebar appears below the tablet breakpoint. `impact: medium` `flexibility: 0.4`
-- [ ] The navigation is vertical where top-level items will grow. `impact: medium` `flexibility: 0.4`
+- [ ] No sidebar appears below the tablet breakpoint. `impact: medium` `flexibility: 0.4`
+- [ ] Where the request says where the navigation goes, the navigation is there. Otherwise a top bar and a sidebar both pass. `impact: medium` `flexibility: 0.4`
 - [ ] Each level holds about 7 ± 2 items, judged by label length and how complex the subject is. `impact: medium` `flexibility: 0.6`
 - [ ] The item count holds for each role, after permissions hide items. `impact: medium` `flexibility: 0.6`
 - [ ] Search, notifications, and the account menu are outside primary navigation. `impact: low` `flexibility: 0.7`

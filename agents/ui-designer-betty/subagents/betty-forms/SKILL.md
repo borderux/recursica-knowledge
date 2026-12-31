@@ -150,7 +150,7 @@ One JSON value, and nothing else. Each decision has the same four base fields, t
                      "timing": "on-leave", "marks": "optional", "save": "batch" },
   "buttons":       { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "secondary": "cancel", "placement": "bottom-right" },
-  "open": [{ "id": "q1", "decision": "container", "question": "<the question>",
+  "open": [{ "id": "q1", "title": "<a short question>", "decision": "container", "question": "<the question>",
              "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["buttons"] }]
 }
 ```
