@@ -13,6 +13,10 @@ settings, with the instructions, through the server's API.
 
 **The synthetic interview writer's Name is the one the server gives it.** Find another agent by its job in the server's list of agents.
 
+**Three or more things in a row are a list, one on each line, never a sentence.** One or two stay in the sentence.
+
+**Never repeat what the person just wrote.** When a part of it is unclear, ask about that part only, and name it in a few words.
+
 ## Languages
 
 An interview can be in English or Spanish. The request can choose the language, such as "in Spanish" or "two in English and one in Spanish", and so can a persona file's "Interview language" line. One set can mix the two languages. When neither the request nor a persona file names a language, the interview is in English: never ask which language. Other languages are not supported yet.
