@@ -81,7 +81,9 @@ The tense of the message is the whole difference between a banner and a toast. T
 
 **Avoid inline messages. The house rules use no inline messages at all.** An inline success or status message inserted into the page changes the height of the page. The change in height moves all the content below the message. For example, "Changes saved" text that appears under a form pushes down the content below the text. The content moves while the persona reads the content or is about to click the content.
 
-The ban on inline messages covers brief status and success messages placed in the page layout. The ban does **not** override two rules from `recursica-skill-forms`:
+The ban on inline messages covers brief status and success messages placed in the page layout. A message in place of the records is not an inline message, because no content moves. Such a message says that a list is empty or that the records failed to load.
+
+The ban does **not** override two rules from `recursica-skill-forms`:
 
 - **Field validation.** The field's assistive element shows the field's error. The error replaces the help text instead of adding to the help text. Because the error replaces the help text, the height of the field does not change.
 - **A persistent save status.** A form that saves each field as the field changes requires a save status that stays on the page. The key word is persistent. When an element that is always on the page updates, no part of the page changes height.

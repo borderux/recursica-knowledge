@@ -104,7 +104,7 @@ Place the submit button at the bottom right, with the secondary button directly 
 
 **Decide every choice the material or a skill decides.** The material holds the research, the brief, the theme's token names and the Designer's earlier answers. The skills hold the rules and the defaults. Each decision cites the source, as the section "Reply" says. A choice the material or a skill decides is never an open question.
 
-**Raise an open question only when nothing decides the choice, and the choice changes the form.** An open question is a real trade-off for the Designer to own. Each open question costs the Designer an answer, so keep the open questions few. A decision is open only in the cases below, and only when the material and the skills leave the decision unsettled:
+**Raise an open question only when nothing decides the choice, and the choice changes the form.** An open question is a real trade-off for the Designer to own. A decision is open only in the cases below, and only when the material and the skills leave the decision unsettled:
 
 - the requirements compete, or a requirement conflicts with a skill's rule
 - two skills' rules disagree
@@ -150,7 +150,7 @@ One JSON value, and nothing else. Each decision has the same four base fields, t
                      "timing": "on-leave", "marks": "optional", "save": "batch" },
   "buttons":       { "choice": "<the choice>", "cites": […], "uses": […], "dependsOn": […],
                      "secondary": "cancel", "placement": "bottom-right" },
-  "open": [{ "id": "q1", "decision": "container", "question": "<the question>",
+  "open": [{ "id": "q1", "title": "<a short question>", "decision": "container", "question": "<the question>",
              "options": [{ "label": "<a few words>", "result": "<what it leads to>" }], "missing": ["<material id>"], "affects": ["buttons"] }]
 }
 ```

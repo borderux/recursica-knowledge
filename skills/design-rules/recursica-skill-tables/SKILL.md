@@ -365,7 +365,7 @@ One click cannot both switch the sort direction and open multi-sort.
 Check every item before treating a table as done.
 
 - [ ] The sorted column is clearly marked, including on a table whose sort the persona cannot change. `impact: medium` `flexibility: 0.3`
-- [ ] A loading table shows the loader (a spinner) by default. A loading table may show plain text or another custom component in place of the loader. A loading table never shows skeleton rows. `impact: medium` `flexibility: 0.7`
+- [ ] A table that still loads after about three seconds shows the loader (a spinner) by default. A loading table may show plain text or another custom component in place of the loader. A loading table never shows skeleton rows. `impact: medium` `flexibility: 0.7`
 - [ ] One object type is in one table. No section heading on the page names a status, a state, or a filter value. Each status, state and filter value is a column value instead. `impact: medium` `flexibility: 0.5`
 - [ ] A table row waiting for a decision shows the proposed result with a pending status. The table row shows what went into the result through one expansion, panel, or modal. The same expansion, panel or modal stays after approval, with undo inside. `impact: medium` `flexibility: 0.6`
 - [ ] Every column serves either acting on the records or understanding the records. Data that serves neither moved to an expansion, a panel, or a detail page. `impact: medium` `flexibility: 0.5`

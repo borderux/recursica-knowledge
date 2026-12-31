@@ -246,8 +246,8 @@ Apply the precedence rules below in order. The first precedence rule that settle
 
 - **Empty, loading, error and partial states.** Four parts are settled:
 
-  - A loading page shows nothing, and skeleton screens are forbidden (`recursica-skill-layouts-and-templates`).
-  - A loading table shows the loader by default (`recursica-skill-tables`).
+  - A loading page shows nothing for about three seconds, and skeleton screens are forbidden (`recursica-skill-layouts-and-templates`).
+  - A table that still loads after about three seconds shows the loader by default (`recursica-skill-tables`).
   - "No rows returned" and "could not fetch" get different messages (`recursica-skill-screen-priority`).
   - A filter that returns zero results is a different state from never having had data (`recursica-skill-filters`).
 

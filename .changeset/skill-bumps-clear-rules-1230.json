@@ -1,0 +1,31 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-design-router": {
+    "bump": "patch",
+    "why": "wording only"
+  },
+  "recursica-skill-feedback-messaging": {
+    "bump": "patch",
+    "why": "wording only"
+  },
+  "recursica-skill-layouts-and-templates": {
+    "bump": "minor",
+    "why": "The same choice, and a loading page shows nothing for about three seconds."
+  },
+  "recursica-skill-navigation": {
+    "bump": "minor",
+    "why": "A top bar or a sidebar becomes the designer's choice, with a starting point. One checklist item is reworded, and one replaces the item on growing navigation."
+  },
+  "recursica-skill-panels-modals": {
+    "bump": "patch",
+    "why": "wording only"
+  },
+  "recursica-skill-responsive-layout": {
+    "bump": "patch",
+    "why": "wording only"
+  },
+  "recursica-skill-tables": {
+    "bump": "patch",
+    "why": "wording only"
+  }
+}

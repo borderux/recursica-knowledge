@@ -23,9 +23,11 @@ The rules are written for **complex enterprise web applications, designed for de
 
 Ask the questions in the table in order.
 
+**A form is not a modal only because the persona has to fill in the form.** For a form, start with the second question.
+
 | Question                                                                                           | If yes                                                                                                                                                       |
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Must the persona interact or decide in the task before taking any other action?                    | A **modal**                                                                                                                                                  |
+| Does the page have to wait for one short decision, such as a confirmation before a removal?        | A **modal**                                                                                                                                                  |
 | Does the task add to or edit a collection on the page, such as a table or a list?                  | A short form: a **modal** or a **panel**. A long form: a separate **page**. Never inline on the page. See "Forms that change a collection on the page" below |
 | Does the task need information from the page, or does the page need the task done beside the page? | A **panel**                                                                                                                                                  |
 | Can the persona do the whole task without the page's context?                                      | A **page**. A page is simpler and has more room                                                                                                              |
