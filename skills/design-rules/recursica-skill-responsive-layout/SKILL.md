@@ -27,7 +27,7 @@ The house rules assume **complex enterprise web applications, designed for deskt
 
 ## Questions to ask before choosing any pattern
 
-**Confirm the answer to each question below with the user at the start, not during review.** Get the answers before choosing the navigation pattern. The answers change which navigation pattern fits. Answers that arrive later mean fixing the navigation pattern afterward.
+**Get the answer to each question below at the start, not during review. Ask the user only when neither the request nor an earlier answer settles the question.** Get the answers before choosing the navigation pattern. The answers change which navigation pattern fits. Answers that arrive later mean fixing the navigation pattern afterward.
 
 1. **Which devices, screen sizes and orientations does the product support?** The answer is specific to each application. Desktop is assumed. For example, a tablet held sideways is wider than a tablet held upright. If tablet or phone use is real, build tablet or phone support in from the beginning.
 2. **What does "responsive" mean to this client?** The word "responsive" hides three different promises. One promise cannot be swapped for another:
@@ -36,7 +36,7 @@ The house rules assume **complex enterprise web applications, designed for deskt
    - **The smaller size is a designed, checked experience.**
    - **Phones are actively not supported.**
 
-   Confirm with the user which promise applies. Do not assume the designed, checked experience because that promise sounds the most professional.
+   When neither the request nor an earlier answer says which promise applies, confirm with the user. Do not assume the designed, checked experience because that promise sounds the most professional.
 
 3. **What range of viewports does the business have?** For example, a factory floor of old, narrow desktops differs from screens guaranteed to be wide.
 
@@ -221,10 +221,10 @@ A designed narrow layout shows two good signs. A narrow layout with neither sign
 ## Pre-flight checklist
 
 - [ ] Support below desktop is a decision, not an assumption. `impact: medium` `flexibility: 0.0`
-- [ ] The user confirmed which of the three promises of "responsive" applies. `impact: medium` `flexibility: 0.0`
-- [ ] The user confirmed which devices, screen sizes and orientations the product supports. `impact: medium` `flexibility: 0.0`
-- [ ] The navigation pattern was chosen after the user's answer about tablet and phone use. `impact: medium` `flexibility: 0.0`
-- [ ] The business's range of viewports and the business's main input method come from asking, not assuming. `impact: medium` `flexibility: 0.0`
+- [ ] The request, an earlier answer or the user says which of the three promises of "responsive" applies. `impact: medium` `flexibility: 0.0`
+- [ ] The request, an earlier answer or the user says which devices, screen sizes and orientations the product supports. `impact: medium` `flexibility: 0.0`
+- [ ] The navigation pattern was chosen after tablet and phone use was known. `impact: medium` `flexibility: 0.0`
+- [ ] The range of viewports and the main input method come from the request or an answer, not from assuming. `impact: medium` `flexibility: 0.0`
 - [ ] The component uses the theme-defined breakpoints, without hard‑coded values. `impact: low` `flexibility: 0.2`
 - [ ] The main content area stops at the maximum content width. The chrome may stretch wider. `impact: low` `flexibility: 0.4`
 - [ ] The narrow layout is adaptive as well as responsive. At least one element is replaced or removed, not only rewrapped. `impact: medium` `flexibility: 0.5`

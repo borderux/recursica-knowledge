@@ -197,6 +197,22 @@
       "what": "Proposes the app's shell around every screen"
     },
     {
+      "id": "ui-designer/main-pages",
+      "was": "betty-main-pages",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the main pages, in order, with names"
+    },
+    {
+      "id": "ui-designer/header-footer",
+      "was": "betty-header-footer",
+      "name": null,
+      "job": null,
+      "of": "ui-designer",
+      "what": "Proposes the tools for the whole app, the header and the footer"
+    },
+    {
       "id": "ui-designer/screens",
       "was": "betty-screens",
       "name": null,

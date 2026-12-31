@@ -430,15 +430,15 @@ method and `platform/harness.md`: the prompt for a model with no tools, which a 
 material in the message. Code states the reply's format, checks the reply and writes the files.
 The front matter is the fragment's `front-matter` block, `name` and `description` only. Today that
 is the research analyst, the theme finder, the dictionary maintainer, the persona writer, the quote labeler, the adapter dev's porter-adapter, porter-starter and porter-release, the UI designer's
-twelve specialists, `betty-frame` to `betty-accessibility`, the UI design reviewer's `barb-theme` and explainer, and the project librarian, which
+twelve specialists, `betty-frame` to `betty-accessibility`, and its two short layout methods, `betty-main-pages` and `betty-header-footer`, the UI design reviewer's `barb-theme` and explainer, and the project librarian, which
 answers questions about a project from the project's repos and is built for the harness and RecursicaChat 2.0 only. The
-knowledge MCP server serves those twenty-three with `agent_prompt` and `target: "harness"`. It does not serve
+knowledge MCP server serves those twenty-five with `agent_prompt` and `target: "harness"`. It does not serve
 the research analyst's claude-code prompts, which name the client data's stores and tools.
 
 **Subagents take `targets:` too**, and it is stripped from the artifact rather than shipped in it —
 a subagent's front matter _is_ the artifact, so a build instruction has no business in the file a
 runtime reads. The research analyst's subagents build for Claude Code and the
-harness; the UI design reviewer's checkers build for Claude Code and Grok; the UI designer's twelve specialists build for Claude Code and the harness.
+harness; the UI design reviewer's checkers build for Claude Code and Grok; the UI designer's twelve specialists build for Claude Code and the harness, and its two short layout methods for the harness only.
 
 **The UI design reviewer is the one agent here that touches no client data.** It
 reads `skills/` and an application and reports which rules the screens violate, with a file and line

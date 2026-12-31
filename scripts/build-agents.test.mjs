@@ -671,12 +671,12 @@ test("the knowledge maintainer's RecursicaChat instructions come from SKILL.recu
 /**
  * A harness gives these prompts to a model with no tools: code puts the material in the message,
  * states the reply's format, checks the reply and writes the files. The knowledge MCP server
- * serves exactly these twenty-three (agent_prompt, target "harness"), so the folder holds nothing else.
+ * serves exactly these twenty-five (agent_prompt, target "harness"), so the folder holds nothing else.
  * Each prompt is the method with the harness fragment, and no session fragment reaches it.
  */
-test("the harness prompts are the research analyst's, four of its subagents', porter-adapter's, porter-starter's, porter-release's, the UI designer's twelve specialists', barb-theme's, the UI design reviewer's explainer's and the project librarian's, with name and description only and no tool", () => {
+test("the harness prompts are the research analyst's, four of its subagents', porter-adapter's, porter-starter's, porter-release's, the UI designer's twelve specialists' and its two short layout methods', barb-theme's, the UI design reviewer's explainer's and the project librarian's, with name and description only and no tool", () => {
   const dir = path.join(repoRoot, "portable", "harness", "agents");
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "explainer.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-release.md", "porter-starter.md", "stu.md", "tagger.md"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["analyst.md", "barb-theme.md", "betty-accessibility.md", "betty-copy.md", "betty-data-display.md", "betty-dialogs.md", "betty-flows.md", "betty-forms.md", "betty-frame.md", "betty-header-footer.md", "betty-main-pages.md", "betty-mock-data.md", "betty-objects.md", "betty-responsive.md", "betty-screens.md", "betty-states.md", "claire.md", "explainer.md", "lexicon.md", "persona.md", "porter-adapter.md", "porter-release.md", "porter-starter.md", "stu.md", "tagger.md"]);
   for (const f of fs.readdirSync(dir)) {
     const file = path.join(dir, f);
     const text = fs.readFileSync(file, "utf8");
@@ -703,6 +703,9 @@ test("the harness prompts are the research analyst's, four of its subagents', po
  */
 const BETTY_SPECIALISTS = ["betty-objects", "betty-flows", "betty-frame", "betty-screens", "betty-forms", "betty-data-display", "betty-states", "betty-dialogs", "betty-responsive", "betty-copy", "betty-accessibility", "betty-mock-data"];
 
+/** The two short methods a harness asks for in place of betty-frame: the main pages, then the tools, header and footer. */
+const BETTY_LAYOUT_PARTS = ["betty-main-pages", "betty-header-footer"];
+
 /**
  * betty-frame, betty-forms, betty-data-display, betty-states and betty-responsive are written in
  * full. Each of the other seven says the method is a scaffold in the harness, and every one ends its
@@ -711,9 +714,9 @@ const BETTY_SPECIALISTS = ["betty-objects", "betty-flows", "betty-frame", "betty
 test("the UI designer's twelve specialists are built for the harness and Claude Code only, and five are more than a scaffold", () => {
   const subs = path.join(agentDir("betty"), "subagents");
   const names = fs.readdirSync(subs).filter((d) => fs.statSync(path.join(subs, d)).isDirectory()).sort();
-  assert.deepEqual(names, [...BETTY_SPECIALISTS].sort());
+  assert.deepEqual(names, [...BETTY_SPECIALISTS, ...BETTY_LAYOUT_PARTS].sort());
   const scaffold = "This method is a scaffold: its steps are filled in when its harness pass is built.";
-  const full = ["betty-frame", "betty-forms", "betty-data-display", "betty-states", "betty-responsive"];
+  const full = ["betty-frame", "betty-forms", "betty-data-display", "betty-states", "betty-responsive", ...BETTY_LAYOUT_PARTS];
   for (const name of names) {
     const built = unquoteRoles(fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8"));
     for (const other of ["grok", "opencode"])
@@ -723,6 +726,19 @@ test("the UI designer's twelve specialists are built for the harness and Claude 
     assert.match(built, /Never approve the (frame|proposal)\./, `${name}: never approves its own proposal`);
     if (full.includes(name)) assert.ok(!built.includes(scaffold), `${name} is written in full`);
     else assert.ok(built.includes(scaffold), `${name} says it is a scaffold`);
+  }
+});
+
+/**
+ * A harness asks for the layout in two requests, each with a short method of its own. In Claude Code the
+ * designer keeps betty-frame, so neither is built there.
+ */
+test("the UI designer's two short layout methods are built for the harness only, and stay short", () => {
+  for (const name of BETTY_LAYOUT_PARTS) {
+    assert.ok(!fs.existsSync(path.join(artifactDir, `${name}.md`)), `${name} is not built for Claude Code`);
+    const built = fs.readFileSync(path.join(repoRoot, "portable", "harness", "agents", `${name}.md`), "utf8");
+    assert.ok(built.length <= 5500, `${name} has ${built.length} characters: keep it to 5,500`);
+    assert.doesNotMatch(built, /screen sizes or orientations|breadcrumb|token/i, `${name}: nothing code decides`);
   }
 });
 

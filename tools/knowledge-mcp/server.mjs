@@ -104,7 +104,8 @@ const SHA = /^[0-9a-f]{40}$/
 // betty-responsive in full, and seven scaffolds whose steps are filled in when each harness pass is
 // built. Code gives each one a slice of the brief, map and research in
 // the message, never a quote or a transcript. The UI designer's own harness prompt is not served: code runs
-// its stages. The UI design reviewer's barb-theme, a scaffold too, checks that each token on a settled version's screens
+// its stages. betty-main-pages and betty-header-footer are two short methods for a harness that asks for
+// the shell in two requests, in place of betty-frame. The UI design reviewer's barb-theme, a scaffold too, checks that each token on a settled version's screens
 // is used for the token's stated purpose, after code's own token checks. The UI design reviewer's explainer turns one
 // of the QA decision model's leads into a plain question a person can judge by looking at the screen.
 //
@@ -123,6 +124,8 @@ export const HARNESS_PROMPTS = [
   'betty-flows',
   'betty-forms',
   'betty-frame',
+  'betty-header-footer',
+  'betty-main-pages',
   'betty-mock-data',
   'betty-objects',
   'betty-responsive',

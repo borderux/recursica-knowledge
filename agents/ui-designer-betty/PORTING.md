@@ -29,7 +29,7 @@ grant to save a message.
 | `agents/ui-designer-betty/runtime/claude-code.json` | model, tool allowlist, and why each absence is deliberate |
 | `portable/recursicachat/agents/betty/INSTRUCTIONS.md` | RecursicaChat 2.0: see below |
 | `agents/ui-designer-betty/runtime/recursicachat.json` | its autonomy, sandbox and starters on RecursicaChat 2.0 |
-| `portable/harness/agents/betty-*.md` | Its twelve specialists for a harness, such as `betty-frame` for the app's shell. The knowledge MCP server serves each with `agent_prompt` and the target `harness`. Code gives each one a slice of the brief, the design plan and the research in the message. `betty-frame`, `betty-forms`, `betty-data-display`, `betty-states` and `betty-responsive` are written in full. The other seven are scaffolds until each harness pass is built. |
+| `portable/harness/agents/betty-*.md` | Its twelve specialists for a harness, such as `betty-frame` for the app's shell. The knowledge MCP server serves each with `agent_prompt` and the target `harness`. Code gives each one a slice of the brief, the design plan and the research in the message. `betty-frame`, `betty-forms`, `betty-data-display`, `betty-states` and `betty-responsive` are written in full. The other seven are scaffolds until each harness pass is built. `betty-main-pages` and `betty-header-footer` are two short methods for a harness that asks for the shell in two requests, in place of `betty-frame`. Claude Code keeps `betty-frame`. |
 
 The prompt files are generated from `agents/ui-designer-betty/SKILL.md` by
 `node scripts/build-agents.mjs`. Edit the source, not the artifact. The build overwrites the

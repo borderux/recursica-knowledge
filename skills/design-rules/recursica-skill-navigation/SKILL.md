@@ -181,7 +181,7 @@ One published design system shows the real-world extreme: a rail of fifteen icon
 
 **Use a drawer or a sidebar for the application's navigation, never both at the same time.** A drawer and a sidebar are both valid choices. Do not add an option to pin the drawer open as a sidebar. Show the navigation or hide the navigation, and keep the choice that simple.
 
-**Confirm with the user which devices, screen sizes and orientations the application supports before choosing the navigation pattern.** Do not add room for tablet or phone use to the navigation after the navigation pattern is chosen. `recursica-skill-responsive-layout` sets this rule.
+**Know which devices, screen sizes and orientations the application supports before choosing the navigation pattern. Ask the user only when neither the request nor an earlier answer says which.** Do not add room for tablet or phone use to the navigation after the navigation pattern is chosen. `recursica-skill-responsive-layout` sets this rule.
 
 ## Overflow
 

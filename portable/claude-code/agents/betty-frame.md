@@ -132,7 +132,7 @@ Choose each token from the theme's token names in the material. The theme's toke
 
 - a case the section "Asking instead of guessing" in `recursica-skill-design-router` lists
 - a skill says to confirm the choice with the user. For the frame, the Designer is the user.
-- a topic in the "Open questions" section of a skill the frame follows, such as the footer's content in `recursica-skill-layouts-and-templates`
+- a topic in the "Open questions" section of a skill the frame follows, when no answer settles the topic
 - the material does not hold a fact the decision needs, and the options give different frames
 
 Treat a default a skill states as the section "Asking instead of guessing" says.
@@ -143,7 +143,7 @@ Treat a default a skill states as the section "Asking instead of guessing" says.
 
 Each open question holds:
 
-- a short title that asks the question as one person asks another, such as "What should the footer hold?". Never ask how a thing is chosen
+- a short title that asks the question as one person asks another, such as "Does Reports belong in the main menu?". Never ask how a thing is chosen
 - the decision, and the step the decision belongs to
 - the options, and the result of each option, worded as the section "Asking instead of guessing" says
 - one recommended option, with a reason of one sentence
