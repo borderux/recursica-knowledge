@@ -130,17 +130,27 @@ The page layout has a setting that adds a space below a heading for exactly that
 
 ## Page titles
 
-**Word a page's title by what the page is for.** Three kinds of page have three kinds of title:
+**Word a page's title by what the page is for.** Four kinds of page have four kinds of title:
 
 | The page                                | The title                                   | Write                                 | Instead of                       |
 | --------------------------------------- | ------------------------------------------- | ------------------------------------- | -------------------------------- |
 | A page a menu item opens, or a list     | A noun                                      | `Invoices`                            | `Invoice list`, `View invoices`  |
+| A page about one object                 | The object's own name or number             | `Invoice 1043`                        | `Invoice detail`                 |
 | A page where the persona does one task  | What the persona does: a verb and an object | `Add an invoice`, `Remove an invoice` | `Invoice form`, `Invoice remove` |
 | A page the persona sees after an action | What is true now                            | `Paid`                                | `Payment confirm`                |
 
 **The button that opens the page for a task uses the verb and the object of the page's title.** For example, the `Add invoice` button opens the page titled `Add an invoice`.
 
 **The title of a page after an action may be one adjective.** The persona just finished the action, so the persona knows what is paid.
+
+**In a list of pages, two kinds of page have a different name from the title on the screen.** A list of pages is, for example, the design plan. The list names each page before any one object is open.
+
+| In the list of pages                      | On the screen                                |
+| ----------------------------------------- | -------------------------------------------- |
+| The object in the singular: `Invoice`     | The object's own name: `Invoice 1043`        |
+| What the persona does: `Delete a project` | The modal's question: `Delete this project?` |
+
+The second row is for a modal that asks for a decision. `recursica-skill-modal` owns the wording of the question.
 
 **NEVER put a word from the way the application is built in a page's title.** For example, leave out `form`, `list`, `detail`, `view`, `page`, `screen`, `modal` and `confirm`. A name in the code or in the design plan, such as `invoice-form`, is not a title. Write a title for the page. The name of the personas' own object stays. For example, an application for managing forms has a page titled `Forms`.
 
@@ -208,7 +218,7 @@ The page layout has a setting that adds a space below a heading for exactly that
 - [ ] No object's name disappears on the screen that the object's label leads to. `impact: medium` `flexibility: 0.2`
 - [ ] Singular or plural matches what the destination holds. `impact: medium` `flexibility: 0.5`
 - [ ] Primary navigation labels are objects, never actions. The verb-plus-object pattern is kept for buttons. `impact: medium` `flexibility: 0.7`
-- [ ] The title of a page a menu item opens, or of a list, is a noun. The title of a page for a task says what the persona does. The title of a page after an action says what is true now. No title holds a word from the way the application is built, such as `form` or `confirm`. `impact: medium` `flexibility: 0.3`
+- [ ] The title of a page a menu item opens, or of a list, is a noun. The title of a page about one object is the object's own name or number. The title of a page for a task says what the persona does. The title of a page after an action says what is true now. No title holds a word from the way the application is built, such as `form` or `confirm`. `impact: medium` `flexibility: 0.3`
 - [ ] Any qualifier on a navigation label is there to make an ambiguous noun clear, not out of habit. `impact: low` `flexibility: 0.6`
 - [ ] Every shortened term is known to the persona and cannot be misread in context. Terms that could be misread are written out. `impact: medium` `flexibility: 0.2`
 - [ ] Acronyms are well known, confirmed with the user, or written out the first time. `impact: medium` `flexibility: 0.3`
