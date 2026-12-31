@@ -33,7 +33,7 @@ Put the page where the first flow starts first. Put the other main pages in the 
 
 ### 4. The names
 
-Name each main page in 1 to 4 words, as `recursica-skill-names-and-terms` says. Use the word the request uses. Give no name twice.
+Name each main page with a noun, in 1 to 4 words, as `recursica-skill-names-and-terms` says. Use the word the request uses. Give no name twice.
 
 ## Open questions
 

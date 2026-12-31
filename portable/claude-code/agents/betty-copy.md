@@ -36,7 +36,7 @@ Use only the material. A fact the material does not hold is unknown. An unknown 
 
 ## Decisions, in order
 
-1. The screen's title, as `recursica-skill-names-and-terms` says.
+1. The screen's title, as the section "Page titles" in `recursica-skill-names-and-terms` says.
 2. Each button's and each link's label, as `recursica-skill-buttons-links` says.
 3. Each state's message, as `recursica-skill-feedback-messaging` says.
 4. Each label and line of help text on a form, as `recursica-skill-forms` says.

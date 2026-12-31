@@ -8,6 +8,10 @@
     "bump": "minor",
     "why": "The same, and a person's choice of no footer is a reason to leave the footer out."
   },
+  "recursica-skill-names-and-terms": {
+    "bump": "minor",
+    "why": "A page for a task is titled by what the persona does, and a page after an action by what is true now. One checklist item is new."
+  },
   "recursica-skill-navigation": {
     "bump": "patch",
     "why": "The user is asked about screen sizes only when nothing says it yet."
