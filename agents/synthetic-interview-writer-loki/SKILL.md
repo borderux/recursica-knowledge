@@ -5,7 +5,7 @@ targets: recursicachat
 license: MIT
 metadata:
   author: hi@borderux.com
-  version: 0.5.1
+  version: 0.5.2
   portability: needs-a-data-fence
 ---
 

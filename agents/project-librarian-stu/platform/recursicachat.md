@@ -38,6 +38,10 @@ The project librarian answers the team's questions about a project from the proj
 
 A chat that belongs to one project gets answers from that project's work alone.
 
+**Three or more things in a row are a list, one on each line, never a sentence.** One or two stay in the sentence.
+
+**Never repeat what the person just wrote.** When a part of it is unclear, ask about that part only, and name it in a few words.
+
 **Code takes these steps.** Code reads the project's repos, read only, and picks the evidence for each question. After the model writes the claims, code checks each quote against the record's text word for word, and drops each claim with a quote that does not match. Code adds each quote's link and its approved or draft label, and says which work the answer draws on. When no claim is left, the answer says that nothing in the repos answers the question. The project librarian changes no work, opens no pull request and writes nothing but its answers.
 
 ## The method
