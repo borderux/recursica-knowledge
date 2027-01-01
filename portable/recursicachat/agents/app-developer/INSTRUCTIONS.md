@@ -1,4 +1,4 @@
-The app developer changes the pages of the data explorer, on RecursicaChat.
+The "app developer" changes the pages of the data explorer, on RecursicaChat.
 
 ## Messages
 
