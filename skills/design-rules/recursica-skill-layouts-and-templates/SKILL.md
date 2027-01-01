@@ -108,7 +108,11 @@ The regions in the table have these meanings:
 
 **Let the page title repeat the navigation label.** For example, the Orders link in the navigation opens a page titled Orders. A page title that matches the navigation label is not a defect. `recursica-skill-names-and-terms` decides how far the page title and the navigation label may differ.
 
-**Decide on breadcrumbs by the depth and complexity of the application.** A shallow application, with only ever one level below the home page, needs no breadcrumbs. An application with a deep page hierarchy shows a breadcrumb on pages below the top level. If the choice is not obvious, confirm with the user. Never show a breadcrumb on a top-level page, such as a landing page or a dashboard. A breadcrumb there has only one item, the page itself.
+**Show a breadcrumb on every page more than one level below a main page.** A main page is a page that a top-level navigation item opens. For example, Orders is a main page. Order 1042 is one level below Orders, so the Order 1042 page has no breadcrumb. Shipment 3 of Order 1042 is two levels below Orders, so the Shipment 3 page has a breadcrumb.
+
+**The depth is a starting point.** A designer can choose a different depth, such as a breadcrumb on every page below a main page. When the request or an earlier answer names a depth, use the named depth. When either one rules out breadcrumbs, show none.
+
+**Never show a breadcrumb on a top-level page**, such as a landing page or a dashboard. A breadcrumb there has only one item, the page itself.
 
 **A breadcrumb shows the persona where the persona is in the application.** The breadcrumb also shows where the persona came from and how to get back up the page hierarchy. A breadcrumb matters most after a deep link (a link that opens a page deep inside the application). A link in an email is one example. A persona who follows a deep link lands several levels below a dashboard. The persona then has no idea where the page sits in the application.
 
@@ -354,7 +358,7 @@ The list runs in order, from the strongest sign to the weakest.
 - [ ] The page title sits in the page. A page title that repeats the navigation label is left unchanged. `impact: low` `flexibility: 0.5`
 - [ ] No explanation sits on the page. Each explanation is behind a control, such as a tooltip, a popover or a link to help. `impact: low` `flexibility: 0.7`
 - [ ] Every line under a page title or section heading passes the subtraction test. Each line gives an order, a limit, a consequence, or a state that the heading cannot. No optional text under a heading is filled in only because the setting exists. If the defect appeared in several places in the code, the setting itself is removed. Removing only the text in the setting is not enough. `impact: low` `flexibility: 0.6`
-- [ ] Breadcrumbs follow the depth of the application. A shallow application has none. A deep application shows breadcrumbs below the top level. No top-level page has a breadcrumb. `impact: medium` `flexibility: 0.4`
+- [ ] Every page more than one level below a main page has a breadcrumb. A page one level below a main page has none. Another depth passes when the request, an earlier answer or a designer set the depth. No top-level page has a breadcrumb. `impact: medium` `flexibility: 0.4`
 - [ ] The primary action sits at the bottom right, unless the user moved the primary action. `impact: low` `flexibility: 0.7`
 - [ ] Filters are placed by the width of the content the filters act on, not by a breakpoint. No filter rail is merged with the navigation rail. `impact: medium` `flexibility: 0.6`
 - [ ] Regions are divided by space and headings, with a horizontal rule only where space was not enough. No region is divided by cards. `impact: low` `flexibility: 0.6`

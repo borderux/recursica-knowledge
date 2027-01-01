@@ -9,24 +9,24 @@ metadata:
 
 # Breadcrumb
 
-A breadcrumb shows where the current page sits in the page hierarchy. A breadcrumb is a trail of items. An item names one page in the hierarchy. For example, the Order 1042 page sits inside the Orders section, so the trail ends with Orders, then Order 1042. Each item above the current page links back up to that item's page.
+A breadcrumb shows where the current page sits in the page hierarchy. A breadcrumb is a trail of items. An item names one page in the hierarchy. For example, the Shipment 3 page sits inside Order 1042, in the Orders section. The trail ends with Orders, then Order 1042, then Shipment 3. Each item above the current page links back up to that item's page.
 
 ## When to use a breadcrumb
 
-- The application has a deep page hierarchy, more than one level below the home page. `recursica-skill-layouts-and-templates` sets this rule.
-- The page must answer "Where am I?" by itself, without the navigation on screen. Headings and breadcrumbs answer the question.
+- The page is more than one level below a main page. A main page is a page that a top-level navigation item opens. `recursica-skill-layouts-and-templates` sets this rule as a starting point. The request, an earlier answer or a designer can set another depth.
+- A page that deep must answer "Where am I?" by itself, without the navigation on screen. Headings and breadcrumbs answer the question.
 - The persona moves through several levels or categories, such as Products, then Shoes, then Running shoes. The persona needs to keep track of the current page's place along that deep path.
 
 ## When not to use a breadcrumb
 
-| Situation                                                      | Use instead                                                                                                      |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| The application only ever has one level below the home page    | Headings. A clear heading hierarchy shows the persona's location. See `recursica-skill-navigation`.              |
-| The breadcrumb would be the only way back to the parent page   | Real navigation: a sidebar or a top bar. A breadcrumb is an extra aid for finding the way, not the main way.     |
-| The heading and the navigation already make the location clear | No breadcrumb. A breadcrumb that repeats a location the persona can already see is clutter.                      |
-| The persona moves through ordered steps in a process           | A stepper. See `recursica-skill-stepper`.                                                                        |
-| The persona switches between parts of one whole on a page      | Tabs. Each tab has a separate route. See `recursica-skill-tabs`.                                                 |
-| The breadcrumb would record the pages the persona has visited  | A trail built from the page hierarchy. A breadcrumb shows how the pages are structured, not a history of visits. |
+| Situation                                                             | Use instead                                                                                                                                                                      |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The page is a main page                                               | The page's heading. A breadcrumb on a main page has only one item, the page itself.                                                                                              |
+| The page is one level below a main page, and nobody set another depth | Headings. A clear heading hierarchy shows the persona's location. See `recursica-skill-navigation`. A breadcrumb that repeats a location the persona can already see is clutter. |
+| The breadcrumb would be the only way back to the parent page          | Real navigation: a sidebar or a top bar. A breadcrumb is an extra aid for finding the way, not the main way.                                                                     |
+| The persona moves through ordered steps in a process                  | A stepper. See `recursica-skill-stepper`.                                                                                                                                        |
+| The persona switches between parts of one whole on a page             | Tabs. Each tab has a separate route. See `recursica-skill-tabs`.                                                                                                                 |
+| The breadcrumb would record the pages the persona has visited         | A trail built from the page hierarchy. A breadcrumb shows how the pages are structured, not a history of visits.                                                                 |
 
 **A breadcrumb is never the primary navigation.** If a persona cannot leave a section without the breadcrumb, the problem is in the navigation, not the breadcrumb. See `recursica-skill-navigation`.
 
@@ -42,7 +42,7 @@ Do not set a variant, state or content option that the knowledge MCP server does
 
 ## Rules
 
-**Build the trail from the page hierarchy, not from the pages the persona has visited.** Two personas who reach the same page by different paths see the same trail. For example, the Order 1042 page shows one trail, whether the persona came from the Orders list or a search. A breadcrumb shows how the application's pages are structured.
+**Build the trail from the page hierarchy, not from the pages the persona has visited.** Two personas who reach the same page by different paths see the same trail. For example, the Shipment 3 page shows one trail, whether the persona came from Order 1042 or a search. A breadcrumb shows how the application's pages are structured.
 
 **Show the current page as the last item in the trail, and do not make the current page a link.** Mark the current page clearly. A link to the current page does nothing when clicked, and leaves the persona on the same page.
 
@@ -59,13 +59,13 @@ When the label matches the heading, the persona who arrives sees that the trail 
 
 - the selected item in the navigation, such as Orders highlighted in the sidebar
 - a clear heading hierarchy
-- breadcrumbs, where the page hierarchy is deep enough to need breadcrumbs
+- breadcrumbs, on a page deep enough to need breadcrumbs
 
 `recursica-skill-navigation` also states that the selected navigation item alone is not enough.
 
 **Include the current page and only the levels above the current page.** Leave out each of the following:
 
-- sibling pages, such as other orders next to Order 1042
+- sibling pages, such as other shipments next to Shipment 3
 - filters, search settings and sort settings
 - any modal the persona has open
 
@@ -132,7 +132,7 @@ The breadcrumb's styling includes the separator's look, wherever the separator c
 
 ## Pre-flight checklist
 
-- [ ] The application's pages are nested, and the trail is not the only way back to the parent page. `impact: medium`
+- [ ] The page is more than one level below a main page. Another depth passes when the request, an earlier answer or a designer set the depth. The trail is not the only way back to the parent page. `impact: medium`
 - [ ] The selected navigation item and the page's heading hierarchy also show the location. `impact: medium`
 - [ ] The trail follows the page hierarchy, not the persona's click history. `impact: medium`
 - [ ] The trail holds the current page and only the levels above the current page. `impact: medium`
