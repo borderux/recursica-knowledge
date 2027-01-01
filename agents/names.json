@@ -57,6 +57,13 @@
       "what": "Creates new adapters and maintains existing ones"
     },
     {
+      "id": "app-developer",
+      "was": "app-developer",
+      "name": "Tulsa",
+      "job": "App developer",
+      "what": "Changes the data explorer's pages on request, and opens a draft for a person to merge"
+    },
+    {
       "id": "improvement-analyst",
       "was": "otto",
       "name": "Napa",
