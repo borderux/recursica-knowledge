@@ -72,7 +72,7 @@ Each option below is described by role, such as "the checked state". A name from
 
 **Check an option in advance only when the option passes both tests in `recursica-skill-screen-starting-state`.** About 90 percent of personas would choose the option. The option has no major effects later in the workflow. For example, never check "Subscribe to marketing emails" in advance.
 
-**Put a selection rule in assistive text, not in a validation message.** The persona sees a validation message only after breaking the rule. For example, put "At least two options required" under the group. Show the assistive text with the assistive element. See `recursica-skill-assistive-element`.
+**Put a selection rule in assistive text, not in a validation message.** The persona sees a validation message only after breaking the rule. For example, put "Choose at least two options" under the group. Show the assistive text with the assistive element. See `recursica-skill-assistive-element`.
 
 **A select-all checkbox is allowed, and the select-all checkbox uses the indeterminate state.** When the persona selects all, then deselects one checkbox item, the select-all control changes to the indeterminate state.
 

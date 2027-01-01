@@ -158,7 +158,9 @@ The loading state inside the submit button is enough. With no overlay, the perso
 
 Microcopy is the short text in an interface: labels, hints and messages.
 
-**Do not write sentences in microcopy.** For example, write "8 or more characters", not "The password must have at least 8 characters". The best microcopy is the shortest text that gives the persona all the information the persona needs.
+**Below a field, write a short text that says what to do.** For example, write "Use 8 or more characters" or "Enter a date in the past". A short command is fine. Never write an explanation, such as "The password must have at least 8 characters". The best microcopy is the shortest text that gives the persona all the information the persona needs.
+
+**When something bigger than one field fails, write a full sentence.** Say what happened, then what to do. For example, when saving fails, write "The invoice wasn't saved. Try again." See `recursica-skill-feedback-messaging`.
 
 - **Split a constraint that has several rules.** For example, a password may need a minimum length and a special character. Write the two rules as short phrases separated by commas, or as bullets. The persona scans each rule separately, instead of reading a paragraph.
 - **Assume the persona will not read the microcopy.** Most personas skip microcopy. Skipping is a reason to keep microcopy short. Skipping is never a reason to add more words.
@@ -300,7 +302,7 @@ Check every item before treating a form as done:
 - [ ] The primary submit button is at the bottom right. The secondary cancel button sits to the left of the submit button. `impact: low` `flexibility: 0.7`
 - [ ] On submit, the submit button shows a loading, disabled state inside the button, with no blocking spinner or overlay. `impact: medium` `flexibility: 0.4`
 - [ ] Error states use a visual change **plus** an indicator that is not color, and error messages restate the rule. `impact: high` `flexibility: 0.1`
-- [ ] Microcopy has no sentences. Rules with several parts are bulleted or separated by commas. `impact: low` `flexibility: 0.8`
+- [ ] The text below a field is a short command, such as "Use 8 or more characters", never an explanation. Rules with several parts are bulleted or separated by commas. `impact: low` `flexibility: 0.8`
 - [ ] Enabled fields look enabled, and disabled fields look clearly different. `impact: medium` `flexibility: 0.2`
 - [ ] Pre-filled values are only values the persona does not have to understand to check. `impact: high` `flexibility: 0.4`
 - [ ] Revealed content sits directly below, and right next to, the control that reveals the content. `impact: medium` `flexibility: 0.3`

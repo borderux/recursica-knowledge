@@ -83,7 +83,7 @@ Moving many items at once is the reason a transfer list exists.
 - the maximum number of items
 - what the two lists mean
 
-For example, one selection rule is "At least two must be included". Put the rule under the transfer list, not in a validation message after the persona makes a mistake. See `recursica-skill-label` and `recursica-skill-assistive-element`.
+For example, one selection rule is "Include at least two". Put the rule under the transfer list, not in a validation message after the persona makes a mistake. See `recursica-skill-label` and `recursica-skill-assistive-element`.
 
 **Pair the error state with a signal that is not color, such as an icon or error text.** `recursica-skill-design-system-conventions` requires the second signal.
 

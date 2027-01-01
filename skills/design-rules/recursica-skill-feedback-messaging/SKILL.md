@@ -98,7 +98,7 @@ The ban does **not** override two rules from `recursica-skill-forms`:
 
 - **The action moved the persona away from the place where the persona acted.** The previous page no longer has a place on screen to show a message.
 - **The action removed the object from view.** See `recursica-skill-undo`.
-- **The application failed.** Report a save that did not go through in a toast. Records that failed to load are not a toast. See "Records that fail to load" below.
+- **The application failed.** Report a save that did not go through in a toast. Write full sentences, such as "The invoice wasn't saved. Try again." Records that failed to load are not a toast. See "Records that fail to load" below.
 
 **Use the toast duration (how long the toast stays on screen) that the code library behind the toast component sets.** Change the duration only when the user asks. Do not build a separate timing scheme for each message.
 

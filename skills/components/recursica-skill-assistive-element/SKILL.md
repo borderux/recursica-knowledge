@@ -33,7 +33,7 @@ The assistive element is the text below a form field. One component shows both h
 
 The rules below describe each option by role, such as "the error type". The names in the standard UI kit (the unchanged UI kit in the official Recursica release) are examples only.
 
-- **The assistive element shows help text or error text below the field.** An example of help text is "Use 8 or more characters". An example of error text is "Password is too short". A variant called the type decides which text shows. In the standard UI kit, the variant is `types`, with the options `help` and `error`.
+- **The assistive element shows help text or error text below the field.** An example of help text is "Use 8 or more characters". An example of error text is "Enter a date in the past". A variant called the type decides which text shows. In the standard UI kit, the variant is `types`, with the options `help` and `error`.
 - **The error text replaces the help text in the same place below the field.** The error text never appears beside the help text. The field keeps the same height when the type switches. The form below the field does not move.
 - **Do not invent a third state for a field that the theme does not list.** A third state is any state beyond the help type and the error type.
 - **The assistive element shows an icon.** The icon gives an error a signal that is not color.
@@ -57,7 +57,7 @@ A persona who knows the rule before typing does not break the rule. Preventing a
 
 Split rules let the persona find each rule at a glance.
 
-**Restate the broken rule in the error text.** For example, write "Enter a date in the past". "Invalid input" is not an error message.
+**Restate the broken rule in the error text, as a short command.** For example, write "Enter a date in the past". "Invalid input" is not an error message. "Password is too short" is not enough, because the text does not say how long the password must be. Write "Use 8 or more characters" instead.
 
 **Never show the help text and the error text at the same time.** The assistive element shows one type at a time. While the error text shows, the help text is hidden.
 
@@ -124,7 +124,7 @@ The assistive element helps only when the code connects the assistive element to
 
 - [ ] The help text states every rule the persona needs, before the persona can break the rule. `impact: medium`
 - [ ] A constraint with several rules is split into fragments or bullets, not written as a paragraph. `impact: medium`
-- [ ] The error text restates the broken rule. No error text says "Invalid input". `impact: high`
+- [ ] The error text restates the broken rule as a short command. No error text says "Invalid input". `impact: high`
 - [ ] The error text replaces the help text. The help text and the error text never show together. `impact: low`
 - [ ] The error has a signal that is not color. `impact: high`
 - [ ] The help text and the error text are set on the field component. Neither text shows as a separate element beside the field. `impact: high`

@@ -107,7 +107,7 @@ A persona using a screen reader can use a field only when the field has a label.
 - **An optional marker must also be available in code.** If a word marks a field as optional, the word must be part of the label the screen reader announces. For example, the screen reader announces "Phone number, optional". The word must not be a separate fragment of text.
 - **Do not hide the label visually.** Sighted personas using a keyboard and personas using voice control need the visible label too. A visible label is a house requirement.
 - **A group label must be announced when focus enters the group.** For example, the screen reader announces "Delivery speed" when focus enters a group of radio buttons. Placing the group label before the group in the reading order is not enough. Without the announcement, the persona hears the options without the question the options answer.
-- **Do not cram instructions into the label.** Put the rules for a field in an assistive element (`recursica-skill-assistive-element`). For example, label a field "Password", and put "At least 8 characters" in the assistive element. A screen reader announces a long label in full every time the persona reaches the field.
+- **Do not cram instructions into the label.** Put the rules for a field in an assistive element (`recursica-skill-assistive-element`). For example, label a field "Password", and put "Use 8 or more characters" in the assistive element. A screen reader announces a long label in full every time the persona reaches the field.
 
 ### Keyboard and non-mouse navigation
 
