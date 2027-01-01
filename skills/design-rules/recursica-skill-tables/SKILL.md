@@ -260,7 +260,9 @@ One click cannot both switch the sort direction and open multi-sort.
 
 **Make the identifying value of each record the link to the record.** The name, title, label, or any value the persona would point at to mean "that one" is the identifying value. For example, in a Customers table, the customer's name opens the customer's record. The persona already tries to click the identifying value. The link needs no extra column.
 
-**If the table row holds no other interactive element, the whole table row may be the link instead.** See the rule on clickable rows. Both choices are correct. Pick one choice, and use the choice in every table in the application. The persona cannot see which choice a table uses.
+**Open records from the identifying value in every table whose records have an identifying value.** The persona cannot see which way a table opens a record. Keep the way the same in every table.
+
+**The link on the identifying value is a starting point.** A designer can choose the whole table row as the link instead, for every table in the application. The whole table row may be the link only if the table row holds no other interactive element. See the rule on clickable rows.
 
 **A separate edit or view action in the table row is the third option.** Use the separate action in two cases:
 
@@ -386,7 +388,7 @@ Check every item before treating a table as done.
 - [ ] Multi-sort, if present, opens from a control the persona can recognize. A long-press is only a shortcut. A plain click switches the sort direction, and data types that cannot be sorted are left out. `impact: medium` `flexibility: 0.3`
 - [ ] The table has no invented row density variant. `impact: low` `flexibility: 0.8`
 - [ ] A table row is clickable only if the table row holds no other interactive element. `impact: medium` `flexibility: 0.4`
-- [ ] A record opens from the record's identifying value or from the whole table row. One of the two is chosen once for the whole application. A separate row action is used only for editing, or when the object has no single identifying value. Selecting a record triggers no action on that single record. `impact: medium` `flexibility: 0.4`
+- [ ] A record with an identifying value opens from the identifying value, the same way in every table. The whole table row opens the record only where a designer chose the whole table row for the whole application. A separate row action is used only for editing, or when the object has no single identifying value. Selecting a record triggers no action on that single record. `impact: medium` `flexibility: 0.4`
 - [ ] The add control is directly above the table, on the right, never below the table. A short form that adds a record opens in a modal or panel. A long form opens on a separate page. Neither sits inline on the page. `impact: medium` `flexibility: 0.5`
 - [ ] The bulk action area holds only controls. The bulk action area has no list of the selected records. The bulk action area has no separate clear control competing with the header checkbox. `impact: low` `flexibility: 0.6`
 - [ ] No cell is editable, except a small edit to one cell where a mistake costs little. `impact: medium` `flexibility: 0.7`
