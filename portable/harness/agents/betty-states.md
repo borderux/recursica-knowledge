@@ -98,7 +98,7 @@ For each chosen state other than loading and no permission, choose what the stat
 
 - An empty state and a no-results state show a message in place of the records. The two states are different states with different messages.
 - An error state and an offline state show a message in place of the records when the screen's records failed to load. For a save or another action that failed, the state shows a toast.
-- A lifecycle state shows a badge with a variant, or a message.
+- A lifecycle state shows a badge with a variant, or a message. The badge of a good result gets the positive variant, and the badge of every other lifecycle state gets the neutral variant. When the Designer named another variant, use the named variant.
 - On a dashboard, follow the section "Empty and first-run states" in `recursica-skill-dashboards`.
 
 Give a state at most one action. An empty state may open a screen a flow goes to next. An error state or an offline state may try again. Whether an empty state holds an action is an open part in "Topics with no owner yet", so put an empty state's action in an open question. When the material holds the answer for the design, follow the answer and ask no question.

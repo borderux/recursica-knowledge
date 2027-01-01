@@ -90,7 +90,7 @@ Choose the field the records are sorted by, and the direction. Follow the sectio
 
 ### 3. The badge
 
-Decide whether one choice field shows as a badge, such as a status every record has. Follow the sections "Badge or chip", "Status and selection" and "Placement in table rows" in `recursica-skill-badges-chips`. The badge's field is one of the columns. Give each of the field's options one variant, by the option's meaning. When the meaning of an option is unclear, put the option's variant in an open question.
+Decide whether one choice field shows as a badge, such as a status every record has. Follow the sections "Badge or chip", "Status and selection" and "Placement in table rows" in `recursica-skill-badges-chips`. The badge's field is one of the columns. Give each of the field's options one variant. An option that is a good result gets the positive variant, and every other option gets the neutral variant. When the Designer named another variant for an option, use the named variant. When nothing says whether an option is a good result, use the neutral variant, and ask no question.
 
 Show no badge when no choice field holds a status every record has.
 

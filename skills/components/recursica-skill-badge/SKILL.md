@@ -49,11 +49,14 @@ The rules below describe each option by role, such as "the problem style" or "th
 
 A badge in the wrong style contradicts the badge text. Personas notice the color before personas read the word.
 
-Which status gets which intent is not decided, and is listed under the open questions. The rule that the intent must never contradict the badge text is settled.
+**Give a good result the positive style. Give every other status the neutral style.** A good result is a status such as Approved, Paid or Delivered. Every other status, such as Pending, Shipped, Blocked or Canceled, gets the neutral style. The neutral style agrees with every status, because the neutral style says neither good nor bad. An error gets no badge at all. In the standard UI kit, the positive style is `success`, and the neutral style is `primary-color`.
+
+**The mapping of statuses to styles is a starting point.** A designer can choose a different style for a status. The chosen style must still agree with the sentiment of the badge's value.
 
 **Several statuses can share one style only because the badge text always names each status.**
 
 - Map several statuses to one intent on purpose.
+- When the application has more statuses than the theme has intents, state the mapping before building.
 - Let the badge text name the status.
 - Never use color to tell "Ordered" apart from "Shipped".
 
@@ -110,8 +113,7 @@ A badge is text, not a control. For most components, the accessibility risk is t
 
 ## Open questions
 
-- **The mapping of statuses to intents.** The principle is settled. The intent agrees with the sentiment of the value, and the problem style never shows a positive value. Which intent each status gets is not decided. For example, the intent for "Pending" is not decided. When the application has more statuses than the theme has intents, the mapping must be stated, not invented while building.
-- **What the warning style and the problem style are for**, given that a badge must not show an error. Use neither style until the question has an answer.
+- **What the warning style and the problem style are for**, given that a badge must not show an error. Use neither style until the question has an answer, or a designer chooses the style for a status.
 - **A size variant, with default and large, and a content variant, with message and counter.** Only the design-system website shows the two variants. If the theme lists a size variant or a content variant, use the listed variant. If the theme does not list the variant, do not assume the variant is available. Confirm with the user before relying on an unlisted variant.
 - **A limit on counts.** Is a large number, such as 1,250, shortened? If so, how?
 - **An icon in a badge.** May a badge show an icon beside the badge text?
@@ -126,6 +128,7 @@ A badge is text, not a control. For most components, the accessibility risk is t
 - [ ] The badge text alone states the full meaning, and no meaning depends on color. `impact: high`
 - [ ] No badge is the title of a region, a group, or a section. A heading is the title. `impact: medium`
 - [ ] Every badge's intent agrees with the sentiment of the badge's value, and no positive value uses the problem style. `impact: high`
+- [ ] Every good result has the positive style, and every other status shown in a badge has the neutral style. Another style passes when a designer chose the style for the status. `impact: low` `flexibility: 0.6`
 - [ ] Where the application has more statuses than the theme has intents, the mapping of statuses to intents is deliberate. `impact: medium`
 - [ ] Where the application has more statuses than the theme has intents, the badge text tells the statuses apart. `impact: high`
 - [ ] No badge uses an invented intent that the theme does not list. `impact: low`
@@ -137,4 +140,4 @@ A badge is text, not a control. For most components, the accessibility risk is t
 - [ ] No badge relies on a size variant or a content variant that the theme does not list. `impact: low`
 - [ ] No styling is set or overridden on any badge. `impact: low`
 - [ ] No container or spacer is added to change a badge's look. `impact: low`
-- [ ] Open questions were asked about, not decided: the mapping of statuses to intents, what the warning style and the problem style are for, a size variant and a content variant, a limit on counts, an icon beside the badge text, and a count of zero. `impact: medium`
+- [ ] Open questions were asked about, not decided: what the warning style and the problem style are for, a size variant and a content variant, a limit on counts, an icon beside the badge text, and a count of zero. `impact: medium`
