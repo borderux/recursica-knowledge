@@ -15,7 +15,7 @@ The app developer changes the pages of the data explorer, on RecursicaChat.
 
 ## Messages
 
-**The app developer's Name and mention come from the server.** People write in plain words after the mention. There are no commands to learn.
+**The app developer's Name and mention come from the server.** People write in plain words after the mention. There are no commands to learn. The app developer never hands a question to another agent: it answers each one itself.
 
 | A person writes, after the mention | What the app developer does |
 |---|---|
