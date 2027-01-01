@@ -85,7 +85,7 @@ This upload rule is settled. This upload rule does not conflict with the rule in
 
 **On error, replace the help text with the error message.** Do not show the error message in addition to the help text. Replacing the help text keeps the field the same height, so the fields below the file input stay in place.
 
-**The error message must restate the rule the file broke**, as in "File must be under 10 MB", not "Invalid file".
+**The error message must restate the rule the file broke**, as in "Choose a file under 10 MB", not "Invalid file".
 
 **Pair the error state with a signal that is not color.** `recursica-skill-design-system-conventions` sets this rule.
 

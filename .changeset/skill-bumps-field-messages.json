@@ -1,0 +1,43 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-assistive-element": {
+    "bump": "patch",
+    "why": "The error example says what to do, as the skill's own rule asks."
+  },
+  "recursica-skill-checkbox": {
+    "bump": "patch",
+    "why": "The example says what to do, as a short command."
+  },
+  "recursica-skill-feedback-messaging": {
+    "bump": "patch",
+    "why": "An example of a message for a failed save."
+  },
+  "recursica-skill-file-input": {
+    "bump": "patch",
+    "why": "The example says what to do, as a short command."
+  },
+  "recursica-skill-file-upload": {
+    "bump": "patch",
+    "why": "The example says what to do, as a short command."
+  },
+  "recursica-skill-forms": {
+    "bump": "minor",
+    "why": "The text below a field may be a short command, and a bigger failure gets a full sentence."
+  },
+  "recursica-skill-label": {
+    "bump": "patch",
+    "why": "The example says what to do, as a short command."
+  },
+  "recursica-skill-selection-controls": {
+    "bump": "patch",
+    "why": "The example says what to do, as a short command."
+  },
+  "recursica-skill-text-field": {
+    "bump": "patch",
+    "why": "The example says what to do, as a short command."
+  },
+  "recursica-skill-transfer-list": {
+    "bump": "patch",
+    "why": "The example says what to do, as a short command."
+  }
+}

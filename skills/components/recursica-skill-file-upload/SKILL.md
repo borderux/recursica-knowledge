@@ -89,7 +89,7 @@ This rule is settled. This rule agrees with the rule in `recursica-skill-forms` 
 
 **Remove a file from the list immediately, with no confirmation.** The persona can add the file again. `recursica-skill-forms` asks for a confirmation only when the persona cannot recover from the action.
 
-**On error, an error message replaces the help text.** Do not add the error message to the help text. The error message restates the broken rule. For example, write "Each file must be under 25 MB", not "Upload failed".
+**On error, an error message replaces the help text.** Do not add the error message to the help text. The error message restates the broken rule. For example, write "Choose files under 25 MB each", not "Upload failed".
 
 **Pair the error state with a signal that is not color, such as an icon.** `recursica-skill-design-system-conventions` requires the second signal.
 

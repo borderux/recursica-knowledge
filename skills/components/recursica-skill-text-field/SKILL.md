@@ -59,12 +59,12 @@ The rules below describe each option by role, such as "the label beside the fiel
 **Put the rule for the field's value in the assistive text** (the help text below the field). The persona then reads the rule before typing a value that breaks the rule. The rule can be one of the following:
 
 - A format, such as "Format: AB-1234".
-- A character requirement, such as "Letters and numbers only".
-- A minimum, such as "At least 8 characters".
+- A character requirement, such as "Use letters and numbers only".
+- A minimum, such as "Use 8 or more characters".
 
 **Label placement is one decision per form, not per field.** This field uses the same label placement as every other field in the form. Apply the container-width test once, to the whole form. The result sets the placement of every field in the form. Short fields that would fit side by side follow the result too. A form may change placement at a breakpoint. A form never mixes placements at one breakpoint. A form section never gets a separate placement. `recursica-skill-forms` sets this rule.
 
-**On error, replace the assistive text with the error message.** Do not add the error message to the assistive text. Replacing the assistive text keeps the field the same height, so the form below the field does not move. The error message must restate the rule that the value broke, such as "At least 8 characters". "Invalid input" is not an error message.
+**On error, replace the assistive text with the error message.** Do not add the error message to the assistive text. Replacing the assistive text keeps the field the same height, so the form below the field does not move. The error message must restate the rule that the value broke, such as "Use 8 or more characters". "Invalid input" is not an error message.
 
 **Show the error state with an icon or the message text, as well as color.** `recursica-skill-design-system-conventions` requires more than color to show an error.
 

@@ -209,7 +209,7 @@ The read-only control shows the field label with the field's values, and the rea
 
 ## Assistive text
 
-**State the selection rules in the assistive text below the control.** Every type of control can show assistive text below the control. For example, "At least two options required" belongs under the checkbox group. The selection rule does not belong in a validation message that the persona sees only after failing the rule.
+**State the selection rules in the assistive text below the control.** Every type of control can show assistive text below the control. For example, "Choose at least two options" belongs under the checkbox group. The selection rule does not belong in a validation message that the persona sees only after failing the rule.
 
 ## Resetting
 
