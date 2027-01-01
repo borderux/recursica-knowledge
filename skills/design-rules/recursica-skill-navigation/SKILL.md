@@ -106,6 +106,12 @@ See `recursica-skill-working-memory` for the reasoning, the research, and the li
 
 **If permissions hide navigation items, check the actual number of items for each role, not only the full list.** Each persona then sees a different item count. For example, an admin may see 9 items while a viewer sees 6.
 
+## Order of navigation items
+
+**Put the page where the persona starts first. Put the other pages in the order the persona uses the pages.** For example, a persona starts at Orders, then works in Invoices, then checks Reports. The navigation lists Orders, Invoices and Reports. Below the top level, order the items by use too.
+
+**The order is a starting point.** A designer can choose a different order. When the request or an earlier answer names an order, follow the named order.
+
 ## Exposing sub-levels
 
 **MUST reveal sub-navigation on click, not on hover.** Sub-navigation is the list of items under a navigation item. Clicking a primary navigation item has one of two results, depending on whether the item has a landing page:
@@ -234,9 +240,8 @@ Show the blocked item disabled, and enable the item once the persona makes the c
 
 **Confirm with the user instead of choosing.** No house rule covers the topics below yet. See the never-guess rule in `recursica-skill-design-router`. Do not stretch a rule in this skill to fit the topics below.
 
-- **The order of items within a level.** No rule says whether to order items by how often the items are used, alphabetically, or by workflow order.
 - **Maximum depth.** The 7 ± 2 guideline covers the number of items in each level, not how many levels are acceptable.
-- **Whether a dashboard or overview screen gets its own navigation item, and where.**
+- **Whether a dashboard or overview screen gets its own navigation item.** A dashboard with a navigation item follows the rule in the section "Order of navigation items".
 
 ## Out of scope
 
@@ -261,6 +266,7 @@ Check every item below before treating the navigation as done.
 - [ ] Where the request says where the navigation goes, the navigation is there. Otherwise a top bar and a sidebar both pass. `impact: medium` `flexibility: 0.4`
 - [ ] Each level holds about 7 ± 2 items, judged by label length and how complex the subject is. `impact: medium` `flexibility: 0.6`
 - [ ] The item count holds for each role, after permissions hide items. `impact: medium` `flexibility: 0.6`
+- [ ] The page where the persona starts is the first top-level item. The other items on each level follow in the order the persona uses the pages. Another order passes when the request, an earlier answer or a designer set the order. `impact: low` `flexibility: 0.6`
 - [ ] Search, notifications, and the account menu are outside primary navigation. `impact: low` `flexibility: 0.7`
 - [ ] Sub-navigation opens on click, not on hover. `impact: medium` `flexibility: 0.2`
 - [ ] Clicking a primary item that has a landing page goes to the landing page and expands the item's sub-navigation. `impact: medium` `flexibility: 0.5`
@@ -283,4 +289,4 @@ Check every item below before treating the navigation as done.
 - [ ] Switching away from a tab with unsaved changes asks the persona first. `impact: high` `flexibility: 0.4`
 - [ ] Tab sets have no custom keyboard handling. `impact: medium` `flexibility: 0.2`
 - [ ] Forms with several parts use a stepper. `impact: medium` `flexibility: 0.6`
-- [ ] Open questions were asked about, not decided: the order of items, the maximum depth, and where a dashboard goes. `impact: medium` `flexibility: 0.0`
+- [ ] Open questions were asked about, not decided: the maximum depth, and whether a dashboard gets its own navigation item. `impact: medium` `flexibility: 0.0`
