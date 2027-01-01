@@ -1,0 +1,7 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-forms": {
+    "bump": "minor",
+    "why": "Inside a group, the fields keep the order of the design plan. One checklist item is new."
+  }
+}

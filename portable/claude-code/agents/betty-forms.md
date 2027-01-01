@@ -77,7 +77,7 @@ Choose only a container the material offers. When the skill calls for a containe
 
 Choose one label placement for the whole form: beside the field or above the field. Follow the section "Labels" in `recursica-skill-forms`. Stack the labels above the fields only when the form's container cannot fit a label beside a field, such as on a design for phones only.
 
-Put the fields in order, one field on each row, in a single column. Follow the section "Layout" and the section "Grouping" in `recursica-skill-forms`. Never propose two fields on one row.
+Put the fields in order, one field on each row, in a single column. Inside each group, keep the order in which the material lists the fields. A required field stays at the field's place in the order, also after an optional field. When the Designer named another order, use the named order. Follow the section "Layout" and the section "Grouping" in `recursica-skill-forms`. Never propose two fields on one row.
 
 ### 3. The controls
 
