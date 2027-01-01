@@ -1,0 +1,11 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-breadcrumb": {
+    "bump": "minor",
+    "why": "A breadcrumb shows on a page more than one level below a main page, and the examples fit the rule."
+  },
+  "recursica-skill-layouts-and-templates": {
+    "bump": "minor",
+    "why": "The depth at which a breadcrumb shows is set, as a starting point, and is not asked about."
+  }
+}
