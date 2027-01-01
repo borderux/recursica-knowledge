@@ -93,6 +93,10 @@ Group fields in the following order of preference:
 1. **By parent object.** If ten fields are properties of one object, group the ten fields under a single heading for that object. For example, put `Name`, `Email` and `Phone` under one `Contact` heading. Grouping by parent object is the best structure available.
 2. **By step, or by the logical order** in which the persona fills in the information.
 
+**Inside each group, keep the fields in the order of the design plan.** The design plan lists the fields of each form before the form is built. A required field stays at the field's place in the plan, also after an optional field. For example, the plan lists `Name`, an optional `Phone`, then a required `Email`. The form shows `Name`, `Phone`, then `Email`. When no plan lists the fields, use the logical order.
+
+**The order of the plan is a starting point.** A designer can choose a different order. When the request or an earlier answer names an order, follow the named order.
+
 **Put repeating objects in a table.** Repeating objects are many objects of the same kind, with the same properties. For example, the line items on an order are repeating objects. Never use a stack of form groups or a group of cards for repeating objects. In the table, each table row is one object and each table column is one field. See `recursica-skill-tables`.
 
 ## Required vs. optional
@@ -291,6 +295,7 @@ Check every item before treating a form as done:
 - [ ] No custom spacing appears between fields. Only the spacing the components set appears. `impact: low` `flexibility: 0.7`
 - [ ] No form, form section, or form control is inside a card. `impact: low` `flexibility: 0.8`
 - [ ] Fields are grouped by parent object, or by logical order. Repeating objects are in tables. `impact: medium` `flexibility: 0.3`
+- [ ] Inside each group, the fields stand in the order of the design plan. When no plan lists the fields, the fields stand in the logical order. Required fields are not moved to the top. Another order passes when the request, an earlier answer or a designer set the order. `impact: low` `flexibility: 0.6`
 - [ ] Values that cannot be edited use the read-only component, not a disabled input. `impact: medium` `flexibility: 0.3`
 - [ ] Only the exception is marked: required _or_ optional, never both. The form has no clutter of asterisks. `impact: medium` `flexibility: 0.7`
 - [ ] No field shows a required error in a state that does not require the field. Each conditional requirement states the condition. `impact: medium` `flexibility: 0.2`
