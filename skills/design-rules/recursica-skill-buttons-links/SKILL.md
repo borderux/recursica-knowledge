@@ -24,7 +24,7 @@ The rules assume **complex enterprise web applications, designed for desktop fir
 - If the content the control opens can change data, the label must say so, as in `Edit` or `Manage`.
 - To check a label, open the content the control opens. Confirm that the label describes the content.
 
-**Use a button to open a panel or a modal. Do not use a link to open a panel or a modal.** See "Modal triggers" below. Opening a panel or a modal is an action. Use a button for an action, even where a link would look lighter. Use a link to go to a different location, such as another page, another object, or a different URL.
+**Use a button to open a panel or a modal. Do not use a link to open a panel or a modal.** See "Modal triggers" below. Opening a panel or a modal is an action. Use a button for an action, even where a link would look lighter. Use a link to go to a different location, such as another page, another object, or a different URL. An action that starts on another page has a section of its own. See "An action that opens a page" below.
 
 **Give each control one outcome.** A control that opens a panel, a modal, or another region that holds content does not also:
 
@@ -36,7 +36,7 @@ See convention 6 in `recursica-skill-design-system-conventions`.
 
 ## Governing principles
 
-1. **Choose the component by what the component does, not by how the component looks.** A link goes to a different location, such as another page, another object, or a different URL. A button performs an action on an object. When an action needs less visual weight, use a button in the least prominent style, never a link. In the standard UI kit (the unchanged UI kit in the official Recursica release), the least prominent style is `text`. The look of a control can be adjusted. The meaning of a control cannot.
+1. **Choose the component by what the component does, not by how the component looks.** A link goes to a different location, such as another page, another object, or a different URL. A button performs an action on an object. An action that starts on another page looks like a button and is a link in the code. When an action needs less visual weight, use a button in the least prominent style, never a link. In the standard UI kit (the unchanged UI kit in the official Recursica release), the least prominent style is `text`. The look of a control can be adjusted. The meaning of a control cannot.
 2. **Use one primary action per page, panel, modal, or other region that holds content.** The primary action is the main action the region asks the persona to take. For example, `Save` is the primary action of a form that edits a record.
 
    - Choose a single primary action in a row, a panel, a page, or a dialog.
@@ -54,10 +54,10 @@ See convention 6 in `recursica-skill-design-system-conventions`.
 
 ## Button or link
 
-- **Use a link to move to another page or object.** Always use a link when the persona is navigating.
-- **Use a button to act on an object.** A button acts on the current page. A button does not take the persona to a different location.
+- **Use a link to move to another page or object.** A control that only goes somewhere always looks like a link, such as a customer's name.
+- **Use a button to act on an object.** Starting an action counts as acting, also when the action starts on another page. See "An action that opens a page" below.
 
-**MUST NOT use a button to navigate.**
+**MUST NOT use a button's look for a control that only goes somewhere.** For example, a customer's name that opens the customer's page is a link.
 
 **When a page change needs less visual weight, use a link.** Never use a button in the least prominent style for a page change. In the standard UI kit, the least prominent style is `text`.
 
@@ -72,6 +72,26 @@ See convention 6 in `recursica-skill-design-system-conventions`.
 - copying the link address
 
 A control that navigates without an `href` takes the three browser features away from the persona.
+
+### An action that opens a page
+
+**When the persona starts an action, make the control look like a button, also when the action opens a page.** For example, `Add invoice` opens the page with the invoice form. The persona starts to add an invoice, so `Add invoice` looks like a button. Whether the form opens in a modal or on a page makes no difference to the persona.
+
+**In the code, the control MUST be a real link with a real `href`.** The persona can then open the page in a new tab, as with every other link. Never move to the page with a click handler on a `button` element.
+
+**Tell the two kinds of control apart by what the persona does, not by the page that opens.**
+
+| The persona           | The control looks like | In the code         | Example                          |
+| --------------------- | ---------------------- | ------------------- | -------------------------------- |
+| Starts an action      | A button               | A link, with `href` | `Add invoice`, `Edit invoice`    |
+| Only goes somewhere   | A link                 | A link, with `href` | `Invoices`, the customer's name  |
+| Acts on the same page | A button               | A `button`          | `Save invoice`, `Delete invoice` |
+
+**Write the label as a verb plus an object, as on every other button.**
+
+**Build the control from the button component, never from a link with new styling.** The component then sets the look, and only the element in the code is another one. In the adapter for Mantine, the button takes `component="a"` together with an `href`. With a router (the code that changes pages without a reload), the button takes `renderRoot`, which returns the router's own link. Another adapter (the Recursica component library for one framework, such as Mantine or Angular Material) may name the option differently. Look the option up with the knowledge MCP server's `component_api` tool. If the adapter has no such option, report the missing option as a design-system gap. Never build a separate control instead.
+
+**Never disable the control.** The control is a link, and a link is never disabled. When the persona may not start the action, leave the control out.
 
 ## New tabs
 
@@ -93,7 +113,7 @@ A link may show an icon that marks the destination as external or as opening in 
 
 **Drop the object only where the button can only possibly mean one action.** In that very narrow context, a label of "Save" alone is acceptable.
 
-**Write a link label as the object alone, with no verb.** For example, a link to the Orders page reads `Orders`, not `View orders`. The link opens the object, and the persona decides what to do next. An action word in a link label promises an action the link does not perform.
+**Write a link label as the object alone, with no verb.** The rule is for a control that looks like a link. For example, a link to the Orders page reads `Orders`, not `View orders`. The link opens the object, and the persona decides what to do next. An action word in a link label promises an action the link does not perform.
 
 ### Tooltips
 
@@ -140,6 +160,7 @@ Before placing a second control, decide which kind of control the second control
 
 - A link to another object's detail page is a link, such as a customer name that opens the customer's page.
 - A delete action in the same table row is a button.
+- An edit action that opens a page looks like a button, and is a link in the code. See "An action that opens a page" above.
 
 A link also has less visual weight than a button, and less visual weight matters in a dense table.
 
@@ -265,7 +286,6 @@ The house rule admits the positive label is slightly a dark pattern.
 - **All color, visual design, and styling.** The Recursica components set color, visual design, and styling. Color, visual design, and styling include these topics:
   - focus states for buttons and links
   - how the external-link icon looks
-  - the HTML that makes a link styled as a button work for assistive technology
 - **The order of steps in submitting a form, and when validation happens.** `recursica-skill-forms` covers the order of steps and the timing of validation. This skill decides what a control _is_ and how the control is labeled. The forms skill decides when a form may be submitted.
 - **Navigation structure, tabs, and route design.** `recursica-skill-navigation` covers navigation structure, tabs, and route design.
 
@@ -273,14 +293,15 @@ The house rule admits the positive label is slightly a dark pattern.
 
 Before treating a set of buttons and links as done, check each item:
 
-- [ ] Every control that navigates is a link, and every control that performs an action is a button. `impact: medium` `flexibility: 0.2`
-- [ ] No button navigates, and no link triggers a server-side action. `impact: medium` `flexibility: 0.2`
+- [ ] Every control that only goes somewhere looks like a link. Every control that starts an action looks like a button. `impact: medium` `flexibility: 0.2`
+- [ ] Every button that opens a page is a link in the code, with a real `href`. `impact: medium` `flexibility: 0.1`
+- [ ] No link triggers a server-side action. `impact: medium` `flexibility: 0.2`
 - [ ] Actions that need less visual weight use a button in the least prominent style, not a link. In the standard UI kit, the least prominent style is `text`. `impact: medium` `flexibility: 0.3`
 - [ ] Page changes that need less visual weight use a link, not a button in the least prominent style. `impact: medium` `flexibility: 0.3`
 - [ ] Every link renders a real `href` in the HTML. `impact: medium` `flexibility: 0.1`
 - [ ] No control opens a new tab automatically, unless a new tab is clearly the only result the control could have. `impact: medium` `flexibility: 0.4`
 - [ ] Every button label is a verb plus an object. A button label is shortened to the verb alone only where the meaning is completely clear. `impact: medium` `flexibility: 0.6`
-- [ ] Every link label names the object, with no verb. `impact: medium` `flexibility: 0.8`
+- [ ] Every label on a control that looks like a link names the object, with no verb. `impact: medium` `flexibility: 0.8`
 - [ ] Every icon-only button has a tooltip, and no tooltip makes up for a weak label. `impact: medium` `flexibility: 0.3`
 - [ ] Each page, panel, modal, or other region that holds content has exactly one primary action. The other actions are secondary or in a menu. `impact: low` `flexibility: 0.5`
 - [ ] The primary action uses the primary style. Secondary and tertiary actions use a less prominent style, such as `outline` or `text` in the standard UI kit. `impact: low` `flexibility: 0.3`

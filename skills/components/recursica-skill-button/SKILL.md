@@ -1,6 +1,6 @@
 ---
 name: recursica-skill-button
-description: Rules for the Recursica button — button versus link, button styles, sizes and content, how many primary buttons, labels, destructive actions, icon-only buttons, and accessibility. Use for any button, submit and cancel pair, toolbar, or row action. Not for going to another page — see recursica-skill-link. Button hierarchy is in recursica-skill-buttons-links, and undo in recursica-skill-undo.
+description: Rules for the Recursica button — button versus link, button styles, sizes and content, how many primary buttons, labels, destructive actions, icon-only buttons, and accessibility. Use for any button, submit and cancel pair, toolbar, or row action. Not for a control that only goes to another page — see recursica-skill-link. Button hierarchy is in recursica-skill-buttons-links, and undo in recursica-skill-undo.
 license: MIT
 metadata:
   author: hi@borderux.com
@@ -9,30 +9,36 @@ metadata:
 
 # Button
 
-A button performs an action, such as saving a form or deleting a record. A button never takes the persona to a different page or URL.
+A button performs an action, such as saving a form or deleting a record. A button may also start an action that opens a page, such as "Add invoice". A control that only goes somewhere is a link.
 
 ## When to use a button
 
 - The action saves, submits, deletes, applies a change, or opens a modal.
 - The persona stays on the same page after the action.
+- The persona starts an action that opens a page. See "A button that opens a page" below.
 - The action moves a process forward or back, such as Next and Back in a stepper. Next and Back change the step, not the page.
 
 ## When not to use a button
 
 | Situation                                                                         | Use instead                                                                                                    |
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Clicking goes to a different page or URL                                          | A link, with a real `href`. See `recursica-skill-link`.                                                        |
+| The control only goes to a different page or URL, such as a customer's name       | A link, with a real `href`. See `recursica-skill-link`.                                                        |
 | A table row opens a related record, such as the customer on an order              | A link. A link has less visual weight than a button. A dense table needs less visual weight in each table row. |
 | The persona chooses one of two to five options, such as a view, like List or Grid | A segmented control. See `recursica-skill-segmented-control`.                                                  |
 | The persona turns a setting on or off, such as email alerts                       | A switch or a checkbox. See `recursica-skill-selection-controls`.                                              |
 | A table row has more action buttons than the table row has room for               | Fewer actions in the table row, not smaller buttons. See `recursica-skill-tables`.                             |
 
-**Never use a button to go to a different page or URL.** For example, "View order" opens the order's page, so "View order" is a link.
+**Never use a button's look for a control that only goes to a different page or URL.** For example, the order's number opens the order's page, so "Order 1043" is a link.
 
-- If clicking a control changes the URL, build the control as a link, even when the design shows a button.
-- If a control that goes to a different page needs less visual weight, use a link. Never use a button in the text style instead. A link has less visual weight than a button.
+- If a control that only goes to a different page needs less visual weight, use a link. Never use a button in the text style instead. A link has less visual weight than a button.
 
-Using a button to go to a different page is the most common misuse of buttons.
+## A button that opens a page
+
+**When an action starts on another page, use the button's look and a real link in the code.** "Add invoice" is an example. The link has a real `href`, so "open in a new tab" works. See "An action that opens a page" in `recursica-skill-buttons-links`, which sets the rule and says how to build the control.
+
+- A screen reader announces the control as a link. That is correct, because the control opens a page.
+- Enter opens the page. Space does not. Never add a handler for Space.
+- The control is never disabled. When the persona may not start the action, leave the control out.
 
 ## Variants
 
@@ -105,7 +111,7 @@ The button component shows the focus ring. The button component also responds to
 - **Spell out the count in the accessible name.** The label shows `Apply status (102)`, and the screen reader says "Apply status to 102 items." A bare number after the label, as in "Apply status 102", is unclear when heard. The number could be a quantity, an ID, or part of the name.
 - **The count is the one allowed case where the accessible name and the label differ.** The count still follows the rule that the accessible name must contain the label. The accessible name keeps the label words. A persona using voice control can still say "Apply status".
 - **Update the accessible name as the count changes.** With no item selected, the accessible name is `Apply status`, with no count. Do not announce every increase in the count while the persona selects items. The accessible name must be correct by the time the persona reaches the button.
-- **Use a real `button` element**, never a `div` or a `span` with a click handler. A screen reader announces only a real `button` element as a button. Only a real `button` element responds to Enter and Space by default.
+- **Use a real `button` element, except for a button that opens a page**, never a `div` or a `span` with a click handler. A screen reader announces only a real `button` element as a button. Only a real `button` element responds to Enter and Space by default.
 - **Put the meaning in the accessible name, not only in the icon.** A screen reader announces the accessible name of an icon-only button and nothing about the icon. `recursica-skill-design-system-conventions` requires every meaning to be shown in more than one way.
 - **Mark a loading button as busy, and hide the animated icon from screen readers.** The animation is visual only. Without the busy state, a persona using a screen reader hears nothing and presses the button again.
 - **Keep the accessible name while the button is busy**, or change the accessible name to another useful name, such as "Saving". Never leave the accessible name empty.
@@ -141,13 +147,14 @@ The button component shows the focus ring. The button component also responds to
 
 ## Pre-flight checklist
 
-- [ ] No button goes to a different page or URL. `impact: high`
+- [ ] No control that only goes to a different page or URL looks like a button. `impact: high`
+- [ ] Every button that opens a page is a real link with an `href`. `impact: high`
 - [ ] Every label is a verb and an object, and says what the button does without the text around the button. `impact: medium`
 - [ ] Any count is in parentheses after label words that do not change, and no count appears at zero. `impact: medium`
 - [ ] The accessible name spells out the count, as in "Apply status to 102 items", while the label shows the count in parentheses. `impact: medium`
 - [ ] Each page, panel, or modal has exactly one button in the primary style. `impact: low`
 - [ ] Every icon-only button has a tooltip and an accessible name. `impact: high`
-- [ ] Every button is a real `button` element, is in the tab order, and works with Enter and Space. `impact: high`
+- [ ] Every other button is a real `button` element, is in the tab order, and works with Enter and Space. `impact: high`
 - [ ] No action appears only on hover. `impact: high`
 - [ ] Every row action names the object, or gets the object from the row. `impact: high`
 - [ ] Focus returns to the button when a modal or menu that the button opened closes. `impact: high`
