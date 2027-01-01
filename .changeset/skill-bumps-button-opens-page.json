@@ -1,0 +1,15 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-button": {
+    "bump": "minor",
+    "why": "A button may start an action that opens a page, as a real link in the code. One checklist item is new."
+  },
+  "recursica-skill-buttons-links": {
+    "bump": "minor",
+    "why": "An action that opens a page looks like a button and is a real link in the code. One checklist item is new."
+  },
+  "recursica-skill-link": {
+    "bump": "patch",
+    "why": "Points to the new rule for an action that opens a page."
+  }
+}

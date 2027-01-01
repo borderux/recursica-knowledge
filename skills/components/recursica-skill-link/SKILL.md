@@ -30,6 +30,8 @@ A link takes the persona to a different location, such as another page. A link n
 
 **Watch for a link that changes state.** Build Save, Delete, Close, and Apply as buttons, even when a link would look better.
 
+**An action that opens a page looks like a button, and is a link only in the code.** For example, "Add invoice" opens the page with the invoice form. See "An action that opens a page" in `recursica-skill-buttons-links`.
+
 ## Variants
 
 **Use only the link variants and options that the knowledge MCP server lists for the theme (the design a designer sets in Theme Forge: the token values, the components, and each component's variants, states and sizes).** A designer can add variants and options in Theme Forge, so each theme can differ. Get the list with the server's `component_api` tool, and use the names the code uses. Never invent a variant or an option.
@@ -110,7 +112,7 @@ Every Recursica link already shows the underline, the color, and the focus ring.
 
 - [ ] No action that changes data or state is built as a link. `impact: medium`
 - [ ] Every link is a real anchor with a real `href`. `impact: high`
-- [ ] Every link label names the destination, has no verb, and makes sense out of context. `impact: medium`
+- [ ] Every label on a visible link names the destination, has no verb, and makes sense out of context. `impact: medium`
 - [ ] No two links share a name while going to different destinations. `impact: medium`
 - [ ] No new tab opens automatically, and the modifier keys are not intercepted. `impact: medium`
 - [ ] Every external link is marked as external, and every download link is marked as a download. Neither mark relies on an icon or color alone. `impact: medium`
