@@ -1,0 +1,11 @@
+{
+  "$note": "Each changed skill and the version bump it gets at the next release. The script chose each bump from the change; change any bump that is wrong. Running propose again keeps your edits.",
+  "recursica-skill-information-architecture": {
+    "bump": "patch",
+    "why": "The order of items is settled in the navigation skill, so the open question is gone."
+  },
+  "recursica-skill-navigation": {
+    "bump": "minor",
+    "why": "The start page comes first, then the other pages in the order of use. One checklist item is new, and one open question is settled."
+  }
+}
