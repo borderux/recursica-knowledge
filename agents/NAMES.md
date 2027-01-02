@@ -29,6 +29,7 @@
 | `knowledge-maintainer` | Plano | Knowledge maintainer | `alan` | Turns feedback and review findings into knowledge changes |
 | `writing-editor` | Mesa | Writing editor | `edie` | Rewrites documents to follow guidelines without changing the meaning |
 | `adapter-dev` | Bend | Adapter dev | `porter` | Creates new adapters and maintains existing ones |
+| `app-developer` | Tulsa | App developer | `app-developer` | Changes the data explorer's pages on request, and opens a draft for a person to merge |
 | `improvement-analyst` | Napa | Improvement analyst | `otto` | Builds the nightly improvement report and suggests changes |
 
 ## The research analyst's helpers

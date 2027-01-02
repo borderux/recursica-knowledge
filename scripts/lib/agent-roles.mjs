@@ -23,7 +23,7 @@ import path from "node:path";
 export const AGENT_NAMES = [
   // the agents: old names, then current ones
   "Claire", "Betty", "Barb", "Stu", "Loki", "Alan", "Edie", "Porter", "Otto", "Kev",
-  "Reno", "Tampa", "Omaha", "Aspen", "Kona", "Plano", "Mesa", "Bend", "Napa", "Milan",
+  "Reno", "Tampa", "Omaha", "Aspen", "Kona", "Plano", "Mesa", "Bend", "Napa", "Milan", "Tulsa",
   // the helpers that have names
   "Scribe", "Lexicon", "Tagger", "Percy", "Feisty", "Val",
   "Osaka", "Perth", "Hanoi", "Goa", "Bali", "Cork", "Porto", "Dover",
@@ -46,6 +46,7 @@ export const ROLES = [
   "knowledge maintainer",
   "writing editor",
   "adapter developer",
+  "app developer",
   "improvement analyst",
   "transcript recorder",
   "dictionary maintainer",
