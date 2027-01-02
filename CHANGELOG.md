@@ -1,5 +1,12 @@
 # @recursica/knowledge
 
+## 0.15.1
+
+### Patch Changes
+
+- 5d2a105: App developer 0.1.0: a new agent that changes the pages of the data explorer on request and opens a draft for a person to merge. Its name, its instructions and its settings on RecursicaChat.
+- 9149680: Betty 0.9.5: each open question's title asks the question as one person asks another, such as "What should the footer hold?", instead of "Question about the footer's content".
+
 ## 0.15.0
 
 ### Minor Changes
